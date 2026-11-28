@@ -16,8 +16,6 @@ import { sectionIcon } from "../../components/implementacao/sectionIcons";
 import { tenantReadiness } from "../../lib/implementationTenant";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
-import { OportunidadeDeVenda } from "../../components/implementacao/OportunidadeDeVenda";
-import { empresaImplanta } from "../../lib/empresaImplantadora";
 import { TenantLinkCard } from "../../components/implementacao/TenantLinkCard";
 import { CreateTenantCard } from "../../components/implementacao/CreateTenantCard";
 import { RemoteIntegrationsPanel } from "../../components/implementacao/RemoteIntegrationsPanel";
@@ -38,7 +36,7 @@ export default function ImplementacaoDetalhe() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { implementations, clienteBase, updateImplementation, deleteImplementation, updateClienteBase, updateLead } = useData();
-  const { user, activeTenantId } = useAuth();
+  const { user } = useAuth();
 
   const impl = (implementations as any[]).find((i) => i.id === id);
   const cliente = impl ? (clienteBase as any[]).find((c) => c.id === impl.cliente_id) : null;
@@ -315,9 +313,6 @@ export default function ImplementacaoDetalhe() {
             </div>
           )}
         </Card>
-
-        {/* O que vale oferecer: ofertas do S.P.Y., só para a equipe que implanta. */}
-        {empresaImplanta(activeTenantId) && <OportunidadeDeVenda data={data} ambienteId={impl.linked_tenant_id} />}
 
         {/* Abas */}
         <AbasPagina
