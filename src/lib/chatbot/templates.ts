@@ -115,7 +115,7 @@ function implantacao(): ChatbotFlow {
     add({ id: variable, type: "menu", text, variable, skip_if_known: true, options: opcoes.map(([label, next], i) => ({ id: `${variable}_${i + 1}`, label, next })) });
   const simNao = (variable: string, text: string, sim: string, nao: string = sim) => menu(variable, text, [["Sim", sim], ["Não", nao]]);
 
-  fala("boas_vindas", "Oi! Aqui é {{bot_nome}}, responsável pela implementação de vocês no S.P.Y. 🙂\n\n*Como funciona (em dias úteis):*\n📋 Dia 1: diagnóstico (esta conversa)\n🏗️ Dias 2 e 3: ambiente, usuários e funil\n📥 Dia 4: importação da base\n📱 Dia 5: WhatsApp de cada pessoa e agentes\n📣 Dias 6 a 8: marketing (se vocês usarem)\n💰 Dias 9 a 11: financeiro, Aurora e integrações\n🎓 Dia 12: treinamento\n🚀 Dia 14: entrega, com 30 dias de acompanhamento\n\nEsta parte leva uns 7 minutos. No que for opcional, pode responder *não sei*. 🔒 Nunca pedimos senha por aqui.", "parte_empresa");
+  fala("boas_vindas", "Oi! Aqui é {{bot_nome}}, responsável pela implementação de vocês no S.P.Y. 🙂\n\n*Como funciona (em dias úteis):*\n📋 Dia 1: diagnóstico (esta conversa)\n🏗️ Dias 2 e 3: ambiente, usuários e funil\n📥 Dia 4: importação da base\n📱 Dia 5: WhatsApp de cada pessoa e agentes\n📣 Dias 6 a 8: marketing (se vocês usarem)\n💰 Dias 9 a 11: financeiro, Aurora e integrações\n🎓 Dia 12: treinamento\n🚀 Dia 14: entrega, com 30 dias de acompanhamento\n\nEsta parte leva uns 7 minutos. No que for opcional, pode responder *não sei*. A qualquer momento, escreva *atendente* para falar com uma pessoa. 🔒 Nunca pedimos senha por aqui.", "parte_empresa");
 
   fala("parte_empresa", "*Parte 1 de 6 · Sua empresa* 🏢", "nome_fantasia");
   pergunta("nome_fantasia", "Como se chama a empresa?", "razao_social", { obrigatoria: true });

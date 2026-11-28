@@ -19,7 +19,8 @@ import { isEmpty, validateField } from "../src/lib/chatbot/validateValue.js";
 import { phoneKey } from "../src/lib/funnelIds.js";
 import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
-import { tenantTemChatbot } from "./chatbotModulo.js";
+import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
+import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
 
 type Sb = any;
 interface MapEntry { field: string; variable: string }
@@ -131,8 +132,11 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
     if (!secret || typeof session !== "string" || !session) { res.status(403).json({ error: "Não autorizado." }); return null; }
     const { data: inst } = await supabaseService.from("whatsapp_instances").select("tenant_id, webhook_secret").eq("name", session).maybeSingle();
     if (!inst?.webhook_secret || !safeEqual(secret, inst.webhook_secret)) { res.status(403).json({ error: "Não autorizado." }); return null; }
+    // Só a sessão de um chatbot da própria empresa, com o módulo contratado: o segredo de outro agente não serve aqui.
     const { data: bot } = await supabaseService.from("chatbots").select("name").eq("tenant_id", inst.tenant_id).eq("whatsapp_session", session).maybeSingle();
-    return { tenantId: inst.tenant_id, session, botName: String(bot?.name || "") };
+    if (!bot) { res.status(403).json({ error: "Não autorizado." }); return null; }
+    if (!(await tenantTemChatbot(supabaseService, inst.tenant_id))) { res.status(403).json({ error: MSG_SEM_CHATBOT }); return null; }
+    return { tenantId: inst.tenant_id, session, botName: String(bot.name || "") };
   };
 
   // Variáveis que o bot já "sabe" ao começar a conversa: o próprio nome (bot_nome) e o que o SPY tem do cliente
@@ -187,8 +191,11 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
       if (!result.ok) console.warn("[chatbot/save-data]", session, result.reason);
       // Fim da coleta: se o nó pede e há dados suficientes, cria o ambiente e aciona o agente (uma única vez).
       let provisioned: ProvisionResult | undefined;
-      if (result.ok && result.implementationId && target === "implementation" && req.body?.provision === true && provision) {
-        try { provisioned = await provision(result.implementationId, inst.tenant_id); } catch (e: any) {
+      const querAmbiente = result.ok && !!result.implementationId && target === "implementation" && req.body?.provision === true;
+      // Criar empresa é só do chatbot da dona do sistema: o fluxo de um cliente pode pedir, mas não é atendido.
+      if (querAmbiente && !empresaImplanta(inst.tenant_id)) provisioned = { status: "skipped", reason: "empresa_sem_permissao" };
+      else if (querAmbiente && provision) {
+        try { provisioned = await provision(result.implementationId!, inst.tenant_id); } catch (e: any) {
           console.error("[chatbot/save-data] provision:", e?.message);
           provisioned = { status: "failed", reason: "erro_interno" };
         }

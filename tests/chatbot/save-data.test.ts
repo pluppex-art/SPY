@@ -44,6 +44,7 @@ function setup(seed: Record<string, Row[]>) {
   return { db, call };
 }
 const seed = () => ({
+  tenants: [{ id: "T1", modules: { chatbot: true } }],
   whatsapp_instances: [{ name: "chatbot-abc", tenant_id: "T1", webhook_secret: "seg" }],
   chatbots: [{ name: "Gustavo Oliveira", tenant_id: "T1", whatsapp_session: "chatbot-abc" }],
   clientes: [{ id: "c1", tenant_id: "T1", phone: "(63) 99999-8888" }, { id: "c2", tenant_id: "T2", phone: "(11) 98888-7777" }],
@@ -202,4 +203,15 @@ test("modelo de implantação: cliente conhecido responde só o que falta; Whats
   assert.equal(save.vars.segmento, "Varejo");
   assert.equal(save.vars.meta_mensal, undefined); // "não sei": não grava
   assert.equal(r.session.status, "finished");
+});
+
+test("segurança: sem módulo, ou com a sessão que não é de um chatbot, não grava", async () => {
+  const semModulo = seed(); semModulo.tenants = [{ id: "T1", modules: { chatbot: false } }];
+  const a = setup(semModulo);
+  assert.equal((await a.call(body())).status, 403);
+  const outraSessao = seed(); outraSessao.chatbots = [];
+  const b = setup(outraSessao);
+  assert.equal((await b.call(body())).status, 403);
+  assert.equal(a.db.t.implementations[0].data.cnpj, undefined);
+  assert.equal(b.db.t.implementations[0].data.cnpj, undefined);
 });

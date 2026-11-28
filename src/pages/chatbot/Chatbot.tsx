@@ -10,6 +10,7 @@ import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { useChatbots } from "../../hooks/useChatbots";
 import { CHATBOT_TEMPLATES } from "../../lib/chatbot/templates";
+import { empresaImplanta } from "../../lib/empresaImplantadora";
 import { ChatbotEditor } from "./ChatbotEditor";
 
 /**
@@ -18,7 +19,9 @@ import { ChatbotEditor } from "./ChatbotEditor";
  * de todas as empresas — ver src/lib/chatbot/engine.ts e server/chatbot.ts.
  */
 export default function Chatbot() {
-  const { user, isModuleEnabled } = useAuth();
+  const { user, isModuleEnabled, activeTenantId } = useAuth();
+  // O modelo de implantação do S.P.Y. é só da equipe que implanta; os clientes veem os modelos de atendimento.
+  const modelos = CHATBOT_TEMPLATES.filter((t) => t.id !== "implantacao" || empresaImplanta(activeTenantId));
   const { bots, loading, error, create, update, remove, refresh } = useChatbots();
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -48,7 +51,7 @@ export default function Chatbot() {
 
   const handleCreate = async () => {
     if (!newName.trim()) return toast.error("Dê um nome ao chatbot.");
-    const tpl = CHATBOT_TEMPLATES.find((t) => t.id === templateId) ?? CHATBOT_TEMPLATES[0];
+    const tpl = modelos.find((t) => t.id === templateId) ?? modelos[0];
     setBusy(true);
     const r = await create({ name: newName, flow: tpl.flow });
     setBusy(false);
@@ -75,7 +78,7 @@ export default function Chatbot() {
           <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Novo chatbot</h3>
           <Input autoFocus placeholder="Ex.: Atendimento comercial" maxLength={120} value={newName} onChange={(e) => setNewName(e.target.value)} />
           <div className="grid gap-2 md:grid-cols-2">
-            {CHATBOT_TEMPLATES.map((t) => (
+            {modelos.map((t) => (
               <button
                 key={t.id}
                 type="button"

@@ -112,8 +112,9 @@ test("falhas de e-mail/agente não desfazem o ambiente e ficam nas notas", async
 
 test("rota save-data: só provisiona quando o nó pede (provision: true) e a gravação deu certo", async () => {
   const calls: string[] = []; let handler: any;
+  const linhas: Record<string, any> = { whatsapp_instances: { tenant_id: "OWN", webhook_secret: "seg" }, chatbots: { name: "Bot" }, tenants: { modules: { chatbot: true } } };
   const sb = { from: (name: string) => { const q: any = { select: () => q, eq: () => q, limit: () => q, update: () => q, insert: () => q,
-    maybeSingle: () => Promise.resolve({ data: name === "whatsapp_instances" ? { tenant_id: "OWN", webhook_secret: "seg" } : null, error: null }),
+    maybeSingle: () => Promise.resolve({ data: linhas[name] ?? null, error: null }),
     then: (a: any) => Promise.resolve({ data: [], error: null }).then(a) }; return q; } };
   registerChatbotSaveRoutes({ post: (_: string, ...h: any[]) => (handler = h[h.length - 1]) } as any, { limiter: (_: any, __: any, n: any) => n(), supabaseService: sb, provision: async (id: string) => { calls.push(id); return { status: "created" }; } });
   const call = async (body: any) => { let out: any; await handler({ headers: { "x-webhook-secret": "seg" }, body }, { status: () => ({ json: (b: any) => (out = b) }), json: (b: any) => (out = b) }); return out; };
@@ -130,4 +131,22 @@ test("gestor no RH é idempotente: não cria colaborador repetido para o mesmo l
   assert.equal(await ensureAdminColaborador(db, a), true);
   assert.equal(db.t.colaboradores.length, 1);
   assert.equal(db.t.colaboradores[0].email, "ana@x.com");
+});
+
+test("isolamento: só o chatbot da empresa que implanta cria empresa nova", async () => {
+  for (const [dona, esperado] of [["27ef95ee-84dd-499e-9f25-cd9baecb5fe4", "created"], ["empresa-cliente", "skipped"]] as const) {
+    const calls: string[] = []; let handler: any;
+    const impl = { id: "i1", cliente_id: "c1", status: "Em andamento", data: { resp_whatsapp: "5563999998888" }, updated_at: "u0" };
+    const um: Record<string, any> = { whatsapp_instances: { tenant_id: dona, webhook_secret: "seg" }, chatbots: { name: "Bot" }, tenants: { modules: { chatbot: true } }, implementations: impl };
+    const sb = { from: (name: string) => { const q: any = { select: () => q, eq: () => q, is: () => q, limit: () => q, update: () => q, insert: () => q,
+      maybeSingle: () => Promise.resolve({ data: um[name] ?? null, error: null }),
+      then: (a: any) => Promise.resolve({ data: name === "implementations" ? [impl] : [], error: null }).then(a) }; return q; } };
+    registerChatbotSaveRoutes({ post: (path: string, ...h: any[]) => { if (path === "/api/chatbot/save-data") handler = h[h.length - 1]; } } as any,
+      { limiter: (_: any, __: any, n: any) => n(), supabaseService: sb, provision: async (id: string) => { calls.push(id); return { status: "created" }; } });
+    let out: any; const res: any = { status: () => res, json: (b: any) => (out = b) };
+    await handler({ headers: { "x-webhook-secret": "seg" }, body: { session: "s", target: "implementation", phone: "5563999998888", provision: true, map: [{ field: "cnpj", variable: "cnpj" }], vars: {} } }, res);
+    assert.equal(out.ok, true, dona);
+    assert.equal(out.provisioned.status, esperado, dona);
+    assert.equal(calls.length, esperado === "created" ? 1 : 0, dona);
+  }
 });

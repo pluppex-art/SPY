@@ -1,3 +1,5 @@
+import { useAuth } from "../../contexts/AuthContext";
+import { empresaImplanta } from "../../lib/empresaImplantadora";
 import { Plus, Trash2, Play } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -38,6 +40,7 @@ interface Props {
 }
 
 export function NodeInspector({ flow, node, issues, readOnly, onChange, onDelete, onSetStart }: Props) {
+  const { activeTenantId } = useAuth();
   const isStart = flow.start === node.id;
   const textHint = "Use {{nome}} para inserir o que o contato já respondeu (a variável da pergunta). {{telefone}} é sempre o número dele.";
 
@@ -203,7 +206,7 @@ export function NodeInspector({ flow, node, issues, readOnly, onChange, onDelete
             ))}
             {!readOnly && <Button size="xs" variant="outline" onClick={() => onChange({ ...node, map: [...node.map, { field: "", variable: "" }] })}><Plus className="w-3 h-3" /> Campo</Button>}
           </div>
-          {node.target === "implementation" && (
+          {node.target === "implementation" && empresaImplanta(activeTenantId) && (
             <label className="flex items-start gap-2 text-xs text-[var(--color-text-secondary)] leading-relaxed">
               <input type="checkbox" disabled={readOnly} checked={!!node.provision} onChange={(e) => onChange({ ...node, provision: e.target.checked })} className="mt-0.5" />
               <span><b>Criar o ambiente do cliente ao concluir</b> — quando os dados bastam (razão social, nome fantasia, CNPJ, endereço, responsável, e-mail e WhatsApp), cria o ambiente, envia ao responsável um link para definir a senha e aciona o agente de implementação. Só acontece uma vez por cliente.</span>

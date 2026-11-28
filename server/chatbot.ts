@@ -19,6 +19,7 @@ import type { Express, RequestHandler } from "express";
 import { getWhatsAppProvider, isWahaConfigured } from "./whatsappProvider.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { webhookDoChatbot } from "./chatbotWebhook.js";
+import { nomeDaSessaoDoBot, sessaoPertenceAoBot, MSG_SESSAO_INVALIDA } from "./chatbotSessao.js";
 
 interface Deps {
   requireUser: RequestHandler;
@@ -59,7 +60,10 @@ export function registerChatbotRoutes(app: Express, { requireUser, limiter, supa
       if (!supabaseService) return res.status(503).json({ error: "Serviço indisponível." });
       const bot = await loadVisibleBot(req, req.params.id);
       if (!bot) return res.status(404).json({ error: "Chatbot não encontrado." });
-      if (bot.whatsapp_session) return res.json({ session: bot.whatsapp_session, created: false });
+      if (bot.whatsapp_session) {
+        if (!(await sessaoPertenceAoBot(supabaseService, bot))) return res.status(409).json({ error: MSG_SESSAO_INVALIDA });
+        return res.json({ session: bot.whatsapp_session, created: false });
+      }
       if (!(await tenantTemChatbot(supabaseService, bot.tenant_id))) return res.status(403).json({ error: MSG_SEM_CHATBOT });
 
       const provider = getWhatsAppProvider();
@@ -67,7 +71,7 @@ export function registerChatbotRoutes(app: Express, { requireUser, limiter, supa
 
       // Endereço do chatbot DESTE cliente (criado pelo agente de implementação); sem registro, o motor compartilhado.
       const CHATBOT_WEBHOOK_URL = await webhookDoChatbot(supabaseService, bot.tenant_id);
-      const session = `chatbot-${bot.id.replace(/-/g, "").slice(0, 12)}`;
+      const session = nomeDaSessaoDoBot(bot.id);
       const secret = crypto.randomBytes(32).toString("hex");
 
       // 1) Reserva o nome com o client do usuário: a RLS barra quem não é admin, sem tocar no WAHA.
@@ -131,6 +135,7 @@ export function registerChatbotRoutes(app: Express, { requireUser, limiter, supa
       const bot = await loadVisibleBot(req, req.params.id);
       if (!bot) return res.status(404).json({ error: "Chatbot não encontrado." });
       if (!bot.whatsapp_session) return res.json({ session: null });
+      if (!(await sessaoPertenceAoBot(supabaseService, bot))) return res.status(409).json({ error: MSG_SESSAO_INVALIDA });
       if (!isWahaConfigured()) return res.json({ session: bot.whatsapp_session, status: "UNKNOWN" });
       try {
         const state = await getWhatsAppProvider().getConnectionState(bot.whatsapp_session);
@@ -151,6 +156,7 @@ export function registerChatbotRoutes(app: Express, { requireUser, limiter, supa
       if (!isWahaConfigured()) return res.status(503).json({ error: "WhatsApp (WAHA) não está configurado neste ambiente." });
       const bot = await loadVisibleBot(req, req.params.id);
       if (!bot?.whatsapp_session) return res.status(404).json({ error: "Este chatbot ainda não tem uma conexão de WhatsApp." });
+      if (!(await sessaoPertenceAoBot(supabaseService, bot))) return res.status(409).json({ error: MSG_SESSAO_INVALIDA });
       const provider = getWhatsAppProvider();
       const state = await provider.getConnectionState(bot.whatsapp_session);
       await syncStatus(bot.whatsapp_session, state.status, state.phone);

@@ -29,11 +29,14 @@ function fakeDb(seed: Record<string, Row[]>) {
 }
 
 const BOT = "11111111-1111-4111-8111-111111111111";
+const SPY = "27ef95ee-84dd-499e-9f25-cd9baecb5fe4";
+const SESSAO = "chatbot-111111111111";
 const flow = CHATBOT_TEMPLATES.find((x) => x.id === "implantacao")!.flow;
 const seed = (over: Row = {}) => ({
-  tenants: [{ id: "T1", modules: { chatbot: true } }],
+  tenants: [{ id: SPY, modules: { chatbot: true } }],
   users: [{ id: "u1", is_master: false, is_tenant_admin: true }],
-  chatbots: [{ id: BOT, tenant_id: "T1", name: "Gustavo Oliveira", active: true, whatsapp_session: "chatbot-abc", flow, settings: {}, ...over }],
+  chatbots: [{ id: BOT, tenant_id: SPY, name: "Gustavo Oliveira", active: true, whatsapp_session: SESSAO, flow, settings: {}, ...over }],
+  whatsapp_instances: [{ name: SESSAO, tenant_id: SPY }],
   clientes: [], cliente_contatos: [], implementations: [], chatbot_sessions: [],
 });
 
@@ -59,7 +62,7 @@ test("equipe inicia: cadastra cliente + implementação, abre pelo WhatsApp do b
   assert.equal(db.t.clientes[0].name, "Acme Ltda"); assert.equal(db.t.clientes[0].status, "Em Implantação"); assert.equal(db.t.clientes[0].phone, "5563999998888");
   const impl = db.t.implementations[0];
   assert.equal(impl.cliente_id, db.t.clientes[0].id); assert.equal(impl.responsavel, "Gustavo Oliveira"); assert.equal(impl.data.resp_whatsapp, "5563999998888");
-  assert.ok(sent.length >= 2); assert.ok(sent.every((m) => m.session === "chatbot-abc" && m.phone === "5563999998888"));
+  assert.ok(sent.length >= 2); assert.ok(sent.every((m) => m.session === SESSAO && m.phone === "5563999998888"));
   assert.match(sent[0].text, /Aqui é Gustavo Oliveira/);
   assert.match(sent[1].text, /Parte 1 de 6/);
   assert.equal(sent[2].text, "E a razão social?"); // o nome da empresa a equipe já informou: não pergunta de novo
@@ -78,8 +81,8 @@ test("não duplica: conversa em andamento bloqueia; implementação existente é
   assert.equal((await a.call({ whatsapp: "63999998888", empresa: "Acme" })).status, 409); // conversa ativa
   assert.equal(a.db.t.clientes.length, 1); assert.equal(a.db.t.implementations.length, 1);
 
-  const sd = seed(); (sd as any).clientes = [{ id: "c1", tenant_id: "T1", name: "Acme", phone: "(63) 99999-8888" }];
-  (sd as any).implementations = [{ id: "i1", tenant_id: "T1", cliente_id: "c1", data: {}, linked_tenant_id: null }];
+  const sd = seed(); (sd as any).clientes = [{ id: "c1", tenant_id: SPY, name: "Acme", phone: "(63) 99999-8888" }];
+  (sd as any).implementations = [{ id: "i1", tenant_id: SPY, cliente_id: "c1", data: {}, linked_tenant_id: null }];
   const b = setup(sd);
   const r = await b.call({ whatsapp: "63999998888" }); // sem empresa: já existe
   assert.equal(r.status, 201); assert.equal(r.body.implementationId, "i1"); assert.equal(b.db.t.clientes.length, 1);
@@ -89,7 +92,7 @@ test("não duplica: conversa em andamento bloqueia; implementação existente é
 });
 
 test("sem o módulo chatbot contratado, não inicia", async () => {
-  const sd = seed(); (sd as any).tenants = [{ id: "T1", modules: { chatbot: false } }];
+  const sd = seed(); (sd as any).tenants = [{ id: SPY, modules: { chatbot: false } }];
   const r = await setup(sd).call({ whatsapp: "63999998888", empresa: "X Y" });
   assert.equal(r.status, 403); assert.match(r.body.error, /não está contratado/);
 });
@@ -107,4 +110,23 @@ test("proteções: só admin, bot ativo e conectado, telefone válido, empresa p
   const f = setup(seed(), { sendFails: true });
   const r = await f.call({ whatsapp: "63999998888", empresa: "X Y" });
   assert.equal(r.status, 502); assert.equal(f.db.t.chatbot_sessions.length, 0); // sem mensagem enviada, sem sessão
+});
+
+test("isolamento: empresa cliente não abre implementação, e o bot não usa o WhatsApp de outra empresa", async () => {
+  const cliente = seed({ tenant_id: "T2" });
+  cliente.tenants = [{ id: "T2", modules: { chatbot: true } }];
+  const a = setup(cliente);
+  assert.equal((await a.call({ whatsapp: "(63) 99999-8888", empresa: "Acme" })).status, 403);
+  assert.deepEqual([a.sent.length, a.db.t.clientes.length], [0, 0]);
+
+  const outroNumero = seed({ whatsapp_session: "agente-secreto-de-outra-empresa" });
+  outroNumero.whatsapp_instances = [{ name: "agente-secreto-de-outra-empresa", tenant_id: "T9" }];
+  const b = setup(outroNumero);
+  assert.equal((await b.call({ whatsapp: "(63) 99999-8888", empresa: "Acme" })).status, 409);
+
+  const nomeCertoOutraEmpresa = seed();
+  nomeCertoOutraEmpresa.whatsapp_instances = [{ name: SESSAO, tenant_id: "T9" }];
+  const c = setup(nomeCertoOutraEmpresa);
+  assert.equal((await c.call({ whatsapp: "(63) 99999-8888", empresa: "Acme" })).status, 409);
+  assert.deepEqual([b.sent.length, c.sent.length], [0, 0]);
 });

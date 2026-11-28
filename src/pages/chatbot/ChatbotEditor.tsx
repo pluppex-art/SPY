@@ -11,6 +11,8 @@ import { withAutoLayout, NODE_WIDTH } from "../../lib/chatbot/layout";
 import { createNode, NODE_LABEL } from "../../lib/chatbot/templates";
 import { FlowCanvas } from "./FlowCanvas";
 import { IniciarImplementacaoModal } from "./IniciarImplementacaoModal";
+import { useAuth } from "../../contexts/AuthContext";
+import { empresaImplanta } from "../../lib/empresaImplantadora";
 import { NodeInspector } from "./NodeInspector";
 import { ChatbotSimulator } from "./ChatbotSimulator";
 import { ChatbotSettingsPanel } from "./ChatbotSettingsPanel";
@@ -57,6 +59,7 @@ export function ChatbotEditor({ bot, readOnly, onBack, onSave, onRefresh }: Prop
   const [iniciarAberto, setIniciarAberto] = useState(false);
   const [name, setName] = useState(bot.name);
   const [description, setDescription] = useState(bot.description);
+  const { activeTenantId } = useAuth();
   const [flow, setFlow] = useState<ChatbotFlow>(() => withAutoLayout(bot.flow));
   const [settings, setSettings] = useState<ChatbotSettings>(bot.settings);
   const [funilId, setFunilId] = useState<string | null>(bot.funilId);
@@ -135,8 +138,8 @@ export function ChatbotEditor({ bot, readOnly, onBack, onSave, onRefresh }: Prop
   ) : null;
 
   const globalIssues = issues.filter((i) => !i.nodeId);
-  // O botão só existe em chatbots que gravam na implementação (têm o passo "Salvar dados" desse destino).
-  const temImplementacao = Object.values(flow.nodes).some((n) => n.type === "save_data" && n.target === "implementation");
+  // O botão só existe, para a equipe que implanta, em chatbots que gravam na implementação (passo "Salvar dados").
+  const temImplementacao = empresaImplanta(activeTenantId) && Object.values(flow.nodes).some((n) => n.type === "save_data" && n.target === "implementation");
 
   return (
     <div className="space-y-4">
