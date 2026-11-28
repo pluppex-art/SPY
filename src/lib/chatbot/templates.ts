@@ -127,7 +127,7 @@ function implantacao(): ChatbotFlow {
     escolha(variable, text, [["Sim", sim], ["Não", nao]], { invalido: "Só pra eu anotar certinho: é um sim ou um não? 🙂" });
   /** Grava o que já foi respondido (só preenche campo vazio); no fim, `provision` cria o ambiente. */
   const campos = [
-    "nome_fantasia", "razao_social", "cnpj", "endereco", "segmento", "site", "operacao_descricao", "faixa_colaboradores",
+    "nome_fantasia", "razao_social", "cnpj", "endereco", "segmento", "site", "operacao_descricao", "qtd_colaboradores",
     "resp_nome", "resp_cargo", "resp_email", "estrutura", "estrutura_detalhes", "decisor_nome", "tec_nome", "tec_contato",
     "qtd_usuarios", "usuarios_lista", "estilo_venda", "origens_leads", "meta_mensal", "importar_base", "importar_base_origem",
     "whats_usa", "whats_tipo", "whats_numero", "meta_usa", "meta_conta_id", "meta_pixel_id", "meta_acesso",
@@ -136,7 +136,9 @@ function implantacao(): ChatbotFlow {
     "outras_integracoes", "fin_cobranca_auto", "fin_formas", "fin_importar", "fin_obs",
     "ia_usar", "ia_tom", "ia_horario", "ia_transferir", "ia_faq", "ia_produtos",
   ];
-  const map = [...campos.map((v) => ({ field: v, variable: v })), { field: "resp_whatsapp", variable: "telefone" }];
+  const map = [...campos.map((v) => ({ field: v, variable: v })),
+    { field: "faixa_colaboradores", variable: "qtd_colaboradores" }, // a faixa do formulário sai do mesmo número
+    { field: "resp_whatsapp", variable: "telefone" }];
   const grava = (id: string, next: string, provision?: boolean) => add({ id, type: "save_data", target: "implementation", map, provision, next });
 
   // ── Abertura: se apresenta, diz por que está chamando e espera um "pode ser" ──
@@ -159,8 +161,9 @@ function implantacao(): ChatbotFlow {
   pergunta("endereco", "Onde vocês ficam? Pode mandar o endereço completo, com bairro, cidade e CEP.", "segmento", { obrigatoria: true });
   pergunta("segmento", "Qual é o ramo de vocês?", "site");
   pergunta("site", "Vocês têm site ou Instagram? Manda o link pra mim.", "operacao_descricao");
-  pergunta("operacao_descricao", "Agora me conta como funciona o dia a dia aí, desde o primeiro contato do cliente até a cobrança.", "faixa_colaboradores");
-  pergunta("faixa_colaboradores", "E quantas pessoas trabalham na empresa hoje?", "resp_nome");
+  pergunta("operacao_descricao", "Agora me conta como funciona o dia a dia aí, desde o primeiro contato do cliente até a cobrança.", "qtd_colaboradores");
+  // Todo mundo da empresa; quantos vão USAR o sistema é outra pergunta (e vem do que foi contratado).
+  pergunta("qtd_colaboradores", "E no total, quantas pessoas trabalham na empresa hoje? Pode contar todo mundo.", "resp_nome", { validation: "text" });
 
   // ── Quem está falando ──
   pergunta("resp_nome", "Show! E com quem eu estou falando? Me diz seu nome completo.", "resp_cargo", { obrigatoria: true });
@@ -212,8 +215,8 @@ function implantacao(): ChatbotFlow {
   pergunta("tec_contato", "Qual o contato dessa pessoa?", "qtd_usuarios");
 
   // ── Vendas ──
-  pergunta("qtd_usuarios", "Agora vamos falar de vendas. 🚀 Quantas pessoas vão usar o sistema?", "usuarios_lista");
-  pergunta("usuarios_lista", "Me manda o nome, o e-mail e a função de cada uma, tudo numa mensagem só. Se preferir enviar depois, responde *depois*.", "estilo_venda");
+  pergunta("qtd_usuarios", "Agora vamos falar de vendas. 🚀 Dessas pessoas, quantas vão usar o sistema?", "usuarios_lista", { validation: "text" });
+  pergunta("usuarios_lista", "{{aviso_usuarios}}Me manda o nome, o e-mail e a função de quem vai usar o sistema, tudo numa mensagem só. Se preferir enviar depois, responde *depois*.", "estilo_venda");
   // Mesmos dois estilos do cadastro de empresa: cada resposta mostra o funil que vai nascer no ambiente.
   const palavrasDoEstilo: Record<string, string[]> = {
     vendas_consultivas: ["consultiva", "consultivas", "consultivo", "reuniao", "reunioes", "proposta", "diagnostico", "longa", "demorada", "demora", "contrato"],

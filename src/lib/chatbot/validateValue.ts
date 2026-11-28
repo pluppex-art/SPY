@@ -72,6 +72,12 @@ export function validateField(field: ImplField, raw: unknown): ValidateResult {
     const p = normalizePhone(v);
     return p ? { ok: true, value: p } : { ok: false, reason: "Informe um telefone com DDD ou um e-mail válido." };
   }
+  if (field.id === "qtd_colaboradores") {
+    const m = /\d+/.exec(v);
+    const n = m ? Number(m[0]) : NaN;
+    if (!Number.isInteger(n) || n < 1 || n > 100000) return { ok: false, reason: "Informe quantas pessoas trabalham na empresa como um número (ex.: 12)." };
+    return { ok: true, value: String(n) };
+  }
   if (field.id === "qtd_usuarios") {
     const m = /\d+/.exec(v);
     const n = m ? Number(m[0]) : NaN;

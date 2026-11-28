@@ -28,8 +28,11 @@ test("pergunta todos os dados que o formulário pede ao cliente", () => {
   // CEP vai junto do endereço; as etapas do funil saem do estilo de venda; o WhatsApp é o próprio número da conversa.
   const faltam = allFields("client").map((f) => f.id).filter((id) => !gravados.has(id) && !["cep", "etapas_funil"].includes(id));
   assert.deepEqual(faltam, []);
+  const gravacao = Object.values(flow.nodes).find((n) => n.type === "save_data") as any;
+  assert.deepEqual(gravacao.map.find((m: any) => m.field === "faixa_colaboradores"), { field: "faixa_colaboradores", variable: "qtd_colaboradores" });
   const perguntadas = new Set(Object.values(flow.nodes).flatMap((n) => ((n.type === "question" || n.type === "menu") && n.variable ? [n.variable] : [])));
-  assert.deepEqual([...gravados].filter((id) => !perguntadas.has(id) && id !== "resp_whatsapp"), []);
+  // a faixa é calculada do número de pessoas
+  assert.deepEqual([...gravados].filter((id) => !perguntadas.has(id) && !["resp_whatsapp", "faixa_colaboradores"].includes(id)), []);
 });
 
 test("toda escolha é em conversa: nenhuma lista numerada", () => {
@@ -59,7 +62,7 @@ function conversar(respostas: Record<string, string | string[]>, seed?: Record<s
 const base = {
   boas_vindas: "tudo bem sim, pode ser", nome_fantasia: "Loja Sol", razao_social: "Sol Comércio Ltda", cnpj: "11.222.333/0001-81",
   endereco: "Rua 1, 10, Centro, Palmas, 77000-000", segmento: "Varejo", site: "@lojasol", operacao_descricao: "Atende no WhatsApp e cobra por Pix",
-  faixa_colaboradores: "umas 12", resp_nome: "Ana Souza", resp_cargo: "Sócia", resp_email: "ana@sol.com", conferir: "tá tudo certo",
+  qtd_colaboradores: "umas 12", resp_nome: "Ana Souza", resp_cargo: "Sócia", resp_email: "ana@sol.com", conferir: "tá tudo certo",
   estrutura: "é uma empresa só", decisor_nome: "eu mesma", tem_tecnico: "não temos", tem_dominio: "ainda não", qtd_usuarios: "5", usuarios_lista: "depois",
   estilo_venda: "é venda rápida, o cliente pede o orçamento", origens_leads: "Instagram", meta_mensal: "50 mil", importar_base: "não",
   whats_usa: "usamos sim", whats_tipo: "o do celular mesmo", whats_numero: "63 99999-8888", meta_usa: "não anunciamos", google_usa: "não",
@@ -163,4 +166,17 @@ test("quem não tem técnico nem domínio não é perguntado do contato deles", 
   for (const n of ["tec_nome", "tec_contato", "dominio", "dominio_dns_por"]) assert.ok(!sem.includes(n), n);
   const com = conversar({ ...base, tem_tecnico: "tenho sim", tem_dominio: "temos" }).perguntados;
   for (const n of ["tec_nome", "tec_contato", "dominio", "dominio_dns_por"]) assert.ok(com.includes(n), n);
+});
+
+test("duas perguntas diferentes: pessoas na empresa e usuários; o que foi contratado não se pergunta", () => {
+  const sem = conversar(base);
+  assert.ok(sem.perguntados.includes("qtd_colaboradores") && sem.perguntados.includes("qtd_usuarios"));
+  assert.match(sem.falas.join("\n"), /quantas pessoas trabalham na empresa/);
+  assert.doesNotMatch(sem.falas.join("\n"), /contratou/);
+  const d = dadosGravados(gravacoes(sem.acoes).at(-1));
+  assert.deepEqual([d.qtd_colaboradores, d.faixa_colaboradores, d.qtd_usuarios], ["12", "6–20", "5"]);
+  const com = conversar(base, { qtd_usuarios: "3", aviso_usuarios: "Pelo que você contratou, são 3 usuários no sistema. ✅\n\n" });
+  assert.ok(com.perguntados.includes("qtd_colaboradores") && !com.perguntados.includes("qtd_usuarios"));
+  assert.match(com.falas.join("\n"), /são 3 usuários no sistema\. ✅\n\nMe manda o nome/);
+  assert.equal(dadosGravados(gravacoes(com.acoes).at(-1)).qtd_usuarios, "3");
 });

@@ -21,6 +21,7 @@ import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { usuariosContratados } from "./usuariosContratados.js";
 import { linkDeAcesso, mensagemComLink, mensagemSemLink, MENSAGEM_EQUIPE_VAI_LIBERAR } from "./acessoDoCliente.js";
 import { ABERTURA_CHECKOUT, ABERTURA_DIRETA, ACESSO_JA_ENVIADO, ACESSO_A_ENVIAR } from "../src/lib/chatbot/aberturas.js";
 import { isValidCnpj, onlyDigits, formatCnpjMask } from "../src/lib/brLookup.js";
@@ -58,15 +59,17 @@ export async function findImplementation(sb: Sb, tenantId: string, phone: string
   return { ok: true, id: pool[0].id as string };
 }
 
-export interface PedidoDoCheckout { nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null; kind?: string | null; created_user_id?: string | null }
+export interface PedidoDoCheckout { plan_id?: string | null; itens?: unknown; nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null; kind?: string | null; created_user_id?: string | null }
 
 /** Pedido mais recente do checkout feito com esse WhatsApp. O checkout é a venda do próprio S.P.Y.: só a empresa que implanta enxerga. */
 export async function pedidoDoCheckout(sb: Sb, tenantId: string, phone: string): Promise<PedidoDoCheckout | null> {
   const key = phoneKey(phone);
   if (!empresaImplanta(tenantId) || key.length < 8) return null;
   try {
-    const { data } = await sb.from("checkout_orders").select("nome, email, empresa, documento, telefone, tenant_id, fulfilled_at, kind, created_user_id, created_at").order("created_at", { ascending: false }).limit(1000);
-    return (data || []).find((o: any) => o.telefone && phoneKey(o.telefone) === key) ?? null;
+    const { data } = await sb.from("checkout_orders").select("nome, email, empresa, documento, telefone, tenant_id, fulfilled_at, kind, created_user_id, plan_id, itens, created_at").order("created_at", { ascending: false }).limit(1000);
+    const doNumero = (data || []).filter((o: any) => o.telefone && phoneKey(o.telefone) === key); // do mais novo ao mais antigo
+    // A compra do plano vale mais que um pedido só de adicionais ou uma tentativa que não foi paga.
+    return doNumero.find((o: any) => o.kind !== "addon" && o.fulfilled_at) ?? doNumero.find((o: any) => o.kind !== "addon") ?? doNumero[0] ?? null;
   } catch { return null; } // sem o checkout o bot só pergunta tudo
 }
 
@@ -75,8 +78,10 @@ export async function buildContextVars(sb: Sb, tenantId: string, botName: string
   const vars: Record<string, string> = {};
   if (botName) vars.bot_nome = botName;
   const found = await findImplementation(sb, tenantId, phone);
+  let leadId: string | null = null;
   if (found.ok) {
-    const { data: impl } = await sb.from("implementations").select("data").eq("id", found.id).eq("tenant_id", tenantId).maybeSingle();
+    const { data: impl } = await sb.from("implementations").select("data, lead_id").eq("id", found.id).eq("tenant_id", tenantId).maybeSingle();
+    leadId = impl?.lead_id ?? null;
     for (const f of allFields()) {
       const v = impl?.data?.[f.id];
       if (isEmpty(v)) continue;
@@ -91,6 +96,14 @@ export async function buildContextVars(sb: Sb, tenantId: string, botName: string
     for (const [k, v] of Object.entries(doPedido)) if (v && !vars[k]) vars[k] = String(v).slice(0, 500);
   }
   if (empresaImplanta(tenantId)) { // frases da implantação do S.P.Y.: chatbot de cliente não recebe
+    // Quantidade de usuários: vem do que foi contratado (checkout ou negócio ganho); só pergunta se não der para saber.
+    if (!vars.qtd_usuarios) {
+      const n = await usuariosContratados(sb, { tenantId, phone, pedido, leadId });
+      if (n) {
+        vars.qtd_usuarios = String(n);
+        vars.aviso_usuarios = `Pelo que você contratou, ${n === 1 ? "é 1 usuário" : `são ${n} usuários`} no sistema. ✅\n\n`;
+      }
+    }
     vars.motivo_contato = pedido ? ABERTURA_CHECKOUT : ABERTURA_DIRETA;
     // Quem já pagou no checkout recebeu o acesso na compra: o fim da conversa não promete outro.
     vars.proximo_acesso = pedido?.tenant_id && pedido?.fulfilled_at ? ACESSO_JA_ENVIADO : ACESSO_A_ENVIAR;
