@@ -15,6 +15,7 @@ import { diaDoGanhoISO } from "../../lib/vendasDiretas";
 import { categoriaDoMotivo } from "../../lib/motivos";
 import type { DashboardData } from "./revenueInsights";
 import VendasCanceladas from "./components/VendasCanceladas";
+import EstoqueMaxdata, { useEstoqueMaxdata } from "./components/EstoqueMaxdata";
 import { Button } from "../../components/ui/button";
 
 import { HelpTip } from "../../components/ui/help-tip";
@@ -111,6 +112,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
   }, [contratos, dashboard.dateFrom, dashboard.dateTo]);
 
   // ── Estoque ──────────────────────────────────────────────────────────────
+  const maxdata = useEstoqueMaxdata(visao === "estoque");
   const estoque = useMemo(() => {
     const controlados = ((products as any[]) || []).filter(
       (p) => p.active !== false && (Number(p.stockMin) > 0 || Number(p.stockMax) > 0 || Number(p.currentStock) > 0),
@@ -338,7 +340,12 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
         </>
       )}
 
-      {visao === "estoque" && (
+      {visao === "estoque" && maxdata.carregando && <Vazio>Calculando o estoque…</Vazio>}
+      {visao === "estoque" && maxdata.falhou && <Vazio>Não foi possível calcular o estoque da Max Data. Troque de aba e volte para tentar de novo.</Vazio>}
+      {visao === "estoque" && maxdata.dados && <EstoqueMaxdata dados={maxdata.dados} />}
+
+      {/* Catálogo do sistema; com base Max Data, só aparece se houver produto controlado aqui também. */}
+      {visao === "estoque" && !maxdata.carregando && (!maxdata.dados || estoque.total > 0) && (
         <>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
             <StatCard icon={CircleOff} tone="danger" label="Em ruptura" value={String(estoque.ruptura.length)} caption="agora" sub="produtos com estoque zerado" />
