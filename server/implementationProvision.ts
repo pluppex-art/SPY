@@ -16,6 +16,7 @@ import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTen
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { provisionarRadarDaEmpresa } from "./radarWebhook.js";
+import { criarFunilDoCliente, criarTarefasDaImplementacao } from "./implementationCronograma.js";
 
 type Db = any;
 export interface ProvisionDeps {
@@ -123,6 +124,15 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
     const radar = await (deps.provisionRadar ?? provisionarRadarDaEmpresa)(db, tenant.id, company);
     if (!radar.ok) problems.push(`o Radar da empresa não foi criado (${radar.motivo})`);
   } catch { problems.push("o Radar da empresa não foi criado"); }
+
+  // Funil com as etapas que o cliente informou, e as tarefas do cronograma para a equipe que implanta.
+  try {
+    if (await criarFunilDoCliente(db, tenant.id, data.etapas_funil) === "falhou") problems.push("o funil não foi criado");
+  } catch { problems.push("o funil não foi criado"); }
+  try {
+    const t = await criarTarefasDaImplementacao(db, impl.id, ownerTenantId);
+    if (t.falhas) problems.push("parte das tarefas do cronograma não foi criada (use o botão na aba Cronograma)");
+  } catch { problems.push("as tarefas do cronograma não foram criadas (use o botão na aba Cronograma)"); }
 
   // Agente de implementação (n8n): uma única vez, só depois do ambiente existir.
   let agentTriggered = false;

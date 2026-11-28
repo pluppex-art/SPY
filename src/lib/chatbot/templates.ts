@@ -97,7 +97,7 @@ const vazio: ChatbotFlow = {
 
 
 /**
- * Coleta dos dados de implantação, em 5 partes, para a equipe reorganizar no editor se quiser.
+ * Coleta dos dados de implantação, em 6 partes, para a equipe reorganizar no editor se quiser.
  * Cada variável tem o MESMO nome do campo do formulário de Implementações. O bot se apresenta pelo próprio
  * nome ({{bot_nome}} = nome do chatbot = responsável pela implementação), pula o que o SPY já sabe do cliente
  * e aceita "não sei" nas perguntas opcionais. O WhatsApp do responsável é o próprio número da conversa ({{telefone}}).
@@ -115,9 +115,9 @@ function implantacao(): ChatbotFlow {
     add({ id: variable, type: "menu", text, variable, skip_if_known: true, options: opcoes.map(([label, next], i) => ({ id: `${variable}_${i + 1}`, label, next })) });
   const simNao = (variable: string, text: string, sim: string, nao: string = sim) => menu(variable, text, [["Sim", sim], ["Não", nao]]);
 
-  fala("boas_vindas", "Oi! Aqui é {{bot_nome}}, responsável pela implementação de vocês no S.P.Y. 🙂\n\n*Como funciona a implementação:*\n1️⃣ Diagnóstico (esta conversa)\n2️⃣ Criação do ambiente, funil e permissões\n3️⃣ Integrações e importação de dados\n4️⃣ Aurora, agentes e WhatsApp de cada pessoa\n5️⃣ Treinamento e 30 dias de acompanhamento\n\nEsta parte leva uns 5 minutos. No que for opcional, pode responder *não sei*. 🔒 Nunca pedimos senha por aqui.", "parte_empresa");
+  fala("boas_vindas", "Oi! Aqui é {{bot_nome}}, responsável pela implementação de vocês no S.P.Y. 🙂\n\n*Como funciona (em dias úteis):*\n📋 Dia 1: diagnóstico (esta conversa)\n🏗️ Dias 2 e 3: ambiente, usuários e funil\n📥 Dia 4: importação da base\n📱 Dia 5: WhatsApp de cada pessoa e agentes\n📣 Dias 6 a 8: marketing (se vocês usarem)\n💰 Dias 9 a 11: financeiro, Aurora e integrações\n🎓 Dia 12: treinamento\n🚀 Dia 14: entrega, com 30 dias de acompanhamento\n\nEsta parte leva uns 7 minutos. No que for opcional, pode responder *não sei*. 🔒 Nunca pedimos senha por aqui.", "parte_empresa");
 
-  fala("parte_empresa", "*Parte 1 de 5 · Sua empresa* 🏢", "nome_fantasia");
+  fala("parte_empresa", "*Parte 1 de 6 · Sua empresa* 🏢", "nome_fantasia");
   pergunta("nome_fantasia", "Como se chama a empresa?", "razao_social", { obrigatoria: true });
   pergunta("razao_social", "E a razão social?", "cnpj", { obrigatoria: true });
   pergunta("cnpj", "Qual é o CNPJ?", "endereco", { obrigatoria: true });
@@ -126,7 +126,7 @@ function implantacao(): ChatbotFlow {
   pergunta("operacao_descricao", "Conte em poucas linhas como a operação funciona hoje, do primeiro contato do cliente até a cobrança.", "parte_estrutura");
 
   // Várias unidades, vários clientes ou várias empresas: cada caso é organizado de um jeito.
-  fala("parte_estrutura", "*Parte 2 de 5 · Estrutura* 🧩", "estrutura");
+  fala("parte_estrutura", "*Parte 2 de 6 · Estrutura* 🧩", "estrutura");
   menu("estrutura", "Como é a estrutura de vocês?", [
     ["Uma empresa só", "parte_pessoas"],
     ["Matriz com filiais", "info_filiais"],
@@ -140,7 +140,7 @@ function implantacao(): ChatbotFlow {
   fala("info_separadas", "Cada empresa separada ganha o *próprio ambiente*: dados, usuários e mensalidade não se misturam. Nesta conversa criamos o primeiro; os outros a equipe cria com você.", "outras_empresas");
   pergunta("estrutura_detalhes", "Quais são as outras empresas? Mande o nome e o CNPJ de cada uma.", "parte_pessoas", { id: "outras_empresas" });
 
-  fala("parte_pessoas", "*Parte 3 de 5 · Pessoas e vendas* 👥", "resp_nome");
+  fala("parte_pessoas", "*Parte 3 de 6 · Pessoas e vendas* 👥", "resp_nome");
   pergunta("resp_nome", "Com quem eu falo? Me diga seu nome completo.", "resp_cargo", { obrigatoria: true });
   pergunta("resp_cargo", "Qual é o seu cargo?", "resp_email");
   pergunta("resp_email", "Qual o seu melhor e-mail? É nele que chega o acesso ao sistema.", "qtd_usuarios", { validation: "email", obrigatoria: true, erro: "Esse e-mail não parece válido. Pode digitar de novo?" });
@@ -149,10 +149,21 @@ function implantacao(): ChatbotFlow {
   pergunta("etapas_funil", "Quais são as etapas do funil de vendas? Ex.: Novo lead → Proposta → Fechado", "origens_leads");
   pergunta("origens_leads", "De onde vêm os leads hoje? (Instagram, indicação, anúncios…)", "meta_mensal");
   pergunta("meta_mensal", "Qual é a meta mensal de vendas? (em reais)", "importar_base");
-  simNao("importar_base", "Vocês têm uma base de clientes ou leads para importar?", "importar_base_origem", "parte_integracoes");
-  pergunta("importar_base_origem", "Onde está essa base? (planilha, outro sistema…)", "parte_integracoes");
+  simNao("importar_base", "Vocês têm uma base de clientes ou leads para importar?", "importar_base_origem", "parte_marketing");
+  pergunta("importar_base_origem", "Onde está essa base? (planilha, outro sistema…)", "parte_marketing");
 
-  fala("parte_integracoes", "*Parte 4 de 5 · Integrações* 🔌", "whats_usa");
+  fala("parte_marketing", "*Parte 4 de 6 · Marketing* 📣", "mkt_usa");
+  simNao("mkt_usa", "Vamos cuidar do marketing de vocês (redes sociais e anúncios)?", "mkt_redes", "parte_integracoes");
+  pergunta("mkt_redes", "Quais são os perfis de vocês? (Instagram, Facebook, TikTok…)", "mkt_publico");
+  pergunta("mkt_publico", "Quem é o cliente ideal de vocês? Conte idade, perfil e o que essa pessoa procura.", "mkt_regiao");
+  pergunta("mkt_regiao", "Em que cidade ou região vocês atendem?", "mkt_objetivo");
+  menu("mkt_objetivo", "Qual é o principal objetivo com o marketing?", [["Vender mais", "mkt_verba"], ["Gerar contatos", "mkt_verba"], ["Divulgar a marca", "mkt_verba"], ["Fidelizar clientes", "mkt_verba"]]);
+  pergunta("mkt_verba", "Quanto pretendem investir em anúncios por mês?", "mkt_ofertas");
+  pergunta("mkt_ofertas", "Quais produtos ou ofertas vocês mais querem divulgar?", "mkt_identidade");
+  pergunta("mkt_identidade", "Mande o link da pasta com a logo, fotos e materiais. Se for mandar depois, responda *depois*.", "mkt_aprovador");
+  pergunta("mkt_aprovador", "Quem vai aprovar os conteúdos antes de publicar?", "parte_integracoes");
+
+  fala("parte_integracoes", "*Parte 5 de 6 · Integrações* 🔌", "whats_usa");
   simNao("whats_usa", "Vocês vão usar o WhatsApp no sistema?", "whats_tipo", "meta_usa");
   menu("whats_tipo", "Que tipo de WhatsApp é?", [["WhatsApp Business (app)", "whats_numero"], ["API oficial (Meta)", "whats_numero"], ["Ainda não sei", "whats_numero"]]);
   pergunta("whats_numero", "Qual número principal será conectado? (com DDD)", "meta_usa", { validation: "phone", erro: "Mande o número com DDD, por exemplo: 63 99999-8888" });
@@ -161,7 +172,7 @@ function implantacao(): ChatbotFlow {
   simNao("google_usa", "Usam Google Ads ou Google Analytics?", "agenda_usa");
   simNao("agenda_usa", "Usam o Google Agenda para marcar reuniões?", "parte_aurora");
 
-  fala("parte_aurora", "*Parte 5 de 5 · Aurora, a inteligência do sistema* 🤖", "ia_tom");
+  fala("parte_aurora", "*Parte 6 de 6 · Aurora, a inteligência do sistema* 🤖", "ia_tom");
   menu("ia_tom", "Que tom a inteligência artificial deve usar?", [["Formal", "ia_horario"], ["Consultivo", "ia_horario"], ["Descontraído", "ia_horario"]]);
   pergunta("ia_horario", "Qual é o horário de atendimento de vocês?", "info_mensalidade");
 
@@ -189,13 +200,14 @@ function implantacao(): ChatbotFlow {
   const map = [
     "nome_fantasia", "razao_social", "cnpj", "endereco", "segmento", "operacao_descricao", "estrutura", "estrutura_detalhes",
     "resp_nome", "resp_cargo", "resp_email", "qtd_usuarios", "usuarios_lista", "etapas_funil", "origens_leads", "meta_mensal",
-    "importar_base", "importar_base_origem", "whats_usa", "whats_tipo", "whats_numero", "meta_usa", "meta_conta_id", "google_usa",
+    "importar_base", "importar_base_origem", "mkt_usa", "mkt_redes", "mkt_publico", "mkt_regiao", "mkt_objetivo", "mkt_verba", "mkt_ofertas",
+    "mkt_identidade", "mkt_aprovador", "whats_usa", "whats_tipo", "whats_numero", "meta_usa", "meta_conta_id", "google_usa",
     "agenda_usa", "ia_tom", "ia_horario",
   ].map((v) => ({ field: v, variable: v }));
   map.push({ field: "resp_whatsapp", variable: "telefone" });
 
   add({ id: "salvar", type: "save_data", target: "implementation", map, provision: true, next: "fim" });
-  add({ id: "fim", type: "end", text: "Pronto, recebi tudo! 🎉\n\n*Próximos passos:*\n✅ Com os dados completos, você recebe por e-mail o link para criar sua senha.\n✅ A equipe configura funil, permissões e integrações.\n✅ Depois vêm o WhatsApp de cada pessoa, o treinamento e 30 dias de acompanhamento.\n\nQualquer dúvida, é só chamar por aqui." });
+  add({ id: "fim", type: "end", text: "Pronto, recebi tudo! 🎉\n\n*Próximos passos:*\n✅ Com os dados completos, você recebe por e-mail o link para criar sua senha.\n✅ Nossa equipe já recebe o cronograma: ambiente e funil primeiro, depois WhatsApp, marketing, financeiro e integrações.\n✅ Depois vêm o treinamento, a entrega e 30 dias de acompanhamento.\n\nQualquer dúvida, é só chamar por aqui." });
   // Quem pede a equipe no resumo não perde o que já respondeu (grava sem criar o ambiente).
   add({ id: "salvar_antes_de_chamar", type: "save_data", target: "implementation", map, next: "equipe" });
   add({ id: "equipe", type: "handoff", text: "Certo! Guardei suas respostas e vou chamar alguém da equipe para ajustar com você. 🙂" });
@@ -204,6 +216,6 @@ function implantacao(): ChatbotFlow {
 
 export const CHATBOT_TEMPLATES: ChatbotTemplate[] = [
   { id: "basico", name: "Atendimento + captação de lead", description: "Boas-vindas, menu, coleta de nome/e-mail/interesse, cria o lead em Vendas e opção de falar com atendente.", flow: basico },
-  { id: "implantacao", name: "Implantação de cliente (SPY)", description: "Em 5 partes: empresa, estrutura (filiais, clientes ou várias empresas), pessoas e vendas, integrações e Aurora. Explica a implementação e a mensalidade, mostra um resumo e preenche o formulário de Implementações.", flow: implantacao() },
+  { id: "implantacao", name: "Implantação de cliente (SPY)", description: "Em 6 partes: empresa, estrutura (filiais, clientes ou várias empresas), pessoas e vendas, marketing, integrações e Aurora. Explica a implementação e a mensalidade, mostra um resumo e preenche o formulário de Implementações.", flow: implantacao() },
   { id: "vazio", name: "Em branco", description: "Só uma mensagem de boas-vindas. Monte o resto do zero.", flow: vazio },
 ];

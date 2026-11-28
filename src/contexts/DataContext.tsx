@@ -2330,7 +2330,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   // silent: tarefas geradas por automação que já emitem a própria notificação.
-  const addTask = async (task: Omit<Task, 'id'>, opts?: { silent?: boolean }) => {
+  // semAviso: criação em lote (cronograma da implantação) mostra um aviso só. Devolve o id criado, ou null se falhou.
+  const addTask = async (task: Omit<Task, 'id'>, opts?: { silent?: boolean; semAviso?: boolean }): Promise<string | null> => {
     const newTask: Task = { ...task, id: crypto.randomUUID() };
     if (tenantId) newTask.tenant_id = tenantId;
     if (user?.id) newTask.creator_id = user.id;
@@ -2349,10 +2350,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         console.error("[Supabase] insert tasks error:", error.message, error.details);
         setTasks(prev => prev.filter(t => t.id !== newTask.id));
         toast.error(`Erro ao salvar tarefa: ${friendlyError(error)}`);
-        return;
+        return null;
       }
     }
-    toast.success('Tarefa agendada!');
+    if (!opts?.semAviso) toast.success('Tarefa agendada!');
+    return newTask.id;
   };
 
   const updateTask = async (id: string, updates: Partial<Task>) => {

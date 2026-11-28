@@ -43,7 +43,7 @@ const base = {
   nome_fantasia: "Loja Sol", razao_social: "Sol Comércio Ltda", cnpj: "11.222.333/0001-81", endereco: "Rua 1, 10, Centro, Palmas, 77000-000",
   segmento: "Varejo", operacao_descricao: "Atende no WhatsApp e cobra por Pix", estrutura: "Uma empresa só", resp_nome: "Ana Souza", resp_cargo: "Sócia",
   resp_email: "ana@sol.com", qtd_usuarios: "5", usuarios_lista: "depois", etapas_funil: "Novo → Fechado", origens_leads: "Instagram", meta_mensal: "50000",
-  importar_base: "Não", whats_usa: "Sim", whats_tipo: "1", whats_numero: "63 99999-8888", meta_usa: "Não", google_usa: "Não", agenda_usa: "Sim",
+  importar_base: "Não", mkt_usa: "Não", whats_usa: "Sim", whats_tipo: "1", whats_numero: "63 99999-8888", meta_usa: "Não", google_usa: "Não", agenda_usa: "Sim",
   ia_tom: "Consultivo", ia_horario: "8h às 18h", conferir: "1",
 };
 
@@ -89,4 +89,14 @@ test("corrigir um dado volta ao resumo com o valor novo; chamar a equipe grava s
 test("o que o SPY já sabe não é perguntado de novo", () => {
   const { falas } = conversar(base, { nome_fantasia: "Loja Sol", estrutura: "Uma empresa só", whats_usa: "Sim" });
   assert.ok(!falas.some((f) => f.startsWith("Como se chama") || f.startsWith("Como é a estrutura") || f.startsWith("Vocês vão usar o WhatsApp")));
+});
+
+test("quem vai usar marketing responde a parte de marketing e ela é gravada", () => {
+  const marketing = { mkt_usa: "Sim", mkt_redes: "@lojasol", mkt_publico: "Mulheres de 25 a 45", mkt_regiao: "Palmas", mkt_objetivo: "Vender mais",
+    mkt_verba: "R$ 1.000", mkt_ofertas: "Coleção de verão", mkt_identidade: "depois", mkt_aprovador: "Ana" };
+  const { acoes, sessao } = conversar({ ...base, ...marketing });
+  assert.equal(sessao.status, "finished");
+  const salvar = acoes.find((a) => a.kind === "save_data");
+  assert.equal(salvar.vars.mkt_publico, "Mulheres de 25 a 45");
+  for (const v of Object.keys(marketing)) assert.ok(salvar.map.some((m: any) => m.field === v), v);
 });

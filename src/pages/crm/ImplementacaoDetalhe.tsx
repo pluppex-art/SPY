@@ -1,7 +1,7 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FileText, Trash2, ClipboardList, ArrowLeft, Check, Loader2, PartyPopper, Link2, Copy, RefreshCw, Gauge, ListChecks, CalendarClock, Building2, StickyNote, FormInput } from "lucide-react";
+import { FileText, Trash2, CalendarDays, ClipboardList, ArrowLeft, Check, Loader2, PartyPopper, Link2, Copy, RefreshCw, Gauge, ListChecks, CalendarClock, Building2, StickyNote, FormInput } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
@@ -19,6 +19,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { TenantLinkCard } from "../../components/implementacao/TenantLinkCard";
 import { CreateTenantCard } from "../../components/implementacao/CreateTenantCard";
 import { RemoteIntegrationsPanel } from "../../components/implementacao/RemoteIntegrationsPanel";
+import { CronogramaImplementacao } from "../../components/implementacao/CronogramaImplementacao";
+import { CRONOGRAMA_KEY, RESPONSAVEIS_KEY, montarCronograma } from "../../lib/implementationSchedule";
 import { syncImplementationTenant } from "../../lib/implementationTenantApi";
 import { cn } from "../../lib/utils";
 import {
@@ -35,7 +37,7 @@ export default function ImplementacaoDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { implementations, clienteBase, updateImplementation, deleteImplementation, updateClienteBase, updateLead } = useData();
+  const { implementations, clienteBase, updateImplementation, deleteImplementation, updateClienteBase, updateLead, appSettings } = useData() as any;
   const { user } = useAuth();
 
   const impl = (implementations as any[]).find((i) => i.id === id);
@@ -56,7 +58,7 @@ export default function ImplementacaoDetalhe() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [linkOpen, setLinkOpen] = useState(false);
   // Abas: o formulário é o trabalho do dia a dia; ambiente do cliente (só master) e notas ficam à parte.
-  const [tab, setTab] = useState<"form" | "ambiente" | "notas">("form");
+  const [tab, setTab] = useState<"form" | "cronograma" | "ambiente" | "notas">("form");
   // Dispara a abertura automática do "Criar ambiente do cliente" (ver CreateTenantCard)
   // — muda de valor tanto ao marcar "Concluída" aqui nesta tela quanto ao chegar
   // vindo de Implementacoes.tsx (Kanban) via "?abrirAmbiente=1".
@@ -180,6 +182,8 @@ export default function ImplementacaoDetalhe() {
   };
 
   const readiness = tenantReadiness(data);
+  const cronograma = montarCronograma(data, { iniciadaEm: impl.started_at, ambienteCriado: !!impl.linked_tenant_id, responsaveis: appSettings?.[RESPONSAVEIS_KEY] });
+  const passosAtrasados = cronograma.passos.filter((p) => p.atrasado).length;
   const etapasComItens = IMPLEMENTATION_SECTIONS.filter((s) => sections[s.id]?.total > 0).length;
   const etapasCompletas = IMPLEMENTATION_SECTIONS.filter((s) => sections[s.id]?.total > 0 && sections[s.id].percent >= 100).length;
   const goLive = (() => {
@@ -320,6 +324,7 @@ export default function ImplementacaoDetalhe() {
           onChange={(v) => setTab(v as typeof tab)}
           abas={[
             { id: "form", label: "Formulário", icon: FormInput },
+            { id: "cronograma", label: "Cronograma", icon: CalendarDays, badge: status !== "Concluída" && passosAtrasados ? `${passosAtrasados} atrasado${passosAtrasados === 1 ? "" : "s"}` : undefined },
             ...(user?.isMaster ? [{ id: "ambiente", label: "Ambiente do cliente", icon: Building2, badge: !impl.linked_tenant_id && readiness.ready ? "pronto" : undefined }] : []),
             { id: "notas", label: "Notas & ajustes", icon: StickyNote },
           ]}
@@ -427,6 +432,20 @@ export default function ImplementacaoDetalhe() {
               <ImplementationSectionForm section={section} data={data} onChange={handleFieldChange} audience="team" />
             </Card>
           </div>
+        )}
+
+        {tab === "cronograma" && (
+          <CronogramaImplementacao
+            implementacaoId={impl.id}
+            cliente={cliente?.name || String(data.nome_fantasia || "cliente")}
+            data={data}
+            inicio={cronograma.inicio}
+            passos={cronograma.passos}
+            goLive={impl.go_live_date}
+            onChange={(salvo) => handleFieldChange(CRONOGRAMA_KEY, salvo)}
+            salvarAgora={flush}
+            onGoLive={(dia) => updateImplementation(impl.id, { go_live_date: dia })}
+          />
         )}
 
         {tab === "notas" && (
