@@ -344,6 +344,7 @@ export function PipelineKanbanBoard({
         title="Por que o lead foi perdido?"
         description="O motivo aparece na aba Ruptura da Central de Receita."
         opcoes={MOTIVOS_PERDA_LEAD}
+        inicial={(filteredItemsList as any[]).find((l) => l.id === motivoLeadId)?.lost_reason}
         onConfirm={(motivo) => {
           if (motivo && motivoLeadId) updateLead(motivoLeadId, { lost_reason: motivo });
           setMotivoLeadId(null);

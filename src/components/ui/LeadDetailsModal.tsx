@@ -464,6 +464,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
         title="Por que o lead foi perdido?"
         description="O motivo aparece na aba Ruptura da Central de Receita."
         opcoes={MOTIVOS_PERDA_LEAD}
+        inicial={liveLead?.lost_reason}
         onConfirm={(motivo) => {
           if (motivo) updateLead(lead.id, { lost_reason: motivo });
           setPedirMotivo(false);

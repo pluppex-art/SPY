@@ -1,23 +1,26 @@
 import { useEffect, useState } from "react";
 import { Modal } from "./modal";
 import { Button } from "./button";
-import { MOTIVO_OUTRO, montarMotivo } from "../../lib/motivos";
+import { MOTIVO_OUTRO, montarMotivo, separarMotivo } from "../../lib/motivos";
 
 interface MotivoModalProps {
   isOpen: boolean;
   title: string;
   description?: string;
   opcoes: readonly string[];
+  /** Motivo já anotado (ex.: pelo Agente Secreto): vem marcado para a pessoa só conferir. */
+  inicial?: string | null;
   /** Recebe o motivo escolhido, ou null se a pessoa pular. */
   onConfirm: (motivo: string | null) => void;
 }
 
 /** Pergunta o motivo (perda de lead, por exemplo) com opções prontas + "Outro". Pular é permitido. */
-export function MotivoModal({ isOpen, title, description, opcoes, onConfirm }: MotivoModalProps) {
+export function MotivoModal({ isOpen, title, description, opcoes, inicial, onConfirm }: MotivoModalProps) {
   const [opcao, setOpcao] = useState("");
   const [outro, setOutro] = useState("");
 
-  useEffect(() => { if (isOpen) { setOpcao(""); setOutro(""); } }, [isOpen]);
+  // Só ao abrir: o que a pessoa marcar não é trocado se o registro mudar com a janela aberta.
+  useEffect(() => { if (isOpen) { const m = separarMotivo(inicial, opcoes); setOpcao(m.opcao); setOutro(m.outro); } }, [isOpen]);
 
   const todas = [...opcoes, MOTIVO_OUTRO];
 
@@ -26,7 +29,7 @@ export function MotivoModal({ isOpen, title, description, opcoes, onConfirm }: M
       isOpen={isOpen}
       onClose={() => onConfirm(null)}
       title={title}
-      description={description}
+      description={inicial ? `Já marcamos o motivo anotado na conversa: confira e salve. ${description ?? ""}` : description}
       maxWidth="max-w-md"
       footer={
         <>
