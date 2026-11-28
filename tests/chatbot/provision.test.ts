@@ -150,3 +150,19 @@ test("isolamento: só o chatbot da empresa que implanta cria empresa nova", asyn
     assert.equal(calls.length, esperado === "created" ? 1 : 0, dona);
   }
 });
+
+test("o ambiente nasce com o funil do estilo de venda escolhido; sem escolha, não cria funil", async () => {
+  process.env.SPY_IMPLEMENTACAO_WEBHOOK_SECRET = "s3";
+  for (const [estilo, nome] of [["Vendas rápidas", "Vendas Rápidas"], ["Vendas consultivas", "Vendas Consultivas"], [undefined, undefined]] as const) {
+    const inicial = seed(); if (estilo) inicial.implementations[0].data = { ...inicial.implementations[0].data, estilo_venda: estilo };
+    const db = fakeDb(inicial);
+    const r = await provisionTenantForImplementation(deps(db).d, "i1", "OWN");
+    assert.equal(r.status, "created");
+    const funis = db.t.crm_funis ?? [];
+    assert.equal(funis.length, estilo ? 1 : 0);
+    if (estilo) {
+      assert.equal(funis[0].nome, nome); assert.equal(funis[0].tenant_id, r.tenantId); assert.equal(funis[0].tipo, "comercial");
+      assert.deepEqual(funis[0].etapas.slice(-3), ["Ganho", "Perdido", "Desqualificado"]);
+    }
+  }
+});

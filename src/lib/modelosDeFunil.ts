@@ -36,6 +36,12 @@ export const MODELOS_DE_FUNIL: ModeloDeFunil[] = [
   },
 ];
 
+/** O modelo pelo nome que o cliente escolhe no chatbot/formulário ("Vendas consultivas" ou "Vendas rápidas"). */
+export const modeloDoEstilo = (estilo: unknown): ModeloDeFunil | undefined => MODELOS_DE_FUNIL.find((m) => m.titulo === estilo);
+
+/** As etapas que o funil do modelo terá, na ordem, já com Ganho, Perdido e Desqualificado. */
+export const etapasDoModelo = (m: ModeloDeFunil): string[] => [...m.etapas.map((e) => e.nome), ...ETAPAS_SISTEMA.map((s) => s.nome)];
+
 export const ETAPAS_SDR = [etapa("Triagem SDR", "blue"), etapa("Contato Efetuado", "orange"), etapa("Qualificação SDR", "cyan"), etapa("Reunião Agendada", "indigo"), etapa("Promovido Closer", "purple")];
 
 export const MAX_ETAPAS = 15;

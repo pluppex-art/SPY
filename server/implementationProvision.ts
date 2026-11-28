@@ -11,12 +11,12 @@
  *    desfaz o que criou. O agente só é chamado uma vez por ambiente (chamar de novo duplicaria os agentes).
  *  - Falha parcial não derruba nada: o que deu certo fica, o que falhou vai para as notas internas da implementação.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTenant.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { provisionarRadarDaEmpresa } from "./radarWebhook.js";
-import { criarFunilDoCliente, criarTarefasDaImplementacao } from "./implementationCronograma.js";
+import { linhasDeFunis, modeloDoEstilo } from "../src/lib/modelosDeFunil.js";
 
 type Db = any;
 export interface ProvisionDeps {
@@ -125,14 +125,14 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
     if (!radar.ok) problems.push(`o Radar da empresa não foi criado (${radar.motivo})`);
   } catch { problems.push("o Radar da empresa não foi criado"); }
 
-  // Funil com as etapas que o cliente informou, e as tarefas do cronograma para a equipe que implanta.
-  try {
-    if (await criarFunilDoCliente(db, tenant.id, data.etapas_funil) === "falhou") problems.push("o funil não foi criado");
-  } catch { problems.push("o funil não foi criado"); }
-  try {
-    const t = await criarTarefasDaImplementacao(db, impl.id, ownerTenantId);
-    if (t.falhas) problems.push("parte das tarefas do cronograma não foi criada (use o botão na aba Cronograma)");
-  } catch { problems.push("as tarefas do cronograma não foram criadas (use o botão na aba Cronograma)"); }
+  // Funil do estilo de venda escolhido (o mesmo do cadastro de empresa).
+  const modelo = modeloDoEstilo(data.estilo_venda);
+  if (modelo) {
+    try {
+      const { error } = await db.from("crm_funis").insert(linhasDeFunis(tenant.id, { nome: modelo.nomeDoFunil, etapas: modelo.etapas }, false, () => randomUUID()));
+      if (error) problems.push("o funil não foi criado (crie em Configurações > Funis & etapas)");
+    } catch { problems.push("o funil não foi criado (crie em Configurações > Funis & etapas)"); }
+  }
 
   // Agente de implementação (n8n): uma única vez, só depois do ambiente existir.
   let agentTriggered = false;

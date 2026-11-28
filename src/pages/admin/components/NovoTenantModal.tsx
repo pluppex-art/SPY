@@ -12,7 +12,7 @@ import { BRAND_COLORS } from "../../../lib/theme";
 import { toast } from "sonner";
 import { Copy, CalendarCheck, Radar } from "lucide-react";
 import { fetchCnpj, formatCnpjMask, isValidCnpj, onlyDigits } from "../../../lib/brLookup";
-import { montarFunil } from "../../../lib/modelosDeFunil";
+import { montarFunil, modeloDoEstilo } from "../../../lib/modelosDeFunil";
 import { FunilInicialStep, funilDoModelo } from "./FunilInicialStep";
 
 interface NovoTenantModalProps {
@@ -20,7 +20,7 @@ interface NovoTenantModalProps {
   onClose: () => void;
   onCreated: (result?: { tenantId?: string }) => void;
   /** Modo implementação: nome/e-mail já preenchidos e o servidor cria a empresa + cadastro a partir dela. */
-  implementation?: { id: string; name: string; adminEmail: string };
+  implementation?: { id: string; name: string; adminEmail: string; estiloVenda?: string };
 }
 
 const NICHES = [
@@ -152,6 +152,7 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
     if (!isOpen || !implementation) return;
     setName(implementation.name);
     setAdminEmail(implementation.adminEmail);
+    setFunil(funilDoModelo(modeloDoEstilo(implementation.estiloVenda)?.id ?? "vendas_consultivas"));
     setCreated(null);
   }, [isOpen, implementation?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

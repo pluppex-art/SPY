@@ -68,7 +68,7 @@ export function deReceitaWs(j: any): EmpresaCnpj {
   };
 }
 
-export async function consultarCnpj(cnpj: string): Promise<EmpresaCnpj | "nao_encontrado" | null> {
+async function consultarCnpj(cnpj: string): Promise<EmpresaCnpj | "nao_encontrado" | null> {
   let naoEncontrado = false;
   try {
     const a = await getJson(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);

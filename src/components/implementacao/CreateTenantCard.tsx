@@ -79,7 +79,7 @@ export function CreateTenantCard({ implementationId, data, beforeCreate, onCreat
       <NovoTenantModal
         isOpen={open}
         onClose={() => setOpen(false)}
-        implementation={{ id: implementationId, name: String(data?.nome_fantasia || "").trim(), adminEmail: String(data?.resp_email || "").trim().toLowerCase() }}
+        implementation={{ id: implementationId, name: String(data?.nome_fantasia || "").trim(), adminEmail: String(data?.resp_email || "").trim().toLowerCase(), estiloVenda: String(data?.estilo_venda || "") }}
         onCreated={(r) => { if (r?.tenantId) onCreated(r.tenantId); }}
       />
     </>

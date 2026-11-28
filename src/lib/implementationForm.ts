@@ -8,6 +8,8 @@
  * concedido na própria plataforma (ex.: Business Manager), não digitado aqui.
  */
 
+import { MODELOS_DE_FUNIL } from "./modelosDeFunil.js";
+
 export type ImplFieldType = "text" | "textarea" | "select" | "boolean" | "date";
 /** `client` = o cliente pode preencher pelo link público (Etapa 2); `internal` = só a equipe. */
 export type ImplAudience = "client" | "internal";
@@ -92,31 +94,12 @@ export const IMPLEMENTATION_SECTIONS: ImplSection[] = [
     fields: [
       { id: "qtd_usuarios", label: "Quantos usuários vão usar o sistema?", type: "text", audience: "client", track: "answered" },
       { id: "usuarios_lista", label: "Usuários (nome, e-mail e perfil)", type: "textarea", audience: "client", help: "Um por linha. Ex.: Maria — maria@empresa.com — Vendedora" },
-      { id: "etapas_funil", label: "Etapas do funil de vendas", type: "textarea", audience: "client", track: "answered", help: "Ex.: Novo lead → Qualificado → Proposta → Fechado" },
+      { id: "estilo_venda", label: "Estilo de venda", type: "select", options: MODELOS_DE_FUNIL.map((m) => m.titulo), audience: "client", track: "answered", help: "Define o funil que nasce no ambiente: consultivas (venda mais longa) ou rápidas (pedido, orçamento e repescagem)." },
+      { id: "etapas_funil", label: "Etapas do funil de vendas (se quiser ajustar)", type: "textarea", audience: "client", help: "Ex.: Novo lead → Qualificado → Proposta → Fechado" },
       { id: "origens_leads", label: "De onde vêm os leads hoje?", type: "textarea", audience: "client" },
       { id: "meta_mensal", label: "Meta mensal de vendas", type: "text", audience: "client" },
       { id: "importar_base", label: "Tem base de clientes/leads pra importar?", type: "boolean", audience: "client" },
       { id: "importar_base_origem", label: "Onde está essa base? (planilha, outro Vendas…)", type: "text", audience: "client" },
-    ],
-  },
-  {
-    id: "marketing",
-    title: "Marketing",
-    description: "O que a equipe de marketing precisa para começar. O cliente responde o que souber; a equipe completa.",
-    fields: [
-      { id: "mkt_usa", label: "Vamos cuidar do marketing de vocês?", type: "boolean", audience: "client" },
-      { id: "mkt_redes", label: "Perfis nas redes (Instagram, Facebook, TikTok…)", type: "textarea", audience: "client" },
-      { id: "mkt_publico", label: "Quem é o cliente ideal?", type: "textarea", audience: "client", help: "Idade, perfil, o que procura e o que costuma perguntar antes de comprar." },
-      { id: "mkt_regiao", label: "Cidade ou região atendida", type: "text", audience: "client" },
-      { id: "mkt_objetivo", label: "Objetivo principal", type: "select", options: ["Vender mais", "Gerar contatos", "Divulgar a marca", "Fidelizar clientes"], audience: "client" },
-      { id: "mkt_verba", label: "Verba mensal para anúncios", type: "text", audience: "client", placeholder: "Ex.: R$ 1.500" },
-      { id: "mkt_ofertas", label: "Produtos e ofertas para divulgar", type: "textarea", audience: "client" },
-      { id: "mkt_identidade", label: "Logo, cores e materiais", type: "textarea", audience: "client", help: "Cole o link da pasta com a logo, as fotos e os materiais. Não coloque senhas." },
-      { id: "mkt_frequencia", label: "Publicações por semana", type: "select", options: ["1 a 2", "3 a 4", "5 ou mais", "A equipe decide"], audience: "client" },
-      { id: "mkt_referencias", label: "Referências e concorrentes", type: "textarea", audience: "client" },
-      { id: "mkt_aprovador", label: "Quem aprova os conteúdos?", type: "text", audience: "client" },
-      { id: "mkt_plano", label: "Plano da equipe de marketing", type: "textarea", audience: "internal", help: "Campanhas, calendário e combinados. Não aparece para o cliente." },
-      statusField("mkt_status", "Status do marketing"),
     ],
   },
   {
