@@ -322,7 +322,7 @@ export default function Checkout() {
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
           <Link to="/landing" className="sp-brand" aria-label="S.P.Y. — conhecer a plataforma">
-            <img className="sp-brand__img" src="/logo-topbar.webp" alt="S.P.Y. SOA" width={720} height={320} decoding="async" />
+            <img className="sp-brand__img" src="/logo-topbar.webp" alt="S.P.Y." width={720} height={320} decoding="async" />
           </Link>
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> Pagamento por Pix</span>
         </div>

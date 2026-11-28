@@ -18,8 +18,8 @@
         falas: ["Balcão cheio. E o WhatsApp não para.", "Enquanto você atende um, outros clientes esperam resposta."],
         sons: [["pop", "f0+0.5"], ["pop", "f0+1.1"], ["pop", "f0+1.6"], ["ding", "f1"], ["pop", "f1+0.7"], ["pop", "f1+1.4"]],
         html: `${D.exemplo}${loja()}
-          <div class="abs" style="left:150px;top:370px;width:430px" data-em="0.1">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#ff8126", humor: "aperto", classe: "pessoa--digitando" })}</div>
-          <div class="abs" style="left:760px;top:500px;width:390px;z-index:2" data-em="0.4" data-fx="dir">${D.pessoa({ pele: "#8d5b3f", cabelo: "coque", cor: "#17100d", roupa: "#7c3aed" })}</div>
+          <div class="abs" style="left:150px;top:370px;width:430px" data-em="0.1">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#7c3aed", humor: "aperto", classe: "pessoa--digitando" })}</div>
+          <div class="abs" style="left:760px;top:500px;width:390px;z-index:2" data-em="0.4" data-fx="dir">${D.pessoa({ pele: "#8d5b3f", cabelo: "coque", cor: "#17100d", roupa: "#be185d" })}</div>
           <div class="balcao" style="left:60px;top:790px;width:660px"></div>
           <div class="fala-balao" style="left:690px;top:215px" data-em="f0+0.4" data-fx="pop">Moço, tem em estoque?</div>
           <span class="nome-tag" style="left:245px;top:825px" data-em="0.6">Bruno, vendedor</span>
@@ -36,7 +36,7 @@
         falas: ["A venda acontece na conversa.", "Só que ninguém tem tempo de passar para o sistema."],
         sons: [["tecla", "f0"], ["carimbo", "f1+0.9"]],
         html: `${D.exemplo}
-          <div class="abs" style="left:90px;top:330px;width:500px" data-em="0.1" data-fx="esq">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#ff8126", humor: "aperto", classe: "pessoa--digitando" })}</div>
+          <div class="abs" style="left:90px;top:330px;width:500px" data-em="0.1" data-fx="esq">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#7c3aed", humor: "aperto", classe: "pessoa--digitando" })}</div>
           <div class="balcao" style="left:40px;top:810px;width:640px"></div>
           ${D.celular({ nome: "Marcos", foto: "👷", corpo: `
             ${D.bolha("c", "Qual o preço da furadeira?", "0.2", "10:02")}
@@ -101,7 +101,7 @@
         cauda: 0.9,
         html: `${D.exemplo}${D.pilar(3, "Repescagem")}
           <div class="abs" style="left:110px;top:230px;width:520px;text-align:center" data-em="0.3">
-            <svg viewBox="0 0 200 200" width="360"><circle cx="100" cy="100" r="88" fill="#17152a" stroke="#ff8126" stroke-width="10"/>${Array.from({ length: 12 }, (_, i) => `<path d="M100 22v12" stroke="#fff" stroke-width="4" transform="rotate(${i * 30} 100 100)"/>`).join("")}<path class="ponteiro" d="M100 100V40" stroke="#ffab4a" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="100" r="9" fill="#fff"/></svg>
+            <svg viewBox="0 0 200 200" width="360"><circle cx="100" cy="100" r="88" fill="#17152a" stroke="#8b3cf7" stroke-width="10"/>${Array.from({ length: 12 }, (_, i) => `<path d="M100 22v12" stroke="#fff" stroke-width="4" transform="rotate(${i * 30} 100 100)"/>`).join("")}<path class="ponteiro" d="M100 100V40" stroke="#b57bff" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="100" r="9" fill="#fff"/></svg>
             <p style="font:800 58px/1.2 var(--titulo);margin-top:20px">Marcos esperando</p>
             <p style="font:800 90px/1.1 var(--titulo)" class="vm"><span data-conta="10" data-de="f0+1.8" data-depois=" min">0</span></p>
             <span class="etiqueta" data-em="f0+1.4">Tempo definido pela loja: 10 min</span>
@@ -145,7 +145,7 @@
           ${D.celular({ nome: "Aurora · SPY", foto: "✨", corpo: `
             ${D.bolha("v", "Meu resumo de vendas", "f2+0.4", "18:02")}
             ${D.bolha("a", "<b>Resumo seu</b><br>👥 Seus clientes: <b>15</b><br>✅ Ganhos: <b>6</b><br>💰 Em aberto: <b>R$ 4.870</b><br>📋 Tarefas abertas: <b>9</b><br>⏰ Atrasadas: <b>3</b>", "f2+1.6", "18:02")}` }).replace('class="celular "', 'class="celular" style="left:1140px;top:150px;transform:scale(.88);transform-origin:top left" data-em="f2" data-fx="dir"')}
-          <div class="abs" style="left:1550px;top:470px;width:330px" data-em="f2" data-fx="dir">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#ff8126", classe: "pessoa--digitando" })}</div>
+          <div class="abs" style="left:1550px;top:470px;width:330px" data-em="f2" data-fx="dir">${D.pessoa({ cabelo: "curto", roupa: "#1f6f5c", avental: "#7c3aed", classe: "pessoa--digitando" })}</div>
           <span class="nome-tag" style="left:1660px;top:870px" data-em="f2+0.2">Bruno</span>`,
       },
       {

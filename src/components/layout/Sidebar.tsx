@@ -144,9 +144,8 @@ export function Sidebar({
                 <Logo variant="icon" size={34} color={tenantPrimaryColor} />
               </div>
             ) : (
-              <div className="relative w-full h-full flex flex-col items-center justify-center overflow-hidden px-2 gap-0.5">
-                <Logo variant="full" size={26} color={tenantPrimaryColor} />
-                <span className="text-[8px] font-black uppercase tracking-[0.18em] text-[var(--color-text-muted)] text-center leading-tight whitespace-nowrap" title="O que é o SOA?">Sistema Operacional Autônomo</span>
+              <div className="relative w-full h-full flex items-center justify-center overflow-hidden px-2">
+                <Logo variant="full" size={34} color={tenantPrimaryColor} />
               </div>
             )}
           </Link>

@@ -81,7 +81,7 @@
 @media (min-width: 920px) { .ck-resumo { position: sticky; top: 96px; } }
 .ck-resumo__topo { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--sp-line); }
 .ck-selo { display: block; flex: none; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sp-brand), 0 0 24px var(--sp-glow); }
-.ck-selo img { display: block; border-radius: 50%; filter: hue-rotate(237deg) saturate(1.05); }
+.ck-selo img { display: block; border-radius: 50%; }
 .ck-resumo__topo div > span { font-size: 13px; color: var(--sp-muted); }
 .ck-resumo__topo h2 { margin: 0; font-size: 26px; }
 .ck-itens { display: grid; gap: 8px; padding-block: 18px; border-bottom: 1px solid var(--sp-line); }

@@ -47,6 +47,11 @@ Só entra o que o sistema faz. Conferido no código e no n8n em 27/11/2026:
 Não afirmar: aviso automático de ruptura ou de negócio esfriando, chance de fechamento
 calculada por IA, relatório de ruptura em PDF ou Excel, Aurora dentro do sistema para clientes.
 
+## Marca
+
+A logo (`logo.svg`) e o ícone do sistema nas telas saem de `node scripts/marca/gerar.mjs`. As formas do personagem do
+Agente Secreto em `desenho.js` são as mesmas da logo oficial. Só símbolo e "SPY", em roxo.
+
 ## Publicar
 
 As páginas mostram os arquivos de `public/videos/`. Depois de gerar um vídeo novo, comprima com um **nome novo**
@@ -57,8 +62,8 @@ As páginas mostram os arquivos de `public/videos/`. Depois de gerar um vídeo n
 # 1.25 = velocidade pedida em 28/11/2026 (imagem e voz juntas, sem mudar o tom)
 ffmpeg -i scripts/vsl/saida/spy-vsl-varejo.mp4 -filter_complex "[0:v]setpts=PTS/1.25,fps=30[v];[0:a]atempo=1.25[a]" \
   -map "[v]" -map "[a]" -c:v libx264 -preset slow -crf 26 -tune animation -pix_fmt yuv420p \
-  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v4.mp4
-ffmpeg -ss 14 -i public/videos/vsl-varejo-v4.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v4.jpg
+  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v5.mp4
+ffmpeg -ss 14 -i public/videos/vsl-varejo-v5.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v5.jpg
 ```
 
 Também vale link do YouTube (pode ser "não listado") ou do Vimeo no mesmo campo.

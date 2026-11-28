@@ -129,7 +129,7 @@
         cauda: 1,
         html: `${D.exemplo}${D.pilar(3, "Repescagem")}
           <div class="abs" style="left:110px;top:230px;width:520px;text-align:center" data-em="0.3">
-            <svg viewBox="0 0 200 200" width="360"><circle cx="100" cy="100" r="88" fill="#17152a" stroke="#ff8126" stroke-width="10"/>${Array.from({ length: 12 }, (_, i) => `<path d="M100 22v12" stroke="#fff" stroke-width="4" transform="rotate(${i * 30} 100 100)"/>`).join("")}<path class="ponteiro" d="M100 100V40" stroke="#ffab4a" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="100" r="9" fill="#fff"/></svg>
+            <svg viewBox="0 0 200 200" width="360"><circle cx="100" cy="100" r="88" fill="#17152a" stroke="#8b3cf7" stroke-width="10"/>${Array.from({ length: 12 }, (_, i) => `<path d="M100 22v12" stroke="#fff" stroke-width="4" transform="rotate(${i * 30} 100 100)"/>`).join("")}<path class="ponteiro" d="M100 100V40" stroke="#b57bff" stroke-width="8" stroke-linecap="round"/><circle cx="100" cy="100" r="9" fill="#fff"/></svg>
             <p style="font:800 54px/1.2 var(--titulo);margin-top:20px">Ricardo esperando</p>
             <p style="font:800 90px/1.1 var(--titulo)" class="vm"><span data-conta="30" data-de="f0+1.2" data-depois=" min">0</span></p>
             <span class="etiqueta" data-em="f0+1">Prazo definido pela empresa: 30 min</span>
