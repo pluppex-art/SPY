@@ -9,6 +9,9 @@ import { Card } from "../card";
 import { cn } from "../../../lib/utils";
 import { calculateLeadScore } from "../../../lib/leadScore";
 import { useLeadPessoas } from "./useLeadPessoas";
+import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
+import { NotasDoAgente } from "./NotasDoAgente";
+import { notaDoAgente } from "../../../lib/resumoAtendimento";
 
 interface Note {
   id: string;
@@ -307,6 +310,10 @@ export function NotasSection({
 
   const visiveis = !variasPessoas ? notes : notes.filter((n) => idValido(n.pessoaId) === pessoaFiltro);
 
+  // As notas do Agente Secreto ficam recolhidas por dia; as escritas por pessoas continuam abertas na lista.
+  const doAgente = visiveis.filter((n) => notaDoAgente(n.author));
+  const daEquipe = visiveis.filter((n) => !notaDoAgente(n.author));
+
   const tempIcon = temperature === "Quente"
     ? <Flame className="w-4 h-4 text-danger" />
     : temperature === "Morno"
@@ -321,6 +328,9 @@ export function NotasSection({
 
   return (
     <div className="px-5 py-4 space-y-4">
+      {/* ── O que o Agente Secreto entendeu da conversa, com o motivo ── */}
+      <ResumoAtendimentoCard key={lead?.id} texto={lead?.iaSummary} inteiro />
+
       {/* ── CARD CENTRAL DE SCORE & TEMPERATURA INTEGRADO ÀS NOTAS ── */}
       <Card className="p-4 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-sm space-y-3">
         <div className="flex items-center justify-between">
@@ -609,9 +619,9 @@ export function NotasSection({
       )}
 
       {/* ── LISTA DE NOTAS ── */}
-      {visiveis.length > 0 ? (
+      {daEquipe.length > 0 ? (
         <div className="space-y-2.5">
-          {visiveis.map((note) => {
+          {daEquipe.map((note) => {
             const isCall = note.category === "chamada" || note.text.includes("📞");
             const isInterest = note.category === "interesse" || (note.scoreImpact && note.scoreImpact > 0);
             const isObjection = note.category === "objecao" || (note.scoreImpact && note.scoreImpact < 0);
@@ -662,7 +672,7 @@ export function NotasSection({
             );
           })}
         </div>
-      ) : (
+      ) : doAgente.length > 0 ? null : (
         <div className="flex flex-col items-center gap-2 py-8 text-center border border-dashed border-[var(--color-border-default)] rounded-[var(--radius-panel)]">
           <MessageSquare className="w-6 h-6 text-[var(--color-text-faint)]" />
           <p className="text-xs text-[var(--color-text-muted)] font-bold">{notes.length > 0 && variasPessoas ? `Nenhuma anotação de ${nomeDe(pessoaFiltro)} ainda.` : "Nenhuma anotação registrada ainda."}</p>
@@ -671,6 +681,9 @@ export function NotasSection({
           </p>
         </div>
       )}
+
+      {/* ── NOTAS DO AGENTE SECRETO, DIA A DIA ── */}
+      <NotasDoAgente key={`${lead?.id}-${pessoaFiltro}`} notas={doAgente} aoRemover={deleteNote} formatar={renderNegrito} />
     </div>
   );
 }

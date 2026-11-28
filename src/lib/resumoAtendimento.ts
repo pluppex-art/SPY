@@ -54,3 +54,35 @@ export function lerResumoAtendimento(texto: string | null | undefined): ResumoAt
 
 /** O motivo só vale enquanto o lead está numa etapa de repescagem. */
 export const etapaDeRepescagem = (nome: string | null | undefined) => /repescag|follow/i.test(String(nome ?? ""));
+
+export const notaDoAgente = (autor: string | null | undefined) => /^\s*agente secreto/i.test(String(autor ?? ""));
+
+export interface DiaDeNotas<N> {
+  chave: string;
+  /** "Hoje", "Ontem" ou a data */
+  rotulo: string;
+  /** primeira linha da nota mais recente do dia, sem marcação */
+  previa: string;
+  notas: N[];
+}
+
+const dia = (d: Date) => d.toLocaleDateString("pt-BR");
+
+/** Agrupa as notas por dia (horário do navegador), do dia mais recente para o mais antigo. */
+export function agruparNotasPorDia<N extends { createdAt: string; text: string }>(notas: N[], agora = new Date()): DiaDeNotas<N>[] {
+  const hora = (n: N) => new Date(n.createdAt).getTime() || 0;
+  const ontem = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1);
+  const dias = new Map<string, DiaDeNotas<N>>();
+  for (const n of [...notas].sort((a, b) => hora(b) - hora(a))) {
+    const t = hora(n);
+    const chave = t ? dia(new Date(t)) : "Sem data";
+    let grupo = dias.get(chave);
+    if (!grupo) {
+      const rotulo = chave === dia(agora) ? `Hoje · ${chave}` : chave === dia(ontem) ? `Ontem · ${chave}` : chave;
+      const previa = String(n.text ?? "").split("\n").map((l) => l.replace(/\*\*/g, "").trim()).find(Boolean) ?? "";
+      dias.set(chave, (grupo = { chave, rotulo, previa, notas: [] }));
+    }
+    grupo.notas.push(n);
+  }
+  return [...dias.values()];
+}

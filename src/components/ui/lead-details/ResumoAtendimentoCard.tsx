@@ -6,11 +6,11 @@ import { lerResumoAtendimento } from "../../../lib/resumoAtendimento";
 const LIMITE = 280;
 
 /** Mostra (somente leitura) o que o Agente Secreto entendeu da conversa. */
-export function ResumoAtendimentoCard({ texto }: { texto: string | null | undefined }) {
+export function ResumoAtendimentoCard({ texto, inteiro = false }: { texto: string | null | undefined; /** mostra o resumo todo, sem "Ver mais" */ inteiro?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const r = lerResumoAtendimento(texto);
   if (!r) return null;
-  const longo = r.resumo.length > LIMITE;
+  const longo = !inteiro && r.resumo.length > LIMITE;
   const resumo = longo && !aberto ? `${r.resumo.slice(0, LIMITE).trimEnd()}…` : r.resumo;
   const extras = [r.retorno && `Retorno: ${r.retorno}`, r.esperava && `Esperava: R$ ${r.esperava}`].filter(Boolean).join(" · ");
 
