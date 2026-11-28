@@ -21,6 +21,7 @@ import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { ABERTURA_CHECKOUT, ABERTURA_DIRETA, ACESSO_JA_ENVIADO, ACESSO_A_ENVIAR } from "../src/lib/chatbot/aberturas.js";
 import { isValidCnpj, onlyDigits, formatCnpjMask } from "../src/lib/brLookup.js";
 
 type Sb = any;
@@ -68,9 +69,6 @@ export async function pedidoDoCheckout(sb: Sb, tenantId: string, phone: string):
   } catch { return null; } // sem o checkout o bot só pergunta tudo
 }
 
-const ABERTURA_CHECKOUT = "Vi que você começou o nosso checkout, então já estou com alguns dados aqui. Só preciso do que não veio por lá para terminar a sua implementação.";
-const ABERTURA_DIRETA = "Estou entrando em contato para já fazer a implementação do sistema com você.";
-
 /** O que o bot já "sabe" ao começar a conversa: o próprio nome, o formulário da implementação do número e o que veio do checkout. */
 export async function buildContextVars(sb: Sb, tenantId: string, botName: string, phone: string): Promise<Record<string, string>> {
   const vars: Record<string, string> = {};
@@ -94,9 +92,7 @@ export async function buildContextVars(sb: Sb, tenantId: string, botName: string
   if (empresaImplanta(tenantId)) { // frases da implantação do S.P.Y.: chatbot de cliente não recebe
     vars.motivo_contato = pedido ? ABERTURA_CHECKOUT : ABERTURA_DIRETA;
     // Quem já pagou no checkout recebeu o acesso na compra: o fim da conversa não promete outro.
-    vars.proximo_acesso = pedido?.tenant_id && pedido?.fulfilled_at
-      ? "O seu acesso já foi enviado para o e-mail usado na compra."
-      : "Com os dados completos, você recebe por e-mail o link para criar a sua senha.";
+    vars.proximo_acesso = pedido?.tenant_id && pedido?.fulfilled_at ? ACESSO_JA_ENVIADO : ACESSO_A_ENVIAR;
   }
   return vars;
 }

@@ -226,7 +226,7 @@ export function ChatbotEditor({ bot, readOnly, onBack, onSave, onRefresh }: Prop
                   {rightPanel ?? <p className="text-sm text-[var(--color-text-muted)] py-6 text-center">Selecione um passo no mapa para editar.</p>}
                 </TabsContent>
                 <TabsContent value="teste" className="mt-0">
-                  <ChatbotSimulator flow={flow} settings={settings} />
+                  <ChatbotSimulator flow={flow} settings={settings} botName={name} />
                 </TabsContent>
               </Tabs>
             </Card>

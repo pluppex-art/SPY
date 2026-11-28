@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Send, Paperclip, UserPlus, UserRound } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { runChatbot } from "../../lib/chatbot/engine";
+import { ABERTURA_DIRETA, ACESSO_A_ENVIAR } from "../../lib/chatbot/aberturas";
 import type { ChatbotAction, ChatbotFlow, ChatbotSettings, SessionState } from "../../lib/chatbot/types";
 
 type Line =
@@ -35,14 +36,15 @@ function actionLines(actions: ChatbotAction[]): Line[] {
  * Conversa de teste que roda o MESMO motor do n8n (src/lib/chatbot/engine.ts) no navegador: nada é
  * enviado por WhatsApp e nenhum lead é criado — serve para o cliente testar o fluxo antes de ativar.
  */
-export function ChatbotSimulator({ flow, settings }: { flow: ChatbotFlow; settings: ChatbotSettings }) {
+export function ChatbotSimulator({ flow, settings, botName }: { flow: ChatbotFlow; settings: ChatbotSettings; botName: string }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [session, setSession] = useState<SessionState | null>(null);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
   const step = (text: string, current: SessionState | null, prefix: Line[]) => {
-    const r = runChatbot({ flow, settings, session: current, text, phone: SIM_PHONE, now: Date.now() });
+    const r = runChatbot({ flow, settings, session: current, text, phone: SIM_PHONE, now: Date.now(),
+      seed: { bot_nome: botName, motivo_contato: ABERTURA_DIRETA, proximo_acesso: ACESSO_A_ENVIAR } });
     const extra: Line[] = [];
     if (r.note === "handoff_silencio") extra.push({ from: "system", text: "Conversa com atendente — o bot não responde." });
     if (r.note === "loop") extra.push({ from: "system", text: "O fluxo repetiu mensagens sem esperar resposta e foi interrompido. Revise as ligações." });
