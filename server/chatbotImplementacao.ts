@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { runChatbot } from "../src/lib/chatbot/engine.js";
 import { normalizePhone } from "../src/lib/chatbot/validateValue.js";
-import { findImplementation, buildContextVars } from "./chatbotSave.js";
+import { findImplementation, buildContextVars, pedidoDoCheckout } from "./chatbotSave.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { sessaoPertenceAoBot, MSG_SESSAO_INVALIDA } from "./chatbotSessao.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
@@ -54,7 +54,8 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
 
       const phone = normalizePhone(String(req.body?.whatsapp ?? ""));
       if (!phone) return res.status(400).json({ error: "WhatsApp inválido. Informe com DDD (ex.: 63 99999-8888)." });
-      const empresa = String(req.body?.empresa ?? "").trim().slice(0, 200);
+      const pedido = await pedidoDoCheckout(supabaseService, bot.tenant_id, phone);
+      const empresa = (String(req.body?.empresa ?? "").trim() || String(pedido?.empresa ?? "").trim()).slice(0, 200);
 
       if (!deps.wahaConfigured()) return res.status(503).json({ error: "WhatsApp (WAHA) não está configurado neste ambiente." });
       const provider = deps.getProvider();
@@ -72,7 +73,7 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
       if (found.ok) {
         const { data: impl } = await req.supabase.from("implementations").select("id, linked_tenant_id").eq("id", found.id).eq("tenant_id", bot.tenant_id).maybeSingle();
         if (!impl) return res.status(404).json({ error: "Implementação não encontrada." });
-        if (impl.linked_tenant_id) return res.status(409).json({ error: "Este cliente já tem ambiente criado — não precisa implementar de novo." });
+        if (impl.linked_tenant_id && impl.linked_tenant_id !== pedido?.tenant_id) return res.status(409).json({ error: "Este cliente já tem ambiente criado — não precisa implementar de novo." });
         implementationId = impl.id;
       } else if ((found as { reason: string }).reason === "mais_de_uma_implementacao") {
         return res.status(409).json({ error: "Há mais de uma implementação com esse número. Resolva a duplicidade em Implementações antes de iniciar." });
@@ -85,6 +86,8 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
         const { data: nova, error: iErr } = await req.supabase.from("implementations").insert({
           tenant_id: bot.tenant_id, cliente_id: clienteId, status: "Em andamento", responsavel: bot.name,
           data: { nome_fantasia: empresa, resp_whatsapp: phone },
+          // Checkout já pago: o ambiente existe, então a conversa completa os dados e não cria outro.
+          ...(pedido?.tenant_id && pedido?.fulfilled_at ? { linked_tenant_id: pedido.tenant_id } : {}),
         }).select("id").maybeSingle();
         if (iErr || !nova) {
           console.error("[chatbot/iniciar] implementação:", iErr?.message);

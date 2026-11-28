@@ -54,6 +54,7 @@ export function interpolate(text: string, vars: Record<string, string>): string 
 }
 
 export function menuText(node: MenuNode, vars: Record<string, string>): string {
+  if (node.conversa) return interpolate(node.text, vars).trim();
   const lines = node.options.map((o, i) => `${i + 1}. ${interpolate(o.label, vars)}`);
   return `${interpolate(node.text, vars)}\n\n${lines.join("\n")}`.trim();
 }
@@ -73,6 +74,40 @@ function matchOption(node: MenuNode, input: string): number {
     if (partial.length === 1) return partial[0];
   }
   return -1;
+}
+
+const NEGA = /\b(nao|nunca|nem|negativo|nenhum|nenhuma)\b|^n$/;
+const AFIRMA = /\b(sim|s|ss|claro|isso|certeza|uso|usamos|usa|temos|tenho|tem|anunciamos|anuncio|anunciando|vamos|vou|vai|aham|uhum|positivo|pretendo|pretendemos|queremos|quero|exato|ja|bastante|pouco|investimos|invisto|pode|ok|beleza|blz|bora|precisamos|preciso)\b|as vezes/;
+
+/** Palavra ou frase inteira dentro da resposta ("informal" não conta como "formal"). */
+const contem = (texto: string, trecho: string) => ` ${texto} `.includes(` ${trecho} `);
+
+/**
+ * Resposta escrita em um menu de conversa. Vale primeiro o número ou o texto exato da opção; depois Sim/Não
+ * reconhecidos sozinhos; depois as palavras de cada opção. -1 = não deu para entender.
+ */
+export function matchConversa(node: MenuNode, input: string): number {
+  const direto = matchOption(node, input);
+  if (direto >= 0) return direto;
+  const texto = normalizeText(input).replace(/[^a-z0-9]+/g, " ").trim();
+  const indice = (id: string | undefined) => node.options.findIndex((o) => o.id === id);
+  if (texto) {
+    const nomes = node.options.map((o) => normalizeText(o.label));
+    if (nomes.length === 2 && nomes[0] === "sim" && nomes[1] === "nao") {
+      if (NEGA.test(texto)) return 1;
+      if (AFIRMA.test(texto)) return 0;
+    }
+    const cabem = node.options
+      .map((o, i) => ((o.palavras ?? []).some((p) => contem(texto, normalizeText(p))) && !(o.exceto ?? []).some((p) => contem(texto, normalizeText(p))) ? i : -1))
+      .filter((i) => i >= 0);
+    if (cabem.length === 1) return cabem[0];
+    if (cabem.length > 1) {
+      if (node.varias && indice(node.varias) >= 0) return indice(node.varias);
+      if (node.prioridade) return cabem[0];
+      return -1;
+    }
+  }
+  return indice(node.padrao);
 }
 
 /** Valida e normaliza a resposta; `null` = inválida. */
@@ -178,11 +213,14 @@ export function runChatbot(input: EngineInput): EngineResult {
       state = { status: "active", current_node: null, vars: initialVars(phone, input.seed), lead_created: false, last_input_at: nowIso };
       entry = flow.start;
     } else if (current.type === "menu") {
-      const idx = matchOption(current, text);
+      const idx = current.conversa ? matchConversa(current, text) : matchOption(current, text);
       if (idx < 0) {
+        // Em conversa, só o pedido de esclarecimento; a lista numerada não volta.
         actions.push({
           kind: "send_text",
-          text: `${interpolate(current.invalid_text || settings.invalid_menu_text, state.vars)}\n\n${menuText(current, state.vars)}`,
+          text: current.conversa
+            ? interpolate(current.invalid_text || `Não peguei direito. ${current.text}`, state.vars)
+            : `${interpolate(current.invalid_text || settings.invalid_menu_text, state.vars)}\n\n${menuText(current, state.vars)}`,
         });
         return { actions, session: state };
       }

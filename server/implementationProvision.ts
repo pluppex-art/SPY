@@ -16,7 +16,7 @@ import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTen
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { provisionarRadarDaEmpresa } from "./radarWebhook.js";
-import { linhasDeFunis, modeloDoEstilo } from "../src/lib/modelosDeFunil.js";
+import { linhasDeFunis, modeloDoEstilo, type ModeloDeFunil } from "../src/lib/modelosDeFunil.js";
 
 type Db = any;
 export interface ProvisionDeps {
@@ -44,11 +44,24 @@ export interface ProvisionResult {
 const DEFAULT_MODULES = { crm: true, sdr: false, advDashboard: false, financeiro: true, marketing: false, educacao: false, clinica: false, produtividade: true, rh: false, bi: false, engajamento: false };
 const WEBHOOK_DEFAULT = "https://n8n.spycrm.com.br/webhook/spy-agente-implementacao-tenant-criado";
 
+const criarFunil = (db: Db, tenantId: string, m: ModeloDeFunil) =>
+  db.from("crm_funis").insert(linhasDeFunis(tenantId, { nome: m.nomeDoFunil, etapas: m.etapas }, false, () => randomUUID()));
+
 export async function provisionTenantForImplementation(deps: ProvisionDeps, implementationId: string, ownerTenantId: string): Promise<ProvisionResult> {
   const { db } = deps;
   const { data: impl } = await db.from("implementations").select("id, data, linked_tenant_id, lead_id, internal_notes").eq("id", implementationId).eq("tenant_id", ownerTenantId).maybeSingle();
   if (!impl) return { status: "failed", reason: "implementacao_nao_encontrada" };
-  if (impl.linked_tenant_id) return { status: "skipped", reason: "ja_vinculada" };
+  if (impl.linked_tenant_id) {
+    // Ambiente que já existia (ex.: comprado no checkout): só ganha o funil do estilo escolhido, se ainda não tiver nenhum.
+    try {
+      const modeloEscolhido = modeloDoEstilo(impl.data?.estilo_venda);
+      if (modeloEscolhido) {
+        const { data: funis, error } = await db.from("crm_funis").select("id").eq("tenant_id", impl.linked_tenant_id).limit(1);
+        if (!error && !funis?.length) await criarFunil(db, impl.linked_tenant_id, modeloEscolhido);
+      }
+    } catch { /* o funil pode ser criado em Configurações > Funis & etapas */ }
+    return { status: "skipped", reason: "ja_vinculada" };
+  }
   const data = impl.data || {};
   const note = async (line: string) => {
     const stamp = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -129,7 +142,7 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
   const modelo = modeloDoEstilo(data.estilo_venda);
   if (modelo) {
     try {
-      const { error } = await db.from("crm_funis").insert(linhasDeFunis(tenant.id, { nome: modelo.nomeDoFunil, etapas: modelo.etapas }, false, () => randomUUID()));
+      const { error } = await criarFunil(db, tenant.id, modelo);
       if (error) problems.push("o funil não foi criado (crie em Configurações > Funis & etapas)");
     } catch { problems.push("o funil não foi criado (crie em Configurações > Funis & etapas)"); }
   }

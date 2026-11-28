@@ -62,17 +62,31 @@ test("equipe inicia: cadastra cliente + implementação, abre pelo WhatsApp do b
   assert.equal(db.t.clientes[0].name, "Acme Ltda"); assert.equal(db.t.clientes[0].status, "Em Implantação"); assert.equal(db.t.clientes[0].phone, "5563999998888");
   const impl = db.t.implementations[0];
   assert.equal(impl.cliente_id, db.t.clientes[0].id); assert.equal(impl.responsavel, "Gustavo Oliveira"); assert.equal(impl.data.resp_whatsapp, "5563999998888");
-  assert.ok(sent.length >= 2); assert.ok(sent.every((m) => m.session === SESSAO && m.phone === "5563999998888"));
+  // Abre se apresentando e espera a resposta antes da primeira pergunta.
+  assert.equal(sent.length, 1); assert.equal(sent[0].session, SESSAO); assert.equal(sent[0].phone, "5563999998888");
   assert.match(sent[0].text, /Aqui é Gustavo Oliveira/);
-  assert.match(sent[1].text, /Parte 1 de 5/);
-  assert.equal(sent[2].text, "E a razão social?"); // o nome da empresa a equipe já informou: não pergunta de novo
+  assert.match(sent[0].text, /Estou entrando em contato para já fazer a implementação/);
   const s = db.t.chatbot_sessions[0];
-  assert.equal(s.status, "active"); assert.equal(s.current_node, "razao_social"); assert.equal(s.chat_id, "5563999998888@c.us"); assert.equal(s.vars.telefone, "5563999998888");
-  // o cliente responde: o motor segue exatamente de onde parou
+  assert.equal(s.status, "active"); assert.equal(s.current_node, "boas_vindas"); assert.equal(s.chat_id, "5563999998888@c.us"); assert.equal(s.vars.telefone, "5563999998888");
+  // o cliente responde: o motor segue exatamente de onde parou, sem repetir o nome que a equipe já informou
   const state: SessionState = { status: s.status, current_node: s.current_node, vars: s.vars, last_input_at: s.last_input_at };
-  const next = runChatbot({ flow, settings: DEFAULT_SETTINGS, session: state, text: "Acme Comércio Ltda", phone: "5563999998888", now: Date.now() });
-  assert.equal(next.session.vars.razao_social, "Acme Comércio Ltda");
-  assert.equal(next.actions.find((a) => a.kind === "send_text")!.kind, "send_text");
+  const next = runChatbot({ flow, settings: DEFAULT_SETTINGS, session: state, text: "pode ser", phone: "5563999998888", now: Date.now() });
+  assert.equal(next.session.current_node, "razao_social");
+});
+
+test("quem veio do checkout: abertura própria, dados aproveitados e ambiente já ligado quando foi pago", async () => {
+  const dados = seed();
+  (dados as any).checkout_orders = [{ nome: "Ana Souza", email: "ana@sol.com", empresa: "Loja Sol", documento: "11222333000181", telefone: "(63) 99999-8888", tenant_id: "T-CLIENTE", fulfilled_at: "2026-11-20" }];
+  const { db, call, sent } = setup(dados);
+  const q: any = db.from; (db as any).from = (n: string) => { const r = q(n); r.order = () => r; return r; };
+  const r = await call({ whatsapp: "63999998888" });
+  assert.equal(r.status, 201);
+  assert.match(sent[0].text, /Vi que você começou o nosso checkout/);
+  assert.equal(db.t.clientes[0].name, "Loja Sol");
+  assert.equal(db.t.implementations[0].linked_tenant_id, "T-CLIENTE");
+  const v = db.t.chatbot_sessions[0].vars;
+  assert.deepEqual([v.resp_nome, v.resp_email, v.nome_fantasia, v.cnpj], ["Ana Souza", "ana@sol.com", "Loja Sol", "11.222.333/0001-81"]);
+  assert.match(v.proximo_acesso, /já foi enviado/);
 });
 
 test("não duplica: conversa em andamento bloqueia; implementação existente é reaproveitada; já com ambiente bloqueia", async () => {

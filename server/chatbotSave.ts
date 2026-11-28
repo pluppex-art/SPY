@@ -21,6 +21,7 @@ import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { isValidCnpj, onlyDigits, formatCnpjMask } from "../src/lib/brLookup.js";
 
 type Sb = any;
 interface MapEntry { field: string; variable: string }
@@ -55,7 +56,22 @@ export async function findImplementation(sb: Sb, tenantId: string, phone: string
   return { ok: true, id: pool[0].id as string };
 }
 
-/** O que o bot já "sabe" ao começar a conversa: o próprio nome (bot_nome) e o formulário da implementação do número. */
+export interface PedidoDoCheckout { nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null }
+
+/** Pedido mais recente do checkout feito com esse WhatsApp. O checkout é a venda do próprio S.P.Y.: só a empresa que implanta enxerga. */
+export async function pedidoDoCheckout(sb: Sb, tenantId: string, phone: string): Promise<PedidoDoCheckout | null> {
+  const key = phoneKey(phone);
+  if (!empresaImplanta(tenantId) || key.length < 8) return null;
+  try {
+    const { data } = await sb.from("checkout_orders").select("nome, email, empresa, documento, telefone, tenant_id, fulfilled_at, created_at").order("created_at", { ascending: false }).limit(1000);
+    return (data || []).find((o: any) => o.telefone && phoneKey(o.telefone) === key) ?? null;
+  } catch { return null; } // sem o checkout o bot só pergunta tudo
+}
+
+const ABERTURA_CHECKOUT = "Vi que você começou o nosso checkout, então já estou com alguns dados aqui. Só preciso do que não veio por lá para terminar a sua implementação.";
+const ABERTURA_DIRETA = "Estou entrando em contato para já fazer a implementação do sistema com você.";
+
+/** O que o bot já "sabe" ao começar a conversa: o próprio nome, o formulário da implementação do número e o que veio do checkout. */
 export async function buildContextVars(sb: Sb, tenantId: string, botName: string, phone: string): Promise<Record<string, string>> {
   const vars: Record<string, string> = {};
   if (botName) vars.bot_nome = botName;
@@ -68,7 +84,27 @@ export async function buildContextVars(sb: Sb, tenantId: string, botName: string
       vars[f.id] = typeof v === "boolean" ? (v ? "Sim" : "Não") : String(v).slice(0, 500);
     }
   }
+  const pedido = await pedidoDoCheckout(sb, tenantId, phone);
+  if (pedido) {
+    // Só completa o que o formulário ainda não tem. CPF não é CNPJ: fica de fora e o bot pergunta.
+    const cnpj = onlyDigits(String(pedido.documento ?? ""));
+    const doPedido = { resp_nome: pedido.nome, resp_email: pedido.email, nome_fantasia: pedido.empresa, cnpj: isValidCnpj(cnpj) ? formatCnpjMask(cnpj) : "" };
+    for (const [k, v] of Object.entries(doPedido)) if (v && !vars[k]) vars[k] = String(v).slice(0, 500);
+  }
+  if (empresaImplanta(tenantId)) { // frases da implantação do S.P.Y.: chatbot de cliente não recebe
+    vars.motivo_contato = pedido ? ABERTURA_CHECKOUT : ABERTURA_DIRETA;
+    // Quem já pagou no checkout recebeu o acesso na compra: o fim da conversa não promete outro.
+    vars.proximo_acesso = pedido?.tenant_id && pedido?.fulfilled_at
+      ? "O seu acesso já foi enviado para o e-mail usado na compra."
+      : "Com os dados completos, você recebe por e-mail o link para criar a sua senha.";
+  }
   return vars;
+}
+
+export function faixaDeColaboradores(resposta: string): string {
+  const n = Number(/\d+/.exec(resposta)?.[0]);
+  if (!n || /\d\s*[–-]\s*\d|\+/.test(resposta)) return resposta;
+  return n <= 5 ? "1–5" : n <= 20 ? "6–20" : n <= 50 ? "21–50" : n <= 200 ? "51–200" : "200+";
 }
 
 async function saveToImplementation(sb: Sb, a: SaveInput): Promise<SaveResult> {
@@ -93,7 +129,8 @@ async function saveToImplementation(sb: Sb, a: SaveInput): Promise<SaveResult> {
       if (!field) { rejected.push({ field: m.field, reason: "campo desconhecido" }); continue; }
       if (isEmpty(raw)) continue; // variável não coletada
       if (!isEmpty(current[field.id])) { skipped.push(field.id); continue; } // nunca sobrescreve
-      const v = validateField(field, raw);
+      // "Umas 12 pessoas" vira a faixa do formulário.
+      const v = validateField(field, field.id === "faixa_colaboradores" ? faixaDeColaboradores(raw) : raw);
       if (v.ok === false) { rejected.push({ field: field.id, reason: v.reason }); continue; }
       if (v.value !== undefined) patch[field.id] = v.value;
     }
@@ -182,7 +219,7 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
 
       const saver = typeof target === "string" ? SAVERS[target] : undefined;
       if (!saver) return res.status(400).json({ error: "Destino desconhecido." });
-      if (!Array.isArray(map) || map.length === 0 || map.length > 60) return res.status(400).json({ error: "Mapeamento inválido." });
+      if (!Array.isArray(map) || map.length === 0 || map.length > 80) return res.status(400).json({ error: "Mapeamento inválido." });
       const cleanVars: Record<string, string> = {};
       for (const [k, v] of Object.entries(vars && typeof vars === "object" ? vars : {})) if (typeof v === "string") cleanVars[k] = v.slice(0, 2000);
       const cleanMap: MapEntry[] = map.filter((m: any) => m && typeof m.field === "string" && typeof m.variable === "string").map((m: any) => ({ field: m.field, variable: m.variable }));

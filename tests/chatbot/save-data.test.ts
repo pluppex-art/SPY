@@ -190,16 +190,16 @@ test("modelo de implantação: cliente conhecido responde só o que falta; Whats
   const seedVars = { bot_nome: "Gustavo Oliveira", nome_fantasia: "Acme", razao_social: "Acme Ltda", cnpj: "11.222.333/0001-81", endereco: "Rua A, 1", resp_nome: "Ana", resp_email: "ana@acme.com", whats_usa: "Sim", whats_numero: "5563999998888", meta_usa: "Não" };
   const run = (session: SessionState | null, text: string) => runChatbot({ flow: t.flow, settings: DEFAULT_SETTINGS, session, text, phone: "5563999998888", now: 1, seed: seedVars });
   let r = run(null, "oi");
-  const said = r.actions.filter((a) => a.kind === "send_text").map((a: any) => a.text);
-  assert.match(said[0], /Aqui é Gustavo Oliveira/);
-  assert.equal(said[2], "Em que segmento a empresa atua?"); // 1ª pergunta que o SPY ainda não sabe (depois do título da parte 1)
-  const respostas: Record<string, string> = { segmento: "Varejo", estrutura: "Uma empresa só", qtd_usuarios: "8", estilo_venda: "Vendas consultivas", origens_leads: "Instagram", importar_base: "Não", whats_tipo: "Ainda não sei", google_usa: "Não", agenda_usa: "Não", ia_tom: "Formal", conferir: "Está tudo certo" };
-  const perguntados: string[] = [];
-  for (let i = 0; i < 40 && r.session.status === "active"; i++) { const no = r.session.current_node!; perguntados.push(no); r = run(r.session, respostas[no] ?? "não sei"); }
+  assert.match((r.actions[0] as any).text, /Aqui é Gustavo Oliveira/);
+  r = run(r.session, "pode ser");
+  assert.equal(r.session.current_node, "segmento"); // 1ª pergunta que o SPY ainda não sabe
+  const respostas: Record<string, string> = { segmento: "Varejo", estrutura: "uma só", tem_tecnico: "não", tem_dominio: "não", qtd_usuarios: "8", estilo_venda: "rápida", importar_base: "não", whats_tipo: "não sei", google_usa: "não", agenda_usa: "não", pag_gateway: "nenhum", email_usa: "não", maxdata_usa: "não", fin_cobranca_auto: "não", fin_formas: "pix", fin_importar: "não", ia_usar: "não", conferir: "tudo certo" };
+  const perguntados: string[] = []; const gravacoes: any[] = [];
+  for (let i = 0; i < 80 && r.session.status === "active"; i++) { const no = r.session.current_node!; perguntados.push(no); r = run(r.session, respostas[no] ?? "não sei"); gravacoes.push(...r.actions.filter((a) => a.kind === "save_data")); }
   for (const sabido of ["nome_fantasia", "razao_social", "cnpj", "endereco", "resp_nome", "resp_email", "whats_usa", "whats_numero", "meta_usa"]) assert.ok(!perguntados.includes(sabido), sabido);
-  const save = r.actions.find((a) => a.kind === "save_data");
+  const save = gravacoes.at(-1);
   assert.ok(save && save.kind === "save_data" && save.provision === true);
-  assert.deepEqual(save.map.find((m) => m.field === "resp_whatsapp"), { field: "resp_whatsapp", variable: "telefone" });
+  assert.deepEqual(save.map.find((m: any) => m.field === "resp_whatsapp"), { field: "resp_whatsapp", variable: "telefone" });
   assert.equal(save.vars.segmento, "Varejo");
   assert.equal(save.vars.meta_mensal, undefined); // "não sei": não grava
   assert.equal(r.session.status, "finished");

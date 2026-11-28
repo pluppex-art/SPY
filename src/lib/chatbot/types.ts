@@ -23,6 +23,10 @@ export interface MenuOption {
   id: string;
   label: string;
   next?: string | null;
+  /** Menu em conversa: palavras ou frases (sem acento) que contam como esta resposta. */
+  palavras?: string[];
+  /** Menu em conversa: se a resposta tiver uma destas, esta opção não vale. */
+  exceto?: string[];
 }
 
 /** Mostra opções numeradas e espera o contato escolher (pelo número ou pelo texto da opção). */
@@ -35,6 +39,14 @@ export interface MenuNode extends NodeBase {
   skip_if_known?: boolean;
   options: MenuOption[];
   invalid_text?: string;
+  /** Conversa: pergunta sem lista numerada e entende a resposta escrita (palavras das opções; Sim/Não é reconhecido sozinho). */
+  conversa?: boolean;
+  /** Conversa: se a resposta couber em mais de uma opção, vale a primeira da lista (senão pergunta de novo). */
+  prioridade?: boolean;
+  /** Conversa: opção escolhida quando a resposta cabe em mais de uma (ex.: "Várias"). */
+  varias?: string;
+  /** Conversa: opção escolhida quando nada é reconhecido. */
+  padrao?: string;
 }
 
 /** Faz uma pergunta, valida a resposta e guarda em uma variável. */
