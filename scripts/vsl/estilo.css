@@ -74,6 +74,7 @@ h2 { font: 700 70px/1.08 var(--titulo); letter-spacing: -0.025em; }
 .nota > div { height: 14px; background: #0f0e1d; border-radius: 6px; overflow: hidden; }
 .nota i { display: block; height: 100%; background: var(--calor, #f43f5e); border-radius: 6px; }
 .nota strong { font: 800 24px/1 var(--corpo); color: var(--calor, #f43f5e); white-space: nowrap; }
+.cartao .etiqueta--passo { font-size: 28px; padding: 10px 22px; }
 .termometro { display: flex; justify-content: center; gap: 34px; font-weight: 700; font-size: 28px; }
 .termometro span { display: flex; align-items: center; gap: 12px; }
 .termometro span::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px var(--c); }

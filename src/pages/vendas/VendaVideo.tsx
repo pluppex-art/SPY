@@ -26,7 +26,7 @@ const VERSOES: Record<Publico, {
     ],
   },
   varejo: {
-    video: "/videos/vsl-varejo-v6.mp4",
+    video: "/videos/vsl-varejo-v7.mp4",
     titulo: "S.P.Y. para o varejo — Venda sem perder conversa",
     descricao: "Para quem vende no balcão e no WhatsApp: captura, análise, repescagem e relatórios no S.P.Y.",
     antes: "Atenda no balcão sem perder a venda do ", destaque: "WhatsApp",
