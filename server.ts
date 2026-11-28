@@ -15,6 +15,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID, randomBytes, createHash, timingSafeEqual } from "crypto";
 import axios from "axios";
+import { urlDoChatDaAurora } from "./server/auroraWebhook.js";
 import { mensagemDeGrupo, rotearMensagemDeGrupo, idDoGrupo } from "./server/gruposAgenteSecreto.js";
 import { registerRadarGruposRoutes } from "./server/radarGruposMonitorados.js";
 import { registrarWebhookWhatsAppOficial, registrarRotasWhatsAppOficial, enviarTextoOficial } from "./server/whatsappOficial.js";
@@ -4577,62 +4578,23 @@ app.post("/api/radar/sincronizar", requireUser, requireMaster, async (_req: any,
 });
 
 app.post("/api/ai/aurora-chat", requireUser, async (req: any, res: any) => {
-  const { message, sessionId: clientSessionId } = req.body ?? {};
+  const { message, sessionId } = req.body ?? {};
   if (!message?.trim()) return res.status(400).json({ error: "Mensagem vazia." });
 
-  const webhookUrl = process.env.AURORA_WEBHOOK_URL;
+  const webhookUrl = urlDoChatDaAurora();
   if (!webhookUrl) return res.status(503).json({ error: "Aurora não está configurada neste ambiente." });
 
-  // Este endpoint atende dois chamadores diferentes com a mesma Aurora (n8n AURORA CORE):
-  //   1) o widget da Aurora (AuroraWidget.tsx) — liberado pra qualquer empresa com o módulo
-  //      "aurora" ativo (Layout.tsx), não só G-Tech. Cada usuário ganha sua própria sessão de
-  //      memória (aurora-user-<id>), isolada das outras empresas; o master/G-Tech mantém a
-  //      sessão pessoal histórica ("aurora-gustavo-principal") por compatibilidade com o que já
-  //      estava configurado no workflow. tenantId/tenantName/isMaster vão no payload pro workflow
-  //      do n8n rotear as ferramentas de escrita (calendário/WhatsApp) pra credencial da empresa
-  //      certa — essa parametrização está sendo feita no n8n em paralelo a esta mudança.
-  //   2) o copilot de reunião (ReuniaoRoom.tsx / useAuroraMeetingPresence.ts) — manda um
-  //      sessionId próprio por reunião (`aurora-reuniao-<reuniaoId>`), disponível a qualquer
-  //      closer autenticado. Antes de usar esse reuniaoId pra montar a chave de memória, valida
-  //      que a reunião existe pro tenant do chamador — via req.supabase (client escopado ao JWT,
-  //      sujeito à RLS da Fase 1), então um reuniaoId de outro tenant simplesmente não aparece.
-  let sessionId: string;
-  let tenantId: string | null = null;
-  let tenantName: string | null = null;
-  let isMasterCaller = false;
-
-  const meetingMatch = typeof clientSessionId === "string" ? clientSessionId.match(/^aurora-reuniao-(.+)$/) : null;
-  if (meetingMatch) {
-    const { data: reuniao, error: reuniaoError } = await req.supabase
-      .from("reunioes").select("id").eq("id", meetingMatch[1]).maybeSingle();
-    if (reuniaoError || !reuniao) {
-      return res.status(403).json({ error: "Reunião não encontrada ou sem permissão de acesso." });
-    }
-    sessionId = clientSessionId;
-  } else {
-    const { data: caller, error: callerError } = await req.supabase
-      .from("users").select("is_master, tenant_id, tenants(name)").eq("id", req.user.id).maybeSingle();
-    if (callerError || !caller) {
-      return res.status(403).json({ error: "Não foi possível identificar o usuário." });
-    }
-    isMasterCaller = !!caller.is_master;
-    tenantId = caller.tenant_id ?? null;
-    tenantName = (caller as any).tenants?.name ?? null;
-    // A chave de memória do agente é sempre derivada do usuário autenticado; um sessionId
-    // enviado pelo cliente (fora do caso aurora-reuniao-*, validado acima por RLS) é ignorado
-    // para ninguém endereçar a memória de outro usuário ou do master.
-    sessionId = isMasterCaller
-      ? "aurora-gustavo-principal"
-      : `aurora-user-${req.user.id}`;
-  }
-
+  // Atende o balão da Aurora (AuroraWidget.tsx) e o copiloto de reunião (sessionId `aurora-reuniao-<id>`).
+  // Vai só o token de login: o n8n confere no Supabase quem é a pessoa, a empresa e o nível dela, separa a memória
+  // por usuário e só aceita a reunião que ela enxerga. Nada de identidade vinda do navegador é repassado.
   try {
     const { data } = await axios.post(
       webhookUrl,
-      { action: "sendMessage", sessionId, chatInput: message, tenantId, tenantName, isMaster: isMasterCaller },
+      { chatInput: message, sessionId: typeof sessionId === "string" ? sessionId : undefined },
       // 55 s: abaixo do maxDuration de 60 s da função (vercel.json), pra responder com mensagem clara em vez de a Vercel cortar a conexão.
-      { timeout: 55000 }
+      { timeout: 55000, headers: { Authorization: String(req.headers.authorization) } }
     );
+    if (data?.error) return res.status(403).json({ error: data.error });
     return res.json({ output: data?.output ?? "", audioBase64: data?.audioBase64 ?? null });
   } catch (err: any) {
     console.error("[Aurora Chat]", err?.response?.data ?? err?.message);

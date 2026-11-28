@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { primeiroNome } from "../../lib/auroraChat";
 import { JitsiEmbed, isJitsiLink, jitsiRoomName } from "../../components/ui/JitsiEmbed";
 import { AuroraJitsiVoice } from "../../components/ui/AuroraJitsiVoice";
 import { Button } from "../../components/ui/button";
@@ -217,7 +218,7 @@ export default function ReuniaoRoom() {
     const contextoLead = leadContext.name
       ? `Cliente/Lead: ${leadContext.name}${leadContext.company ? ` (${leadContext.company})` : ""}${lead?.id ? ` | lead_id: ${lead.id}` : ""}\n`
       : "";
-    // Autorização explícita do Gustavo pra esta ação específica (clicar neste botão É a
+    // Autorização explícita de quem clicou pra esta ação específica (clicar neste botão É a
     // confirmação) — por isso, diferente de uma conversa normal, aqui ela pode de fato criar/
     // atualizar o lead e as tarefas, não só sugerir em texto.
     const message = `Aurora, esta é uma reunião que acabei de ter — analise e já registre o que for relevante no S.P.Y..\n\n${contextoLead}${reuniao.pauta ? `Pauta: ${reuniao.pauta}\n` : ""}\nTranscrição da reunião:\n"""\n${transcript}\n"""\n\nMe dê um resumo objetivo, os problemas ou erros que você identificou, e as soluções que recomenda. Além disso, você está autorizada a agir diretamente a partir desta reunião — sem precisar de outra confirmação minha nesta conversa: se o lead ainda não existe, cadastre-o; se existir, atualize status/próxima ação; e crie as tarefas e atividades que fizerem sentido a partir do que foi discutido. Se você identificar que falta uma funcionalidade/ferramenta pra atender isso, registre um projeto real no módulo Dev do S.P.Y. (com uma estimativa de valor quando o escopo permitir) e as tarefas de sprint que fizerem sentido. Me diga no final exatamente o que você registrou de verdade.`;
@@ -246,7 +247,7 @@ export default function ReuniaoRoom() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              message: `Com base no que você acabou de analisar e registrar nesta mesma conversa, o Gustavo está te chamando pra participar da reunião agora, com o cliente presente na call. Diga em voz alta, agora, algo que agregue à conversa (um resumo rápido, uma sugestão, uma resposta a um ponto em aberto, ou uma mensagem apropriada pro momento). Sua resposta TEM que ser exatamente e somente o que você vai falar — nada de pontuação de lead, análises internas de Vendas ou qualquer coisa que não deveria ser dita na frente do cliente.`,
+              message: `Com base no que você acabou de analisar e registrar nesta mesma conversa, ${primeiroNome(user?.name) || "o responsável pela reunião"} está te chamando pra participar da reunião agora, com o cliente presente na call. Diga em voz alta, agora, algo que agregue à conversa (um resumo rápido, uma sugestão, uma resposta a um ponto em aberto, ou uma mensagem apropriada pro momento). Sua resposta TEM que ser exatamente e somente o que você vai falar — nada de pontuação de lead, análises internas de Vendas ou qualquer coisa que não deveria ser dita na frente do cliente.`,
               sessionId: meetingSessionId,
             }),
           });

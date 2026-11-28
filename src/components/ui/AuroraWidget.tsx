@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Send, Mic, Square } from "lucide-react";
+import { X, Send, Mic, Square, Eraser } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { apiFetch } from "../../lib/apiClient";
 import { AuroraCore } from "./auroraCore/AuroraCore";
@@ -9,6 +9,7 @@ import { AuroraTokenMeter } from "./AuroraTokenMeter";
 import { useAuroraTokenUsage } from "../../hooks/useAuroraTokenUsage";
 import { useAuth } from "../../contexts/AuthContext";
 import { useDraggableFab } from "../../hooks/useDraggableFab";
+import { ATALHOS_AURORA, saudacaoDaAurora, trechosDaResposta } from "../../lib/auroraChat";
 
 interface AuroraMessage {
   id: string;
@@ -17,22 +18,14 @@ interface AuroraMessage {
 }
 
 function buildGreeting(userName?: string | null): AuroraMessage {
-  const firstName = userName?.trim().split(/\s+/)[0];
-  return {
-    id: "greeting",
-    role: "aurora",
-    text: `Olá${firstName ? `, ${firstName}` : ""}. Sou a Aurora. Pode falar ou digitar — pergunte sobre a diretoria, agenda, Spotify, WhatsApp ou o S.P.Y..`,
-  };
+  return { id: "greeting", role: "aurora", text: saudacaoDaAurora(userName) };
 }
 
 /**
- * Balão de chat flutuante global com a Aurora (assistente do G-TECH AI OS), embutido no S.P.Y..
- * Só renderizado para usuários master (ver Layout.tsx) — a Aurora atende só Gustavo/G-TECH,
- * com ferramentas de escrita reais escopadas ao tenant da G-TECH, então não faz sentido (e não
- * é seguro) mostrá-la para usuários de outros tenants do S.P.Y..
+ * Balão de chat flutuante da Aurora, em todas as telas das empresas com o módulo "aurora" ativo (ver Layout.tsx).
  *
- * Fala com POST /api/ai/aurora-chat (server.ts), que faz o proxy autenticado até o webhook do
- * Chat Trigger da Aurora no n8n — a URL do webhook nunca chega até este componente.
+ * Fala com POST /api/ai/aurora-chat (server.ts), que repassa a mensagem com o token de login ao n8n. Quem decide
+ * quem é a pessoa e o que ela pode ver é o n8n, a partir desse token — o endereço dele nunca chega ao navegador.
  */
 export function AuroraWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -99,6 +92,12 @@ export function AuroraWidget() {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
+  // Trocou o usuário logado: a conversa da tela não passa de uma pessoa para outra.
+  useEffect(() => {
+    setMessages([]);
+    setError(null);
+  }, [user?.id]);
+
   // Saudação local (nunca enviada à Aurora) na primeira vez que o painel abre vazio — pra não
   // começar em branco.
   useEffect(() => {
@@ -153,6 +152,17 @@ export function AuroraWidget() {
             </div>
             <div className="flex items-center gap-2">
               <AuroraTokenMeter />
+              {messages.length > 1 && (
+                <button
+                  onClick={() => { setMessages([]); setError(null); }}
+                  disabled={loading}
+                  title="Limpar a conversa da tela"
+                  aria-label="Limpar a conversa da tela"
+                  className="p-1.5 bg-white/[0.03] hover:bg-white/5 rounded-lg text-slate-500 hover:text-white transition-all disabled:opacity-30"
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                </button>
+              )}
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-1.5 bg-white/[0.03] hover:bg-white/5 rounded-lg text-slate-500 hover:text-white transition-all"
@@ -169,16 +179,32 @@ export function AuroraWidget() {
               <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
                 <div
                   className={cn(
-                    "max-w-[85%] px-3 py-2 rounded-xl text-[11px] leading-relaxed whitespace-pre-wrap",
+                    "max-w-[85%] px-3 py-2 rounded-xl text-[13px] leading-relaxed whitespace-pre-wrap break-words",
                     m.role === "user"
                       ? "bg-violet-600 text-white rounded-br-sm"
                       : "bg-white/[0.04] border border-white/[0.06] text-slate-200 rounded-bl-sm"
                   )}
                 >
-                  {m.text}
+                  {m.role === "user"
+                    ? m.text
+                    : trechosDaResposta(m.text).map((t, i) => (t.negrito ? <strong key={i}>{t.texto}</strong> : <span key={i}>{t.texto}</span>))}
                 </div>
               </div>
             ))}
+
+            {messages.length === 1 && !loading && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {ATALHOS_AURORA.map((atalho) => (
+                  <button
+                    key={atalho}
+                    onClick={() => send(atalho)}
+                    className="px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-[12px] text-slate-200 hover:bg-violet-500/20 transition-all"
+                  >
+                    {atalho}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {loading && (
               <div className="flex justify-start">
@@ -199,7 +225,7 @@ export function AuroraWidget() {
 
             {error && (
               <div className="mx-1 p-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl">
-                <p className="text-[10px] text-rose-400 leading-relaxed">{error}</p>
+                <p className="text-[12px] text-rose-400 leading-relaxed">{error}</p>
               </div>
             )}
           </div>
@@ -219,8 +245,8 @@ export function AuroraWidget() {
                 onKeyDown={handleKeyDown}
                 disabled={loading}
                 rows={1}
-                placeholder="Fale ou digite pra Aurora..."
-                className="flex-1 resize-none bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-2.5 text-[11px] text-white placeholder:text-slate-600 focus:outline-none focus:border-violet-500/40 disabled:opacity-50"
+                placeholder="Pergunte à Aurora..."
+                className="flex-1 resize-none bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-2.5 text-[13px] text-white placeholder:text-slate-600 focus:outline-none focus:border-violet-500/40 disabled:opacity-50"
               />
               {voice.isVoiceInputSupported() && (
                 <button

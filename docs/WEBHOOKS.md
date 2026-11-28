@@ -5,7 +5,7 @@
 ## Saída (o sistema chama webhooks externos)
 
 ### Aurora chat → n8n
-`POST /api/ai/aurora-chat` (`server.ts`, `requireUser`) recebe a mensagem do usuário e repassa pro webhook do n8n configurado em `AURORA_WEBHOOK_URL` (variável só de servidor, nunca `VITE_`-prefixada). **A URL do webhook nunca chega ao navegador** — o frontend só fala com `/api/ai/aurora-chat`, e é o backend quem conhece e chama a URL real. Isso evita que a URL do n8n (que normalmente não tem autenticação própria forte) fique exposta no bundle do cliente.
+`POST /api/ai/aurora-chat` (`server.ts`, `requireUser`) repassa a mensagem, junto com o token de login do usuário (`Authorization`), pro workflow n8n `[PLUPPEX AI OS] Aurora - Chat do SPY`. O endereço vem de `AURORA_SPY_WEBHOOK_URL` ou, sem ela, de `/webhook/aurora-spy-chat` no mesmo servidor de `AURORA_WEBHOOK_URL` (`server/auroraWebhook.ts`). **A URL nunca chega ao navegador.** O n8n confere o token no Supabase e decide sozinho quem é a pessoa, a empresa e o nível dela: administrador usa a Aurora completa, os demais só os próprios dados, e empresa sem Aurora recebe "ainda não está disponível". O chat público antigo continua fechado.
 
 ### Rodízio de leads ("Julia") → n8n
 Automação externa (n8n) que lê/escreve em `julia_interaction_log`/`julia_round_robin_state` usando `service_role` (não passa pelo `server.ts`, não é uma rota HTTP deste repo). RLS dessas tabelas não afeta `service_role` (que sempre ignora RLS) — o isolamento por tenant nelas existe pra proteger contra acesso via `anon`/`authenticated`, não contra a própria automação. Ver [DATABASE_SECURITY.md](DATABASE_SECURITY.md).
