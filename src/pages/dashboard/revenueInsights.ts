@@ -115,13 +115,15 @@ export function computeSegmentRevenue(contracts: any[], clienteBase: any[]): Seg
 export interface VazamentoRow { motivo: string; valor: number; qtd: number; }
 export function computeVazamentos(params: {
   contratosEmRisco: any[]; oportunidadesParadas: any[]; leadsQuentesParados: any[];
-  propostasSemFollowUp: any[]; propostasSemFollowUpValue: number;
+  propostasSemFollowUp: any[]; propostasSemFollowUpValue: number; esperandoResposta?: any[];
 }): VazamentoRow[] {
-  const { contratosEmRisco, oportunidadesParadas, leadsQuentesParados, propostasSemFollowUp, propostasSemFollowUpValue } = params;
+  const { contratosEmRisco, oportunidadesParadas, leadsQuentesParados, propostasSemFollowUp, propostasSemFollowUpValue, esperandoResposta = [] } = params;
+  const esperandoValue = esperandoResposta.reduce((s: number, l: any) => s + parseCurrencyBR(l.value), 0);
   const churnValue = contratosEmRisco.reduce((s, c) => s + parseCurrencyBR(c.mrr), 0);
   const paradasValue = oportunidadesParadas.reduce((s: number, l: any) => s + parseCurrencyBR(l.value), 0);
   const quentesValue = leadsQuentesParados.reduce((s: number, l: any) => s + parseCurrencyBR(l.value), 0);
   return [
+    { motivo: "Clientes esperando resposta", valor: esperandoValue, qtd: esperandoResposta.length },
     { motivo: "Propostas sem retomada", valor: propostasSemFollowUpValue, qtd: propostasSemFollowUp.length },
     { motivo: "Leads quentes sem contato", valor: quentesValue, qtd: leadsQuentesParados.length },
     { motivo: "Oportunidades paradas (+30d)", valor: paradasValue, qtd: oportunidadesParadas.length },

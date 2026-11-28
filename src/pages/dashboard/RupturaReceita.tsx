@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { UserMinus, PackageX, Filter, TrendingDown, AlertTriangle, Percent, CircleOff, Clock, Users, PackageMinus, PackageCheck, Wallet, Ban, Target } from "lucide-react";
 import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
@@ -13,14 +14,16 @@ import { isLeadLost, isLeadWon } from "../../lib/leadStatus";
 import { diaDoGanhoISO } from "../../lib/vendasDiretas";
 import { categoriaDoMotivo } from "../../lib/motivos";
 import type { DashboardData } from "./revenueInsights";
+import VendasCanceladas from "./components/VendasCanceladas";
+import { Button } from "../../components/ui/button";
 
 import { HelpTip } from "../../components/ui/help-tip";
 type Visao = "churn" | "estoque" | "tempo" | "funil";
 
 const VISOES: { id: Visao; label: string; icon: typeof UserMinus }[] = [
+  { id: "tempo", label: "Tempo sem comprar", icon: Clock },
   { id: "churn", label: "Cancelamentos", icon: UserMinus },
   { id: "estoque", label: "Estoque", icon: PackageX },
-  { id: "tempo", label: "Tempo sem comprar", icon: Clock },
   { id: "funil", label: "Funil", icon: Filter },
 ];
 
@@ -54,9 +57,10 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
   const contratos = useMemo(() => ((contracts as any[]) || []).filter((c) => !String(c.id).startsWith("venda-")), [contracts]);
   const { formatCurrency } = useLocalization();
   const periodo = periodoCaption(dashboard.dateFrom, dashboard.dateTo);
-  const [visaoEscolhida, setVisao] = useState<Visao | null>(null);
-  // Empresa sem contrato (loja/varejo) abre direto no Funil, que usa os negócios.
-  const visao: Visao = visaoEscolhida ?? (contratos.length > 0 ? "churn" : "funil");
+  const [visao, setVisao] = useState<Visao>("tempo");
+  const navigate = useNavigate();
+  // Loja Max Data sem contrato: "cancelamento" é venda cancelada.
+  const lojaMaxdata = ((contracts as any[]) || []).some((c) => String(c.id).startsWith("venda-"));
 
   // ── Churn ────────────────────────────────────────────────────────────────
   const churn = useMemo(() => {
@@ -140,21 +144,22 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
       return dataDe(br ? `${br[3]}-${br[2]}-${br[1]}` : t);
     };
     const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
-    const clientes = new Map<string, { nome: string; ultima: Date; compras: number; valor: number }>();
+    const clientes = new Map<string, { nome: string; ultima: Date; compras: number; valor: number; leadId?: string }>();
     const produtos = new Map<string, Date>();
-    const marca = (nome: string, d: Date | null, valor: number) => {
+    const marca = (nome: string, d: Date | null, valor: number, leadId?: string) => {
       const k = norm(nome);
-      if (!k || !d) return;
+      // "Consumidor final" é venda de balcão sem cadastro: não há quem chamar de volta.
+      if (!k || !d || /^consumidor( final)?$/.test(k)) return;
       const cur = clientes.get(k);
-      if (!cur) clientes.set(k, { nome, ultima: d, compras: 1, valor });
-      else { cur.compras += 1; cur.valor += valor; if (d > cur.ultima) cur.ultima = d; }
+      if (!cur) clientes.set(k, { nome, ultima: d, compras: 1, valor, leadId });
+      else { cur.compras += 1; cur.valor += valor; if (d > cur.ultima) { cur.ultima = d; cur.leadId = leadId ?? cur.leadId; } }
     };
     // Todos os negócios, não só os do período: quem está parado comprou ANTES dele.
     for (const l of (todosOsLeads || []) as any[]) {
       if (!isLeadWon(l.status)) continue;
       const ganhoEm = diaDoGanhoISO(l);
       const d = parse(ganhoEm ? `${ganhoEm}T00:00:00` : l.date);
-      marca(String(l.clientName || l.company || l.name || ""), d, parseCurrencyBR(l.value));
+      marca(String(l.clientName || l.company || l.name || ""), d, parseCurrencyBR(l.value), l.id);
       if (d) for (const id of l.productIds || []) { const ant = produtos.get(String(id)); if (!ant || d > ant) produtos.set(String(id), d); }
     }
     for (const c of contratos) marca(String(c.client || ""), parse(c.date), parseCurrencyBR(c.mrr));
@@ -231,7 +236,9 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
       <DateRangeFilter dateFrom={dashboard.dateFrom} setDateFrom={dashboard.setDateFrom} dateTo={dashboard.dateTo} setDateTo={dashboard.setDateTo} />
       </div>
 
-      {visao === "churn" && (
+      {visao === "churn" && lojaMaxdata && <VendasCanceladas dateFrom={dashboard.dateFrom} dateTo={dashboard.dateTo} periodo={periodo} />}
+
+      {visao === "churn" && !lojaMaxdata && (
         <>
           {contratos.length === 0 && (
             <p className="text-xs text-[var(--color-text-muted)]">Esta aba usa os contratos. Enquanto não houver contrato cadastrado em Contratos, os números ficam zerados.</p>
@@ -393,8 +400,11 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
                 <ul className="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)] max-h-[480px] overflow-y-auto">
                   {tempo.paradosC.slice(0, 50).map((c) => (
                     <li key={c.nome} className="px-5 py-3 flex items-center justify-between gap-3">
-                      <span className="min-w-0"><b className="text-xs text-[var(--color-text-primary)] break-words">{c.nome}</b><br /><span className="text-[11px] text-[var(--color-text-muted)]">última compra em {fmtData(c.ultima)} · {c.compras} compra{c.compras === 1 ? "" : "s"}</span></span>
-                      <span className={`text-xs font-bold shrink-0 ${c.dias >= 180 ? "text-rose-600" : "text-amber-600"}`}>{c.dias} dias</span>
+                      <span className="min-w-0"><b className="text-xs text-[var(--color-text-primary)] break-words">{c.nome}</b><br /><span className="text-[11px] text-[var(--color-text-muted)]">última compra em {fmtData(c.ultima)} · {c.compras} compra{c.compras === 1 ? "" : "s"}{c.valor > 0 ? ` · ${formatCurrency(c.valor)} no total` : ""}</span></span>
+                      <span className="flex items-center gap-2 shrink-0">
+                        <span className={`text-xs font-bold ${c.dias >= 180 ? "text-rose-600" : "text-amber-600"}`}>{c.dias} dias</span>
+                        {c.leadId && <Button size="sm" variant="outline" onClick={() => navigate(`/app/crm/pipeline?leadId=${c.leadId}`)} className="h-6 px-2 text-[9px] font-bold">Ver</Button>}
+                      </span>
                     </li>
                   ))}
                 </ul>

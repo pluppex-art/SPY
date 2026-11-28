@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diasSemContato, mapaDeUltimoContato, separarLeadsVazando } from "../../src/lib/ultimoContato.js";
+import { diasSemContato, ehSoEncerramento, mapaDeUltimoContato, separarLeadsVazando } from "../../src/lib/ultimoContato.js";
 
 const AGORA = Date.parse("2026-11-28T12:00:00Z");
 const ha = (dias: number) => new Date(AGORA - dias * 86_400_000).toISOString();
@@ -48,4 +48,31 @@ test("separa quentes e paradas sem repetir negócio e ignora ganho e perdido", (
   assert.deepEqual(quentes.map((l) => l.id), ["quente", "nota"]);
   assert.deepEqual(paradas.map((l) => l.id), ["parada"]);
   assert.equal(quentes[0].diasSemContato, 50);
+});
+
+test("agradecimento e emoji encerram; pergunta e pedido não", () => {
+  for (const m of ["obg", "Muito obrigada ☺️", "certinho, obrigada", "Eu que agradeço", "Ok!", "👍", "de nada"]) assert.equal(ehSoEncerramento(m), true, m);
+  for (const m of ["sim", "pode", "e valor ?", "tudo bem", "ok, qual o preço", "certo?", "me manda o link", "", "...", null]) assert.equal(ehSoEncerramento(m), false, String(m));
+});
+
+const msg = (leadId: string, quem: "cliente" | "responsavel", dias: number, description = "quanto custa") =>
+  ({ leadId, type: "WhatsApp", title: `Mensagem do ${quem} (WhatsApp)`, description, created_at: ha(dias) });
+
+test("cliente esperando resposta: de 24 horas a 30 dias, sem atendimento depois", () => {
+  const abertos = ["espera", "respondido", "recente", "antigo", "obrigado", "anotado", "ligou", "por-fora"].map((id) =>
+    ({ id, status: "Novo", temperature: "quente", created_at: ha(90), last_contact_at: id === "por-fora" ? ha(1) : null }));
+  const r = separarLeadsVazando(abertos, [
+    msg("espera", "responsavel", 5), msg("espera", "cliente", 3),
+    msg("respondido", "cliente", 5), msg("respondido", "responsavel", 4),
+    msg("recente", "cliente", 0.5),
+    msg("antigo", "cliente", 45),
+    msg("obrigado", "cliente", 3, "muito obrigado"),
+    msg("anotado", "cliente", 3), { leadId: "anotado", type: "Nota", created_at: ha(1) },
+    msg("ligou", "cliente", 3), { leadId: "ligou", type: "Ligação", created_at: ha(1) },
+    msg("por-fora", "cliente", 3),
+  ], AGORA);
+  assert.deepEqual(r.esperando.map((l) => l.id), ["espera", "anotado"]);
+  assert.equal(r.esperando[0].diasSemContato, 3);
+  assert.equal(r.esperando[0].ultimaMensagem, "quanto custa");
+  assert.ok(!r.quentes.some((l) => l.id === "espera"));
 });
