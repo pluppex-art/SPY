@@ -4,14 +4,14 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { AlertTriangle, FileWarning, Flame, Workflow, UserX } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { StatCard } from "../../components/ui/stat-card";
-import { periodoCaption } from "./periodoCaption";
 import { SectionTitle } from "../../components/ui/section-title";
 import { Button } from "../../components/ui/button";
 import { useData } from "../../contexts/DataContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { parseCurrencyBR } from "../../lib/utils";
-import { diasDesde, computeVazamentos, type DashboardData } from "./revenueInsights";
-import { isLeadOpen } from "../../lib/leadStatus";
+import { diasDesde, computeVazamentos } from "./revenueInsights";
+import { separarLeadsVazando } from "../../lib/ultimoContato";
+import { prepararValor, valorDoLead } from "../../lib/valorDoLead";
 
 const MOTIVO_PALETTE: Record<string, string> = {
   "Propostas sem retomada": "#ef4444",
@@ -22,26 +22,31 @@ const MOTIVO_PALETTE: Record<string, string> = {
 
 type Aba = "propostas" | "leads" | "paradas" | "churn";
 
-export default function VazamentosReceita({ dashboard }: { dashboard: DashboardData }) {
-  const { contracts, proposals } = useData();
-  const { leads } = dashboard;
-  const periodo = periodoCaption(dashboard.dateFrom, dashboard.dateTo);
+/** Linhas mostradas na tabela (as de maior valor); os totais e as contagens continuam sobre todas. */
+const MAX_LINHAS = 100;
+
+const maisCaroPrimeiro = (a: any, b: any) => b.value - a.value || b.diasSemContato - a.diasSemContato;
+
+/** Retrato de AGORA: o que está parado hoje não depende de quando o negócio foi cadastrado, então não há filtro de período. */
+export default function VazamentosReceita() {
+  const { contracts, proposals, products, leads, leadActivities } = useData();
   const { formatCurrency } = useLocalization();
   const navigate = useNavigate();
   const [aba, setAba] = useState<Aba>("propostas");
 
-  const leadsAbertos = useMemo(() => (leads as any[]).filter((l) => isLeadOpen(l.status)), [leads]);
   const contratosEmRisco = useMemo(() => (contracts as any[]).filter((c) => c.status === "Inadimplente"), [contracts]);
   const propostasSemFollowUp = useMemo(
     () => (proposals as any[] || []).filter((p) => p.status === "Enviada" && diasDesde(p.created_at) > 5),
     [proposals]
   );
   const propostasSemFollowUpValue = propostasSemFollowUp.reduce((s, p) => s + parseCurrencyBR(p.valor), 0);
-  const leadsQuentesParados = useMemo(
-    () => leadsAbertos.filter((l: any) => (l.scoreIA ?? 0) > 70 && (Number(l.timeIdle) || 0) > 2),
-    [leadsAbertos]
-  );
-  const oportunidadesParadas = useMemo(() => leadsAbertos.filter((l: any) => (Number(l.timeIdle) || 0) > 30), [leadsAbertos]);
+  const { leadsQuentesParados, oportunidadesParadas } = useMemo(() => {
+    const ctx = prepararValor(proposals as any[], products as any[]);
+    const { quentes, paradas } = separarLeadsVazando(leads as any[], leadActivities as any[]);
+    // Mesma regra de valor do pipeline; o que vem do preço de tabela aparece com "~".
+    const comValor = (lista: any[]) => lista.map((l) => { const v = valorDoLead(l, ctx); return { ...l, value: v.valor, estimado: v.estimado }; }).sort(maisCaroPrimeiro);
+    return { leadsQuentesParados: comValor(quentes), oportunidadesParadas: comValor(paradas) };
+  }, [leads, leadActivities, proposals, products]);
 
   const vazamentos = useMemo(() => computeVazamentos({
     contratosEmRisco, oportunidadesParadas, leadsQuentesParados, propostasSemFollowUp, propostasSemFollowUpValue,
@@ -69,11 +74,11 @@ export default function VazamentosReceita({ dashboard }: { dashboard: DashboardD
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
         {[
           { aba: "propostas" as const, icon: FileWarning, label: "Propostas sem Retomada", val: propostasSemFollowUpValue, n: propostasSemFollowUp.length, un: "proposta" },
-          { aba: "leads" as const, icon: Flame, label: "Leads Quentes sem Contato", val: leadsQuentesParados.reduce((s: number, l: any) => s + parseCurrencyBR(l.value), 0), n: leadsQuentesParados.length, un: "lead" },
-          { aba: "paradas" as const, icon: Workflow, label: "Oportunidades Paradas", val: oportunidadesParadas.reduce((s: number, l: any) => s + parseCurrencyBR(l.value), 0), n: oportunidadesParadas.length, un: "oportunidade" },
+          { aba: "leads" as const, icon: Flame, label: "Leads Quentes sem Contato", val: leadsQuentesParados.reduce((s: number, l: any) => s + l.value, 0), n: leadsQuentesParados.length, un: "lead" },
+          { aba: "paradas" as const, icon: Workflow, label: "Oportunidades Paradas", val: oportunidadesParadas.reduce((s: number, l: any) => s + l.value, 0), n: oportunidadesParadas.length, un: "oportunidade" },
           { aba: "churn" as const, icon: UserX, label: "Clientes com Risco de Churn", val: contratosEmRisco.reduce((s, c) => s + parseCurrencyBR(c.mrr), 0), n: contratosEmRisco.length, un: "cliente" },
         ].map((k) => (
-          <StatCard key={k.aba} icon={k.icon} label={k.label} value={formatCurrency(k.val)} caption={periodo} onClick={() => setAba(k.aba)}
+          <StatCard key={k.aba} icon={k.icon} label={k.label} value={formatCurrency(k.val)} caption="agora" onClick={() => setAba(k.aba)}
             sub={`${k.n} ${k.un}${k.n === 1 ? "" : "s"} · ${totalVazamento > 0 ? Math.round((k.val / totalVazamento) * 100) : 0}% do total`} />
         ))}
       </div>
@@ -142,10 +147,10 @@ export default function VazamentosReceita({ dashboard }: { dashboard: DashboardD
           <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
             <table className="w-full text-xs text-left">
               <thead className="text-[9px] uppercase font-bold text-[var(--color-text-faint)] bg-[var(--color-surface-sunken)] sticky top-0">
-                <tr><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">Valor</th><th className="px-3 py-2">Dias</th><th className="px-3 py-2" /></tr>
+                <tr><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">Valor</th><th className="px-3 py-2">{aba === "propostas" ? "Dias" : "Dias sem contato"}</th><th className="px-3 py-2" /></tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border-subtle)]">
-                {aba === "propostas" && propostasSemFollowUp.map((p: any) => (
+                {aba === "propostas" && propostasSemFollowUp.slice(0, MAX_LINHAS).map((p: any) => (
                   <tr key={p.id}>
                     <td className="px-3 py-2 font-bold text-[var(--color-text-primary)] truncate max-w-[110px]">{p.cliente || p.titulo || "Proposta"}</td>
                     <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{formatCurrency(parseCurrencyBR(p.valor))}</td>
@@ -153,23 +158,23 @@ export default function VazamentosReceita({ dashboard }: { dashboard: DashboardD
                     <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => navigate("/app/crm/propostas")} className="h-6 px-2 text-[9px] font-bold">Ver</Button></td>
                   </tr>
                 ))}
-                {aba === "leads" && leadsQuentesParados.map((l: any) => (
+                {aba === "leads" && leadsQuentesParados.slice(0, MAX_LINHAS).map((l: any) => (
                   <tr key={l.id}>
                     <td className="px-3 py-2 font-bold text-[var(--color-text-primary)] truncate max-w-[110px]">{l.company || l.name}</td>
-                    <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{formatCurrency(parseCurrencyBR(l.value))}</td>
-                    <td className="px-3 py-2 text-[var(--color-text-muted)]">{l.timeIdle}</td>
+                    <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{l.estimado ? "~" : ""}{formatCurrency(l.value)}</td>
+                    <td className="px-3 py-2 text-[var(--color-text-muted)]">{l.diasSemContato}</td>
                     <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => navigate(`/app/crm/pipeline?leadId=${l.id}`)} className="h-6 px-2 text-[9px] font-bold">Ver</Button></td>
                   </tr>
                 ))}
-                {aba === "paradas" && oportunidadesParadas.map((l: any) => (
+                {aba === "paradas" && oportunidadesParadas.slice(0, MAX_LINHAS).map((l: any) => (
                   <tr key={l.id}>
                     <td className="px-3 py-2 font-bold text-[var(--color-text-primary)] truncate max-w-[110px]">{l.company || l.name}</td>
-                    <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{formatCurrency(parseCurrencyBR(l.value))}</td>
-                    <td className="px-3 py-2 text-[var(--color-text-muted)]">{l.timeIdle}</td>
+                    <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{l.estimado ? "~" : ""}{formatCurrency(l.value)}</td>
+                    <td className="px-3 py-2 text-[var(--color-text-muted)]">{l.diasSemContato}</td>
                     <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => navigate(`/app/crm/pipeline?leadId=${l.id}`)} className="h-6 px-2 text-[9px] font-bold">Ver</Button></td>
                   </tr>
                 ))}
-                {aba === "churn" && contratosEmRisco.map((c: any) => (
+                {aba === "churn" && contratosEmRisco.slice(0, MAX_LINHAS).map((c: any) => (
                   <tr key={c.id}>
                     <td className="px-3 py-2 font-bold text-[var(--color-text-primary)] truncate max-w-[110px]">{c.client}</td>
                     <td className="px-3 py-2 font-mono text-[var(--color-text-primary)]">{formatCurrency(parseCurrencyBR(c.mrr))}</td>
@@ -184,6 +189,9 @@ export default function VazamentosReceita({ dashboard }: { dashboard: DashboardD
               (aba === "paradas" && oportunidadesParadas.length === 0) ||
               (aba === "churn" && contratosEmRisco.length === 0)) && (
               <p className="px-4 py-8 text-center text-[var(--color-text-faint)] text-xs">Nada nesse grupo — ótimo sinal.</p>
+            )}
+            {(tabs.find((t) => t.id === aba)?.count ?? 0) > MAX_LINHAS && (
+              <p className="px-4 py-3 text-center text-[var(--color-text-faint)] text-[11px]">Mostrando os {MAX_LINHAS} primeiros de {tabs.find((t) => t.id === aba)?.count}.</p>
             )}
           </div>
         </Card>

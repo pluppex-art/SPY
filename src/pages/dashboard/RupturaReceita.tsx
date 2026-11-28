@@ -9,7 +9,8 @@ import { periodoCaption } from "./periodoCaption";
 import { useData } from "../../contexts/DataContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { parseCurrencyBR } from "../../lib/utils";
-import { isLeadLost } from "../../lib/leadStatus";
+import { isLeadLost, isLeadWon } from "../../lib/leadStatus";
+import { diaDoGanhoISO } from "../../lib/vendasDiretas";
 import { categoriaDoMotivo } from "../../lib/motivos";
 import type { DashboardData } from "./revenueInsights";
 
@@ -48,14 +49,18 @@ function Vazio({ children }: { children: React.ReactNode }) {
 
 /** Aba "Ruptura": onde a receita se rompe — contratos cancelados (churn), produtos sem estoque e leads que se perdem no funil. */
 export default function RupturaReceita({ dashboard }: { dashboard: DashboardData }) {
-  const { contracts, products, clienteBase } = useData() as any;
+  const { contracts, products, clienteBase, leads: todosOsLeads } = useData() as any;
+  // Contrato "virtual" (venda da Max Data) não é contrato: não cancela e a compra já é contada pelo negócio ganho.
+  const contratos = useMemo(() => ((contracts as any[]) || []).filter((c) => !String(c.id).startsWith("venda-")), [contracts]);
   const { formatCurrency } = useLocalization();
   const periodo = periodoCaption(dashboard.dateFrom, dashboard.dateTo);
-  const [visao, setVisao] = useState<Visao>("churn");
+  const [visaoEscolhida, setVisao] = useState<Visao | null>(null);
+  // Empresa sem contrato (loja/varejo) abre direto no Funil, que usa os negócios.
+  const visao: Visao = visaoEscolhida ?? (contratos.length > 0 ? "churn" : "funil");
 
   // ── Churn ────────────────────────────────────────────────────────────────
   const churn = useMemo(() => {
-    const todos: any[] = contracts || [];
+    const todos: any[] = contratos;
     const cancelados = todos.filter((c) => c.status === "Cancelado");
     const noPeriodo = cancelados.filter((c) => dentro(dataDe(c.cancelledAt), dashboard.dateFrom, dashboard.dateTo));
     const semData = cancelados.filter((c) => !c.cancelledAt).length;
@@ -99,7 +104,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
       inadimplentes, mrrPerdido, mrrRisco, taxa, meses, semData,
       porPlano: [...porPlano.values()].sort((a, b) => b.mrr - a.mrr),
     };
-  }, [contracts, dashboard.dateFrom, dashboard.dateTo]);
+  }, [contratos, dashboard.dateFrom, dashboard.dateTo]);
 
   // ── Estoque ──────────────────────────────────────────────────────────────
   const estoque = useMemo(() => {
@@ -144,13 +149,15 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
       if (!cur) clientes.set(k, { nome, ultima: d, compras: 1, valor });
       else { cur.compras += 1; cur.valor += valor; if (d > cur.ultima) cur.ultima = d; }
     };
-    for (const l of (dashboard.leads || []) as any[]) {
-      if (l.status !== "Fechado") continue;
-      const d = parse(l.date) ?? parse(l.createdAt);
+    // Todos os negócios, não só os do período: quem está parado comprou ANTES dele.
+    for (const l of (todosOsLeads || []) as any[]) {
+      if (!isLeadWon(l.status)) continue;
+      const ganhoEm = diaDoGanhoISO(l);
+      const d = parse(ganhoEm ? `${ganhoEm}T00:00:00` : l.date);
       marca(String(l.clientName || l.company || l.name || ""), d, parseCurrencyBR(l.value));
       if (d) for (const id of l.productIds || []) { const ant = produtos.get(String(id)); if (!ant || d > ant) produtos.set(String(id), d); }
     }
-    for (const c of (contracts || []) as any[]) marca(String(c.client || ""), parse(c.date), parseCurrencyBR(c.mrr));
+    for (const c of contratos) marca(String(c.client || ""), parse(c.date), parseCurrencyBR(c.mrr));
 
     // Parado = sem compra desde o início do período escolhido na página (sem período, 60 dias).
     const corte = dataDe(dashboard.dateFrom ? `${dashboard.dateFrom}T00:00:00` : null) ?? new Date(hoje - 60 * dia);
@@ -170,7 +177,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
       valorEmRisco: paradosC.reduce((s, c) => s + (c.compras > 0 ? c.valor / c.compras : 0), 0),
       nuncaVendidos: paradosP.filter((x) => x.dias === null).length,
     };
-  }, [dashboard.leads, dashboard.dateFrom, contracts, products, clienteBase]);
+  }, [todosOsLeads, dashboard.dateFrom, contratos, products, clienteBase]);
 
   // ── Funil ────────────────────────────────────────────────────────────────
   const funil = useMemo(() => {
@@ -226,6 +233,9 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
 
       {visao === "churn" && (
         <>
+          {contratos.length === 0 && (
+            <p className="text-xs text-[var(--color-text-muted)]">Esta aba usa os contratos. Enquanto não houver contrato cadastrado em Contratos, os números ficam zerados.</p>
+          )}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
             <StatCard icon={UserMinus} tone="danger" label="Contratos cancelados" value={String(churn.noPeriodo.length)} caption={periodo} sub="no período" />
             <StatCard icon={TrendingDown} tone="danger" label="Receita mensal perdida" value={formatCurrency(churn.mrrPerdido)} caption={periodo} sub="receita recorrente que saiu" />
@@ -334,7 +344,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
             <div className="p-5 pb-3">
               <SectionTitle as="h4">Produtos em ruptura ou abaixo do mínimo <HelpTip label="Sobre Produtos em ruptura ou abaixo do mínimo">Produtos ativos com controle de estoque que estão zerados ou abaixo do mínimo definido. O déficit é o quanto falta para chegar ao mínimo (mínimo menos o saldo atual). Dica: reponha os de maior déficit primeiro.</HelpTip></SectionTitle>
             </div>
-            {estoque.total === 0 ? <Vazio>Nenhum produto com controle de estoque cadastrado.</Vazio>
+            {estoque.total === 0 ? <Vazio>Nenhum produto com controle de estoque. Informe o saldo e o estoque mínimo no cadastro do produto.</Vazio>
               : estoque.criticos.length === 0 ? <Vazio>Nenhum produto em ruptura ou abaixo do mínimo.</Vazio> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left min-w-[640px]">

@@ -185,7 +185,7 @@ export default function CentralReceita() {
           troca pra reverter se precisar. */}
       <RevenueTabs activeTab={tabUi} onTabChange={changeTab} />
 
-      {tab !== "mapaReceita" && tab !== "ruptura" && (
+      {tab !== "mapaReceita" && tab !== "ruptura" && tab !== "vazamentos" && (
         <div className="flex justify-end">
           <DateRangeFilter dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} />
         </div>
@@ -195,7 +195,7 @@ export default function CentralReceita() {
 
       {tab === "mapaReceita" && <MapaDaReceita dashboard={dashboard} />}
       {tab === "oportunidades" && <OportunidadesPriorizadas dashboard={dashboard} />}
-      {tab === "vazamentos" && <VazamentosReceita dashboard={dashboard} />}
+      {tab === "vazamentos" && <VazamentosReceita />}
       {tab === "ruptura" && <RupturaReceita dashboard={dashboard} />}
       {tab === "aurora" && <InteligenciaAurora dashboard={dashboard} />}
       {tab === "previsao" && <PrevisaoDecisao dashboard={dashboard} />}
