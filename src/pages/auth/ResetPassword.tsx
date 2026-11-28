@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Lock, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { FieldInput } from "./components/LoginForm";
@@ -14,6 +14,10 @@ export default function ResetPassword() {
   const [error, setError] = useState("");
   const [show, setShow] = useState(false);
   const navigate = useNavigate();
+  // Link de primeiro acesso (implantação): o código vem no endereço e só é usado quando a pessoa grava a senha,
+  // para a prévia de link do WhatsApp não gastar o acesso antes do clique.
+  const [codigo] = useState(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("token_hash") : null));
+  const codigoUsado = useRef(false);
   // Mesmo layout do login (AuthLayout). Padrão S.P.Y.: laranja (igual aos e-mails). Se a empresa tem cor própria, ela substitui o laranja.
   // A logo é sempre a do S.P.Y.; o link do e-mail abre direto aqui, sem host da empresa, então a cor vem da
   // sessão de recuperação que o próprio link estabelece.
@@ -38,6 +42,7 @@ export default function ResetPassword() {
     // O cliente do Supabase troca o hash do link por sessão de forma assíncrona: dá um instante antes de concluir "sem sessão".
     let timer: ReturnType<typeof setTimeout> | undefined;
     supabase.auth.getSession().then(({ data }) => {
+      if (codigo) return; // a sessão nasce do código, ao gravar a senha
       if (data.session?.user) { void loadBrand(data.session.user.id); return; }
       timer = setTimeout(async () => {
         const again = await supabase!.auth.getSession();
@@ -70,6 +75,13 @@ export default function ResetPassword() {
     if (password !== confirmPassword) { setError("As senhas não coincidem."); return; }
 
     setLoading(true);
+    // Sempre troca pela sessão do código ANTES de gravar: se outra pessoa estiver logada neste navegador, a senha
+    // alterada é a do dono do link, nunca a dela.
+    if (codigo && !codigoUsado.current) {
+      const { error: erroDoCodigo } = (await supabase?.auth.verifyOtp({ token_hash: codigo, type: "recovery" })) ?? { error: new Error("sem conexão") };
+      if (erroDoCodigo) { setLoading(false); setExpired(true); return; }
+      codigoUsado.current = true;
+    }
     // O link do e-mail de recuperação já autentica temporariamente a sessão via
     // Supabase Auth — updatePassword() só troca a senha dessa sessão já ativa.
     const result = await updatePassword(password);
@@ -77,6 +89,11 @@ export default function ResetPassword() {
     if (!result.success) {
       setError(result.error || "Não foi possível redefinir a senha. O link pode ter expirado — solicite um novo.");
       if (/novo link/i.test(result.error || "")) setExpired(true);
+      return;
+    }
+    if (codigo) { // primeiro acesso: já entra no sistema
+      toast.success("Senha criada! Abrindo o seu sistema…");
+      window.location.assign("/app/dashboard");
       return;
     }
     toast.success("Senha redefinida com sucesso! Faça login com a nova senha.");
@@ -123,7 +140,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <AuthLayout primaryColor={accent} title="Redefinir senha" subtitle="Escolha uma nova senha para acessar sua conta.">
+    <AuthLayout primaryColor={accent} title={codigo ? "Crie a sua senha" : "Redefinir senha"} subtitle={codigo ? "É o último passo para entrar no seu sistema." : "Escolha uma nova senha para acessar sua conta."}>
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-1.5">
           <label htmlFor="new-password" className="text-xs font-semibold" style={{ color: "#94A3B8" }}>Nova senha</label>
@@ -160,7 +177,7 @@ export default function ResetPassword() {
           {loading ? (
             <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</>
           ) : (
-            <>Redefinir senha <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" /></>
+            <>{codigo ? "Criar senha e entrar" : "Redefinir senha"} <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" /></>
           )}
         </button>
 

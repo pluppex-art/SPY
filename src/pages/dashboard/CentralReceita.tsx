@@ -24,6 +24,7 @@ import { parseCurrencyBR } from "../../lib/utils";
 import { isLeadOpen } from "../../lib/leadStatus";
 import { useDashboard } from "./useDashboard";
 import { DashboardGoalAlerts } from "./components/DashboardGoalAlerts";
+import { PrimeirosPassos } from "../../components/PrimeirosPassos";
 import { RevenueTabs, type RevenueTabId } from "./components/RevenueTabs";
 import MapaDaReceita from "./MapaDaReceita";
 import VendedoresPanel from "./components/VendedoresPanel";
@@ -183,6 +184,9 @@ export default function CentralReceita() {
           via DashboardTabContent.tsx/Dashboard.tsx (não apagadas, só não
           mais referenciadas por esta página) — ver commit que fez essa
           troca pra reverter se precisar. */}
+      {/* Empresa nova: o que fazer depois de entrar. Some sozinho quando tudo estiver feito. */}
+      <PrimeirosPassos />
+
       <RevenueTabs activeTab={tabUi} onTabChange={changeTab} />
 
       {tab !== "mapaReceita" && tab !== "ruptura" && tab !== "vazamentos" && (

@@ -16,6 +16,7 @@ import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTen
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { provisionarRadarDaEmpresa } from "./radarWebhook.js";
+import { linkDeAcesso } from "./acessoDoCliente.js";
 import { linhasDeFunis, modeloDoEstilo, type ModeloDeFunil } from "../src/lib/modelosDeFunil.js";
 
 type Db = any;
@@ -39,6 +40,9 @@ export interface ProvisionResult {
   tenantId?: string;
   emailSent?: boolean;
   agentTriggered?: boolean;
+  /** Link para o administrador criar a senha, e o e-mail dele. Quem chama NÃO pode devolver isso para fora nem registrar em log. */
+  accessUrl?: string;
+  accessEmail?: string;
 }
 
 const DEFAULT_MODULES = { crm: true, sdr: false, advDashboard: false, financeiro: true, marketing: false, educacao: false, clinica: false, produtividade: true, rh: false, bi: false, engajamento: false };
@@ -120,11 +124,13 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
 
   // E-mail: link para o cliente definir a própria senha (nunca a senha).
   let emailSent = false;
+  let accessUrl: string | undefined;
   try {
     const base = deps.publicAppUrl();
-    const link = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: `${base}/redefinir-senha` } });
-    const url = link.data?.properties?.action_link;
+    // Um link só, para o e-mail e para o WhatsApp: gerar outro anularia o anterior.
+    const url = await linkDeAcesso(db, base, email);
     if (url) {
+      accessUrl = url;
       const mail = deps.buildAccessMail({ name: String(data.resp_nome).trim(), company, url, appHost: base.replace(/^https?:\/\//, "") });
       await deps.sendEmail({ to: email, ...mail });
       emailSent = true;
@@ -169,5 +175,5 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
   await note(problems.length
     ? `Chatbot: ambiente criado, mas ${problems.join("; ")}.`
     : "Chatbot: ambiente criado, e-mail de acesso enviado e agente de implementação acionado.");
-  return { status: "created", tenantId: tenant.id, emailSent, agentTriggered };
+  return { status: "created", tenantId: tenant.id, emailSent, agentTriggered, accessUrl, accessEmail: email };
 }

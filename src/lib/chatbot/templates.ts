@@ -292,7 +292,7 @@ function implantacao(): ChatbotFlow {
 
   fala("info_mensalidade", "💳 *Sobre a mensalidade*\n• O sistema avisa nos *15 dias antes* do vencimento.\n• Sem o pagamento na data, o acesso é bloqueado e volta quando o pagamento é conferido. Os dados ficam guardados.\n• Com 45 dias de atraso, a conta pode ser encerrada e excluída, com cópia de segurança antes.", "salvar");
   grava("salvar", "fim", true);
-  add({ id: "fim", type: "end", text: "Prontinho, {{resp_nome}}, recebi tudo! 🎉\n\n{{proximo_acesso}}\n\nAgora a nossa equipe configura o funil, as permissões e as conexões. Depois vêm o WhatsApp de cada pessoa, o treinamento e 30 dias de acompanhamento. Qualquer dúvida, é só chamar por aqui." });
+  add({ id: "fim", type: "end", text: "Prontinho, {{resp_nome}}, recebi tudo! 🎉\n\n{{proximo_acesso}}\n\nQuando entrar, o quadro *Primeiros passos* mostra o que fazer: cadastrar a equipe, conectar o Agente Secreto e começar a vender. A nossa equipe acompanha com você, com treinamento e 30 dias de acompanhamento. Qualquer dúvida, é só chamar por aqui." });
   return { start: "boas_vindas", nodes };
 }
 

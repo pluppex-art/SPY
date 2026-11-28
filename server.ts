@@ -620,6 +620,8 @@ registerChatbotRoutes(app, { requireUser, limiter: whatsappLimiter, supabaseServ
 registerChatbotImplementationStart(app, { requireUser, limiter: whatsappLimiter, supabaseService, wahaConfigured: isWahaConfigured, getProvider: getWhatsAppProvider });
 registerChatbotSaveRoutes(app, {
   limiter: whatsappLimiter, supabaseService,
+  // Link de acesso no próprio WhatsApp da conversa, quando a implantação termina.
+  whatsapp: { baseUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""), enviar: (session, phone, texto) => getWhatsAppProvider().sendTextMessage(session, phone, texto) },
   // Fim da coleta do chatbot de implementação: cria o ambiente do cliente e aciona o agente (só se o nó pedir).
   provision: (implementationId, ownerTenantId) => provisionTenantForImplementation({
     db: supabaseService,

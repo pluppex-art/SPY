@@ -86,7 +86,7 @@ test("quem veio do checkout: abertura própria, dados aproveitados e ambiente j�
   assert.equal(db.t.implementations[0].linked_tenant_id, "T-CLIENTE");
   const v = db.t.chatbot_sessions[0].vars;
   assert.deepEqual([v.resp_nome, v.resp_email, v.nome_fantasia, v.cnpj], ["Ana Souza", "ana@sol.com", "Loja Sol", "11.222.333/0001-81"]);
-  assert.match(v.proximo_acesso, /já foi enviado/);
+  assert.match(v.proximo_acesso, /como entrar no seu sistema/);
 });
 
 test("não duplica: conversa em andamento bloqueia; implementação existente é reaproveitada; já com ambiente bloqueia", async () => {

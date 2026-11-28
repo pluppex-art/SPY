@@ -21,6 +21,7 @@ import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { linkDeAcesso, mensagemComLink, mensagemSemLink, MENSAGEM_EQUIPE_VAI_LIBERAR } from "./acessoDoCliente.js";
 import { ABERTURA_CHECKOUT, ABERTURA_DIRETA, ACESSO_JA_ENVIADO, ACESSO_A_ENVIAR } from "../src/lib/chatbot/aberturas.js";
 import { isValidCnpj, onlyDigits, formatCnpjMask } from "../src/lib/brLookup.js";
 
@@ -57,14 +58,14 @@ export async function findImplementation(sb: Sb, tenantId: string, phone: string
   return { ok: true, id: pool[0].id as string };
 }
 
-export interface PedidoDoCheckout { nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null }
+export interface PedidoDoCheckout { nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null; kind?: string | null; created_user_id?: string | null }
 
 /** Pedido mais recente do checkout feito com esse WhatsApp. O checkout é a venda do próprio S.P.Y.: só a empresa que implanta enxerga. */
 export async function pedidoDoCheckout(sb: Sb, tenantId: string, phone: string): Promise<PedidoDoCheckout | null> {
   const key = phoneKey(phone);
   if (!empresaImplanta(tenantId) || key.length < 8) return null;
   try {
-    const { data } = await sb.from("checkout_orders").select("nome, email, empresa, documento, telefone, tenant_id, fulfilled_at, created_at").order("created_at", { ascending: false }).limit(1000);
+    const { data } = await sb.from("checkout_orders").select("nome, email, empresa, documento, telefone, tenant_id, fulfilled_at, kind, created_user_id, created_at").order("created_at", { ascending: false }).limit(1000);
     return (data || []).find((o: any) => o.telefone && phoneKey(o.telefone) === key) ?? null;
   } catch { return null; } // sem o checkout o bot só pergunta tudo
 }
@@ -148,14 +149,45 @@ const SAVERS: Record<string, (sb: Sb, a: SaveInput) => Promise<SaveResult>> = {
   implementation: saveToImplementation,
 };
 
+/**
+ * Fim da conversa: manda no WhatsApp o acesso do cliente. Ambiente novo = link para criar a senha. Quem comprou no
+ * checkout (empresa e usuário criados por aquele pedido, já pago) também recebe o link; nos demais casos de empresa
+ * que já existia vai só o endereço de entrada: um pedido feito com o e-mail de outra pessoa não pode render o acesso dela.
+ */
+export async function avisarAcesso(deps: { db: Sb; baseUrl: string; enviar: (texto: string) => Promise<unknown> }, r: ProvisionResult, alvo: { tenantId: string; implementationId: string; phone: string }): Promise<"link" | "entrada" | "equipe" | "nada"> {
+  const { db, baseUrl, enviar } = deps;
+  if (r.status === "created") {
+    if (!r.accessUrl || !r.accessEmail) { await enviar(mensagemSemLink(baseUrl)); return "entrada"; }
+    await enviar(mensagemComLink(baseUrl, r.accessUrl, r.accessEmail));
+    return "link";
+  }
+  if (r.reason === "empresa_sem_permissao") return "nada";
+  if (r.reason !== "ja_vinculada") { await enviar(MENSAGEM_EQUIPE_VAI_LIBERAR); return "equipe"; }
+
+  const pedido = await pedidoDoCheckout(db, alvo.tenantId, alvo.phone);
+  if (!pedido?.tenant_id || !pedido.fulfilled_at) return "nada";
+  const { data: impl } = await db.from("implementations").select("data, linked_tenant_id").eq("id", alvo.implementationId).eq("tenant_id", alvo.tenantId).maybeSingle();
+  if (!impl || impl.linked_tenant_id !== pedido.tenant_id || impl.data?._acesso_enviado) return "nada"; // uma vez só
+  let link: string | null = null;
+  if (pedido.kind === "new" && pedido.created_user_id && pedido.email) {
+    const { data: dono } = await db.from("users").select("id, tenant_id").eq("id", pedido.created_user_id).maybeSingle();
+    if (dono?.tenant_id === pedido.tenant_id) link = await linkDeAcesso(db, baseUrl, pedido.email);
+  }
+  await enviar(link ? mensagemComLink(baseUrl, link, pedido.email!) : mensagemSemLink(baseUrl));
+  await db.from("implementations").update({ data: { ...(impl.data || {}), _acesso_enviado: new Date().toISOString() } }).eq("id", alvo.implementationId).eq("tenant_id", alvo.tenantId);
+  return link ? "link" : "entrada";
+}
+
 export interface ChatbotSaveDeps {
   limiter: RequestHandler;
   supabaseService: Sb;
   /** Cria o ambiente do cliente e aciona o agente (server/implementationProvision.ts). Opcional: sem ele o nó só grava. */
   provision?: (implementationId: string, ownerTenantId: string) => Promise<ProvisionResult>;
+  /** Envia a mensagem de acesso pelo WhatsApp do chatbot, no fim da implantação. */
+  whatsapp?: { baseUrl: string; enviar: (session: string, phone: string, texto: string) => Promise<unknown> };
 }
 
-export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseService, provision }: ChatbotSaveDeps) {
+export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseService, provision, whatsapp }: ChatbotSaveDeps) {
   /** Autentica a chamada do n8n pelo segredo da sessão; o tenant sai da sessão, nunca do corpo. */
   const authSession = async (req: any, res: any): Promise<{ tenantId: string; session: string; botName: string } | null> => {
     if (!supabaseService) { res.status(503).json({ error: "Serviço indisponível." }); return null; }
@@ -234,7 +266,17 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
         }
       }
       // 200 mesmo quando não gravou: o fluxo do bot segue; o motivo vai no corpo (n8n não precisa repetir).
-      res.json(provisioned ? { ...result, provisioned } : result);
+      const contato = String(phone || cleanVars.telefone || "").replace(/\D/g, "");
+      let acesso: string | undefined;
+      if (provisioned && whatsapp && contato) {
+        try {
+          acesso = await avisarAcesso({ db: supabaseService, baseUrl: whatsapp.baseUrl, enviar: (texto) => whatsapp.enviar(session, contato, texto) },
+            provisioned, { tenantId: inst.tenant_id, implementationId: result.implementationId!, phone: contato });
+        } catch (e: any) { console.error("[chatbot/save-data] aviso de acesso:", e?.message); acesso = "falhou"; }
+      }
+      // O link de acesso nunca volta na resposta: o n8n guarda as execuções.
+      const { accessUrl: _link, accessEmail: _email, ...semLink } = provisioned ?? ({} as ProvisionResult);
+      res.json(provisioned ? { ...result, provisioned: semLink, ...(acesso ? { acesso } : {}) } : result);
     } catch (err: any) {
       console.error("[chatbot/save-data]", err?.message);
       res.status(500).json({ ok: false, reason: "erro_interno" });
