@@ -241,10 +241,10 @@ export function Topbar({
         )}
         <button
           type="button"
-          onClick={() => navigate("/app/sobre-soa")}
+          onClick={() => navigate("/app/sobre")}
           className="p-1.5 bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent"
-          title="Conheça o SOA: Sistema Operacional Autônomo"
-          aria-label="Conheça o SOA"
+          title="Conheça o S.P.Y."
+          aria-label="Conheça o S.P.Y."
         >
           <Logo variant="icon" size={22} color={tenantPrimaryColor} />
         </button>

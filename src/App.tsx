@@ -23,7 +23,7 @@ const Contato = lazy(() => import("./pages/landing/pages/Contato"));
 // (ver RevenueTabs.tsx) — pedido explícito do usuário de não navegar pra
 // rotas separadas — por isso não têm lazy import/rota próprios aqui.
 const Dashboard = lazy(() => import("./pages/dashboard/CentralReceita"));
-const SobreSoa = lazy(() => import("./pages/common/SobreSoa"));
+const SobreSpy = lazy(() => import("./pages/common/SobreSpy"));
 const PerformanceIA = lazy(() => import("./pages/dashboard/PerformanceIA"));
 const ConhecimentoSurfSense = lazy(() => import("./pages/admin/ConhecimentoSurfSense"));
 const PainelGeral = lazy(() => import("./pages/clinica/PainelGeral"));
@@ -302,7 +302,8 @@ function AppContent() {
           <Route path="clientes" element={<Navigate to="/app/crm/clientes" replace />} />
           <Route path="propostas" element={<Navigate to="/app/crm/propostas" replace />} />
           <Route path="documentos" element={<Contracts />} />
-          <Route path="sobre-soa" element={<SobreSoa />} />
+          <Route path="sobre" element={<SobreSpy />} />
+          <Route path="sobre-soa" element={<Navigate to="/app/sobre" replace />} />
           <Route path="performance-ia" element={AI_OUTSIDE_AURORA_ENABLED ? <PerformanceIA /> : <Navigate to="/app/dashboard" replace />} />
           {/* A Visão geral da IA fica dentro do menu lateral de Configurações (o mesmo das telas de configuração da IA). */}
           <Route path="ia" element={<ProtectedRoute requireModule="aurora"><SettingsLayout /></ProtectedRoute>}>
