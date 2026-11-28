@@ -22,6 +22,7 @@ import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
 import { usuariosContratados } from "./usuariosContratados.js";
+import { anotarOportunidade } from "./oportunidadeNoHistorico.js";
 import { linkDeAcesso, mensagemComLink, mensagemSemLink, MENSAGEM_EQUIPE_VAI_LIBERAR } from "./acessoDoCliente.js";
 import { ABERTURA_CHECKOUT, ABERTURA_DIRETA, ACESSO_JA_ENVIADO, ACESSO_A_ENVIAR } from "../src/lib/chatbot/aberturas.js";
 import { isValidCnpj, onlyDigits, formatCnpjMask } from "../src/lib/brLookup.js";
@@ -286,6 +287,11 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
           acesso = await avisarAcesso({ db: supabaseService, baseUrl: whatsapp.baseUrl, enviar: (texto) => whatsapp.enviar(session, contato, texto) },
             provisioned, { tenantId: inst.tenant_id, implementationId: result.implementationId!, phone: contato });
         } catch (e: any) { console.error("[chatbot/save-data] aviso de acesso:", e?.message); acesso = "falhou"; }
+      }
+      // Fim da implantação do S.P.Y.: o que poderia ser vendido fica no histórico do cliente (só para a equipe).
+      if (querAmbiente && empresaImplanta(inst.tenant_id)) {
+        try { await anotarOportunidade(supabaseService, { tenantId: inst.tenant_id, implementationId: result.implementationId!, phone: contato }); }
+        catch (e: any) { console.error("[chatbot/save-data] oportunidade:", e?.message); }
       }
       // O link de acesso nunca volta na resposta: o n8n guarda as execuções.
       const { accessUrl: _link, accessEmail: _email, ...semLink } = provisioned ?? ({} as ProvisionResult);
