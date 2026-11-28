@@ -89,7 +89,33 @@
 
   const logo = (classe = "") => `<img class="logo ${classe}" src="logo.svg" alt="SPY">`;
 
+  // ---------- termômetro do cliente: mesmas cores e faixas do cartão do funil no sistema ----------
+  const faixa = (n) => (n > 70 ? ["#10b981", "Quente"] : n > 50 ? ["#f59e0b", "Morno"] : ["#f43f5e", "Frio"]);
+
+  /** Cartão do funil que esquenta. `calor` = "marca:nota|marca:nota"; a primeira nota é a de entrada. */
+  const cartaoCalor = (nome, texto, calor, { extra = "", atributos = "" } = {}) =>
+    `<div class="cartao cartao--calor" data-calor="${calor}" ${atributos}><b>${nome}</b><small>${texto}</small>
+      <div class="nota"><div><i></i></div><strong></strong></div>${extra}</div>`;
+
+  const legendaCalor = `<div class="termometro"><span style="--c:#f43f5e">Frio</span><span style="--c:#f59e0b">Morno</span><span style="--c:#10b981">Quente: pronto para vender</span></div>`;
+
+  function esquentar(el, t, em) {
+    el.querySelectorAll("[data-calor]").forEach((c) => {
+      const passos = c.dataset.calor.split("|").map((p) => { const [m, n] = p.split(":"); return [em(Number.isNaN(Number(m)) ? m : Number(m)), Number(n)]; });
+      let nota = passos[0][1];
+      for (let i = 1; i < passos.length; i++) {
+        const p = Math.min(1, Math.max(0, (t - passos[i][0]) / 0.7));
+        nota += (passos[i][1] - passos[i - 1][1]) * (1 - Math.pow(1 - p, 3));
+      }
+      const [cor, rotulo] = faixa(Math.round(nota));
+      c.style.setProperty("--calor", cor);
+      c.querySelector(".nota i").style.width = `${nota}%`;
+      c.querySelector(".nota strong").textContent = `${rotulo} · ${Math.round(nota)}%`;
+    });
+  }
+
   function animar(el, t, em) {
+    esquentar(el, t, em);
     el.querySelectorAll(".olhos").forEach((g, i) => {
       const p = (t + i * 1.3) % 3.4;
       g.style.transformOrigin = "200px 163px";
@@ -181,7 +207,7 @@
   }
 
   window.Desenho = {
-    pessoa, espiao, aurora, bolha, celular, janela, digita, pilar, logo, voo, exemplo, indicadores, barras, cenaMarca, cenaFinal,
+    pessoa, espiao, aurora, bolha, celular, janela, digita, pilar, logo, cartaoCalor, legendaCalor, voo, exemplo, indicadores, barras, cenaMarca, cenaFinal,
     animar: (el, t, em) => { animar(el, t, em); voar(el, t, em); },
   };
 })();

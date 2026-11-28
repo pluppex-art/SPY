@@ -9,7 +9,7 @@
   const solta = (html) => html.replace('class="janela "', 'class="janela" style="position:relative"');
   const fone = (config, estilo, extra = "") => D.celular(config).replace('class="celular "', `class="celular" style="${estilo}" ${extra}`);
   const reduzido = (x, y) => `left:${x}px;top:${y}px;transform:scale(.88);transform-origin:top left`;
-  const cartao = (nome, texto, etiqueta, cor, em) => `<div class="cartao" data-em="${em}" data-fx="dir"><b>${nome}</b><small>${texto}</small><span class="etiqueta ${cor}">${etiqueta}</span></div>`;
+  const cartao = (nome, texto, etiqueta, cor, em, risco) => `<div class="cartao" style="border-left:12px solid ${risco}" data-em="${em}" data-fx="dir"><b>${nome}</b><small>${texto}</small><span class="etiqueta ${cor}">${etiqueta}</span></div>`;
 
   window.ROTEIRO = {
     id: "consultiva",
@@ -66,7 +66,7 @@
           "E, combinou uma reunião? Ela vai para a agenda.",
         ],
         sons: [["carimbo", 0.2], ["vuush", "f1"], ["ding", "f1+1.2"], ["vuush", "f2+0.5"], ["vuush", "f3"], ["ding", "f3+1.2"]],
-        cauda: 0.9,
+        cauda: 2,
         html: `${D.exemplo}${D.pilar(1, "Captura")}
           ${fone({ nome: "Ricardo · Empresa Alfa", foto: "👔", corpo: `
             ${D.bolha("c", "Oi, Ana! Queremos organizar o comercial das nossas 3 unidades.", "f0+0.9", "09:14")}
@@ -77,13 +77,14 @@
           <div class="abs" style="left:600px;top:330px;width:340px" data-em="f0+1.8" data-fx="pop">${D.espiao()}</div>
           <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+2.1"><span class="etiqueta">Agente Secreto</span></div>
           <div class="abs" style="left:1050px;top:200px;width:800px" data-em="0.5" data-fx="dir">${solta(D.janela("S.P.Y. · Funil de vendas", `<div class="colunas">
-              <div class="coluna"><h4>Novo lead</h4><div class="cartao" data-em="f1+1.2" data-ate="f3+1.1" data-fx="pop"><b>Empresa Alfa</b><small>Ricardo<br>via Agente Secreto</small></div></div>
-              <div class="coluna"><h4>Reunião</h4><div class="cartao" data-em="f3+1.2" data-fx="pop"><b>Empresa Alfa</b><small>Quinta, 15h</small><span class="etiqueta etiqueta--ver">na agenda</span></div></div>
+              <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Empresa Alfa", "Ricardo<br>via Agente Secreto", "0:40|f2+1.8:65", { atributos: 'data-em="f1+1.2" data-ate="f3+1.1" data-fx="pop"' })}</div>
+              <div class="coluna"><h4>Reunião</h4>${D.cartaoCalor("Empresa Alfa", "Quinta, 15h", "0:65|f3+2:80", { atributos: 'data-em="f3+1.2" data-fx="pop"', extra: '<span class="etiqueta etiqueta--ver">na agenda</span>' })}</div>
               <div class="coluna"><h4>Orçamento</h4></div></div>`))}</div>
           ${D.voo("nova oportunidade", "f1", 460, 380, 1210, 420)}
           ${D.voo("áudio e PDF", "f2+0.5", 460, 520, 790, 500)}
           ${D.voo("reunião marcada", "f3", 460, 640, 1480, 420)}
-          <p class="abs" style="left:1050px;top:850px;width:800px;text-align:center;font-size:24px;color:var(--suave)" data-em="f0+1">Só os números que a empresa conecta. Avise a equipe (LGPD).</p>`,
+          <div class="abs" style="left:1050px;top:815px;width:800px" data-em="f1+1.4">${D.legendaCalor}</div>
+          <p class="abs" style="left:1050px;top:885px;width:800px;text-align:center;font-size:24px;color:var(--suave)" data-em="f0+1">Só os números que a empresa conecta. Avise a equipe (LGPD).</p>`,
       },
       {
         id: "analise",
@@ -113,9 +114,9 @@
         cauda: 0.9,
         html: `${D.exemplo}${D.pilar(3, "Repescagem")}
           <div class="abs" style="left:210px;top:220px;width:1500px" data-em="0.3">${solta(D.janela("S.P.Y. · Radar de oportunidades", `<div class="colunas">
-              <div class="coluna"><h4>Atenção · 1 a 6 dias</h4>${cartao("Clínica Vida", "R$ 1.800/mês · parada há 4 dias", "retomar", "", "f0+1.4")}</div>
-              <div class="coluna"><h4>Alto · 7 a 13 dias</h4>${cartao("Grupo Norte", "R$ 3.200/mês · parado há 9 dias", "retomar", "", "f0+2.3")}</div>
-              <div class="coluna"><h4>Crítico · 14 dias ou mais</h4>${cartao("Escola Horizonte", "R$ 2.100/mês · parada há 19 dias", "retomar hoje", "etiqueta--vm", "f0+3.2")}</div>
+              <div class="coluna"><h4>Atenção · 1 a 6 dias</h4>${cartao("Clínica Vida", "R$ 1.800/mês · parada há 4 dias", "retomar", "", "f0+1.4", "#3b82f6")}</div>
+              <div class="coluna"><h4>Alto · 7 a 13 dias</h4>${cartao("Grupo Norte", "R$ 3.200/mês · parado há 9 dias", "retomar", "", "f0+2.3", "#f59e0b")}</div>
+              <div class="coluna"><h4>Crítico · 14 dias ou mais</h4>${cartao("Escola Horizonte", "R$ 2.100/mês · parada há 19 dias", "retomar hoje", "etiqueta--vm", "f0+3.2", "#f43f5e")}</div>
             </div>`))}</div>`,
       },
       {

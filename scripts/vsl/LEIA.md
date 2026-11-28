@@ -37,6 +37,7 @@ Só entra o que o sistema faz. Conferido no código e no n8n em 27/11/2026:
 |---|---|
 | Agente Secreto cria o lead, registra a análise, cria tarefa e reunião | Módulo contratado e WhatsApp do vendedor conectado |
 | Preço enviado leva o negócio a Orçamento | Cliente presente na conversa |
+| Cartão muda de cor: vermelho (frio), amarelo-alaranjado (morno), verde (quente) | Cor pela nota do cliente: até 50, de 51 a 70, acima de 70 (`LeadCard.tsx`). O Agente Secreto soma a nota pelo que descobre na conversa; esperar resposta **não** baixa a nota |
 | Aviso na tela e pela Aurora no WhatsApp | "Cliente esperando resposta" ligado (vem desligado e em modo de teste). Avisa só o vendedor |
 | Aurora chama o cliente, ele levanta a mão e o vendedor é avisado | "Repescagem pela Aurora" ligada em Configurações › CRM › SLA e fora do modo de teste (vem desligada). Vale para o cliente que **parou de responder** (padrão 48 h). Ver `scripts/n8n/repescagem-aurora/LEIA.md` |
 | Radar e Ruptura | Telas do sistema; não avisam ninguém |
@@ -62,8 +63,8 @@ As páginas mostram os arquivos de `public/videos/`. Depois de gerar um vídeo n
 # 1.25 = velocidade pedida em 28/11/2026 (imagem e voz juntas, sem mudar o tom)
 ffmpeg -i scripts/vsl/saida/spy-vsl-varejo.mp4 -filter_complex "[0:v]setpts=PTS/1.25,fps=30[v];[0:a]atempo=1.25[a]" \
   -map "[v]" -map "[a]" -c:v libx264 -preset slow -crf 26 -tune animation -pix_fmt yuv420p \
-  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v5.mp4
-ffmpeg -ss 14 -i public/videos/vsl-varejo-v5.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v5.jpg
+  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v6.mp4
+ffmpeg -ss 14 -i public/videos/vsl-varejo-v6.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v6.jpg
 ```
 
 Também vale link do YouTube (pode ser "não listado") ou do Vimeo no mesmo campo.

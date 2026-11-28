@@ -69,6 +69,14 @@ h2 { font: 700 70px/1.08 var(--titulo); letter-spacing: -0.025em; }
 .cartao small { display: block; color: var(--suave); font-size: 22px; margin-bottom: 8px; }
 .cartao .etiqueta { font-size: 19px; padding: 6px 12px; }
 .cartao--fantasma { border-left-color: #5b5782; opacity: .55; }
+.cartao--calor { border-left: 12px solid var(--calor, #f43f5e); box-shadow: 0 0 34px -12px var(--calor, #f43f5e); }
+.nota { display: flex; flex-direction: column; gap: 9px; margin: 6px 0 10px; }
+.nota > div { height: 14px; background: #0f0e1d; border-radius: 6px; overflow: hidden; }
+.nota i { display: block; height: 100%; background: var(--calor, #f43f5e); border-radius: 6px; }
+.nota strong { font: 800 24px/1 var(--corpo); color: var(--calor, #f43f5e); white-space: nowrap; }
+.termometro { display: flex; justify-content: center; gap: 34px; font-weight: 700; font-size: 28px; }
+.termometro span { display: flex; align-items: center; gap: 12px; }
+.termometro span::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px var(--c); }
 .etiqueta { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 7px 18px; font-weight: 700; font-size: 22px; background: #7c3aed33; color: var(--marca2); border: 1px solid #b57bff77; }
 .etiqueta--vm { background: #fb718522; color: #fda4af; border-color: #fb718577; }
 .etiqueta--ver { background: #34d39922; color: #6ee7b7; border-color: #34d39977; }
