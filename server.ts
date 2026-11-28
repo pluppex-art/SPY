@@ -51,7 +51,7 @@ import { registerProspeccaoCnaeRoutes } from "./server/prospeccaoCnae.js";
 import { registerRadarEmailRoutes, lerResultadosDoRadar } from "./server/radarEmails.js";
 import { registerRadarCnaeRoutes } from "./server/radarCnae.js";
 import { LIMITE_POR_DIA, naCidade, reservar, devolver, restanteHoje } from "./server/radarCota.js";
-import { registerApisBrasilRoutes } from "./server/apisBrasil.js";
+import { registerApisBrasilRoutes, consultarCnpj } from "./server/apisBrasil.js";
 import { registerEmissaoJaRoutes } from "./server/emissaoja.js";
 import { urlWebhookInterno, temWebhookInterno, comWebhookInterno, webhooksVendas, grupoCadastradoNaEmpresa } from "./server/sessaoAgentes.js";
 import { registrarRotasLigarAgentes, agentesDaEquipe } from "./server/agenteSecretoLigar.js";
@@ -619,7 +619,7 @@ registerAgendamentoRoutes(app, {
 registerChatbotRoutes(app, { requireUser, limiter: whatsappLimiter, supabaseService });
 registerChatbotImplementationStart(app, { requireUser, limiter: whatsappLimiter, supabaseService, wahaConfigured: isWahaConfigured, getProvider: getWhatsAppProvider });
 registerChatbotSaveRoutes(app, {
-  limiter: whatsappLimiter, supabaseService,
+  limiter: whatsappLimiter, supabaseService, buscarCnpj: consultarCnpj,
   // Fim da coleta do chatbot de implementação: cria o ambiente do cliente e aciona o agente (só se o nó pedir).
   provision: (implementationId, ownerTenantId) => provisionTenantForImplementation({
     db: supabaseService,

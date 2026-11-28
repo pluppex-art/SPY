@@ -187,21 +187,20 @@ test("engine: seed pula o que já se sabe, 'não sei' tranquiliza e segue, {{bot
 
 test("modelo de implantação: cliente conhecido responde só o que falta; WhatsApp do responsável = número da conversa", () => {
   const t = CHATBOT_TEMPLATES.find((x) => x.id === "implantacao")!;
-  const seedVars = { bot_nome: "Gustavo Oliveira", nome_fantasia: "Acme", razao_social: "Acme Ltda", cnpj: "11.222.333/0001-81", endereco: "Rua A, 1", resp_nome: "Ana", resp_email: "ana@acme.com", whats_usa: "Sim", whats_numero: "5563999998888", meta_usa: "Não" };
+  const seedVars = { bot_nome: "Gustavo Oliveira", nome_fantasia: "Acme", cnpj: "11.222.333/0001-81", resp_nome: "Ana" };
   const run = (session: SessionState | null, text: string) => runChatbot({ flow: t.flow, settings: DEFAULT_SETTINGS, session, text, phone: "5563999998888", now: 1, seed: seedVars });
   let r = run(null, "oi");
   const said = r.actions.filter((a) => a.kind === "send_text").map((a: any) => a.text);
   assert.match(said[0], /Aqui é Gustavo Oliveira/);
-  assert.equal(said[2], "Em que segmento a empresa atua?"); // 1ª pergunta que o SPY ainda não sabe (depois do título da parte 1)
-  const respostas: Record<string, string> = { segmento: "Varejo", estrutura: "Uma empresa só", qtd_usuarios: "8", etapas_funil: "Novo → Fechado", origens_leads: "Instagram", importar_base: "Não", mkt_usa: "Não", whats_tipo: "Ainda não sei", google_usa: "Não", agenda_usa: "Não", ia_tom: "Formal", conferir: "Está tudo certo" };
+  assert.match(said[1], /Prazer, Ana!.*e-mail/); // 1ª pergunta que o SPY ainda não sabe
+  const respostas: Record<string, string> = { resp_email: "ana@acme.com", qtd_usuarios: "8", mkt_usa: "Não", conferir: "Pode criar" };
   const perguntados: string[] = [];
-  for (let i = 0; i < 40 && r.session.status === "active"; i++) { const no = r.session.current_node!; perguntados.push(no); r = run(r.session, respostas[no] ?? "não sei"); }
-  for (const sabido of ["nome_fantasia", "razao_social", "cnpj", "endereco", "resp_nome", "resp_email", "whats_usa", "whats_numero", "meta_usa"]) assert.ok(!perguntados.includes(sabido), sabido);
+  for (let i = 0; i < 20 && r.session.status === "active"; i++) { const no = r.session.current_node!; perguntados.push(no); r = run(r.session, respostas[no] ?? "não sei"); }
+  assert.deepEqual(perguntados, ["resp_email", "operacao_descricao", "qtd_usuarios", "mkt_usa", "conferir"]);
   const save = r.actions.find((a) => a.kind === "save_data");
   assert.ok(save && save.kind === "save_data" && save.provision === true);
   assert.deepEqual(save.map.find((m) => m.field === "resp_whatsapp"), { field: "resp_whatsapp", variable: "telefone" });
-  assert.equal(save.vars.segmento, "Varejo");
-  assert.equal(save.vars.meta_mensal, undefined); // "não sei": não grava
+  assert.equal(save.vars.operacao_descricao, undefined); // "não sei": não grava
   assert.equal(r.session.status, "finished");
 });
 
@@ -214,4 +213,30 @@ test("segurança: sem módulo, ou com a sessão que não é de um chatbot, não 
   assert.equal((await b.call(body())).status, 403);
   assert.equal(a.db.t.implementations[0].data.cnpj, undefined);
   assert.equal(b.db.t.implementations[0].data.cnpj, undefined);
+});
+
+test("CNPJ: razão social, endereço e segmento vêm da consulta, sem sobrescrever o que já existe; falha não trava", async () => {
+  const pedidos: string[] = [];
+  const achou = async (cnpj: string) => { pedidos.push(cnpj); return { razaoSocial: "Acme Comércio Ltda", fantasia: "Acme", endereco: "Rua 1, 10 · Centro", cidade: "PALMAS", uf: "TO", cep: "77000000", cnaeDescricao: "Comércio varejista" }; };
+  const SPY = "27ef95ee-84dd-499e-9f25-cd9baecb5fe4";
+  const doSpy = () => JSON.parse(JSON.stringify(seed()).replaceAll('"T1"', `"${SPY}"`));
+  const enviar = async (buscarCnpj: any, dados: any) => {
+    const base = doSpy(); base.implementations[0].data = dados;
+    const db = fakeDb(base); let handler: any;
+    registerChatbotSaveRoutes({ post: (path: string, ...h: any[]) => { if (path === "/api/chatbot/save-data") handler = h[h.length - 1]; } } as any, { limiter: (_: any, __: any, n: any) => n(), supabaseService: db, buscarCnpj });
+    let out: any; const res: any = { status: () => res, json: (b: any) => (out = b) };
+    await handler({ headers: { "x-webhook-secret": "seg" }, body: body({ map: [{ field: "cnpj", variable: "cnpj" }] }) }, res);
+    return { out, data: db.t.implementations[0].data };
+  };
+  const a = await enviar(achou, { nome_fantasia: "Loja da Ana" });
+  assert.deepEqual(pedidos, ["11222333000181"]);
+  assert.equal(a.data.razao_social, "Acme Comércio Ltda");
+  assert.equal(a.data.endereco, "Rua 1, 10 · Centro — PALMAS/TO");
+  assert.equal(a.data.segmento, "Comércio varejista");
+  assert.equal(a.data.nome_fantasia, "Loja da Ana");
+  assert.ok(a.out.saved.includes("razao_social"));
+  const b = await enviar(async () => { throw new Error("fora do ar"); }, {});
+  assert.equal(b.out.ok, true);
+  assert.equal(b.data.cnpj, "11.222.333/0001-81");
+  assert.equal(b.data.razao_social, undefined);
 });

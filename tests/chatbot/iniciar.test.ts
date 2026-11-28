@@ -64,14 +64,14 @@ test("equipe inicia: cadastra cliente + implementação, abre pelo WhatsApp do b
   assert.equal(impl.cliente_id, db.t.clientes[0].id); assert.equal(impl.responsavel, "Gustavo Oliveira"); assert.equal(impl.data.resp_whatsapp, "5563999998888");
   assert.ok(sent.length >= 2); assert.ok(sent.every((m) => m.session === SESSAO && m.phone === "5563999998888"));
   assert.match(sent[0].text, /Aqui é Gustavo Oliveira/);
-  assert.match(sent[1].text, /Parte 1 de 6/);
-  assert.equal(sent[2].text, "E a razão social?"); // o nome da empresa a equipe já informou: não pergunta de novo
+  assert.match(sent[1].text, /qual é o CNPJ/);
   const s = db.t.chatbot_sessions[0];
-  assert.equal(s.status, "active"); assert.equal(s.current_node, "razao_social"); assert.equal(s.chat_id, "5563999998888@c.us"); assert.equal(s.vars.telefone, "5563999998888");
+  assert.equal(s.status, "active"); assert.equal(s.current_node, "cnpj"); assert.equal(s.chat_id, "5563999998888@c.us"); assert.equal(s.vars.telefone, "5563999998888");
   // o cliente responde: o motor segue exatamente de onde parou
   const state: SessionState = { status: s.status, current_node: s.current_node, vars: s.vars, last_input_at: s.last_input_at };
-  const next = runChatbot({ flow, settings: DEFAULT_SETTINGS, session: state, text: "Acme Comércio Ltda", phone: "5563999998888", now: Date.now() });
-  assert.equal(next.session.vars.razao_social, "Acme Comércio Ltda");
+  const next = runChatbot({ flow, settings: DEFAULT_SETTINGS, session: state, text: "11.222.333/0001-81", phone: "5563999998888", now: Date.now() });
+  assert.equal(next.session.vars.cnpj, "11.222.333/0001-81");
+  assert.equal(next.session.current_node, "resp_nome"); // o nome da empresa a equipe já informou: não pergunta de novo
   assert.equal(next.actions.find((a) => a.kind === "send_text")!.kind, "send_text");
 });
 

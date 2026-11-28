@@ -21,10 +21,28 @@ import type { ProvisionResult } from "./implementationProvision.js";
 import { webhookPermitido, registrarWebhookDoChatbot } from "./chatbotWebhook.js";
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { isValidCnpj, onlyDigits } from "../src/lib/brLookup.js";
 
 type Sb = any;
 interface MapEntry { field: string; variable: string }
-interface SaveInput { tenantId: string; session: string; phone: string; map: MapEntry[]; vars: Record<string, string>; botName?: string }
+/** O que a consulta pública do CNPJ devolve e interessa ao formulário. */
+export interface EmpresaDoCnpj { razaoSocial?: string; fantasia?: string; endereco?: string; cidade?: string; uf?: string; cep?: string; cnaeDescricao?: string }
+export type BuscarCnpj = (cnpj: string) => Promise<EmpresaDoCnpj | "nao_encontrado" | null>;
+interface SaveInput { tenantId: string; session: string; phone: string; map: MapEntry[]; vars: Record<string, string>; botName?: string; buscarCnpj?: BuscarCnpj }
+
+/** Campos que saem do CNPJ: assim a conversa não precisa perguntar razão social, endereço nem segmento. Falha na consulta não trava nada. */
+async function dadosDoCnpj(dados: ImplData, buscar?: BuscarCnpj): Promise<Record<string, string>> {
+  const cnpj = onlyDigits(String(dados.cnpj ?? ""));
+  if (!buscar || !isValidCnpj(cnpj) || (!isEmpty(dados.razao_social) && !isEmpty(dados.endereco))) return {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const r = await Promise.race([buscar(cnpj), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 6000); })]);
+    if (!r || r === "nao_encontrado") return {};
+    const endereco = [r.endereco, [r.cidade, r.uf].filter(Boolean).join("/")].filter(Boolean).join(" — ");
+    const achados = { razao_social: r.razaoSocial, nome_fantasia: r.fantasia || r.razaoSocial, endereco, cep: r.cep, segmento: r.cnaeDescricao };
+    return Object.fromEntries(Object.entries(achados).filter(([k, v]) => !!v && isEmpty(dados[k]))) as Record<string, string>;
+  } catch { return {}; } finally { clearTimeout(timer); }
+}
 interface SaveResult { ok: boolean; reason?: string; implementationId?: string; saved?: string[]; skipped?: string[]; rejected?: { field: string; reason: string }[] }
 
 const safeEqual = (a: string, b: string) => {
@@ -97,6 +115,7 @@ async function saveToImplementation(sb: Sb, a: SaveInput): Promise<SaveResult> {
       if (v.ok === false) { rejected.push({ field: field.id, reason: v.reason }); continue; }
       if (v.value !== undefined) patch[field.id] = v.value;
     }
+    Object.assign(patch, await dadosDoCnpj(applyPatch(current, patch), a.buscarCnpj));
     if (Object.keys(patch).length === 0) return { ok: true, implementationId: implId, saved: [], skipped, rejected };
 
     const upd = await sb.from("implementations").update({ data: applyPatch(current, patch) }).eq("id", implId).eq("tenant_id", a.tenantId).eq("updated_at", impl.updated_at).select("id");
@@ -120,9 +139,11 @@ export interface ChatbotSaveDeps {
   supabaseService: Sb;
   /** Cria o ambiente do cliente e aciona o agente (server/implementationProvision.ts). Opcional: sem ele o nó só grava. */
   provision?: (implementationId: string, ownerTenantId: string) => Promise<ProvisionResult>;
+  /** Consulta pública do CNPJ (server/apisBrasil.ts). Sem ela, o nó grava só o que veio da conversa. */
+  buscarCnpj?: BuscarCnpj;
 }
 
-export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseService, provision }: ChatbotSaveDeps) {
+export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseService, provision, buscarCnpj }: ChatbotSaveDeps) {
   /** Autentica a chamada do n8n pelo segredo da sessão; o tenant sai da sessão, nunca do corpo. */
   const authSession = async (req: any, res: any): Promise<{ tenantId: string; session: string; botName: string } | null> => {
     if (!supabaseService) { res.status(503).json({ error: "Serviço indisponível." }); return null; }
@@ -187,7 +208,7 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
       for (const [k, v] of Object.entries(vars && typeof vars === "object" ? vars : {})) if (typeof v === "string") cleanVars[k] = v.slice(0, 2000);
       const cleanMap: MapEntry[] = map.filter((m: any) => m && typeof m.field === "string" && typeof m.variable === "string").map((m: any) => ({ field: m.field, variable: m.variable }));
 
-      const result = await saver(supabaseService, { tenantId: inst.tenant_id, session, phone: String(phone || cleanVars.telefone || ""), map: cleanMap, vars: cleanVars, botName: auth.botName });
+      const result = await saver(supabaseService, { tenantId: inst.tenant_id, session, phone: String(phone || cleanVars.telefone || ""), map: cleanMap, vars: cleanVars, botName: auth.botName, buscarCnpj: empresaImplanta(inst.tenant_id) ? buscarCnpj : undefined });
       if (!result.ok) console.warn("[chatbot/save-data]", session, result.reason);
       // Fim da coleta: se o nó pede e há dados suficientes, cria o ambiente e aciona o agente (uma única vez).
       let provisioned: ProvisionResult | undefined;
