@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
+import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
 
 interface ProfileSectionProps {
@@ -244,6 +245,9 @@ export function ProfileSection({
           </div>
         </Card>
       </div>
+
+      {/* ── O que o Agente Secreto entendeu da conversa ── */}
+      <ResumoAtendimentoCard key={lead?.id} texto={lead?.iaSummary} />
 
       {/* ── Main Data Form ── */}
       <ProfileDataForm

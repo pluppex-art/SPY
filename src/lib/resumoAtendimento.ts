@@ -1,0 +1,56 @@
+/**
+ * Resumo que o Agente Secreto (n8n) grava em leads.iaSummary. Cada análise começa com
+ * "[Agente Secreto]" e pode trazer, em linhas próprias, "Motivo: ..." (repescagem),
+ * "Sugestao da IA (confirme): ..." e "Próximo passo: ...". Textos de outras origens são ignorados.
+ */
+const MARCA = "[Agente Secreto]";
+
+export interface ResumoAtendimento {
+  resumo: string;
+  proximoPasso: string;
+  /** ex.: "preço", "sem estoque", "adiou" */
+  motivo: string;
+  retorno: string;
+  esperava: string;
+  /** frase que justificou o motivo, ex.: 'Cliente disse: "achei caro"' */
+  fala: string;
+  sugestao: string;
+}
+
+export function lerResumoAtendimento(texto: string | null | undefined): ResumoAtendimento | null {
+  const bruto = String(texto ?? "");
+  const inicio = bruto.lastIndexOf(MARCA);
+  if (inicio < 0) return null;
+  const r: ResumoAtendimento = { resumo: "", proximoPasso: "", motivo: "", retorno: "", esperava: "", fala: "", sugestao: "" };
+  const corpo: string[] = [];
+
+  for (const linha of bruto.slice(inicio + MARCA.length).split("\n")) {
+    const l = linha.trim();
+    if (!l) continue;
+    if (/^Motivo:/i.test(l)) {
+      for (const parte of l.replace(/^Motivo:\s*/i, "").split(" · ")) {
+        if (/^Retorno:/i.test(parte)) r.retorno = parte.replace(/^Retorno:\s*/i, "");
+        else if (/^Esperava:/i.test(parte)) r.esperava = parte.replace(/^Esperava:\s*/i, "");
+        else if (/^(Cliente|Loja) disse:/i.test(parte)) r.fala = parte;
+        else if (!r.motivo) r.motivo = parte;
+        // um " · " dentro da própria fala não pode cortar a frase
+        else if (r.fala) r.fala += ` · ${parte}`;
+      }
+    } else if (/^Sugest[aã]o da IA/i.test(l)) {
+      r.sugestao = l.replace(/^Sugest[aã]o da IA[^:]*:\s*/i, "");
+    } else {
+      const passo = l.match(/(?:^|\|\s*)Pr[oó]ximo passo:\s*(.*)$/i);
+      if (passo) {
+        r.proximoPasso = passo[1];
+        const antes = l.slice(0, passo.index).trim();
+        if (antes) corpo.push(antes);
+      } else corpo.push(l);
+    }
+  }
+
+  r.resumo = corpo.join("\n");
+  return r.resumo || r.proximoPasso || r.motivo || r.sugestao ? r : null;
+}
+
+/** O motivo só vale enquanto o lead está numa etapa de repescagem. */
+export const etapaDeRepescagem = (nome: string | null | undefined) => /repescag|follow/i.test(String(nome ?? ""));

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn, parseCurrencyBR } from '../../../../lib/utils';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
+import { etapaDeRepescagem, lerResumoAtendimento } from '../../../../lib/resumoAtendimento';
 import { getProposalMonthlyTotal, getProposalDiscountRatio } from '../../../../lib/saleCalculator';
 
 interface LeadCardProps {
@@ -93,6 +94,7 @@ export function LeadCard({
       tasks.some((t) => t.lead_id === item.id);
     return !teveContato;
   })();
+  const repescagem = etapaDeRepescagem(stageName) ? lerResumoAtendimento(item.iaSummary) : null;
   const temp      = (item.temperature || 'frio').toLowerCase();
   const score     = item.scoreIA ?? 45;
   const tags      = Array.isArray(item.tags) ? item.tags : [];
@@ -381,6 +383,12 @@ export function LeadCard({
             </span>
           )}
         </div>
+
+        {repescagem?.motivo && (
+          <p className="text-[9px] font-bold text-[var(--color-text-primary)] bg-warning/10 border border-warning/30 rounded px-2 py-1 leading-tight line-clamp-2" title={repescagem.fala || undefined}>
+            Motivo: {repescagem.motivo}{repescagem.retorno && ` · ${repescagem.retorno}`}
+          </p>
+        )}
 
         {/* Score bar */}
         <div className="flex items-center gap-1.5">
