@@ -42,32 +42,34 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
   erro: "dormindo",        // nega com a cabeça, de olhos fechados
 };
 
-// Geometria dos vetores oficiais (Brand Kit, personagem/svg). Não redesenhar: copiar do kit se a marca mudar.
-const ANEL = "M100.00 32.00 A68 68 0 1 0 160.04 68.08";
-const HASTE = "M100 32 C126 32 146 26 166 16";
-const PONTA = "M192.00 2.00 L179.62 32.56 L159.34 -2.56 Z";
-const COPA = "M67.3 80.9 L69.6 61 Q70.6 55.3 76 55.3 L88 55.3 Q100 59 112 55.3 L124 55.3 Q129.4 55.3 130.4 61 L132.7 80.9 Z";
-const ABA = "M65.8 88.9 L134.2 88.9 L134.2 92.3 L144 92.3 Q154.1 92.3 154.1 101.8 Q154.1 111.4 144 111.4 L56 111.4 Q45.9 111.4 45.9 101.8 Q45.9 92.3 56 92.3 L65.8 92.3 Z";
-const OLHO_E = "M64 121 L92 121 Q92 137 78 137 Q64 137 64 121 Z";
-const OLHO_D = "M136 121 L108 121 Q108 137 122 137 Q136 137 136 121 Z";
+// Geometria dos vetores oficiais "mira com seta" (scripts/marca/fontes, extraídos do PDF da marca). Não redesenhar.
+// O anel começa na abertura e termina em cima, na seta: ao se montar, a venda "volta" até ela.
+const ANEL = "M157.71 63.97A68 68 0 1 1 100 32";
+const PONTA = "M117.55 27.64L92.59 51.87L84.09 17.97Z";
+const COPA = "M79.18 89.32L82.1 69.89C82.42 67.3 84.04 66.01 86.95 66.01L93.75 66.01C97.96 67.95 102.17 67.95 106.38 66.01L113.18 66.01C116.09 66.01 117.71 67.3 118.04 69.89L120.95 89.32Z";
+const ABA = "M78.21 92.72H121.92V96.6H138.92C142.48 96.6 144.26 98.38 144.26 101.95C144.26 105.51 142.48 107.29 138.92 107.29H61.21C57.65 107.29 55.87 105.51 55.87 101.95C55.87 98.38 57.65 96.6 61.21 96.6H78.21Z";
+const OLHO_E = "M75.3 119.43H97.64V123.8C97.64 130.28 93.92 133.51 86.47 133.51C79.02 133.51 75.3 130.28 75.3 123.8Z";
+const OLHO_D = "M102.5 119.43H124.84V123.8C124.84 130.28 121.11 133.51 113.67 133.51C106.22 133.51 102.5 130.28 102.5 123.8Z";
+const SORRISO = "M92.3 139.83C97.48 143.07 102.66 143.07 107.84 139.83";
 
 function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
   const traco = { fill: "none", stroke: cor, strokeLinecap: "round" as const };
+  const olho = { fill: cor, stroke: cor, strokeWidth: 1.5, strokeLinejoin: "round" as const };
   if (rosto === "dormindo") {
     return (
       <g className="ag-rosto">
-        <path d="M66 129 Q78 136 90 129" {...traco} strokeWidth={7} />
-        <path d="M110 129 Q122 136 134 129" {...traco} strokeWidth={7} />
-        <path d="M94 147 L106 147" {...traco} strokeWidth={5} />
+        <path d="M77 125 Q86.5 131 96 125" {...traco} strokeWidth={5.5} />
+        <path d="M104 125 Q113.5 131 123 125" {...traco} strokeWidth={5.5} />
+        <path d="M95 141 L105 141" {...traco} strokeWidth={4.4} />
       </g>
     );
   }
   if (rosto === "venda") {
     return (
       <g className="ag-rosto">
-        <path d="M66 134 Q78 118 90 134" {...traco} strokeWidth={7} />
-        <path d="M110 134 Q122 118 134 134" {...traco} strokeWidth={7} />
-        <path d="M87 142 Q100 156 113 142 Z" fill={cor} stroke={cor} strokeWidth={4} strokeLinejoin="round" />
+        <path d="M77 130 Q86.5 116 96 130" {...traco} strokeWidth={5.5} />
+        <path d="M104 130 Q113.5 116 123 130" {...traco} strokeWidth={5.5} />
+        <path d="M90 137.5 Q100 150 110 137.5 Z" fill={cor} stroke={cor} strokeWidth={3.5} strokeLinejoin="round" />
       </g>
     );
   }
@@ -75,10 +77,10 @@ function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
     return (
       <g className="ag-rosto">
         <g className="ag-olhos">
-          <path d="M70 121 L94 121 Q94 135 82 135 Q70 135 70 121 Z" fill={cor} />
-          <path d="M128 121 L104 121 Q104 135 116 135 Q128 135 128 121 Z" fill={cor} />
+          <path d="M78 121 H96.5 C96.5 128 93.5 131.5 87.25 131.5 C81 131.5 78 128 78 121Z" {...olho} />
+          <path d="M122 121 H103.5 C103.5 128 106.5 131.5 112.75 131.5 C119 131.5 122 128 122 121Z" {...olho} />
         </g>
-        <path d="M93 146 L107 146" {...traco} strokeWidth={5} />
+        <path d="M94 141 L106 141" {...traco} strokeWidth={4.4} />
       </g>
     );
   }
@@ -86,17 +88,17 @@ function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
     <g className="ag-rosto">
       {rosto === "piscadinha" ? (
         <>
-          <path className="ag-fechado" d="M66 129 Q78 122 90 129" {...traco} strokeWidth={7} />
-          <path className="ag-aberto" d={OLHO_E} fill={cor} />
-          <path d={OLHO_D} fill={cor} />
+          <path className="ag-fechado" d="M77 126 Q86.5 119.5 96 126" {...traco} strokeWidth={5.5} />
+          <path className="ag-aberto" d={OLHO_E} {...olho} />
+          <path d={OLHO_D} {...olho} />
         </>
       ) : (
         <g className="ag-olhos">
-          <path d={OLHO_E} fill={cor} />
-          <path d={OLHO_D} fill={cor} />
+          <path d={OLHO_E} {...olho} />
+          <path d={OLHO_D} {...olho} />
         </g>
       )}
-      <path d="M90 143 Q100 151 110 143" {...traco} strokeWidth={5} />
+      <path d={SORRISO} {...traco} strokeWidth={4.4} />
     </g>
   );
 }
@@ -186,12 +188,12 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
 
   return (
     <svg
-      ref={svgRef} viewBox="10 -6 190 194" width={size} height={Math.round((size * 194) / 190)} className={classes}
+      ref={svgRef} viewBox="9 9 182 182" width={size} height={size} className={classes}
       {...(interativo ? { onPointerEnter: () => setSobre(true), onPointerLeave: () => setSobre(false), onClick: () => setReagindo(true) } : {})}
       {...(texto ? { role: "img", "aria-label": texto } : { "aria-hidden": true })}
     >
       <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="40" y1="30" x2="165" y2="175">
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="37" y1="20" x2="163" y2="175">
           <stop offset="0" style={{ stopColor: claro }} />
           <stop offset="1" style={{ stopColor: base }} />
         </linearGradient>
@@ -205,18 +207,17 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
         {atual === "capturando" && (
           <path className="ag-radar" d="M100 100 L100 42 A58 58 0 0 1 150 71 Z" style={{ fill: claro }} />
         )}
-        <path className="ag-anel" d={ANEL} pathLength={100} fill="none" stroke={tinta} strokeWidth={12} strokeLinecap="round" />
+        {/* anel e seta são uma peça só: giram juntos em volta do centro da mira */}
         <g className="ag-impulso">
-          <g className="ag-seta" style={{ fill: claro, stroke: claro }}>
-            <path d={HASTE} fill="none" strokeWidth={12} strokeLinecap="round" />
-            <path d={PONTA} strokeWidth={3} strokeLinejoin="round" />
+          <g className="ag-seta">
+            <path className="ag-anel" d={ANEL} pathLength={100} fill="none" stroke={tinta} strokeWidth={10.7} strokeLinecap="round" />
+            <path className="ag-ponta" d={PONTA} fill={tinta} stroke={tinta} strokeWidth={2.9} strokeLinejoin="round" />
           </g>
         </g>
         <g className="ag-marcas">
-          <rect x="93" y="16" width="14" height="30" rx="2" style={{ fill: claro }} />
-          <rect x="93" y="154" width="14" height="30" rx="2" fill={tinta} />
-          <rect x="16" y="93" width="30" height="14" rx="2" fill={tinta} />
-          <rect x="154" y="93" width="30" height="14" rx="2" fill={tinta} />
+          <rect x="93.2" y="154.4" width="13.6" height="27.2" rx="2.4" fill={tinta} />
+          <rect x="18.5" y="93.2" width="27.2" height="13.6" rx="2.4" fill={tinta} />
+          <rect x="154.45" y="93.2" width="27.2" height="13.6" rx="2.4" fill={tinta} />
         </g>
         <g ref={olharRef} className="ag-mirada"><Face rosto={rosto} cor={tintaDoRosto} /></g>
         {/* o chapéu vem depois do rosto para poder cobrir os olhos */}
@@ -236,7 +237,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       )}
       {atual === "frio" && (
         <g className="ag-neve" style={{ fill: fundo === "escuro" ? "#FFFFFF" : claro }}>
-          {[[44, 30], [72, 12], [140, 50], [178, 120], [28, 128]].map(([x, y], i) => (
+          {[[44, 36], [146, 30], [176, 126], [66, 18], [28, 132]].map(([x, y], i) => (
             <circle key={i} cx={x} cy={y} r={4} style={{ animationDelay: `${i * 0.45}s` }} />
           ))}
         </g>
@@ -250,16 +251,16 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       )}
       {atual === "dormindo" && (
         <g className="ag-sono" style={{ fill: claro }} fontWeight="800" fontFamily="Arial, sans-serif">
-          {[[150, 66, 22], [166, 44, 28], [180, 18, 36]].map(([x, y, t], i) => (
+          {[[142, 68, 18], [157, 50, 23], [172, 30, 29]].map(([x, y, t], i) => (
             <text key={i} x={x} y={y} fontSize={t} style={{ animationDelay: `${i * 0.6}s` }}>z</text>
           ))}
         </g>
       )}
       {Selo && (
-        <g transform="translate(164 152)">
+        <g transform="translate(156 152)">
           <g className="ag-selo">
-            <circle r="34" style={{ fill: e.corSelo, stroke: tintaDoFundo }} strokeWidth="5" />
-            <g className="ag-icone"><Selo x={-21} y={-21} width={42} height={42} color="#FFFFFF" strokeWidth={2.4} /></g>
+            <circle r="31" style={{ fill: e.corSelo, stroke: tintaDoFundo }} strokeWidth="5" />
+            <g className="ag-icone"><Selo x={-19} y={-19} width={38} height={38} color="#FFFFFF" strokeWidth={2.4} /></g>
           </g>
         </g>
       )}
