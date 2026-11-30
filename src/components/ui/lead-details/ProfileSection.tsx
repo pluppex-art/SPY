@@ -14,6 +14,7 @@ import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
 import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
+import { ComprovantesCard } from "./ComprovantesCard";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
 
 interface ProfileSectionProps {
@@ -141,7 +142,8 @@ export function ProfileSection({
     return mrr > 0 ? formatCurrency(mrr) : null;
   }, [lead?.id, proposals, contracts, formatCurrency]);
 
-  const textoDoResumo: string | null | undefined = ((allLeads as any[]).find((l: any) => l.id === lead?.id) ?? lead)?.iaSummary;
+  const leadAtual: any = (allLeads as any[]).find((l: any) => l.id === lead?.id) ?? lead;
+  const textoDoResumo: string | null | undefined = leadAtual?.iaSummary;
 
   const fetchCnpjData = async () => {
     const digits = (cnpj || lead.cnpj || "").replace(/\D/g, "");
@@ -216,6 +218,9 @@ export function ProfileSection({
     <div className="space-y-4">
       {/* ── O que o Agente Secreto entendeu da conversa (só aparece quando há resumo) ── */}
       <ResumoAtendimentoCard key={lead?.id} texto={textoDoResumo} />
+
+      {/* ── Comprovantes de pagamento do negócio (só aparece quando há) ── */}
+      <ComprovantesCard customFields={leadAtual?.customFields} />
 
       {/* ── Main Data Form ── */}
       <ProfileDataForm
