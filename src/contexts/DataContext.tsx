@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { toast } from 'sonner';
 import { linkDoCompromisso } from "../lib/linksDoAviso";
+import { notaDoLead } from "../lib/notaDoLead";
 import { queueNotificationPopup, showPendingSummaryPopup, showSalePopup, showNewLeadPopup } from '../lib/popups';
 import { shouldPopupNewLead, shouldPopupNotification, isRuidoDeAutomacao } from '../lib/notificationRules';
 import { sendPushNotification } from "../lib/notifications";
@@ -560,7 +561,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const papelPorEtapa = mapaPapelPorEtapa(funis);
     const statusDe = (l: any) => statusPelaEtapa(normalizarStatusLead(l.status), l.stageId, papelPorEtapa);
     const base = leadsRaw.some((l: any) => l.status !== statusDe(l))
-      ? leadsRaw.map((l: any) => (l.status !== statusDe(l) ? { ...l, status: statusDe(l), ...(statusDe(l) === 'Fechado' && !isLeadWon(l.status) ? { ganhoPelaEtapa: true } : {}) } : l))
+      ? leadsRaw.map((l: any) => (l.status !== statusDe(l) ? { ...l, status: statusDe(l), ...(statusDe(l) === 'Fechado' && !isLeadWon(l.status) ? { ganhoPelaEtapa: true } : {}), ...(statusDe(l) === 'Fechado' ? { scoreIA: 100, temperature: 'quente' } : {}) } : l))
       : leadsRaw;
     if (!activeFilialId) return base;
     return base.filter((l: any) => l.customFields?.origin === 'maxdata' ? l.customFields?.fonte === unidadeFilial : (l.filial_id === activeFilialId || (filialAtivaEhPrincipal && !l.filial_id)));
@@ -779,7 +780,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     // migração manual; uma vez editados de novo, a coluna real é reescrita e os
     // dois convergem.
     productIds: (r.customFields?.productIds?.length ? r.customFields.productIds : r.productIds) || [],
-    scoreIA: r.scoreIA ?? r.score_ia ?? 50,
+    scoreIA: notaDoLead(r),
+    ...(isLeadWon(r.status) ? { temperature: "quente" } : {}),
     tags: Array.isArray(r.tags) ? r.tags : (r.customFields?.tags || []),
     // BUG real (achado 2026-10-05, reportado pelo usuário: badge sempre
     // "0d" no card do Kanban): `leads.timeIdle` é uma coluna estática

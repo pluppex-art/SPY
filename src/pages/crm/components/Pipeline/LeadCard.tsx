@@ -1,5 +1,5 @@
 import { useData } from '../../../../contexts/DataContext';
-import { isLeadOpen } from "../../../../lib/leadStatus";
+import { isLeadOpen, isLeadWon } from "../../../../lib/leadStatus";
 import { somar } from "../../../../lib/dinheiro";
 import { useLocalization } from '../../../../contexts/LocalizationContext';
 import { Card } from '../../../../components/ui/card';
@@ -89,7 +89,7 @@ export function LeadCard({
   const slaUrgente = sla && (sla.fase === 'perto' || sla.fase === 'estourado') ? sla : null;
   const repescagem = etapaDeRepescagem(stageName) ? lerResumoAtendimento(item.iaSummary) : null;
   const temp      = (item.temperature || 'frio').toLowerCase();
-  const score     = item.scoreIA ?? 45;
+  const score     = isLeadWon(item.status) ? 100 : item.scoreIA ?? 45; // ganho é 100 assim que o cartão muda de etapa
   const tags      = Array.isArray(item.tags) ? item.tags : [];
   const timeIdleNum = Number(item.timeIdle) || 0;
 
@@ -208,6 +208,8 @@ export function LeadCard({
     : proposalProductIds.length > 0
       ? proposalProductIds.map(id => (products as any[]).find(p => p.id === id)).filter(Boolean)
       : linkedProducts.slice(0, 1);
+
+  const semValorNaVenda = isLeadWon(item.status) && !isRecurringDeal && displayValue === 'R$ 0';
 
   const leadSquad = (squads as any[]).find(s =>
     (s.membros || []).some((m: string) => m === item.seller || m === item.sellerId)
@@ -453,7 +455,10 @@ export function LeadCard({
                   : undefined
               }
             >
-              {isRecurringDeal ? formatCurrency(monthlyValue as number) : displayValue}
+              {/* venda ganha sem valor não é R$ 0: falta informar (o clique no cartão abre o lead) */}
+              {semValorNaVenda
+                ? <span className="selo-sla selo-sla--perto" title="Esta venda está sem valor. Abra o lead e informe quanto foi vendido.">Venda sem valor</span>
+                : isRecurringDeal ? formatCurrency(monthlyValue as number) : displayValue}
               {!!contractMonths && (
                 <span className={cn("text-[8px] font-bold px-1.5 py-0.5 rounded-full border", NEUTRAL_BADGE)} title="Duração do contrato vendida">
                   {contractMonths}m
