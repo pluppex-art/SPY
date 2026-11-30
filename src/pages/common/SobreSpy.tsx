@@ -178,10 +178,10 @@ export default function SobreSpy() {
           <div className="space-y-4">
             <div>
               <p className={rotulo}>A nossa marca</p>
-              <h3 className={titulo}>A mira com a seta</h3>
+              <h3 className={titulo}>O agente secreto na mira</h3>
             </div>
             <dl className="grid gap-3 sm:grid-cols-3 m-0">
-              {[["A mira", "Foco em cada orçamento: nenhum cliente fica esquecido."], ["A seta", "A venda que volta e cresce: a repescagem."], ["O personagem", "Um aliado do vendedor, não um vigia."]].map(([t, d]) => (
+              {[["A mira", "Foco em cada orçamento: nenhum cliente fica esquecido."], ["O anel", "Fechado e completo: nenhuma venda fica para trás."], ["O agente", "Chapéu, olhos alegres e sorriso discreto: um aliado do vendedor, não um vigia."]].map(([t, d]) => (
                 <div key={t}>
                   <dt className="text-sm font-black text-[var(--color-text-primary)]">{t}</dt>
                   <dd className="m-0 mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">{d}</dd>

@@ -1,14 +1,14 @@
 /* Movimentos do Agente Secreto (components/ui/Agente.tsx). Parado, cada estado continua reconhecível pelo rosto e selo. */
 .agente { display: block; flex: none; overflow: visible; }
-.agente .ag-corpo, .agente .ag-ponta, .agente .ag-olhos, .agente .ag-chapeu,
+.agente .ag-corpo, .agente .ag-olhos, .agente .ag-chapeu,
 .agente .ag-selo, .agente .ag-icone, .agente .ag-festa path, .agente .ag-neve circle { transform-box: fill-box; transform-origin: center; }
 .agente .ag-pulso { transform-origin: 100px 100px; opacity: 0; }
 .agente .ag-aberto, .agente .ag-festa path, .agente .ag-neve circle { opacity: 0; }
 
-/* piscando; a seta avança um passo na mira e volta */
+/* piscando; a mira se ajusta um passo e volta */
 .agente--animado .ag-olhos { animation: ag-piscar 4s ease-in-out infinite; }
-.agente .ag-seta { transform-box: view-box; transform-origin: 100px 100px; }
-.agente--animado .ag-seta { animation: ag-avancar 4s ease-in-out infinite; }
+.agente .ag-mira, .agente .ag-marcas { transform-box: view-box; transform-origin: 100px 100px; }
+.agente--animado .ag-mira { animation: ag-ajustar 4s ease-in-out infinite; }
 
 /* piscadinha: abre o olho e pisca de novo */
 .agente--animado.agente--piscadinha .ag-aberto,
@@ -26,19 +26,18 @@
 /* olhar, chapéu que cobre os olhos e área clicável */
 .agente .ag-mirada { transition: transform .18s ease-out; }
 .agente .ag-tampa, .agente .ag-impulso { transform-box: view-box; transform-origin: 100px 100px; transition: transform .32s cubic-bezier(.3,.7,.3,1.4); }
-.agente--tampado .ag-tampa { transform: translate(0, 28px); }
+.agente--tampado .ag-tampa { transform: translate(0, 24px); }
 .agente--tampado .ag-mirada { opacity: 0; transition: opacity .1s .12s; }
 .agente--interativo { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .agente--interativo:hover .ag-impulso, .aviso:hover .agente .ag-impulso { transform: rotate(24deg); }
 .agente--interativo:hover:not(.agente--tampado) .ag-tampa, .aviso:hover .agente .ag-tampa { transform: translate(0, -6px); }
 
 /* ---------- toque: cada estado reage do seu jeito (.agente--toque-<estado>, por 1,3 s) ---------- */
-.agente--tocado .ag-anel, .agente--tocado .ag-marcas { transform-box: view-box; transform-origin: 100px 100px; }
 /* parceiro: cumprimenta com o chapéu */
 .agente.agente--tocado.agente--toque-parceiro .ag-tampa { animation: toque-chapeu 1.1s cubic-bezier(.3,.7,.4,1.4); }
 /* lembrete: dois pulinhos */
 .agente.agente--tocado.agente--toque-piscadinha .ag-corpo { animation: toque-pulinhos 1.1s ease-out; }
-/* repescagem: a seta dá a volta inteira e traz o cliente de volta, com o sino disparado */
+/* repescagem: a mira dá a volta inteira e traz o cliente de volta, com o sino disparado */
 .agente.agente--tocado.agente--toque-repescagem .ag-impulso { animation: toque-pescar 1.3s cubic-bezier(.4,0,.2,1); }
 .agente.agente--tocado.agente--toque-repescagem .ag-corpo { animation: toque-puxar 1.3s ease-in-out; }
 .agente.agente--tocado.agente--toque-repescagem .ag-icone { animation: ag-tocar .45s linear infinite; }
@@ -85,9 +84,9 @@
 @keyframes toque-susto { 0%, 100% { transform: translateY(0) scale(1); } 25% { transform: translateY(-26px) scale(1.14); } 55% { transform: translateY(4px) scale(.95); } }
 @keyframes toque-orbitar { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(8px, -4px); } 50% { transform: translate(0, 5px); } 75% { transform: translate(-8px, -4px); } }
 
-/* entrada: a mira se desenha até a seta, o chapéu cai e o rosto aparece */
+/* entrada: o anel se desenha, as marcas se encaixam, o chapéu cai e o rosto aparece */
 .agente--entrada .ag-anel { stroke-dasharray: 100; animation: ag-desenhar .7s ease-out both; }
-.agente--entrada .ag-ponta { animation: ag-surgir-seta .4s .6s cubic-bezier(.3,.7,.4,1.6) both; }
+.agente--entrada .ag-marcas { animation: ag-encaixar .45s .55s cubic-bezier(.3,.7,.4,1.6) both; }
 .agente--entrada .ag-tampa { animation: ag-cair .55s .25s cubic-bezier(.3,.7,.4,1.5) both; }
 .agente--entrada .ag-mirada { animation: ag-surgir .3s .55s both; }
 
@@ -109,9 +108,9 @@
 /* erro: balança a cabeça */
 .agente--animado.agente--erro .ag-corpo { animation: ag-negar 1.4s ease-in-out .2s 1; }
 
-/* alerta e repescagem: ondas, seta agitada e sino tocando */
+/* alerta e repescagem: ondas, mira agitada e sino tocando */
 .agente--animado .ag-pulso { animation: ag-onda 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
-.agente--animado.agente--repescagem .ag-seta, .agente--animado.agente--alerta .ag-seta { animation: ag-avancar-rapido 1.4s ease-in-out infinite; }
+.agente--animado.agente--repescagem .ag-mira, .agente--animado.agente--alerta .ag-mira { animation: ag-ajustar-rapido 1.4s ease-in-out infinite; }
 .agente--animado.agente--repescagem .ag-icone, .agente--animado.agente--alerta .ag-icone { animation: ag-tocar 2.4s ease-in-out infinite; }
 
 /* frio: treme, cai neve e o chapéu afunda */
@@ -119,7 +118,7 @@
 .agente--animado.agente--frio .ag-olhos { animation: ag-piscar 5s ease-in-out infinite; }
 .agente--animado.agente--frio .ag-neve circle { animation: ag-nevar 3.8s linear infinite; }
 .agente .ag-neve circle:nth-child(n+4) { display: none; } /* poucos flocos, sem poluir */
-.agente--animado.agente--frio .ag-seta { animation: none; }
+.agente--animado.agente--frio .ag-mira { animation: none; }
 
 /* levantou a mão: o selo entra e acena */
 .agente--animado .ag-selo { animation: ag-entrar 0.5s cubic-bezier(.3,.7,.4,1.5) both; }
@@ -143,9 +142,9 @@
 @keyframes ag-balancar { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
 @keyframes ag-desenhar { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes ag-cair { from { opacity: 0; transform: translate(0, -46px); } to { opacity: 1; transform: translate(0, 0); } }
-@keyframes ag-surgir-seta { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
-@keyframes ag-avancar { 0%, 68%, 100% { transform: rotate(0); } 80% { transform: rotate(16deg); } 90% { transform: rotate(-3deg); } }
-@keyframes ag-avancar-rapido { 0%, 45%, 100% { transform: rotate(0); } 65% { transform: rotate(22deg); } 82% { transform: rotate(-6deg); } }
+@keyframes ag-encaixar { from { opacity: 0; transform: scale(1.35) rotate(-45deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes ag-ajustar { 0%, 68%, 100% { transform: rotate(0); } 80% { transform: rotate(16deg); } 90% { transform: rotate(-3deg); } }
+@keyframes ag-ajustar-rapido { 0%, 45%, 100% { transform: rotate(0); } 65% { transform: rotate(22deg); } 82% { transform: rotate(-6deg); } }
 @keyframes ag-surgir { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ag-chama { from { transform: scale(.92) rotate(-5deg); } to { transform: scale(1.1) rotate(5deg); } }
 @keyframes ag-captar { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(0, 0) scale(.3); } }
@@ -233,13 +232,13 @@ html.dark .aviso--lista { box-shadow: none; }
 .selo-agente .selo-cheio { fill: var(--color-text-primary, #0F172A); }
 .selo-agente .selo-traco.selo-traco { fill: none; }
 .selo-agente .selo-corpo, .selo-agente .selo-olhos { transform-box: fill-box; transform-origin: center; }
-.selo-agente .selo-seta { transform-box: view-box; transform-origin: 100px 100px; }
+.selo-agente .selo-mira { transform-box: view-box; transform-origin: 100px 100px; }
 /* o cartão inteiro é a área do mouse: cada temperatura reage de um jeito */
 .selo-agente { animation: selo-chegar .45s cubic-bezier(.2,.8,.2,1.2) both; }
 .group:hover .selo-agente--quente .selo-corpo, .selo-agente--quente:hover .selo-corpo { animation: ag-respirar 1.4s ease-in-out infinite; }
 .group:hover .selo-agente--ganho .selo-corpo, .selo-agente--ganho:hover .selo-corpo { animation: ag-pular 1s cubic-bezier(.3,.7,.4,1.4) 1; }
 .group:hover .selo-agente--morno .selo-olhos, .selo-agente--morno:hover .selo-olhos { animation: ag-piscar 1.8s ease-in-out infinite; }
-.group:hover .selo-agente--morno .selo-seta, .selo-agente--morno:hover .selo-seta { animation: ag-avancar-rapido 1.6s ease-in-out infinite; }
+.group:hover .selo-agente--morno .selo-mira, .selo-agente--morno:hover .selo-mira { animation: ag-ajustar-rapido 1.6s ease-in-out infinite; }
 .group:hover .selo-agente--frio .selo-corpo, .selo-agente--frio:hover .selo-corpo { animation: ag-flutuar 2.4s ease-in-out infinite; }
 @keyframes selo-chegar { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 

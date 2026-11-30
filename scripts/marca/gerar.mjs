@@ -1,11 +1,12 @@
 /**
- * Gera todas as artes da logo a partir dos vetores oficiais "mira com seta" (30/11/2026, SPY-mira-com-seta.pdf: o anel
- * da mira termina na seta). As formas em fontes/ foram extraídas do PDF, sem redesenhar.
+ * Gera todas as artes da logo a partir dos vetores oficiais do Manual de Marca 6.0 (30/11/2026): mira de anel fechado
+ * com quatro marcas, chapéu, olhos alegres e sorriso. Os arquivos de fontes/ são os do manual, sem redesenhar.
  *   node scripts/marca/gerar.mjs
- * Decisões nossas sobre o pacote oficial (30/11/2026):
- *   - a logo vai só com o símbolo e "SPY", sem assinatura;
- *   - o sistema é roxo (e a logo dentro dele usa a cor de cada empresa). O laranja do material fica só na página de
- *     recuperação, que tem tema âmbar.
+ * Como o manual é aplicado aqui:
+ *   - "Inteligência Comercial" vai nas peças grandes (banner de compartilhamento e logo-full.png); onde o espaço é
+ *     pequeno (sistema, topo das páginas e vídeos) vai a versão sem assinatura;
+ *   - dentro do sistema a mira e o chapéu usam a cor de cada empresa. O laranja fica só na página de recuperação,
+ *     que tem tema âmbar.
  */
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -14,58 +15,62 @@ import { fileURLToPath } from "node:url";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(AQUI, "..", "..", "public");
-const fonte = (nome) => fs.readFileSync(path.join(AQUI, "fontes", nome), "utf8");
-// as peças do desenho (mira, seta, chapéu, rosto) e a palavra "SPY" em curvas, copiadas sem redesenhar
-const PECAS = fonte("spy-simbolo-cor.svg").match(/<(path|rect)\b[^>]*\/>/g);
-const SPY = fonte("spy-horizontal-sem-assinatura-cor.svg").match(/<path id="palavra"[^>]* d="([^"]+)"/)[1];
+// o desenho de cada fonte, sem a casca <svg> e sem o degradê dela
+const miolo = (nome) => fs.readFileSync(path.join(AQUI, "fontes", nome), "utf8")
+  .replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/<defs>[\s\S]*?<\/defs>/, "");
+const SIMBOLO = miolo("spy-simbolo-cor.svg");
+const SEM_ASSINATURA = miolo("spy-horizontal-sem-assinatura-cor.svg");
+const PRINCIPAL = miolo("spy-horizontal-cor.svg");
+const INICIO_DO_NOME = /(?=<g transform="translate\(251\.20 )/; // daqui em diante são as letras e a assinatura
+if (SEM_ASSINATURA.split(INICIO_DO_NOME).length !== 2 || PRINCIPAL.split(INICIO_DO_NOME).length !== 2) throw new Error("as fontes da logo mudaram de formato");
 
-const ROXO = { gradiente: ["#B57BFF", "#6616E4"] };
+const ROXO = { gradiente: ["#C4B5FD", "#7C3AED"] }; // o degradê do símbolo em fundo escuro
 const LARANJA = { gradiente: ["#F6A847", "#E2652A"] };
-const NOITE = "#0E0F11";
-const GRAFITE = "#15171A";
+const ROXO_SPY = "#7C3AED";
+const AMEIXA = "#1E1535";
+const NOITE = "#0F0B1A";
 
-const degrade = (c) => `<defs><linearGradient id="spy" gradientUnits="userSpaceOnUse" x1="37" y1="20" x2="163" y2="175"><stop offset="0" stop-color="${c.gradiente[0]}"/><stop offset="1" stop-color="${c.gradiente[1]}"/></linearGradient></defs>`;
+const degrade = (c) => `<defs><linearGradient id="spy" gradientUnits="userSpaceOnUse" x1="70" y1="50" x2="330" y2="370"><stop offset="0" stop-color="${c.gradiente[0]}"/><stop offset="1" stop-color="${c.gradiente[1]}"/></linearGradient></defs>`;
 
-/** Símbolo nas coordenadas do desenho (anel de raio 68 em 100,100). cor/olhos = null esconde a camada. */
-function simbolo({ cor = "url(#spy)", olhos = "#fff" } = {}) {
-  return PECAS.map((peca) => {
-    const rosto = peca.includes("#FFFFFF");
-    if (rosto) return olhos ? peca.replaceAll("#FFFFFF", olhos) : "";
-    return cor ? peca.replace(/url\(#[\w-]+\)/g, cor) : "";
-  }).join("");
+/** Pinta as camadas do desenho: mira e chapéu (cor), olhos e sorriso (olhos), letras (texto). null esconde a camada. */
+function pintar(desenho, { cor = "url(#spy)", olhos = "#fff", texto = "#fff" } = {}) {
+  const [figura, ...nome] = desenho.split(INICIO_DO_NOME);
+  return figura.replaceAll("url(#g)", cor ?? "none").replaceAll(AMEIXA, olhos ?? "none") + nome.join("").replaceAll(AMEIXA, texto ?? "none");
 }
 
 const svg = (w, h, corpo, cores = ROXO) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${degrade(cores)}${corpo}</svg>`;
 
-/** Logo horizontal em 720x320: a arte ocupa x 18,5..499,8 e y 16,5..181,6 do desenho; encostada à esquerda. */
-function horizontal({ cor = "url(#spy)", olhos = "#fff", texto = "#fff" } = {}) {
-  const k = 700 / 481.4;
-  const palavra = texto ? `<path fill="${texto}" fill-rule="evenodd" d="${SPY}"/>` : "";
-  return `<g transform="translate(10 ${((320 - 165.1 * k) / 2).toFixed(2)}) scale(${k.toFixed(4)}) translate(-18.48 -16.5)">${simbolo({ cor, olhos })}${palavra}</g>`;
+/** Logo horizontal em 720x320, encostada à esquerda. A arte ocupa 645,84 x 228,48 nas duas versões. */
+function horizontal({ assinatura = false, ...camadas } = {}) {
+  const k = 700 / 645.84;
+  const topo = assinatura ? -148.32 : -169.24;
+  return `<g transform="translate(10 ${((320 - 228.48 * k) / 2).toFixed(2)}) scale(${k.toFixed(4)}) translate(-1.36 ${(-topo).toFixed(2)})">${pintar(assinatura ? PRINCIPAL : SEM_ASSINATURA, camadas)}</g>`;
 }
 
-/** Símbolo centrado num quadrado de lado L ocupando a fração `parte`, sobre fundo opcional. */
+/** Símbolo centrado num quadrado de lado L, sobre fundo opcional. `parte` = quanto do lado o desenho ocupa. */
 function quadrado(L, parte, { fundo = NOITE, raio = 0, cores = ROXO, ...camadas } = {}) {
-  const k = (L * parte) / 174;
+  const k = (L * parte) / 358;
   const bg = fundo ? `<rect width="${L}" height="${L}" rx="${raio}" fill="${fundo}"/>` : "";
-  return svg(L, L, `${bg}<g transform="translate(${L / 2} ${L / 2}) scale(${k.toFixed(4)}) translate(-100.07 -99.05)">${simbolo(camadas)}</g>`, cores);
+  return svg(L, L, `${bg}<g transform="translate(${L / 2} ${L / 2}) scale(${k.toFixed(4)}) translate(-200 -200)">${pintar(SIMBOLO, camadas)}</g>`, cores);
 }
 
 // ---------- o que vai para public/ ----------
 const mascara = { cor: "#fff", olhos: null };
 const escuro = { cor: null, olhos: "#fff" };
-const claro = { cor: null, olhos: GRAFITE };
+const claro = { cor: null, olhos: AMEIXA };
 const cheia = (opcoes = {}, cores = ROXO) => svg(720, 320, horizontal(opcoes), cores);
 const tela = (w, h, larguraLogo, fundo = NOITE) => {
   const k = larguraLogo / 700;
-  return svg(w, h, `<rect width="${w}" height="${h}" fill="${fundo}"/><g transform="translate(${(w - 720 * k) / 2} ${(h - 320 * k) / 2}) scale(${k.toFixed(4)})">${horizontal()}</g>`);
+  return svg(w, h, `<rect width="${w}" height="${h}" fill="${fundo}"/><g transform="translate(${(w - 720 * k) / 2} ${(h - 320 * k) / 2}) scale(${k.toFixed(4)})">${horizontal({ assinatura: true })}</g>`);
 };
+// ícone de app do manual: tudo branco sobre o roxo
+const app = (L, parte) => quadrado(L, parte, { fundo: ROXO_SPY, cor: "#fff", olhos: "#fff" });
 
 const artes = {
   // camadas do componente <Logo>: a máscara é pintada com a cor da empresa
   "logo-full-color.webp": cheia({ ...mascara, texto: null }),
   "logo-full-white.webp": cheia({ ...escuro, texto: "#fff" }),
-  "logo-full-dark.webp": cheia({ ...claro, texto: GRAFITE }),
+  "logo-full-dark.webp": cheia({ ...claro, texto: AMEIXA }),
   "logo-icon-color.webp": quadrado(256, 0.94, { fundo: null, ...mascara }),
   "logo-icon-white.webp": quadrado(256, 0.94, { fundo: null, ...escuro }),
   "logo-icon-dark.webp": quadrado(256, 0.94, { fundo: null, ...claro }),
@@ -74,15 +79,15 @@ const artes = {
   "logo-topbar-laranja.webp": cheia({}, LARANJA),
   "logo-full.png": tela(1280, 720, 760),
   "logo-icon.png": quadrado(512, 0.72),
-  "spy-icon.png": quadrado(512, 0.66), // recortado em círculo nas páginas: a ponta da seta precisa caber
+  "spy-icon.png": quadrado(512, 0.72), // recortado em círculo nas páginas
   "spy-og-banner.png": tela(1200, 630, 780),
-  // favicon e ícones de app, no modelo de app-icon/ do kit
-  "favicon-16x16.png": quadrado(16, 0.92, { raio: 3 }),
-  "favicon-32x32.png": quadrado(32, 0.88, { raio: 7 }),
-  "apple-touch-icon.png": quadrado(180, 0.78),
-  "pwa-192.png": quadrado(192, 0.78),
-  "pwa-512.png": quadrado(512, 0.78),
-  "pwa-maskable-512.png": quadrado(512, 0.58), // dentro da área segura do Android
+  // favicon: o símbolo sobre noite. Ícones de app: branco sobre roxo
+  "favicon-16x16.png": quadrado(16, 0.94, { raio: 3 }),
+  "favicon-32x32.png": quadrado(32, 0.9, { raio: 7 }),
+  "apple-touch-icon.png": app(180, 0.76),
+  "pwa-192.png": app(192, 0.76),
+  "pwa-512.png": app(512, 0.76),
+  "pwa-maskable-512.png": app(512, 0.58), // dentro da área segura do Android
 };
 
 const navegador = await chromium.launch();
@@ -100,7 +105,7 @@ for (const [nome, desenho] of Object.entries(artes)) {
 }
 await navegador.close();
 
-fs.writeFileSync(path.join(PUBLIC, "spy-favicon.svg"), quadrado(256, 0.78, { raio: 58 }));
+fs.writeFileSync(path.join(PUBLIC, "spy-favicon.svg"), quadrado(256, 0.8, { raio: 58 }));
 // logo em vetor para os vídeos de venda
 fs.writeFileSync(path.join(AQUI, "..", "vsl", "logo.svg"), cheia({}));
 console.log(`${Object.keys(artes).length + 2} artes geradas`);

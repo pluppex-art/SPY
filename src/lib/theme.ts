@@ -76,11 +76,11 @@ export async function gerarIconeMarca(hex: string, N = 128, redondo = true): Pro
     canvas.width = canvas.height = N;
     const g = canvas.getContext("2d");
     if (!g) return null;
-    g.fillStyle = "#0E0F11";
+    g.fillStyle = "#0F0B1A";
     g.beginPath();
     if (redondo) g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2); else g.rect(0, 0, N, N);
     g.fill();
-    const lado = N * (redondo ? 0.78 : 0.82); // folga para a ponta da seta ficar dentro do fundo
+    const lado = N * (redondo ? 0.78 : 0.82); // folga para as marcas da mira ficarem dentro do fundo
     const borda = (N - lado) / 2;
     g.drawImage(white, borda, borda, lado, lado);
     const tint = document.createElement("canvas");

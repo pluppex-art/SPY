@@ -51,7 +51,7 @@ calculada por IA, relatório de ruptura em PDF ou Excel, Aurora dentro do sistem
 ## Marca
 
 A logo (`logo.svg`) e o ícone do sistema nas telas saem de `node scripts/marca/gerar.mjs`. As formas do personagem do
-Agente Secreto em `desenho.js` são as mesmas da logo oficial. Só símbolo e "SPY", em roxo.
+Agente Secreto em `desenho.js` são as mesmas do Manual de Marca 6.0. Nos vídeos, só símbolo e "SPY", em roxo.
 
 ## Publicar
 

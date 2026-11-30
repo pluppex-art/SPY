@@ -1,13 +1,15 @@
 import { temperaturaDoLead } from "../../lib/estadoDoAviso";
 import "./agente.css";
 
-// traços um pouco mais grossos que na logo, para o rosto aparecer em 26 px
-const SORRISO = <><path d="M76 131Q86.5 117 97 131M103 131Q113.5 117 124 131" fill="none" strokeWidth={8} strokeLinecap="round" className="selo-traco" /><path d="M89 138Q100 154 111 138Z" className="selo-cheio" /></>;
+// formas do Manual de Marca 6.0, nas coordenadas dele; traços um pouco mais grossos, para o rosto aparecer em 26 px
+const MARCA = "translate(100 100) scale(.4857) translate(-200 -200)";
+const OLHOS = "M137 219 A25 25 0 0 1 187 219 Z M213 219 A25 25 0 0 1 263 219 Z";
+const SORRISO = <><path d="M139 220 Q162 186 185 220 M215 220 Q238 186 261 220" fill="none" strokeWidth={17} strokeLinecap="round" className="selo-traco" /><path d="M167 253 Q200 302 233 253 Z" className="selo-cheio" /></>;
 const ROSTO = {
   quente: SORRISO,
   ganho: SORRISO,
-  morno: <><g className="selo-olhos"><path d="M73 118H98V124C98 132 94 136 85.5 136C77 136 73 132 73 124ZM102 118H127V124C127 132 123 136 114.5 136C106 136 102 132 102 124Z" className="selo-cheio" /></g><path d="M91 143Q100 150 109 143" fill="none" strokeWidth={6.5} strokeLinecap="round" className="selo-traco" /></>,
-  frio: <><g className="selo-olhos"><path d="M76 120H98C98 130 94 134 87 134C80 134 76 130 76 120ZM124 120H102C102 130 106 134 113 134C120 134 124 130 124 120Z" className="selo-cheio" /></g><path d="M92 145H108" fill="none" strokeWidth={6.5} strokeLinecap="round" className="selo-traco" /></>,
+  morno: <><g className="selo-olhos"><path d={OLHOS} className="selo-cheio" /></g><path d="M170 258 Q200 281 230 258" fill="none" strokeWidth={15} strokeLinecap="round" className="selo-traco" /></>,
+  frio: <><g className="selo-olhos"><path d="M137 220 A25 16 0 0 1 187 220 Z M213 220 A25 16 0 0 1 263 220 Z" className="selo-cheio" /></g><path d="M180 265 H220" fill="none" strokeWidth={15} strokeLinecap="round" className="selo-traco" /></>,
 };
 
 /**
@@ -20,12 +22,19 @@ export function SeloDoAgente({ nota, status, size = 26 }: { nota: number; status
     <svg viewBox="12 12 176 176" width={size} height={size} className={`selo-agente selo-agente--${t.nivel}`} style={{ color: t.cor }} role="img" aria-label={`Agente Secreto: lead ${t.rotulo.toLowerCase()}`}>
       <title>{t.rotulo}</title>
       <g className="selo-corpo">
-        <g className="selo-seta" fill="currentColor" stroke="currentColor">
-          <path d="M157.71 63.97A68 68 0 1 1 100 32" fill="none" strokeWidth={14} strokeLinecap="round" />
-          <path d="M119 27L91 54L82 15Z" strokeWidth={4} strokeLinejoin="round" />
+        <g className="selo-mira">
+          <g transform={MARCA} fill="currentColor">
+            <circle cx="200" cy="200" r="140" fill="none" stroke="currentColor" strokeWidth={28} />
+            <path d="M184 30h32v60h-32zM184 310h32v60h-32zM30 184h60v32H30zM310 184h60v32h-60z" />
+          </g>
         </g>
-        <path fill="currentColor" d="M92 153h16v30H92zM17 92h30v16H17zM153 92h30v16h-30zM78 90 82 69Q83 65 87 65H94Q100 68 106 65H113Q117 65 118 69L122 90ZM77 93H123V96H139Q145 96 145 102.5 145 109 139 109H61Q55 109 55 102.5 55 96 61 96H77Z" />
-        {ROSTO[t.nivel]}
+        <g transform={MARCA}>
+          <g transform="translate(200 138) scale(.78) translate(-200 -188)" fill="currentColor">
+            <path d="M157 193 L163 153 Q164 145 173 145 H187 Q200 151 213 145 H227 Q236 145 237 153 L243 193 Z" />
+            <path d="M155 200 H245 V208 H280 Q291 208 291 219 Q291 230 280 230 H120 Q109 230 109 219 Q109 208 120 208 H155 Z" />
+          </g>
+          {ROSTO[t.nivel]}
+        </g>
       </g>
     </svg>
   );

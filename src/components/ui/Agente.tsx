@@ -32,7 +32,7 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
   piscadinha: "venda",
   venda: "venda",          // dá um giro de comemoração
   pensando: "pensando",    // revira os olhos procurando
-  repescagem: "venda",     // lança a seta e puxa o cliente de volta
+  repescagem: "venda",     // a mira dá a volta e puxa o cliente de volta
   alerta: "pensando",      // o relógio dispara: o tempo está passando
   frio: "dormindo",        // encolhe de frio, de olhos apertados
   levantou: "venda",       // acena grande
@@ -42,34 +42,38 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
   erro: "dormindo",        // nega com a cabeça, de olhos fechados
 };
 
-// Geometria dos vetores oficiais "mira com seta" (scripts/marca/fontes, extraídos do PDF da marca). Não redesenhar.
-// O anel começa na abertura e termina em cima, na seta: ao se montar, a venda "volta" até ela.
-const ANEL = "M157.71 63.97A68 68 0 1 1 100 32";
-const PONTA = "M117.55 27.64L92.59 51.87L84.09 17.97Z";
-const COPA = "M79.18 89.32L82.1 69.89C82.42 67.3 84.04 66.01 86.95 66.01L93.75 66.01C97.96 67.95 102.17 67.95 106.38 66.01L113.18 66.01C116.09 66.01 117.71 67.3 118.04 69.89L120.95 89.32Z";
-const ABA = "M78.21 92.72H121.92V96.6H138.92C142.48 96.6 144.26 98.38 144.26 101.95C144.26 105.51 142.48 107.29 138.92 107.29H61.21C57.65 107.29 55.87 105.51 55.87 101.95C55.87 98.38 57.65 96.6 61.21 96.6H78.21Z";
-const OLHO_E = "M75.3 119.43H97.64V123.8C97.64 130.28 93.92 133.51 86.47 133.51C79.02 133.51 75.3 130.28 75.3 123.8Z";
-const OLHO_D = "M102.5 119.43H124.84V123.8C124.84 130.28 121.11 133.51 113.67 133.51C106.22 133.51 102.5 130.28 102.5 123.8Z";
-const SORRISO = "M92.3 139.83C97.48 143.07 102.66 143.07 107.84 139.83";
+// Geometria dos vetores oficiais do Manual de Marca 6.0 (scripts/marca/fontes). Não redesenhar. As formas ficam nas
+// coordenadas da marca (anel de raio 140 em 200,200) e MARCA as leva para o quadro do personagem (centro em 100,100).
+const MARCA = "translate(100 100) scale(.4857) translate(-200 -200)";
+const CHAPEU = "translate(200 138) scale(.78) translate(-200 -188)";
+const COPA = "M157 193 L163 153 Q164 145 173 145 H187 Q200 151 213 145 H227 Q236 145 237 153 L243 193 Z";
+const ABA = "M155 200 H245 V208 H280 Q291 208 291 219 Q291 230 280 230 H120 Q109 230 109 219 Q109 208 120 208 H155 Z";
+// as quatro marcas da mira: cima, baixo, esquerda, direita
+const MARCAS = [[186, 32, 28, 56], [186, 312, 28, 56], [32, 186, 56, 28], [312, 186, 56, 28]];
+const OLHO_E = "M139 218 A23 23 0 0 1 185 218 Z";
+const OLHO_D = "M215 218 A23 23 0 0 1 261 218 Z";
+const SORRISO = "M171 260 Q200 279 229 260";
 
 function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
-  const traco = { fill: "none", stroke: cor, strokeLinecap: "round" as const };
-  const olho = { fill: cor, stroke: cor, strokeWidth: 1.5, strokeLinejoin: "round" as const };
+  const traco = { fill: "none", stroke: cor, strokeWidth: 11, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const olho = { fill: cor, stroke: cor, strokeWidth: 4, strokeLinejoin: "round" as const };
+  // cada forma é levada às coordenadas do personagem por dentro, para o movimento dos olhos valer em volta deles
+  const F = (d: string, estilo: React.SVGProps<SVGPathElement>, className?: string) => <g transform={MARCA}><path d={d} {...estilo} className={className} /></g>;
   if (rosto === "dormindo") {
     return (
       <g className="ag-rosto">
-        <path d="M77 125 Q86.5 131 96 125" {...traco} strokeWidth={5.5} />
-        <path d="M104 125 Q113.5 131 123 125" {...traco} strokeWidth={5.5} />
-        <path d="M95 141 L105 141" {...traco} strokeWidth={4.4} />
+        {F("M141 210 Q162 224 183 210", traco)}
+        {F("M217 210 Q238 224 259 210", traco)}
+        {F("M188 266 H212", traco)}
       </g>
     );
   }
   if (rosto === "venda") {
     return (
       <g className="ag-rosto">
-        <path d="M77 130 Q86.5 116 96 130" {...traco} strokeWidth={5.5} />
-        <path d="M104 130 Q113.5 116 123 130" {...traco} strokeWidth={5.5} />
-        <path d="M90 137.5 Q100 150 110 137.5 Z" fill={cor} stroke={cor} strokeWidth={3.5} strokeLinejoin="round" />
+        {F("M141 218 Q162 188 183 218", { ...traco, strokeWidth: 13 })}
+        {F("M217 218 Q238 188 259 218", { ...traco, strokeWidth: 13 })}
+        {F("M169 253 Q200 298 231 253 Z", { ...olho, strokeWidth: 7 })}
       </g>
     );
   }
@@ -77,10 +81,10 @@ function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
     return (
       <g className="ag-rosto">
         <g className="ag-olhos">
-          <path d="M78 121 H96.5 C96.5 128 93.5 131.5 87.25 131.5 C81 131.5 78 128 78 121Z" {...olho} />
-          <path d="M122 121 H103.5 C103.5 128 106.5 131.5 112.75 131.5 C119 131.5 122 128 122 121Z" {...olho} />
+          {F("M141 218 A23 15 0 0 1 183 218 Z", olho)}
+          {F("M217 218 A23 15 0 0 1 259 218 Z", olho)}
         </g>
-        <path d="M94 141 L106 141" {...traco} strokeWidth={4.4} />
+        {F("M182 265 H218", traco)}
       </g>
     );
   }
@@ -88,17 +92,17 @@ function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
     <g className="ag-rosto">
       {rosto === "piscadinha" ? (
         <>
-          <path className="ag-fechado" d="M77 126 Q86.5 119.5 96 126" {...traco} strokeWidth={5.5} />
-          <path className="ag-aberto" d={OLHO_E} {...olho} />
-          <path d={OLHO_D} {...olho} />
+          <g className="ag-fechado">{F("M141 216 Q162 200 183 216", traco)}</g>
+          <g className="ag-aberto">{F(OLHO_E, olho)}</g>
+          {F(OLHO_D, olho)}
         </>
       ) : (
         <g className="ag-olhos">
-          <path d={OLHO_E} {...olho} />
-          <path d={OLHO_D} {...olho} />
+          {F(OLHO_E, olho)}
+          {F(OLHO_D, olho)}
         </g>
       )}
-      <path d={SORRISO} {...traco} strokeWidth={4.4} />
+      {F(SORRISO, traco)}
     </g>
   );
 }
@@ -119,7 +123,7 @@ export interface AgenteProps {
   olhar?: { x: number; y: number } | null;
   /** Abaixa o chapéu sobre os olhos (campo de senha: ele não olha). */
   tampado?: boolean;
-  /** Entra se montando: a mira se desenha, o chapéu cai e a seta sobe. */
+  /** Entra se montando: o anel se desenha, as marcas se encaixam, o chapéu cai e o rosto aparece. */
   entrada?: boolean;
   className?: string;
   /** Texto para leitor de tela. Passe "" quando o desenho for só enfeite. */
@@ -152,7 +156,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   const base = cor ?? doEstado;
   const claro = `color-mix(in srgb, ${base} 62%, #fff)`;
   const tinta = `url(#${id})`;
-  const tintaDoRosto = fundo === "escuro" ? "#FFFFFF" : fundo === "claro" ? "#0E0F11" : "var(--color-text-primary, #0E0F11)";
+  const tintaDoRosto = fundo === "escuro" ? "#FFFFFF" : fundo === "claro" ? "#1E1535" : "var(--color-text-primary, #1E1535)";
   // o que contorna o selo e cai como neve acompanha o fundo, para aparecer no claro e no escuro
   const tintaDoFundo = fundo === "escuro" ? "#0E0F11" : fundo === "claro" ? "#FFFFFF" : "var(--color-surface-elevated, #FFFFFF)";
   const texto = rotulo ?? e.rotulo;
@@ -193,7 +197,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       {...(texto ? { role: "img", "aria-label": texto } : { "aria-hidden": true })}
     >
       <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="37" y1="20" x2="163" y2="175">
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="70" y1="50" x2="330" y2="370">
           <stop offset="0" style={{ stopColor: claro }} />
           <stop offset="1" style={{ stopColor: base }} />
         </linearGradient>
@@ -207,24 +211,27 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
         {atual === "capturando" && (
           <path className="ag-radar" d="M100 100 L100 42 A58 58 0 0 1 150 71 Z" style={{ fill: claro }} />
         )}
-        {/* anel e seta são uma peça só: giram juntos em volta do centro da mira */}
+        {/* a mira (anel e marcas) é uma peça só: gira em volta do próprio centro */}
         <g className="ag-impulso">
-          <g className="ag-seta">
-            <path className="ag-anel" d={ANEL} pathLength={100} fill="none" stroke={tinta} strokeWidth={10.7} strokeLinecap="round" />
-            <path className="ag-ponta" d={PONTA} fill={tinta} stroke={tinta} strokeWidth={2.9} strokeLinejoin="round" />
+          <g className="ag-mira">
+            <g transform={MARCA}><circle className="ag-anel" cx="200" cy="200" r="140" pathLength={100} fill="none" stroke={tinta} strokeWidth={22} /></g>
+            <g className="ag-marcas">
+              <g transform={MARCA}>
+                {MARCAS.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} rx="5" fill={tinta} />)}
+              </g>
+            </g>
           </g>
-        </g>
-        <g className="ag-marcas">
-          <rect x="93.2" y="154.4" width="13.6" height="27.2" rx="2.4" fill={tinta} />
-          <rect x="18.5" y="93.2" width="27.2" height="13.6" rx="2.4" fill={tinta} />
-          <rect x="154.45" y="93.2" width="27.2" height="13.6" rx="2.4" fill={tinta} />
         </g>
         <g ref={olharRef} className="ag-mirada"><Face rosto={rosto} cor={tintaDoRosto} /></g>
         {/* o chapéu vem depois do rosto para poder cobrir os olhos */}
         <g className="ag-tampa">
           <g className="ag-chapeu">
-            <path d={COPA} fill={tinta} />
-            <path d={ABA} fill={tinta} />
+            <g transform={MARCA}>
+              <g transform={CHAPEU}>
+                <path d={COPA} fill={tinta} />
+                <path d={ABA} fill={tinta} />
+              </g>
+            </g>
           </g>
         </g>
       </g>
