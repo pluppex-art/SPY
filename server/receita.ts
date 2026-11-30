@@ -323,8 +323,8 @@ function telaOportunidades(d: Dados, b: Base, n: number) {
   const ordenar = (x: typeof todas) => [...x].sort((a, c) => c.valor * (c.l.scoreIA ?? 0) - a.valor * (a.l.scoreIA ?? 0));
   const linha = (x: (typeof todas)[number]) => `${linhaDoLead(x.l)} — etapa ${etapas[x.l.stageId] || "—"} — ${x.sit.label} — sugestão: ${recomendacaoDe(x.sit.label)}`;
   const grupos = {
-    prioritarias: todas.filter((x) => x.sit.tone === "destructive" || x.sit.tone === "warning"),
-    em_risco: todas.filter((x) => x.sit.tone === "destructive"),
+    prioritarias: todas.filter((x) => x.sit.prioritaria),
+    em_risco: todas.filter((x) => x.sit.emRisco),
     sem_contato: todas.filter((x) => x.semContato),
     recuperaveis: todas.filter((x) => x.recuperavel),
   };

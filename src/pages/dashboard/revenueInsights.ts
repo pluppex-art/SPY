@@ -23,12 +23,13 @@ export function diasDesde(iso?: string | null): number {
   return Math.max(0, Math.round((Date.now() - t) / 86400000));
 }
 
-export function situacaoDe(l: any): { label: string; tone: "destructive" | "warning" | "success" | "neutral" } {
+/** `tone` é só a cor da etiqueta. Contagens usam `emRisco` e `prioritaria`: lead quente é vermelho, mas não está em risco. */
+export function situacaoDe(l: any): { label: string; tone: "destructive" | "warning" | "neutral"; emRisco: boolean; prioritaria: boolean } {
   const idle = Number(l.timeIdle) || 0;
-  if (idle > 10) return { label: "Estagnada", tone: "destructive" };
-  if (idle > 5) return { label: "Em risco", tone: "warning" };
-  if ((l.scoreIA ?? 0) > 80) return { label: "Quente", tone: "destructive" };
-  return { label: "Em andamento", tone: "neutral" };
+  if (idle > 10) return { label: "Estagnada", tone: "destructive", emRisco: true, prioritaria: true };
+  if (idle > 5) return { label: "Em risco", tone: "warning", emRisco: false, prioritaria: true };
+  if ((l.scoreIA ?? 0) > 80) return { label: "Quente", tone: "destructive", emRisco: false, prioritaria: false };
+  return { label: "Em andamento", tone: "neutral", emRisco: false, prioritaria: false };
 }
 
 export function recomendacaoDe(situacaoLabel: string): string {

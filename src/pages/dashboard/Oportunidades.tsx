@@ -63,8 +63,7 @@ export default function Oportunidades({ dashboard }: { dashboard: DashboardData 
       const sit = situacaoDe(l);
       const semContato = (atividadesPorLead.get(l.id) || 0) === 0;
       const recuperavel = (l.scoreIA ?? 0) > 70 && (Number(l.timeIdle) || 0) > 3 && parseCurrencyBR(l.value) > 0;
-      const prioritaria = sit.tone === "destructive" || sit.tone === "warning";
-      return { ...l, _val: parseCurrencyBR(l.value), _sit: sit, _semContato: semContato, _recuperavel: recuperavel, _prioritaria: prioritaria };
+      return { ...l, _val: parseCurrencyBR(l.value), _sit: sit, _semContato: semContato, _recuperavel: recuperavel, _prioritaria: sit.prioritaria };
     });
   }, [leadsAbertos, atividadesPorLead]);
 
@@ -72,7 +71,7 @@ export default function Oportunidades({ dashboard }: { dashboard: DashboardData 
   const prioritarias = classificados.filter((l) => l._prioritaria);
   const semContato = classificados.filter((l) => l._semContato);
   const recuperaveis = classificados.filter((l) => l._recuperavel);
-  const emRisco = classificados.filter((l) => l._sit.tone === "destructive");
+  const emRisco = classificados.filter((l) => l._sit.emRisco);
   const probMedia = classificados.length > 0 ? Math.round(classificados.reduce((s, l) => s + (l.scoreIA ?? 0), 0) / classificados.length) : 0;
 
   const filtradas = useMemo(() => {
