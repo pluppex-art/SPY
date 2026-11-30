@@ -15,6 +15,7 @@ import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
 import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
 import { ComprovantesCard } from "./ComprovantesCard";
+import { ContatoPessoalCard } from "./ContatoPessoalCard";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
 
 interface ProfileSectionProps {
@@ -221,6 +222,9 @@ export function ProfileSection({
 
       {/* ── Comprovantes de pagamento do negócio (só aparece quando há) ── */}
       <ComprovantesCard customFields={leadAtual?.customFields} />
+
+      {/* ── Etiqueta "Pessoal": o Agente Secreto ignora o número ── */}
+      {lead?.id && <ContatoPessoalCard key={`pessoal-${lead.id}`} leadId={lead.id} customFields={leadAtual?.customFields} updateLead={updateLead} />}
 
       {/* ── Main Data Form ── */}
       <ProfileDataForm

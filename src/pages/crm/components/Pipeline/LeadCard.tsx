@@ -19,6 +19,7 @@ import { temperaturaDoLead } from '../../../../lib/estadoDoAviso';
 import '../../../../components/ui/agente.css';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
 import { etapaDeRepescagem, lerResumoAtendimento } from '../../../../lib/resumoAtendimento';
+import { ehContatoPessoal } from '../../../../lib/contatoPessoal';
 import { getProposalMonthlyTotal, getProposalDiscountRatio } from '../../../../lib/saleCalculator';
 
 interface LeadCardProps {
@@ -375,6 +376,14 @@ export function LeadCard({
             <span className="inline-flex items-center gap-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
               <SourceIcon className="w-2.5 h-2.5" />
               {source}
+            </span>
+          )}
+          {ehContatoPessoal(item.customFields) && (
+            <span
+              className="inline-flex items-center gap-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
+              title="Contato pessoal: o Agente Secreto ignora este número"
+            >
+              Pessoal
             </span>
           )}
           {reservationsCount > 0 && (
