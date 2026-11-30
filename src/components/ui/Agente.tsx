@@ -42,6 +42,28 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
   erro: "dormindo",        // nega com a cabeça, de olhos fechados
 };
 
+/** Coisas que ele faz sozinho de vez em quando, para não ficar parado. */
+export type Gesto = "cumprimento" | "espiar" | "mirar" | "disfarce" | "olhar" | "piscar" | "chapeu-ao-ar" | "escorregar";
+
+export const GESTOS_DO_AGENTE: Record<EstadoAgente, Gesto[]> = {
+  parceiro: ["cumprimento", "espiar", "mirar", "disfarce", "olhar", "piscar"],
+  piscadinha: ["cumprimento", "mirar", "olhar"],
+  venda: ["chapeu-ao-ar", "mirar", "disfarce"],
+  pensando: ["espiar", "mirar", "olhar"],
+  repescagem: ["mirar", "olhar", "cumprimento"],
+  alerta: ["olhar", "mirar"],
+  frio: ["espiar", "piscar"],
+  levantou: ["cumprimento", "olhar", "chapeu-ao-ar"],
+  quente: ["chapeu-ao-ar", "mirar", "disfarce"],
+  capturando: ["espiar", "disfarce", "mirar"],
+  dormindo: ["escorregar"],
+  erro: ["olhar", "escorregar"],
+};
+const DURACAO_DO_GESTO = 1800;
+/** Abaixo disso (selos e listas) o movimento fica só no básico. */
+const TAMANHO_COM_GESTOS = 48;
+const semMovimento = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 // Geometria dos vetores oficiais do Manual de Marca 6.0 (scripts/marca/fontes). Não redesenhar. As formas ficam nas
 // coordenadas da marca (anel de raio 140 em 200,200) e MARCA as leva para o quadro do personagem (centro em 100,100).
 const MARCA = "translate(100 100) scale(.4857) translate(-200 -200)";
@@ -125,6 +147,8 @@ export interface AgenteProps {
   tampado?: boolean;
   /** Entra se montando: o anel se desenha, as marcas se encaixam, o chapéu cai e o rosto aparece. */
   entrada?: boolean;
+  /** Força um gesto (ou nenhum, com null). Sem isso, ele escolhe sozinho de tempos em tempos. */
+  gesto?: Gesto | null;
   className?: string;
   /** Texto para leitor de tela. Passe "" quando o desenho for só enfeite. */
   rotulo?: string;
@@ -135,7 +159,7 @@ const MIRADA = { x: 7, y: 5 }; // quanto o rosto anda, em unidades do desenho
 const mirada = (x: number, y: number) => `translate(${(limitar(x) * MIRADA.x).toFixed(1)}px, ${(limitar(y) * MIRADA.y).toFixed(1)}px)`;
 
 /** O Agente Secreto: o personagem da marca, parceiro do vendedor. Cada estado tem um rosto e um movimento. */
-export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, interativo, seguirCursor, olhar, tampado, entrada, className, rotulo }: AgenteProps) {
+export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, interativo, seguirCursor, olhar, tampado, entrada, gesto, className, rotulo }: AgenteProps) {
   const [sobre, setSobre] = React.useState(false);
   const [reagindo, setReagindo] = React.useState(false);
   // A entrada roda uma vez só: depois a classe sai, para não repetir ao tampar os olhos nem travar o movimento do mouse.
@@ -168,6 +192,43 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
     return () => clearTimeout(t);
   }, [reagindo]);
 
+  // Vida própria: de tempos em tempos um gesto diferente do anterior. Para enquanto reage, de olhos tampados ou com a aba escondida.
+  const vivo = animado && size >= TAMANHO_COM_GESTOS && !tampado && !reagindo;
+  const [espontaneo, setEspontaneo] = React.useState<Gesto | null>(null);
+  React.useEffect(() => {
+    if (!vivo || gesto !== undefined || semMovimento()) return;
+    let espera: ReturnType<typeof setTimeout>, fim: ReturnType<typeof setTimeout>;
+    let anterior: Gesto | undefined;
+    const marcar = () => {
+      espera = setTimeout(() => {
+        const todos = GESTOS_DO_AGENTE[atual];
+        const opcoes = todos.length > 1 ? todos.filter((g) => g !== anterior) : todos;
+        anterior = opcoes[Math.floor(Math.random() * opcoes.length)];
+        if (!document.hidden) setEspontaneo(anterior);
+        fim = setTimeout(() => { setEspontaneo(null); marcar(); }, DURACAO_DO_GESTO);
+      }, 2500 + Math.random() * 4000);
+    };
+    marcar();
+    return () => { clearTimeout(espera); clearTimeout(fim); setEspontaneo(null); };
+  }, [vivo, atual, gesto]);
+
+  // Três toques seguidos: ele põe o disfarce. Segurar: a mira trava no alvo.
+  const toques = React.useRef<number[]>([]);
+  const [segredo, setSegredo] = React.useState(false);
+  const [segurando, setSegurando] = React.useState(false);
+  React.useEffect(() => {
+    if (!segredo) return;
+    const t = setTimeout(() => setSegredo(false), DURACAO_DO_GESTO);
+    return () => clearTimeout(t);
+  }, [segredo]);
+  const tocar = () => {
+    const agora = Date.now();
+    toques.current = [...toques.current.filter((t) => agora - t < 1200), agora];
+    if (toques.current.length >= 3) { toques.current = []; setReagindo(false); setSegredo(true); return; }
+    setReagindo(true);
+  };
+  const fazendo: Gesto | null = segredo ? "disfarce" : !vivo ? null : gesto !== undefined ? gesto : espontaneo;
+
   // Os olhos seguem o ponteiro direto no DOM, no máximo uma vez por quadro (sem redesenhar o React).
   React.useEffect(() => {
     const alvo = olharRef.current;
@@ -188,12 +249,17 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   }, [seguirCursor, olhar?.x, olhar?.y]);
 
   const classes = ["agente", `agente--${atual}`, animado && "agente--animado", interativo && "agente--interativo",
-    entrando && "agente--entrada", tampado && "agente--tampado", reagindo && `agente--tocado agente--toque-${estado}`, className].filter(Boolean).join(" ");
+    entrando && "agente--entrada", tampado && "agente--tampado", reagindo && `agente--tocado agente--toque-${estado}`,
+    fazendo && `agente--gesto-${fazendo}`, segredo && "agente--segredo", segurando && "agente--segurando", className].filter(Boolean).join(" ");
+  const comEfeitos = animado && size >= TAMANHO_COM_GESTOS;
 
   return (
     <svg
       ref={svgRef} viewBox="9 9 182 182" width={size} height={size} className={classes}
-      {...(interativo ? { onPointerEnter: () => setSobre(true), onPointerLeave: () => setSobre(false), onClick: () => setReagindo(true) } : {})}
+      {...(interativo ? {
+        onPointerEnter: () => setSobre(true), onPointerLeave: () => { setSobre(false); setSegurando(false); }, onClick: tocar,
+        onPointerDown: () => setSegurando(true), onPointerUp: () => setSegurando(false), onPointerCancel: () => setSegurando(false),
+      } : {})}
       {...(texto ? { role: "img", "aria-label": texto } : { "aria-hidden": true })}
     >
       <defs>
@@ -222,7 +288,20 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
             </g>
           </g>
         </g>
-        <g ref={olharRef} className="ag-mirada"><Face rosto={rosto} cor={tintaDoRosto} /></g>
+        {/* os óculos do disfarce andam junto com os olhos */}
+        <g ref={olharRef} className="ag-mirada">
+          <Face rosto={rosto} cor={tintaDoRosto} />
+          {comEfeitos && (
+            <g className="ag-oculos">
+              <g transform={MARCA}>
+                <path d="M190 204 H210" fill="none" stroke={tinta} strokeWidth="9" />
+                <rect x="130" y="189" width="62" height="36" rx="16" fill={tinta} />
+                <rect x="208" y="189" width="62" height="36" rx="16" fill={tinta} />
+                <path className="ag-reflexo" d="M145 216 L161 198 M223 216 L239 198" fill="none" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" />
+              </g>
+            </g>
+          )}
+        </g>
         {/* o chapéu vem depois do rosto para poder cobrir os olhos */}
         <g className="ag-tampa">
           <g className="ag-chapeu">
@@ -242,6 +321,45 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
           ))}
         </g>
       )}
+      {comEfeitos && atual === "venda" && (
+        <g className="ag-confete">
+          {[[34, "ganho"], [58, "warning"], [86, "primary-blue"], [112, "quente"], [140, "ganho"], [166, "warning"]].map(([x, c], i) => (
+            <rect key={i} x={x as number} y={6 + (i % 3) * 7} width="6" height="10" rx="1.5" style={{ fill: `var(--color-${c})`, animationDelay: `${i * 0.28}s` }} />
+          ))}
+        </g>
+      )}
+      {comEfeitos && atual === "pensando" && (
+        <g className="ag-orbita">
+          <circle cx="100" cy="32" r="6" style={{ fill: tintaDoRosto }} />
+        </g>
+      )}
+      {comEfeitos && atual === "piscadinha" && (
+        <path className="ag-ideia" d="M168 18l4.5 11 11 4.5-11 4.5-4.5 11-4.5-11-11-4.5 11-4.5z" style={{ fill: "var(--color-warning, #F59E0B)" }} />
+      )}
+      {comEfeitos && atual === "repescagem" && (
+        <g className="ag-isca" style={{ stroke: e.corSelo, fill: e.corSelo }}>
+          <line x1="52" y1="52" x2="34" y2="34" strokeWidth="3" strokeLinecap="round" strokeDasharray="3 6" />
+          <circle cx="34" cy="34" r="8" stroke="none" />
+        </g>
+      )}
+      {comEfeitos && atual === "alerta" && (
+        <circle className="ag-contagem" cx="100" cy="100" r="80" pathLength={100} fill="none" strokeWidth="4.5" strokeLinecap="round" transform="rotate(-90 100 100)" style={{ stroke: e.corSelo }} />
+      )}
+      {comEfeitos && atual === "levantou" && (
+        <path className="ag-ei" d="M152 38l8-18M164 50l17-11M168 66h18" fill="none" strokeWidth="5" strokeLinecap="round" style={{ stroke: e.corSelo }} />
+      )}
+      {comEfeitos && atual === "quente" && (
+        <g className="ag-brasas" style={{ fill: claro }}>
+          {[[22, 150], [38, 172], [164, 62], [182, 96], [14, 104]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 2 ? 4 : 5.5} style={{ animationDelay: `${i * 0.42}s` }} />)}
+        </g>
+      )}
+      {comEfeitos && atual === "frio" && (
+        <g className="ag-halito" style={{ fill: fundo === "escuro" ? "#FFFFFF" : claro }}>
+          {[4, 5.5, 7].map((r, i) => <circle key={r} cx="116" cy="134" r={r} style={{ animationDelay: `${i * 0.22}s` }} />)}
+        </g>
+      )}
+      {comEfeitos && atual === "dormindo" && <circle className="ag-bolha" cx="119" cy="123" r="9" fill="none" strokeWidth="3" style={{ stroke: claro }} />}
+      {comEfeitos && atual === "erro" && <path className="ag-gota" d="M142 66c6 9 8 12 8 16a8 8 0 0 1-16 0c0-4 2-7 8-16z" style={{ fill: "var(--color-frio, #3B82F6)" }} />}
       {atual === "frio" && (
         <g className="ag-neve" style={{ fill: fundo === "escuro" ? "#FFFFFF" : claro }}>
           {[[44, 36], [146, 30], [176, 126], [66, 18], [28, 132]].map(([x, y], i) => (

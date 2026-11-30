@@ -152,6 +152,65 @@
 @keyframes ag-ronco { 0% { opacity: 0; transform: translate(-8px, 10px); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(8px, -16px); } }
 @keyframes ag-negar { 0%, 45%, 100% { transform: translateX(0); } 8%, 24% { transform: translateX(-8px); } 16%, 32% { transform: translateX(8px); } }
 
+/* ---------- vida própria: gestos que ele faz de vez em quando (.agente--gesto-<nome>, por 1,8 s) ---------- */
+.agente .ag-rosto, .agente .ag-oculos { transform-box: view-box; transform-origin: 100px 100px; }
+.agente .ag-oculos { opacity: 0; pointer-events: none; }
+.agente--animado.agente--parceiro:not(.agente--tocado) .ag-corpo { animation: ag-respirar 4.5s ease-in-out infinite; }
+.agente.agente--animado.agente--gesto-cumprimento .ag-chapeu { animation: toque-chapeu 1.6s cubic-bezier(.3,.7,.4,1.4); }
+.agente.agente--animado.agente--gesto-espiar .ag-tampa { animation: gesto-abaixar 1.8s ease-in-out; }
+.agente.agente--animado.agente--gesto-espiar .ag-rosto { animation: gesto-espiar 1.8s ease-in-out; }
+.agente.agente--animado.agente--gesto-mirar .ag-mira { animation: gesto-mirar 1.5s cubic-bezier(.3,.7,.3,1.3); }
+.agente.agente--animado.agente--gesto-disfarce .ag-oculos { animation: gesto-oculos 1.8s cubic-bezier(.3,.7,.4,1.3); }
+.agente.agente--animado.agente--gesto-disfarce .ag-reflexo { animation: gesto-reflexo 1.8s ease-in-out; }
+.agente.agente--animado.agente--gesto-disfarce .ag-chapeu { animation: gesto-ajeitar 1.8s ease-in-out; }
+.agente.agente--animado.agente--gesto-olhar .ag-rosto { animation: gesto-olhar 1.7s ease-in-out; }
+.agente.agente--animado.agente--gesto-piscar .ag-olhos { animation: gesto-piscar 1.2s ease-in-out; }
+.agente.agente--animado.agente--gesto-chapeu-ao-ar .ag-chapeu { animation: gesto-chapeu-ao-ar 1.6s cubic-bezier(.35,.1,.3,1); }
+.agente.agente--animado.agente--gesto-chapeu-ao-ar .ag-corpo { animation: ag-pular 1.6s cubic-bezier(.3,.7,.4,1.4); }
+.agente.agente--animado.agente--gesto-escorregar .ag-chapeu { animation: gesto-escorregar 1.8s cubic-bezier(.4,0,.2,1); }
+/* três toques: gira e aparece disfarçado */
+.agente.agente--animado.agente--segredo .ag-impulso { animation: ag-girar 1s cubic-bezier(.3,.7,.3,1.2); }
+/* segurando: a mira trava no alvo */
+.agente.agente--interativo.agente--segurando .ag-impulso { transform: scale(.84) rotate(90deg); }
+
+@keyframes gesto-abaixar { 0%, 100% { transform: translate(0, 0); } 18%, 78% { transform: translate(0, 14px); } }
+@keyframes gesto-espiar { 0%, 100% { transform: translate(0, 0); } 22% { transform: translate(0, 4px); } 38%, 48% { transform: translate(-9px, 4px); } 62%, 72% { transform: translate(9px, 4px); } }
+@keyframes gesto-mirar { 0% { transform: rotate(0) scale(1); } 25% { transform: rotate(-12deg) scale(1.1); } 60% { transform: rotate(90deg) scale(.86); } 80% { transform: rotate(90deg) scale(1.05); } 100% { transform: rotate(90deg) scale(1); } }
+@keyframes gesto-oculos { 0% { opacity: 0; transform: translate(0, -24px); } 20%, 82% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, -24px); } }
+@keyframes gesto-reflexo { 0%, 35% { opacity: 0; transform: translateX(-14px); } 50% { opacity: 1; } 68%, 100% { opacity: 0; transform: translateX(14px); } }
+@keyframes gesto-ajeitar { 0%, 100% { transform: rotate(0); } 30%, 75% { transform: rotate(-7deg) translateY(-3px); } }
+@keyframes gesto-olhar { 0%, 100% { transform: translate(0, 0); } 20%, 40% { transform: translate(-10px, 0); } 60%, 80% { transform: translate(10px, 0); } }
+@keyframes gesto-piscar { 0%, 30%, 60%, 100% { transform: scaleY(1); } 15%, 45% { transform: scaleY(.08); } }
+@keyframes gesto-chapeu-ao-ar { 0% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(0, 4px) rotate(0); } 55% { transform: translate(0, -46px) rotate(220deg); } 85% { transform: translate(0, 3px) rotate(360deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
+@keyframes gesto-escorregar { 0%, 100% { transform: translate(0, 0) rotate(0); } 35%, 68% { transform: translate(8px, 18px) rotate(17deg); } 78% { transform: translate(0, -8px) rotate(-4deg); } }
+
+/* ---------- um efeito próprio de cada situação ---------- */
+.agente .ag-confete rect, .agente .ag-ideia, .agente .ag-isca, .agente .ag-contagem, .agente .ag-ei, .agente .ag-brasas circle,
+.agente .ag-halito circle, .agente .ag-bolha, .agente .ag-gota, .agente .ag-orbita { opacity: 0; pointer-events: none; }
+.agente .ag-confete rect, .agente .ag-ideia, .agente .ag-ei, .agente .ag-brasas circle, .agente .ag-halito circle, .agente .ag-bolha, .agente .ag-gota { transform-box: fill-box; transform-origin: center; }
+.agente .ag-orbita, .agente .ag-isca { transform-box: view-box; transform-origin: 100px 100px; }
+.agente--animado .ag-confete rect { animation: efeito-confete 2.6s ease-in infinite; }
+.agente--animado .ag-orbita { animation: efeito-orbita 2.4s linear infinite; }
+.agente--animado .ag-ideia { animation: efeito-ideia 3.4s cubic-bezier(.3,.7,.4,1.5) infinite; }
+.agente--animado .ag-isca { animation: efeito-isca 2.8s cubic-bezier(.4,0,.2,1) infinite; }
+.agente--animado .ag-contagem { animation: efeito-contagem 4s linear infinite; }
+.agente--animado .ag-ei { animation: efeito-ei 2s ease-out infinite; }
+.agente--animado .ag-brasas circle { animation: efeito-brasa 2.2s ease-out infinite; }
+.agente--animado .ag-halito circle { animation: efeito-halito 3.4s ease-out infinite; }
+.agente--animado .ag-bolha { animation: efeito-bolha 3.2s ease-in-out infinite; }
+.agente--animado .ag-gota { animation: efeito-gota 2.6s ease-in infinite; }
+
+@keyframes efeito-confete { 0% { opacity: 0; transform: translateY(-10px) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(120px) rotate(300deg); } }
+@keyframes efeito-orbita { from { opacity: 1; transform: rotate(0); } to { opacity: 1; transform: rotate(360deg); } }
+@keyframes efeito-ideia { 0%, 45%, 100% { opacity: 0; transform: scale(.1) rotate(-60deg); } 58% { opacity: 1; transform: scale(1.2) rotate(0); } 70%, 82% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes efeito-isca { 0% { opacity: 0; transform: translate(14px, 14px) scale(.4); } 15% { opacity: 1; } 45% { opacity: 1; transform: translate(-18px, -18px) scale(1); } 85% { opacity: 1; transform: translate(22px, 22px) scale(.5); } 100% { opacity: 0; transform: translate(24px, 24px) scale(.2); } }
+@keyframes efeito-contagem { 0% { opacity: 1; stroke-dasharray: 100; stroke-dashoffset: 100; } 85% { opacity: 1; stroke-dasharray: 100; stroke-dashoffset: 0; } 100% { opacity: 0; stroke-dasharray: 100; stroke-dashoffset: 0; } }
+@keyframes efeito-ei { 0%, 35%, 100% { opacity: 0; transform: scale(.5); } 50% { opacity: 1; transform: scale(1.15); } 72% { opacity: 0; transform: scale(1.3); } }
+@keyframes efeito-brasa { 0% { opacity: 0; transform: translateY(12px) scale(1); } 25% { opacity: .95; } 100% { opacity: 0; transform: translateY(-42px) scale(.25); } }
+@keyframes efeito-halito { 0%, 55% { opacity: 0; transform: translate(0, 0) scale(.4); } 68% { opacity: .75; } 100% { opacity: 0; transform: translate(52px, -16px) scale(1.7); } }
+@keyframes efeito-bolha { 0%, 100% { opacity: 0; transform: scale(.2); } 25% { opacity: .9; } 65% { opacity: .9; transform: scale(1.35); } 72% { opacity: 0; transform: scale(1.8); } }
+@keyframes efeito-gota { 0%, 30% { opacity: 0; transform: translateY(-4px) scale(.4); } 45% { opacity: 1; transform: translateY(0) scale(1); } 85% { opacity: 1; transform: translateY(30px) scale(1); } 100% { opacity: 0; transform: translateY(38px) scale(.7); } }
+
 @media (prefers-reduced-motion: reduce) {
   .agente * { animation: none !important; transition: none !important; }
 }
