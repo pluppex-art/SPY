@@ -5,6 +5,7 @@ import { avisosDoEmail } from "../../src/lib/avisosEmail.js";
 import { buildMail } from "../../server/emailCampaigns.js";
 import { parsePassos } from "../../server/emailSequences.js";
 
+const MARCA = { nome: "Empresa X" };
 const base = { subject: "Oi {{primeiro_nome}}", name: "Maria Silva", company: "Loja", tenantName: "Empresa X", unsubUrl: "https://s.com/sair?t=1&e=2", utmCampanha: "Natal", track: { base: "https://s.com", rid: "11111111-1111-1111-1111-111111111111" } };
 
 test("reconhece HTML pelo começo; texto comum continua texto", () => {
@@ -118,10 +119,11 @@ test("imagem no HTML: entra no cursor sem partir marcação, ou antes do fim", (
 });
 
 test("sequência: o que foi gravado reabre no editor e volta igual", () => {
-  for (const corpo of ["Olá {{nome}}", "{{sem_logo}}\nOlá", "<div>Oi</div>", "<!--spy:logo-no-topo-->\n<div>Oi</div>"]) assert.equal(corpoDoConteudo(abrirConteudo(corpo)), corpo);
-  assert.deepEqual(abrirConteudo("<div>Oi</div>"), { formato: "html", texto: "", html: "<div>Oi</div>", logo: { texto: true, html: false } });
-  assert.equal(corpoDoConteudo(conteudoVazio()), "");
-  assert.equal(corpoDoConteudo({ ...conteudoVazio(), formato: "html", html: "  " }), "");
+  for (const corpo of ["Olá {{nome}}", "{{sem_logo}}\nOlá", "<div>Oi</div>", "<!--spy:logo-no-topo-->\n<div>Oi</div>"]) assert.equal(corpoDoConteudo(abrirConteudo(corpo), MARCA), corpo);
+  const { cartoes: _cartoes, ...aberto } = abrirConteudo("<div>Oi</div>");
+  assert.deepEqual(aberto, { formato: "html", texto: "", html: "<div>Oi</div>", logo: { modelo: false, texto: true, html: false } });
+  assert.equal(corpoDoConteudo(conteudoVazio(), MARCA), "");
+  assert.equal(corpoDoConteudo({ ...conteudoVazio(), formato: "html", html: "  " }, MARCA), "");
   const p = parsePassos([{ subject: "a", body: "<!--spy:logo-no-topo-->\n<div>Oi</div>" }, { subject: "b", body: "{{sem_logo}}\nOi", dias: 3 }]);
   assert.ok(p.ok && p.passos[0].body.startsWith("<!--spy") && p.passos[1].body.startsWith("{{sem_logo}}"));
 });

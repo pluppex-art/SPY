@@ -7,6 +7,7 @@ import type { Express } from "express";
 import { sendTenantEmail, checkTenantSender } from "./mailer.js";
 import { lerPorHora, novaTentativa, somarNaHora } from "./emailRitmo.js";
 import { TIPOS_PARA_IA, MAX_BASE64, PEDIDO_A_IA, contatosDaResposta } from "./contatosDeArquivo.js";
+import { semMarcaDeCartoes } from "../src/lib/emailCartoes.js";
 import { registrarSequencias, processarSequencias, inscreverAutomaticos } from "./emailSequences.js";
 
 // Disparo de e-mail em massa por empresa (genérico, qualquer tenant). Regras:
@@ -171,7 +172,7 @@ ${opts.track ? `<img src="${urlAbertura(opts.track.base, opts.track.rid)}" width
  */
 function montarHtmlProprio(opts: Parameters<typeof buildMail>[0]) {
   const SAIR = "\u0001sair\u0001";
-  const preparado = renderVars(sanitizarHtml(opts.body).replace(/\u0001/g, "").replace(MARCA_DESCADASTRO, SAIR), opts, escapeHtml);
+  const preparado = renderVars(sanitizarHtml(semMarcaDeCartoes(opts.body)).replace(/\u0001/g, "").replace(MARCA_DESCADASTRO, SAIR), opts, escapeHtml);
   const temLinkDeSair = /<a(?=[\s/])(?:"[^"]*"|'[^']*'|[^'">])*?\shref\s*=\s*["']?\s*\u0001sair\u0001/i.test(preparado);
   const text = `${htmlParaTexto(preparado.split(SAIR).join(opts.unsubUrl))}\n\n—\nVocê recebeu este e-mail de ${opts.tenantName}. Para não receber mais, acesse: ${opts.unsubUrl}`;
   const marcar = (url: string) => {

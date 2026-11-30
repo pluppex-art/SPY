@@ -8,7 +8,8 @@ import { Card } from "../../components/ui/card";
 import { Modal } from "../../components/ui/modal";
 import { SequenciasEmail } from "./SequenciasEmail";
 import { csvEngajamento } from "../../lib/csvEngajamento";
-import { comoHtml, comOpcaoDeLogo, ehHtml, lerOpcaoDeLogo, MAX_HTML, MAX_TEXTO } from "../../lib/emailHtml";
+import { abrirConteudo, conteudoVazio, corpoDoConteudo, ehHtml, MAX_HTML, MAX_TEXTO } from "../../lib/emailHtml";
+import { cartoesIniciais, lerModelo } from "../../lib/emailCartoes";
 import { enviarImagemDeEmail } from "../../lib/imagemEmail";
 import { EditorConteudoEmail, type FormatoEmail } from "./components/EditorConteudoEmail";
 import { PreviaEmail } from "./components/PreviaEmail";
@@ -61,6 +62,8 @@ export default function MarketingEmail() {
   const { appSettings, saveAppSetting } = useData();
   const modelos: { id: string; nome: string; assunto: string; corpo: string }[] = Array.isArray(appSettings?.email_modelos) ? appSettings.email_modelos : [];
   const [modeloId, setModeloId] = useState("");
+  /** Nome digitado ao salvar um modelo novo (nulo = a caixa do nome está fechada). */
+  const [nomeDoModelo, setNomeDoModelo] = useState<string | null>(null);
   const [seqAberto, setSeqAberto] = useState(false);
   const [subjectB, setSubjectB] = useState("");
   const exportar = async (c: Campaign) => {
@@ -100,19 +103,19 @@ export default function MarketingEmail() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [bodyHtml, setBodyHtml] = useState("");
-  const [formato, setFormato] = useState<FormatoEmail>("texto");
+  const [formato, setFormato] = useState<FormatoEmail>("modelo");
+  const [cartoes, setCartoes] = useState(cartoesIniciais);
   // A logo aparece por padrão no texto; no HTML do cliente, só quando pedida.
-  const [logoNo, setLogoNo] = useState({ texto: true, html: false });
-  /** O que realmente vai no e-mail, conforme o formato escolhido. */
-  const corpo = comOpcaoDeLogo(formato === "html" ? comoHtml(bodyHtml.trim()) : body, logoNo[formato]);
+  const [logoNo, setLogoNo] = useState(() => conteudoVazio().logo);
   const abrirCorpo = (v: string) => {
-    const { conteudo, mostrar } = lerOpcaoDeLogo(v);
-    const html = ehHtml(conteudo);
-    setFormato(html ? "html" : "texto"); setBody(html ? "" : conteudo); setBodyHtml(html ? conteudo : "");
-    setLogoNo((p) => ({ ...p, [html ? "html" : "texto"]: mostrar }));
+    const c = abrirConteudo(v);
+    setFormato(c.formato); setBody(c.texto); setBodyHtml(c.html); setCartoes(c.cartoes);
+    setLogoNo((p) => ({ ...p, [c.formato]: c.logo[c.formato] }));
   };
   const corDaTela = () => getComputedStyle(document.documentElement).getPropertyValue("--color-primary-blue").trim();
   const marca = { nome: activeTenantName || "Sua empresa", cor: corDaTela(), logo: appSettings?.empresa_dados?.logoUrl ?? null };
+  /** O que realmente vai no e-mail, conforme o formato escolhido. */
+  const corpo = corpoDoConteudo({ formato, texto: body, html: bodyHtml, cartoes, logo: logoNo }, marca);
   const [sources, setSources] = useState<string[]>([]);
   const [canais, setCanais] = useState<string[]>([]);
   const [campanhas, setCampanhas] = useState<string[]>([]);
@@ -169,7 +172,7 @@ export default function MarketingEmail() {
     setExcluir([]); setManual([]); setDoRadar([]); setManualText(""); setFileName(""); setSources([]); setStatuses([]); setCanais([]); setCampanhas([]);
     setOpen(false); setReenvio(null); setVendo(null); setEditando(null);
     // O que estava sendo escrito é de uma empresa: não passa para outra.
-    setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("texto"); setModeloId(""); setAgendarPara(""); setAgendarHora("09:00"); setLogoNo({ texto: true, html: false });
+    setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("modelo"); setCartoes(cartoesIniciais()); setModeloId(""); setNomeDoModelo(null); setAgendarPara(""); setAgendarHora("09:00"); setLogoNo(conteudoVazio().logo);
     if (activeTenantId) void load();
   }, [activeTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -197,7 +200,7 @@ export default function MarketingEmail() {
   };
 
   const limparFormulario = () => {
-    setEditando(null); setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("texto"); setLogoNo({ texto: true, html: false }); setModeloId(""); setAgendarPara(""); setAgendarHora("09:00"); setRastrear(true);
+    setEditando(null); setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("modelo"); setCartoes(cartoesIniciais()); setLogoNo(conteudoVazio().logo); setModeloId(""); setNomeDoModelo(null); setAgendarPara(""); setAgendarHora("09:00"); setRastrear(true);
     setSources([]); setStatuses([]); setCanais([]); setCampanhas([]); setManual([]); setDoRadar([]); setManualText(""); setFileName(""); setExcluir([]); setShowList(false);
     setInclLeads(true); setInclClientes(false); setInclContatos(false); setInclEquipe(false);
   };
@@ -325,18 +328,32 @@ export default function MarketingEmail() {
     const m = modelos.find((x) => x.id === id);
     if (m) { setSubject(m.assunto); abrirCorpo(m.corpo); if (!name.trim()) setName(m.nome); }
   };
-  const salvarModelo = async () => {
-    if (!subject.trim() || !corpo.trim()) { toast.error("Preencha o assunto e o conteúdo antes de salvar como modelo."); return; }
-    const nome = (name.trim() || subject.trim()).slice(0, 60);
-    const existente = modelos.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
-    const novo = { id: existente?.id ?? crypto.randomUUID(), nome, assunto: subject.trim().slice(0, 200), corpo: corpo.trim().slice(0, ehHtml(corpo) ? MAX_HTML : MAX_TEXTO) };
-    const lista = [...modelos.filter((x) => x.id !== novo.id), novo].slice(-30);
+  const modeloAberto = modelos.find((x) => x.id === modeloId);
+  /** Grava o assunto e o conteúdo atuais: por cima do modelo informado ou como um modelo novo com esse nome. */
+  const gravarModelo = async (id: string, nome: string) => {
+    if (!subject.trim() || !corpo.trim()) { toast.error("Preencha o assunto e o conteúdo antes de salvar o modelo."); return false; }
+    if (corpo.length > (ehHtml(corpo) ? MAX_HTML : MAX_TEXTO)) { toast.error("O conteúdo passou do tamanho máximo."); return false; }
+    const novo = { id, nome, assunto: subject.trim().slice(0, 200), corpo: corpo.trim() };
+    const lista = modelos.some((x) => x.id === id) ? modelos.map((x) => (x.id === id ? novo : x)) : [...modelos, novo];
+    if (lista.length > 30) { toast.error("O limite é de 30 modelos. Exclua um que não usa mais."); return false; }
     // Os modelos carregam junto com as configurações da empresa: o conjunto tem um teto.
-    if (JSON.stringify(lista).length > 1_500_000) { toast.error("Os modelos salvos ficaram grandes demais. Exclua algum que não usa mais antes de salvar este."); return; }
+    if (JSON.stringify(lista).length > 1_500_000) { toast.error("Os modelos salvos ficaram grandes demais. Exclua algum que não usa mais antes de salvar este."); return false; }
     await saveAppSetting("email_modelos", lista);
-    setModeloId(novo.id);
-    toast.success(existente ? `Modelo “${nome}” atualizado.` : `Modelo “${nome}” salvo.`);
+    setModeloId(id);
+    return true;
   };
+  const atualizarModelo = async () => {
+    const m = modeloAberto;
+    if (!m || !(await confirmDialog({ title: "Atualizar modelo?", description: `O modelo “${m.nome}” passa a ter o assunto e o conteúdo que estão na tela. As campanhas já criadas não mudam.`, confirmLabel: "Atualizar" }))) return;
+    if (await gravarModelo(m.id, m.nome)) toast.success(`Modelo “${m.nome}” atualizado.`);
+  };
+  const salvarModeloNovo = async () => {
+    const nome = (nomeDoModelo || "").trim().slice(0, 60);
+    if (!nome) { toast.error("Dê um nome ao modelo."); return; }
+    if (modelos.some((x) => x.nome.toLowerCase() === nome.toLowerCase())) { toast.error("Já existe um modelo com esse nome. Use outro, ou escolha-o na lista e clique em “Atualizar”."); return; }
+    if (await gravarModelo(crypto.randomUUID(), nome)) { setNomeDoModelo(null); toast.success(`Modelo “${nome}” salvo.`); }
+  };
+  const abrirNomeDoModelo = () => setNomeDoModelo((modeloAberto ? `${modeloAberto.nome} (novo)` : name.trim() || subject.trim()).slice(0, 60));
   const excluirModelo = async () => {
     const m = modelos.find((x) => x.id === modeloId);
     if (!m || !(await confirmDialog({ title: "Excluir modelo?", description: `O modelo “${m.nome}” será removido. As campanhas já criadas não mudam.`, confirmLabel: "Excluir", variant: "danger" }))) return;
@@ -445,15 +462,23 @@ export default function MarketingEmail() {
 
           <Etapa numero={2} titulo="Conteúdo">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)] p-2.5 text-[11px] font-bold text-[var(--color-text-muted)]">
-              <span>Modelos da empresa</span>
+              <span>Modelos salvos</span>
               <select aria-label="Modelo salvo" value={modeloId} onChange={(e) => usarModelo(e.target.value)} className="h-8 flex-1 min-w-[160px] px-2 rounded-lg text-xs font-medium border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]">
                 <option value="">{modelos.length ? "Escolher um modelo salvo…" : "Nenhum modelo salvo ainda"}</option>
-                {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}{ehHtml(m.corpo) ? " · HTML" : " · texto"}</option>)}
+                {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}{lerModelo(m.corpo) ? " · modelo S.P.Y." : ehHtml(m.corpo) ? " · HTML" : " · texto"}</option>)}
               </select>
-              <Button type="button" variant="outline" onClick={() => void salvarModelo()} disabled={!subject.trim() || !corpo.trim()} title="Guarda o assunto e o conteúdo para reaproveitar. Usa o nome da campanha como nome do modelo." className="h-8 px-3 text-xs">Salvar como modelo</Button>
-              {modeloId && <Button type="button" variant="ghost" onClick={() => void excluirModelo()} className="h-8 px-2 text-xs text-[var(--color-danger)]">Excluir</Button>}
+              {modeloAberto && <Button type="button" variant="outline" onClick={() => void atualizarModelo()} disabled={!subject.trim() || !corpo.trim()} className="h-8 px-3 text-xs">Atualizar este</Button>}
+              <Button type="button" variant="outline" onClick={abrirNomeDoModelo} disabled={!subject.trim() || !corpo.trim()} title="Guarda o assunto e o conteúdo para reaproveitar" className="h-8 px-3 text-xs">Salvar como novo</Button>
+              {modeloAberto && <Button type="button" variant="ghost" onClick={() => void excluirModelo()} className="h-8 px-2 text-xs text-[var(--color-danger)]">Excluir</Button>}
+              {nomeDoModelo !== null && (
+                <div className="flex w-full flex-wrap items-center gap-2">
+                  <input autoFocus aria-label="Nome do novo modelo" value={nomeDoModelo} onChange={(e) => setNomeDoModelo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void salvarModeloNovo(); } }} maxLength={60} placeholder="Nome do modelo" className="h-8 flex-1 min-w-[160px] px-2 rounded-lg text-xs font-medium border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]" />
+                  <Button type="button" onClick={() => void salvarModeloNovo()} className="h-8 px-3 text-xs font-bold">Salvar</Button>
+                  <Button type="button" variant="ghost" onClick={() => setNomeDoModelo(null)} className="h-8 px-2 text-xs">Cancelar</Button>
+                </div>
+              )}
             </div>
-            <EditorConteudoEmail key={activeTenantId ?? ""} formato={formato} onFormato={setFormato} texto={body} onTexto={setBody} html={bodyHtml} onHtml={setBodyHtml} assunto={subject} marca={marca}
+            <EditorConteudoEmail key={activeTenantId ?? ""} formato={formato} onFormato={setFormato} texto={body} onTexto={setBody} html={bodyHtml} onHtml={setBodyHtml} cartoes={cartoes} onCartoes={setCartoes} assunto={subject} marca={marca}
               mostrarLogo={logoNo[formato]} onMostrarLogo={(v) => setLogoNo((p) => ({ ...p, [formato]: v }))} enviarImagem={(arquivo) => enviarImagemDeEmail(activeTenantId || "", arquivo)} />
           </Etapa>
 

@@ -61,9 +61,10 @@ export function SequenciasEmail({ open, onClose, api, marca, enviarImagem }: {
   // O editor responde depois de ler arquivos: a mudança vale sobre o estado mais novo, no e-mail certo.
   const mudarConteudo = (uid: string, muda: (c: ConteudoEmail) => Partial<ConteudoEmail>) => setPassos((l) => l.map((x) => (x.uid === uid ? { ...x, conteudo: { ...x.conteudo, ...muda(x.conteudo) } } : x)));
   const aberto = passos.find((p) => p.uid === abertoUid) ?? passos[0];
-  const incompleto = passos.findIndex((p) => !p.subject.trim() || !corpoDoConteudo(p.conteudo));
+  const corpoDe = (p: PassoEmEdicao) => corpoDoConteudo(p.conteudo, marca);
+  const incompleto = passos.findIndex((p) => !p.subject.trim() || !corpoDe(p));
   const valido = !!inscId || !!nome.trim() && incompleto < 0;
-  const paraEnviar = (): Passo[] => passos.map((p) => ({ dias: p.dias, subject: p.subject, body: corpoDoConteudo(p.conteudo) }));
+  const paraEnviar = (): Passo[] => passos.map((p) => ({ dias: p.dias, subject: p.subject, body: corpoDe(p) }));
   const adicionar = () => { const p = novoPasso(3); setPassos((l) => [...l, p]); setAbertoUid(p.uid); };
   const topo = useRef<HTMLDivElement>(null);
 
@@ -157,11 +158,11 @@ export function SequenciasEmail({ open, onClose, api, marca, enviarImagem }: {
                   <span className={cn("grid place-items-center w-6 h-6 shrink-0 rounded-full text-[11px] font-black", estaAberto ? "bg-[var(--color-primary-blue)] !text-white" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)]")}>{i + 1}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold text-[var(--color-text-primary)]">{p.subject.trim() || `E-mail ${i + 1}`}</span>
-                    <span className="block text-[11px] text-[var(--color-text-muted)]">Dia +{p.dias} · {p.conteudo.formato === "html" ? "HTML" : "texto"}{!p.subject.trim() || !corpoDoConteudo(p.conteudo) ? " · falta preencher" : ""}</span>
+                    <span className="block text-[11px] text-[var(--color-text-muted)]">Dia +{p.dias} · {p.conteudo.formato === "html" ? "HTML" : p.conteudo.formato === "modelo" ? "modelo S.P.Y." : "texto"}{!p.subject.trim() || !corpoDe(p) ? " · falta preencher" : ""}</span>
                   </span>
                   {!estaAberto && <ChevronDown className="w-4 h-4 ml-auto shrink-0 text-[var(--color-text-faint)]" />}
                 </button>
-                {passos.length > 1 && <button type="button" onClick={async () => { if (corpoDoConteudo(p.conteudo) && !(await confirmDialog({ title: `Remover o e-mail ${i + 1}?`, description: "O conteúdo escrito nele será perdido.", confirmLabel: "Remover", variant: "danger" }))) return; setPassos((l) => l.filter((x) => x.uid !== p.uid)); }} className="shrink-0 bg-transparent border-0 p-1 cursor-pointer text-[var(--color-danger)]" aria-label={`Remover e-mail ${i + 1}`}><Trash2 className="w-3.5 h-3.5" /></button>}
+                {passos.length > 1 && <button type="button" onClick={async () => { if (corpoDe(p) && !(await confirmDialog({ title: `Remover o e-mail ${i + 1}?`, description: "O conteúdo escrito nele será perdido.", confirmLabel: "Remover", variant: "danger" }))) return; setPassos((l) => l.filter((x) => x.uid !== p.uid)); }} className="shrink-0 bg-transparent border-0 p-1 cursor-pointer text-[var(--color-danger)]" aria-label={`Remover e-mail ${i + 1}`}><Trash2 className="w-3.5 h-3.5" /></button>}
               </div>
               {estaAberto && (
                 <div className="space-y-3 border-t border-[var(--color-border-subtle)] p-3">
@@ -174,6 +175,7 @@ export function SequenciasEmail({ open, onClose, api, marca, enviarImagem }: {
                     formato={p.conteudo.formato} onFormato={(formato) => mudarConteudo(p.uid, () => ({ formato }))}
                     texto={p.conteudo.texto} onTexto={(texto) => mudarConteudo(p.uid, () => ({ texto }))}
                     html={p.conteudo.html} onHtml={(html) => mudarConteudo(p.uid, () => ({ html }))}
+                    cartoes={p.conteudo.cartoes} onCartoes={(cartoes) => mudarConteudo(p.uid, () => ({ cartoes }))}
                     mostrarLogo={p.conteudo.logo[p.conteudo.formato]} onMostrarLogo={(v) => mudarConteudo(p.uid, (c) => ({ logo: { ...c.logo, [c.formato]: v } }))} />
                 </div>)}
             </div>); })}
@@ -199,7 +201,7 @@ export function SequenciasEmail({ open, onClose, api, marca, enviarImagem }: {
         </div>
         {!inscId && (
           <div className="lg:sticky lg:top-0 min-w-0">
-            <PreviaEmail key={aberto.uid} assunto={aberto.subject} corpo={corpoDoConteudo(aberto.conteudo)} api={api} />
+            <PreviaEmail key={aberto.uid} assunto={aberto.subject} corpo={corpoDe(aberto)} api={api} />
           </div>
         )}
         </div>

@@ -8,7 +8,8 @@ import { Button } from "../../../components/ui/button";
 const campo = "h-9 w-full px-3 rounded-xl text-xs font-medium border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]";
 
 export function ImagensDoEmail({ rotuloDaLogo, logo, mostrarLogo, onMostrarLogo, enviar, onInserir }: {
-  rotuloDaLogo: string;
+  /** Sem rótulo, a opção da logo não aparece (o modelo em cartões já a traz no topo). */
+  rotuloDaLogo?: string;
   /** Logo cadastrada em Dados da Empresa (endereço https), se houver. */
   logo: string | null;
   mostrarLogo: boolean;
@@ -38,17 +39,17 @@ export function ImagensDoEmail({ rotuloDaLogo, logo, mostrarLogo, onMostrarLogo,
   return (
     <div className="space-y-2.5 rounded-xl border border-[var(--color-border-default)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className={`flex items-center gap-2.5 text-xs font-bold text-[var(--color-text-primary)] ${logo ? "cursor-pointer" : "opacity-60"}`}>
+        {!rotuloDaLogo ? <span className="text-xs font-bold text-[var(--color-text-primary)]">Imagens</span> : <label className={`flex items-center gap-2.5 text-xs font-bold text-[var(--color-text-primary)] ${logo ? "cursor-pointer" : "opacity-60"}`}>
           <input type="checkbox" checked={!!logo && mostrarLogo} disabled={!logo} onChange={(e) => onMostrarLogo(e.target.checked)} />
           {logo && <img src={logo} alt="" className="h-7 max-w-[90px] object-contain rounded bg-white p-0.5" />}
           {rotuloDaLogo}
-        </label>
+        </label>}
         <input ref={entrada} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label="Arquivo de imagem" onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
         <Button type="button" variant="outline" disabled={enviando} onClick={() => entrada.current?.click()} className="h-8 px-3 text-[11px] gap-1.5">
           {enviando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />} {enviando ? "Enviando…" : "Adicionar imagem"}
         </Button>
       </div>
-      {!logo && <p className="text-[11px] text-[var(--color-text-muted)]">Sem logo cadastrada. Cadastre em <Link to="/app/configuracoes/empresa/dados" className="font-bold text-[var(--color-primary-blue)]">Dados da Empresa</Link> ou use “Adicionar imagem”.</p>}
+      {!logo && rotuloDaLogo && <p className="text-[11px] text-[var(--color-text-muted)]">Sem logo cadastrada. Cadastre em <Link to="/app/configuracoes/empresa/dados" className="font-bold text-[var(--color-primary-blue)]">Dados da Empresa</Link> ou use “Adicionar imagem”.</p>}
 
       {imagem && (
         <div className="flex flex-col sm:flex-row gap-3 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] p-3">

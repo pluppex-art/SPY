@@ -2,6 +2,8 @@
  * E-mail com HTML próprio (modelo do cliente), usado pela tela e pelo servidor. O corpo continua no mesmo campo das
  * campanhas: se começa com marcação HTML, é tratado como HTML; senão é o texto simples de sempre.
  */
+import { cartoesIniciais, lerModelo, renderModelo, semMarcaDeCartoes, type Cartao, type Marca } from "./emailCartoes.js";
+
 export const MAX_TEXTO = 20_000;
 export const MAX_HTML = 200_000;
 /** Acima disto o Gmail corta a mensagem e mostra "ver mensagem completa". */
@@ -186,21 +188,28 @@ export function inserirNoHtml(html: string, trecho: string, posicao?: number | n
 }
 
 // ── Conteúdo enquanto está sendo escrito ──
-export type FormatoEmail = "texto" | "html";
-export interface ConteudoEmail { formato: FormatoEmail; texto: string; html: string; logo: Record<FormatoEmail, boolean> }
+/** "modelo" = cartões no visual do S.P.Y.; "html" = HTML do cliente; "texto" = só texto. */
+export type FormatoEmail = "modelo" | "texto" | "html";
+export interface ConteudoEmail { formato: FormatoEmail; texto: string; html: string; cartoes: Cartao[]; logo: Record<FormatoEmail, boolean> }
 
-export const conteudoVazio = (): ConteudoEmail => ({ formato: "texto", texto: "", html: "", logo: { texto: true, html: false } });
+export const conteudoVazio = (): ConteudoEmail => ({ formato: "modelo", texto: "", html: "", cartoes: cartoesIniciais(), logo: { modelo: false, texto: true, html: false } });
 
 /** Corpo gravado → o que o editor mostra. */
 export function abrirConteudo(corpo: string): ConteudoEmail {
   const { conteudo, mostrar } = lerOpcaoDeLogo(corpo);
-  const formato: FormatoEmail = ehHtml(conteudo) ? "html" : "texto";
   const vazio = conteudoVazio();
-  return { formato, texto: formato === "texto" ? conteudo : "", html: formato === "html" ? conteudo : "", logo: { ...vazio.logo, [formato]: mostrar } };
+  const cartoes = lerModelo(conteudo);
+  if (cartoes) return { ...vazio, cartoes };
+  const formato: FormatoEmail = ehHtml(conteudo) ? "html" : "texto";
+  return { ...vazio, formato, texto: formato === "texto" ? conteudo : "", html: formato === "html" ? conteudo : "", logo: { ...vazio.logo, [formato]: mostrar } };
 }
 
 /** O que o editor mostra → corpo que vai no e-mail (vazio enquanto não há conteúdo). */
-export const corpoDoConteudo = (c: ConteudoEmail) => comOpcaoDeLogo(c.formato === "html" ? comoHtml(c.html.trim()) : c.texto.trim(), c.logo[c.formato]);
+export function corpoDoConteudo(c: ConteudoEmail, marca: Marca): string {
+  // No modelo a logo já faz parte do topo.
+  if (c.formato === "modelo") return renderModelo(c.cartoes, marca);
+  return comOpcaoDeLogo(c.formato === "html" ? comoHtml(semMarcaDeCartoes(c.html).trim()) : c.texto.trim(), c.logo[c.formato]);
+}
 
 // ── Imagens do modelo que não abririam (arquivo do computador) ──
 export interface ImagemSemEndereco { src: string; nome: string; pareceLogo: boolean }

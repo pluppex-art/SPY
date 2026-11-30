@@ -1,12 +1,15 @@
-/** Conteúdo do e-mail: texto simples ou HTML próprio (arquivo do cliente, código colado ou modelo de exemplo). */
+/** Conteúdo do e-mail: cartões no visual do S.P.Y., HTML próprio (com caixinhas de edição) ou texto simples. */
 import { useRef, useState } from "react";
-import { Code2, Download, FileCode2, Trash2, Type, Upload, Wand2 } from "lucide-react";
+import { Code2, Download, FileCode2, LayoutTemplate, Trash2, Type, Upload, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
 import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { avisosDoEmail } from "../../../lib/avisosEmail";
 import { type FormatoEmail, type ImagemSemEndereco, imagensSemEndereco, trocarImagem, avisosDoHtml, comoHtml, htmlParaTexto, imagemEmHtml, imagemEmTexto, inserirNoHtml, modeloExemploHtml, MAX_HTML, MAX_TEXTO } from "../../../lib/emailHtml";
 import { ImagensDoEmail } from "./ImagensDoEmail";
+import { CartoesDoEmail } from "./CartoesDoEmail";
+import { CamposDoHtml } from "./CamposDoHtml";
+import { novoCartao, renderModelo, semMarcaDeCartoes, textoDosCartoes, type Cartao } from "../../../lib/emailCartoes";
 import { cn } from "../../../lib/utils";
 
 export type { FormatoEmail };
@@ -23,10 +26,11 @@ async function lerHtml(arquivo: File): Promise<string> {
   catch { return new TextDecoder("utf-8").decode(bytes); }
 }
 
-export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, onHtml, assunto, marca, mostrarLogo, onMostrarLogo, enviarImagem }: {
+export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, onHtml, cartoes, onCartoes, assunto, marca, mostrarLogo, onMostrarLogo, enviarImagem }: {
   formato: FormatoEmail; onFormato: (f: FormatoEmail) => void;
   texto: string; onTexto: (v: string) => void;
   html: string; onHtml: (v: string) => void;
+  cartoes: Cartao[]; onCartoes: (c: Cartao[]) => void;
   assunto: string;
   marca: { nome: string; cor?: string | null; logo?: string | null };
   mostrarLogo: boolean; onMostrarLogo: (v: boolean) => void;
@@ -42,6 +46,11 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
   const marcarCursor = (campoDe: "texto" | "html") => (e: { currentTarget: HTMLTextAreaElement }) => { cursor.current[campoDe] = e.currentTarget.selectionStart; };
 
   const inserirImagem = ({ url, descricao, link }: { url: string; descricao: string; link?: string }) => {
+    if (formato === "modelo") {
+      onCartoes([...cartoes, novoCartao("imagem", { url, texto: descricao, ...(link ? { link } : {}) })]);
+      toast.success("Imagem colocada no fim do e-mail.");
+      return;
+    }
     if (formato === "texto") {
       const i = cursor.current.texto ?? texto.length;
       const antes = texto.slice(0, i).replace(/\s+$/, ""), depois = texto.slice(i).replace(/^\s+/, "");
@@ -54,8 +63,8 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
     const posicao = verCodigo ? cursor.current.html : null;
     const novo = inserirNoHtml(html, imagemEmHtml(url, descricao, link), posicao);
     if (novo.length > MAX_HTML) { toast.error("O HTML chegou ao limite de tamanho."); return; }
-    onHtml(novo); setVerCodigo(true); cursor.current.html = null;
-    toast.success(posicao ? "Imagem colocada onde estava o cursor." : "Imagem colocada no fim do e-mail. Mova o trecho no código se quiser em outro lugar.");
+    onHtml(novo); cursor.current.html = null;
+    toast.success(posicao ? "Imagem colocada onde estava o cursor." : "Imagem colocada no fim do e-mail. Para mudar de lugar, ligue “Ver o código”.");
   };
 
   const logoDaEmpresa = /^https:\/\//i.test(marca.logo || "") ? marca.logo! : null;
@@ -94,7 +103,7 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
   };
   const usarExemplo = async () => {
     if (html.trim() && !(await confirmDialog({ title: "Substituir o HTML atual?", description: "O conteúdo atual será trocado pelo modelo de exemplo.", confirmLabel: "Substituir" }))) return;
-    onHtml(modeloExemploHtml(marca)); setArquivo("Modelo de exemplo"); setVerCodigo(true);
+    onHtml(modeloExemploHtml(marca)); setArquivo("Modelo de exemplo"); setVerCodigo(false);
   };
   const baixarExemplo = () => {
     const url = URL.createObjectURL(new Blob([modeloExemploHtml(marca)], { type: "text/html;charset=utf-8" }));
@@ -107,12 +116,20 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
 
   const avisos = formato === "html"
     ? [...avisosDoHtml(html), ...(html.trim() ? avisosDoEmail(assunto, htmlParaTexto(html)).filter((a) => !/link/i.test(a.texto)) : [])]
-    : avisosDoEmail(assunto, texto);
+    : avisosDoEmail(assunto, formato === "modelo" ? textoDosCartoes(cartoes) : texto);
+
+  /** Leva o e-mail dos cartões para a aba do HTML, para quem quer mexer no código. */
+  const abrirNoHtml = async () => {
+    const pronto = semMarcaDeCartoes(renderModelo(cartoes, marca));
+    if (!pronto) { toast.error("Preencha pelo menos um cartão antes."); return; }
+    if (html.trim() && !(await confirmDialog({ title: "Substituir o HTML atual?", description: "A aba “Meu HTML” já tem um conteúdo, que será trocado por este modelo.", confirmLabel: "Substituir" }))) return;
+    onHtml(pronto); setArquivo("Modelo S.P.Y. personalizado"); setVerCodigo(false); onFormato("html");
+  };
 
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Formato do e-mail" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)]">
-        {([["texto", "Escrever texto", Type], ["html", "Usar meu HTML", Code2]] as const).map(([v, rotulo, Icone]) => (
+      <div role="tablist" aria-label="Formato do e-mail" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)]">
+        {([["modelo", "Modelo S.P.Y.", LayoutTemplate], ["html", "Meu HTML", Code2], ["texto", "Só texto", Type]] as const).map(([v, rotulo, Icone]) => (
           <button key={v} type="button" role="tab" aria-selected={formato === v} onClick={() => onFormato(v)}
             className={cn("flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold border-0 cursor-pointer transition-colors",
               formato === v ? "bg-[var(--color-surface-elevated)] text-[var(--color-primary-blue)] shadow-sm" : "bg-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]")}>
@@ -121,7 +138,15 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
         ))}
       </div>
 
-      {formato === "texto" ? (
+      {formato === "modelo" ? (
+        <>
+          <CartoesDoEmail cartoes={cartoes} onCartoes={onCartoes} enviarImagem={enviarImagem} />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+            <span>O topo leva a logo e a cor da empresa; o link para sair da lista entra no rodapé. Nos textos vale <code>{"**negrito**"}</code>.</span>
+            <Button type="button" variant="ghost" onClick={() => void abrirNoHtml()} className="h-8 px-2.5 text-[11px] gap-1.5"><Code2 className="w-3 h-3" /> Personalizar o código</Button>
+          </div>
+        </>
+      ) : formato === "texto" ? (
         <>
           <textarea ref={caixaTexto} aria-label="Mensagem" value={texto} onChange={(e) => { marcarCursor("texto")(e); onTexto(e.target.value); }} onSelect={marcarCursor("texto")} rows={10} maxLength={MAX_TEXTO}
             placeholder={"Olá {{primeiro_nome}},\n\nO Treinão acontece neste sábado, dia 14, às 9h...\n\nTe esperamos!"} className={`${campo} w-full resize-y`} />
@@ -146,7 +171,6 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Button type="button" variant="outline" onClick={() => entrada.current?.click()} className="h-8 px-2.5 text-[11px] gap-1"><Upload className="w-3 h-3" /> Trocar arquivo</Button>
-                  <Button type="button" variant="outline" onClick={() => setVerCodigo((v) => !v)} className="h-8 px-2.5 text-[11px] gap-1"><Code2 className="w-3 h-3" /> {verCodigo ? "Ocultar código" : "Editar código"}</Button>
                   <Button type="button" variant="ghost" aria-label="Remover HTML" title="Remover" onClick={() => { onHtml(""); setArquivo(""); setVerCodigo(false); }} className="h-8 px-2 text-[var(--color-danger)]"><Trash2 className="w-3.5 h-3.5" /></Button>
                 </div>
               </div>
@@ -161,6 +185,18 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
               </div>
             )}
           </div>
+          {!!html.trim() && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[var(--color-text-muted)]">{verCodigo ? "Código do e-mail" : "Edite os textos, links e imagens"}</span>
+              <button type="button" role="switch" aria-checked={verCodigo} onClick={() => setVerCodigo((v) => !v)} className="flex items-center gap-2 bg-transparent border-0 p-0 cursor-pointer text-[11px] font-bold text-[var(--color-text-primary)]">
+                Ver o código
+                <span className={cn("relative inline-block h-5 w-9 rounded-full transition-colors", verCodigo ? "bg-[var(--color-primary-blue)]" : "bg-[var(--color-border-default)]")}>
+                  <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", verCodigo ? "left-[18px]" : "left-0.5")} />
+                </span>
+              </button>
+            </div>
+          )}
+          {!!html.trim() && !verCodigo && <CamposDoHtml html={html} onHtml={onHtml} enviarImagem={enviarImagem} />}
           {verCodigo && (
             <textarea aria-label="Código HTML" value={html} onSelect={marcarCursor("html")} onChange={(e) => { marcarCursor("html")(e); onHtml(e.target.value); }} onBlur={() => onHtml(comoHtml(html))} rows={12} maxLength={MAX_HTML} spellCheck={false}
               placeholder={"<!doctype html>\n<html>\n  <body>\n    <h1>Olá, {{primeiro_nome}}!</h1>\n  </body>\n</html>"} className={`${campo} w-full resize-y font-mono !text-[11px] leading-relaxed`} />
@@ -189,7 +225,7 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
         </>
       )}
 
-      <ImagensDoEmail rotuloDaLogo={formato === "html" ? "Colocar mais uma logo acima do meu modelo" : "Mostrar a logo da empresa no topo"} logo={logoDaEmpresa} mostrarLogo={mostrarLogo} onMostrarLogo={onMostrarLogo} enviar={enviarImagem} onInserir={inserirImagem} />
+      <ImagensDoEmail rotuloDaLogo={formato === "modelo" ? undefined : formato === "html" ? "Colocar mais uma logo acima do meu modelo" : "Mostrar a logo da empresa no topo"} logo={logoDaEmpresa} mostrarLogo={mostrarLogo} onMostrarLogo={onMostrarLogo} enviar={enviarImagem} onInserir={inserirImagem} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-bold text-[var(--color-text-muted)]">Personalizar:</span>
