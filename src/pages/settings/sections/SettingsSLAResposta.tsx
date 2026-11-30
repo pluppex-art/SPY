@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { MessageSquareWarning } from "lucide-react";
+import { Agente } from "../../../components/ui/Agente";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { Switch } from "../../../components/ui/switch";
@@ -41,7 +41,7 @@ export function SlaRespostaCard() {
     <Card className="p-4 sm:p-6 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-4">
         <h2 className="text-base font-black text-[var(--color-text-primary)] flex items-center gap-2">
-          <MessageSquareWarning className="w-5 h-5 text-warning" /> Cliente esperando resposta
+          <Agente estado="alerta" size={44} fundo="auto" rotulo="" animado={c.ativo} interativo /> Cliente esperando resposta
           <HelpTip label="Sobre Cliente esperando resposta">Quando o cliente manda mensagem no WhatsApp e o vendedor não responde no prazo, o próprio vendedor é avisado para falar com aquele cliente. Só valem as conversas dos números conectados ao Agente Secreto.</HelpTip>
         </h2>
         <Switch checked={c.ativo} onCheckedChange={(v) => mudar({ ativo: v })} label={c.ativo ? "Ligado" : "Desligado"} />

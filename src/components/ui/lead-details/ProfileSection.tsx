@@ -39,7 +39,6 @@ interface ProfileSectionProps {
   score: number;
   temperature: "Quente" | "Morno" | "Frio";
   probability: number;
-  slaStatus: string;
   timeIdle: string;
   customTags: string[];
   newTagInput: string;
@@ -68,7 +67,7 @@ export function ProfileSection({
   value, setValue,
   seller, setSeller,
   priority, setPriority,
-  score, temperature, probability, slaStatus, timeIdle,
+  score, temperature, probability, timeIdle,
   customTags, newTagInput, setNewTagInput,
   isEditingInline, setIsEditingInline,
   customLeadFields, customFieldsState, setCustomFieldsState,

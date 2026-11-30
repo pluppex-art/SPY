@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Hand } from "lucide-react";
+import { Agente } from "../../../components/ui/Agente";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { Switch } from "../../../components/ui/switch";
@@ -92,7 +92,7 @@ export function RepescagemAuroraCard() {
     <Card className="p-4 sm:p-6 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-4">
         <h2 className="text-base font-black text-[var(--color-text-primary)] flex items-center gap-2">
-          <Hand className="w-5 h-5 text-warning" /> Repescagem pela Aurora
+          <Agente estado="repescagem" size={44} fundo="auto" rotulo="" animado={c.ativo} interativo /> Repescagem pela Aurora
           <HelpTip label="Sobre a Repescagem pela Aurora">Quando o cliente para de responder, a Aurora manda uma única mensagem por um número só dela, que não conversa. O vendedor recebe um pop-up e um aviso no WhatsApp quando a mensagem chega ao cliente e quando ele responde, para retomar a conversa pelo número dele. Quem responde SAIR ou diz que não quer não é chamado de novo.</HelpTip>
         </h2>
         <Switch checked={c.ativo} onCheckedChange={(v) => mudar({ ativo: v })} label={c.ativo ? "Ligada" : "Desligada"} />

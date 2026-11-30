@@ -6,10 +6,13 @@ import { Card } from '../../../../components/ui/card';
 import {
   Flame, MoreVertical, Calendar, FileText,
   History, ArrowRight, FileDown, Activity,
-  Zap, Package, Globe, MapPin, Users, CalendarClock,
+  Package, Globe, MapPin, Users, CalendarClock,
   TrendingUp, Clock, Layers,
 } from 'lucide-react';
 import { cn, parseCurrencyBR } from '../../../../lib/utils';
+import { SeloDoAgente } from '../../../../components/ui/SeloDoAgente';
+import { SeloDoSla } from '../../../../components/ui/SeloDoSla';
+import { situacaoDoSla, teveContatoComOLead } from '../../../../lib/slaPrimeiroContato';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
 import { etapaDeRepescagem, lerResumoAtendimento } from '../../../../lib/resumoAtendimento';
 import { getProposalMonthlyTotal, getProposalDiscountRatio } from '../../../../lib/saleCalculator';
@@ -78,22 +81,12 @@ export function LeadCard({
   const hasDelayedTask = tasks.some(
     t => t.lead_id === item.id && t.status === 'Atrasado'
   );
-  // SLA de primeiro contato (Configurações › CRM › SLA): lead aberto, criado há pouco, sem nenhuma
-  // atividade/reunião/tarefa registrada e além do limite da prioridade. Só aparece com regra salva e ativa.
-  const slaEstourado = (() => {
-    const regras: any[] | undefined = (appSettings as any)?.crm_sla_rules;
-    if (!Array.isArray(regras) || item.status === 'Fechado' || item.status === 'Perdido') return false;
-    const regra = regras.find((r) => r.priority === (item.priority || 'Média'));
-    const criado = new Date(item.date).getTime();
-    if (!regra?.active || !Number.isFinite(criado)) return false;
-    const horas = (Date.now() - criado) / 3600000;
-    if (horas <= regra.limitHours || horas > 24 * 30) return false; // mais antigo que 30 dias: sem histórico confiável
-    const teveContato =
-      (leadActivities || []).some((a: any) => (a.leadId ?? a.lead_id) === item.id) ||
-      (reunioes || []).some((r: any) => (r.leadId ?? r.lead_id) === item.id) ||
-      tasks.some((t) => t.lead_id === item.id);
-    return !teveContato;
-  })();
+  // SLA de primeiro contato (Configurações › CRM › SLA). No cartão só aparece quando pede ação: perto ou estourado.
+  const sla = situacaoDoSla({
+    regras: (appSettings as any)?.crm_sla_rules, prioridade: item.priority, status: item.status, criadoEm: item.date,
+    teveContato: teveContatoComOLead(item.id, leadActivities as any[], reunioes as any[], tasks),
+  });
+  const slaUrgente = sla && (sla.fase === 'perto' || sla.fase === 'estourado') ? sla : null;
   const repescagem = etapaDeRepescagem(stageName) ? lerResumoAtendimento(item.iaSummary) : null;
   const temp      = (item.temperature || 'frio').toLowerCase();
   const score     = item.scoreIA ?? 45;
@@ -248,9 +241,6 @@ export function LeadCard({
         isDragging && "opacity-40 scale-[0.97] ring-2 ring-[var(--color-primary-blue)]",
       )}
     >
-      {slaEstourado && (
-        <span title="SLA de primeiro contato estourado" className="absolute top-2 left-2 z-10 pointer-events-none text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-danger/10 text-danger border border-danger/30">SLA</span>
-      )}
       {hasDelayedTask && (
         <span className="absolute top-2.5 right-2.5 flex h-2 w-2 z-10 pointer-events-none">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-75" />
@@ -390,9 +380,11 @@ export function LeadCard({
           </p>
         )}
 
-        {/* Score bar */}
+        {slaUrgente && <div><SeloDoSla situacao={slaUrgente} /></div>}
+
+        {/* Score bar — o agente mostra a temperatura de relance, na mesma cor da barra */}
         <div className="flex items-center gap-1.5">
-          <Zap className={`w-3 h-3 shrink-0 ${SCORE_TEXT(score)}`} />
+          <SeloDoAgente nota={score} />
           <div className="flex-1 h-1.5 bg-[var(--color-surface-sunken)] rounded-full overflow-hidden border border-[var(--color-border-subtle)]">
             <div
               className={`h-full rounded-full transition-all duration-700 ${SCORE_BAR(score)}`}

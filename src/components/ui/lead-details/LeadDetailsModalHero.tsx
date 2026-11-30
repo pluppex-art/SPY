@@ -5,6 +5,10 @@ import { cn } from "../../../lib/utils";
 import { toast } from "sonner";
 import { findWonStage } from "../../../lib/funilStages";
 import { confirmDialog } from "../confirm-dialog";
+import { Agente } from "../Agente";
+import { SeloDoSla } from "../SeloDoSla";
+import { temperaturaDoLead } from "../../../lib/estadoDoAviso";
+import type { SituacaoDoSla } from "../../../lib/slaPrimeiroContato";
 
 interface LeadDetailsModalHeroProps {
   tc: {
@@ -20,7 +24,9 @@ interface LeadDetailsModalHeroProps {
   leadName: string;
   formattedValue: string;
   priority: string;
-  slaStatus: string;
+  /** Nota do lead (0 a 100): define a cor e a cara do agente. */
+  score: number;
+  sla: SituacaoDoSla | null;
   stagesDef: any[];
   currentStageId: string;
   lead: any;
@@ -43,7 +49,8 @@ export function LeadDetailsModalHero({
   leadName,
   formattedValue,
   priority,
-  slaStatus,
+  score,
+  sla,
   stagesDef,
   currentStageId,
   lead,
@@ -60,6 +67,10 @@ export function LeadDetailsModalHero({
 }: LeadDetailsModalHeroProps) {
   const TempIcon = tc.icon;
   const currentStageIdx = stagesDef.findIndex((s) => s.id === currentStageId);
+  const calor = temperaturaDoLead(score) ?? temperaturaDoLead(0)!;
+  // com o prazo apertando, o agente passa a mostrar o relógio; senão, a cara da temperatura
+  const apertado = sla?.fase === "perto" || sla?.fase === "estourado";
+  const estadoDoAgente = apertado ? "alerta" : calor.nivel === "quente" ? "quente" : calor.nivel === "frio" ? "frio" : "parceiro";
 
   return (
     <>
@@ -192,20 +203,15 @@ export function LeadDetailsModalHero({
               )}>
                 ▲ {priority}
               </span>
-              {slaStatus && (
-                <span className={cn(
-                  "text-[10px] font-bold px-2 py-0.5 rounded-full border",
-                  slaStatus === "Em Dia"
-                    ? "bg-success/10 border-success/20 text-success"
-                    : slaStatus === "Crítico"
-                    ? "bg-warning/10 border-warning/20 text-warning"
-                    : "bg-danger/10 border-danger/20 text-danger"
-                )}>
-                  SLA · {slaStatus}
-                </span>
-              )}
+              {sla && <SeloDoSla situacao={sla} />}
             </div>
           </div>
+
+          {/* O Agente Secreto mostra o lead de relance: cor e cara pela nota; toque nele para a reação */}
+          <figure className="flex flex-col items-center gap-0.5 shrink-0 m-0">
+            <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={62} fundo="auto" rotulo={`Agente Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
+            <figcaption className="text-[10px] font-black uppercase tracking-wide whitespace-nowrap" style={{ color: `color-mix(in srgb, ${calor.cor} 62%, var(--color-text-primary))` }}>{calor.rotulo}</figcaption>
+          </figure>
         </div>
 
         {/* Funil do lead: mostra em qual funil ele está e deixa trocar (só se a empresa tem mais de um funil) */}

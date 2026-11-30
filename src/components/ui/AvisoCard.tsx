@@ -32,28 +32,28 @@ export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatu
   const faixa = cor ?? corDoEstado(estado);
   const urgente = estado === "repescagem" || estado === "alerta" || estado === "levantou";
   const longo = texto(titulo).length > 60;
-  const corpo = (
+  const textos = (
     <>
-      {/* quando o corpo não leva a lugar nenhum, o clique no agente faz ele reagir */}
-      <Agente estado={estado} size={64} fundo="auto" rotulo="" entrada seguirCursor interativo={!onAbrir} />
-      <span className="aviso__textos">
-        <span className="aviso__marca">{marca}</span>
-        <span className={`aviso__titulo${longo ? " aviso__titulo--longo" : ""}`}>{titulo}</span>
-        {descricao && <span className="aviso__texto">{descricao}</span>}
-        {meta && <span className="aviso__meta">{meta}</span>}
-        {destaque && <span className="aviso__destaque">{destaque}</span>}
-        {temperatura && <span className="aviso__etiqueta" style={{ "--etiqueta-cor": temperatura.cor } as React.CSSProperties}>{temperatura.rotulo}</span>}
-      </span>
+      <span className="aviso__marca">{marca}</span>
+      <span className={`aviso__titulo${longo ? " aviso__titulo--longo" : ""}`}>{titulo}</span>
+      {descricao && <span className="aviso__texto">{descricao}</span>}
+      {meta && <span className="aviso__meta">{meta}</span>}
+      {destaque && <span className="aviso__destaque">{destaque}</span>}
+      {temperatura && <span className="aviso__etiqueta" style={{ "--etiqueta-cor": temperatura.cor } as React.CSSProperties}>{temperatura.rotulo}</span>}
     </>
   );
   return (
     <div className={`aviso${urgente ? " aviso--alerta" : ""}${className ? ` ${className}` : ""}`} style={{ "--aviso-cor": faixa } as React.CSSProperties}>
-      {onAbrir ? (
-        <button type="button" className="aviso__corpo" onClick={onAbrir}
-          aria-label={[texto(titulo), texto(descricao), meta, destaque, temperatura?.rotulo].filter(Boolean).join(". ") || undefined}>
-          {corpo}
-        </button>
-      ) : <div className="aviso__corpo aviso__corpo--parado">{corpo}</div>}
+      <div className="aviso__corpo">
+        {/* tocar no agente faz a reação daquele aviso; tocar no texto abre */}
+        <Agente estado={estado} size={64} fundo="auto" rotulo="" entrada seguirCursor interativo />
+        {onAbrir ? (
+          <button type="button" className="aviso__textos aviso__textos--abre" onClick={onAbrir}
+            aria-label={[texto(titulo), texto(descricao), meta, destaque, temperatura?.rotulo].filter(Boolean).join(". ") || undefined}>
+            {textos}
+          </button>
+        ) : <span className="aviso__textos">{textos}</span>}
+      </div>
       {(onFechar || onAbrir) && (
         <div className="aviso__botoes">
           {onAbrir && <button type="button" className="aviso__botao aviso__botao--principal" onClick={onAbrir}>{rotuloAcao ?? ACAO_DO_ESTADO[estado]}</button>}

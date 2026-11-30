@@ -76,7 +76,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
     score,
     temperature,
     probability,
-    slaStatus,
+    sla,
     timeIdle,
     customTags,
     newTagInput, setNewTagInput,
@@ -225,7 +225,8 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
             leadName={leadName}
             formattedValue={formattedValue}
             priority={priority}
-            slaStatus={slaStatus}
+            score={score}
+            sla={sla}
             stagesDef={stagesDef}
             currentStageId={currentStageId}
             lead={lead}
@@ -285,7 +286,6 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
                       score={score}
                       temperature={temperature}
                       probability={probability}
-                      slaStatus={slaStatus}
                       timeIdle={timeIdle}
                       customTags={customTags}
                       newTagInput={newTagInput}    setNewTagInput={setNewTagInput}

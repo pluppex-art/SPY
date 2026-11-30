@@ -31,10 +31,58 @@
 .agente--interativo:hover .ag-impulso, .aviso:hover .agente .ag-impulso { transform: translate(8px, -8px); }
 .agente--interativo:hover:not(.agente--tampado) .ag-tampa, .aviso:hover .agente .ag-tampa { transform: translate(0, -6px); }
 
-/* clique: pula, gira a mira, balança */
-.agente--reacao0 .ag-corpo { animation: ag-pular .8s cubic-bezier(.3,.7,.4,1.4) !important; }
-.agente--reacao1 .ag-anel, .agente--reacao1 .ag-marcas { transform-box: view-box; transform-origin: 100px 100px; animation: ag-girar .9s cubic-bezier(.4,0,.2,1); }
-.agente--reacao2 .ag-corpo { animation: ag-balancar .9s ease-in-out !important; }
+/* ---------- toque: cada estado reage do seu jeito (.agente--toque-<estado>, por 1,3 s) ---------- */
+.agente--tocado .ag-anel, .agente--tocado .ag-marcas { transform-box: view-box; transform-origin: 100px 100px; }
+/* parceiro: cumprimenta com o chapéu */
+.agente.agente--tocado.agente--toque-parceiro .ag-tampa { animation: toque-chapeu 1.1s cubic-bezier(.3,.7,.4,1.4); }
+/* lembrete: dois pulinhos */
+.agente.agente--tocado.agente--toque-piscadinha .ag-corpo { animation: toque-pulinhos 1.1s ease-out; }
+/* repescagem: lança a seta longe e puxa de volta, duas vezes, com o sino disparado */
+.agente.agente--tocado.agente--toque-repescagem .ag-impulso { animation: toque-pescar 1.3s cubic-bezier(.4,0,.2,1); }
+.agente.agente--tocado.agente--toque-repescagem .ag-corpo { animation: toque-puxar 1.3s ease-in-out; }
+.agente.agente--tocado.agente--toque-repescagem .ag-icone { animation: ag-tocar .45s linear infinite; }
+/* cliente esperando: o relógio dispara e a mira marca os segundos */
+.agente.agente--tocado.agente--toque-alerta .ag-icone { animation: ag-girar .45s linear infinite; }
+.agente.agente--tocado.agente--toque-alerta .ag-marcas { animation: ag-girar 1.2s steps(8); }
+.agente.agente--tocado.agente--toque-alerta .ag-pulso { animation-duration: .6s; }
+/* lead quente: salto alto e a chama cresce */
+.agente.agente--tocado.agente--toque-quente .ag-corpo { animation: toque-salto 1.2s cubic-bezier(.3,.7,.4,1.4); }
+.agente.agente--tocado.agente--toque-quente .ag-selo { animation: toque-crescer 1.2s ease-in-out; }
+.agente.agente--tocado.agente--toque-quente .ag-icone { animation-duration: .18s; }
+/* lead frio: encolhe, treme forte e a neve aperta */
+.agente.agente--tocado.agente--toque-frio .ag-corpo { animation: toque-congelar 1.3s linear; }
+.agente.agente--tocado.agente--toque-frio .ag-neve circle { animation-duration: .6s; }
+/* levantou a mão: a mão cresce e acena rápido, as ondas aceleram */
+.agente.agente--tocado.agente--toque-levantou .ag-selo { animation: toque-crescer 1.3s ease-in-out; }
+.agente.agente--tocado.agente--toque-levantou .ag-icone { animation-duration: .42s; }
+.agente.agente--tocado.agente--toque-levantou .ag-pulso { animation-duration: .65s; }
+.agente.agente--tocado.agente--toque-levantou .ag-corpo { animation: ag-balancar 1.2s ease-in-out; }
+/* venda: cambalhota de comemoração */
+.agente.agente--tocado.agente--toque-venda .ag-corpo { animation: toque-cambalhota 1.2s cubic-bezier(.4,0,.2,1); }
+.agente.agente--tocado.agente--toque-venda .ag-festa path { animation-duration: .6s; }
+/* captando: radar a toda e os dados correndo para a mira */
+.agente.agente--tocado.agente--toque-capturando .ag-radar { animation-duration: .4s; opacity: .45; }
+.agente.agente--tocado.agente--toque-capturando .ag-dados circle { animation-duration: .45s; }
+.agente.agente--tocado.agente--toque-capturando .ag-selo { animation: toque-crescer 1.2s ease-in-out; }
+/* dormindo: leva um susto */
+.agente.agente--tocado.agente--toque-dormindo .ag-corpo { animation: toque-susto .8s cubic-bezier(.3,.7,.4,1.6); }
+/* erro: "não, não" com força */
+.agente.agente--tocado.agente--toque-erro .ag-corpo { animation: ag-negar .8s ease-in-out 1.6; }
+.agente.agente--tocado.agente--toque-erro .ag-selo { animation: toque-crescer .8s ease-in-out; }
+/* analisando: revira os olhos e gira a mira devagar */
+.agente.agente--tocado.agente--toque-pensando .ag-olhos { animation: toque-orbitar 1.2s linear; }
+.agente.agente--tocado.agente--toque-pensando .ag-anel { animation: ag-girar 1.2s ease-in-out; }
+
+@keyframes toque-chapeu { 0%, 100% { transform: translate(0, 0) rotate(0); } 30% { transform: translate(0, -20px) rotate(-14deg); } 60% { transform: translate(0, -14px) rotate(8deg); } }
+@keyframes toque-pulinhos { 0%, 40%, 80%, 100% { transform: translateY(0); } 20% { transform: translateY(-14px); } 60% { transform: translateY(-9px); } }
+@keyframes toque-pescar { 0%, 100% { transform: translate(0, 0) scale(1); } 18%, 62% { transform: translate(34px, -34px) scale(1.18); } 40%, 84% { transform: translate(-14px, 12px) scale(.9); } }
+@keyframes toque-puxar { 0%, 100% { transform: rotate(0); } 18%, 62% { transform: rotate(9deg); } 40%, 84% { transform: rotate(-13deg); } }
+@keyframes toque-salto { 0%, 100% { transform: translateY(0) scale(1); } 12% { transform: scale(1.12, .84); } 40% { transform: translateY(-34px) scale(.94, 1.1); } 62% { transform: translateY(0) scale(1.08, .9); } 78% { transform: translateY(-10px); } }
+@keyframes toque-crescer { 0%, 100% { transform: scale(1); } 35%, 70% { transform: scale(1.5); } }
+@keyframes toque-congelar { 0%, 100% { transform: scale(1) translateX(0); } 10%, 30%, 50%, 70% { transform: scale(.86) translateX(-5px); } 20%, 40%, 60%, 80% { transform: scale(.86) translateX(5px); } }
+@keyframes toque-cambalhota { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(200deg) scale(1.16); } 100% { transform: rotate(360deg) scale(1); } }
+@keyframes toque-susto { 0%, 100% { transform: translateY(0) scale(1); } 25% { transform: translateY(-26px) scale(1.14); } 55% { transform: translateY(4px) scale(.95); } }
+@keyframes toque-orbitar { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(8px, -4px); } 50% { transform: translate(0, 5px); } 75% { transform: translate(-8px, -4px); } }
 
 /* entrada: a mira se desenha, o chapéu cai, o rosto aparece e a seta sobe */
 .agente--entrada .ag-anel { stroke-dasharray: 100; animation: ag-desenhar .7s ease-out both; }
@@ -113,8 +161,9 @@
 html.dark .aviso { box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .aviso::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--aviso-cor); }
 .aviso--alerta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--aviso-cor); animation: aviso-chamar 1.6s ease-in-out 4; opacity: 0; }
-.aviso__corpo { display: flex; gap: 16px; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
-.aviso__corpo:disabled { cursor: default; }
+.aviso__corpo { display: flex; gap: 16px; align-items: center; width: 100%; }
+button.aviso__corpo { padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; } /* no sino, o corpo inteiro abre */
+.aviso__textos--abre { padding: 0 18px 0 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
 .aviso__textos { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 18px; }
 .aviso__marca { font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-faint, #5F6F86); }
 .aviso__titulo { font-family: var(--font-display, inherit); font-size: 17px; line-height: 1.25; font-weight: 800; color: var(--color-text-primary, #0F172A); overflow-wrap: anywhere; }
@@ -133,7 +182,7 @@ html.dark .aviso { box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .on-primary-dark .aviso__botao--principal { color: #0E0F11; }
 .aviso__botao:hover { filter: brightness(.95); }
 html.dark .aviso__botao:hover { filter: brightness(1.15); }
-.aviso__botao:focus-visible, .aviso__corpo:focus-visible, .aviso__fechar:focus-visible { outline: 2px solid var(--color-primary-blue, #7C3AED); outline-offset: 2px; }
+.aviso__botao:focus-visible, .aviso__textos--abre:focus-visible, .aviso__fechar:focus-visible { outline: 2px solid var(--color-primary-blue, #7C3AED); outline-offset: 2px; }
 .aviso__fechar { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--color-text-faint, #5F6F86); cursor: pointer; }
 .aviso__fechar:hover { color: var(--color-text-primary, #0F172A); background: var(--color-surface-sunken, #F1F5F9); }
 @keyframes aviso-linha { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -151,7 +200,6 @@ html.dark .aviso__botao:hover { filter: brightness(1.15); }
 [data-sonner-toast]:has(.aviso) > [data-icon] { display: none; } /* o agente já é o ícone do aviso */
 @media (min-width: 601px) { [data-sonner-toaster] [data-sonner-toast]:has(.aviso) { width: var(--width); } } /* todos do mesmo tamanho */
 .aviso__titulo--longo { font-size: 15px; line-height: 1.35; }
-.aviso__corpo--parado { cursor: default; }
 .aviso--embutido { width: 100%; max-width: none; }
 
 /* O mesmo cartão em tamanho de lista, no sino. */
@@ -172,3 +220,26 @@ html.dark .aviso--lista { box-shadow: none; }
 .aviso__contagem { padding: 1px 7px; border-radius: 999px; background: var(--color-border-default, #E2E8F0); color: var(--color-text-primary, #0F172A); letter-spacing: 0; }
 .aviso__mais { align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 11px; font-weight: 700; color: var(--color-primary-blue, #7C3AED); cursor: pointer; }
 .aviso__mais:hover { text-decoration: underline; }
+
+/* ---------- selo pequeno no cartão do funil (SeloDoAgente) ---------- */
+.selo-agente { display: block; flex: none; overflow: visible; }
+.selo-agente .selo-traco { stroke: var(--color-text-primary, #0F172A); }
+.selo-agente .selo-cheio { fill: var(--color-text-primary, #0F172A); }
+.selo-agente .selo-traco.selo-traco { fill: none; }
+.selo-agente .selo-corpo, .selo-agente .selo-seta, .selo-agente .selo-olhos { transform-box: fill-box; transform-origin: center; }
+/* o cartão inteiro é a área do mouse: cada temperatura reage de um jeito */
+.group:hover .selo-agente--quente .selo-corpo, .selo-agente--quente:hover .selo-corpo { animation: ag-pular .9s cubic-bezier(.3,.7,.4,1.4) infinite; }
+.group:hover .selo-agente--morno .selo-olhos, .selo-agente--morno:hover .selo-olhos { animation: ag-piscar 1.6s ease-in-out infinite; }
+.group:hover .selo-agente--morno .selo-seta, .selo-agente--morno:hover .selo-seta { animation: ag-apontar 1.2s ease-in-out infinite; }
+.group:hover .selo-agente--frio .selo-corpo, .selo-agente--frio:hover .selo-corpo { animation: ag-tremer 1.1s linear infinite; }
+
+/* ---------- etiqueta de tempo do SLA (SeloDoSla) ---------- */
+.selo-sla { --sla-cor: var(--color-success, #10B981); display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font-size: 9px; line-height: 1.4; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; border: 1px solid color-mix(in srgb, var(--sla-cor) 45%, transparent); background: color-mix(in srgb, var(--sla-cor) 13%, transparent); color: color-mix(in srgb, var(--sla-cor) 60%, var(--color-text-primary, #0F172A)); }
+.selo-sla--perto { --sla-cor: var(--color-warning, #F59E0B); }
+.selo-sla--estourado { --sla-cor: var(--color-danger, #F43F5E); animation: selo-chamar 1.8s ease-in-out infinite; }
+.selo-sla__icone { flex: none; }
+.selo-sla--perto .selo-sla__icone { animation: selo-girar 2.4s cubic-bezier(.6,0,.4,1) infinite; }
+.selo-sla--estourado .selo-sla__icone { transform-origin: 50% 20%; animation: ag-tocar 1.4s ease-in-out infinite; }
+@keyframes selo-girar { 0%, 55% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+@keyframes selo-chamar { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sla-cor) 45%, transparent); } 60% { box-shadow: 0 0 0 4px transparent; } }
+@media (prefers-reduced-motion: reduce) { .selo-agente *, .selo-sla, .selo-sla__icone { animation: none !important; } }

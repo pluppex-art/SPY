@@ -26,8 +26,21 @@ export const ESTADOS_DO_AGENTE: Record<EstadoAgente, Estado> = {
   erro: { rosto: "pensando", rotulo: "Algo deu errado", selo: X, corSelo: "var(--color-danger, #F43F5E)" },
 };
 
-/** O que o agente faz quando é clicado, em rodízio. */
-const REACOES: Rosto[] = ["piscadinha", "venda", "parceiro"];
+/** Cara que ele faz ao ser tocado. O movimento de cada estado está em agente.css (.agente--toque-*): nenhum repete o outro. */
+const AO_TOCAR: Record<EstadoAgente, Rosto> = {
+  parceiro: "piscadinha",
+  piscadinha: "venda",
+  venda: "venda",          // dá um giro de comemoração
+  pensando: "pensando",    // revira os olhos procurando
+  repescagem: "venda",     // lança a seta e puxa o cliente de volta
+  alerta: "pensando",      // o relógio dispara: o tempo está passando
+  frio: "dormindo",        // encolhe de frio, de olhos apertados
+  levantou: "venda",       // acena grande
+  quente: "venda",         // salta com a chama alta
+  capturando: "parceiro",  // varre tudo com o radar
+  dormindo: "parceiro",    // leva um susto e acorda
+  erro: "dormindo",        // nega com a cabeça, de olhos fechados
+};
 
 // Geometria dos vetores oficiais (Brand Kit, personagem/svg). Não redesenhar: copiar do kit se a marca mudar.
 const ANEL = "M100.00 32.00 A68 68 0 1 0 160.04 68.08";
@@ -118,7 +131,6 @@ const mirada = (x: number, y: number) => `translate(${(limitar(x) * MIRADA.x).to
 /** O Agente Secreto: o personagem da marca, parceiro do vendedor. Cada estado tem um rosto e um movimento. */
 export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, interativo, seguirCursor, olhar, tampado, entrada, className, rotulo }: AgenteProps) {
   const [sobre, setSobre] = React.useState(false);
-  const [toques, setToques] = React.useState(0);
   const [reagindo, setReagindo] = React.useState(false);
   // A entrada roda uma vez só: depois a classe sai, para não repetir ao tampar os olhos nem travar o movimento do mouse.
   const [entrando, setEntrando] = React.useState(!!entrada);
@@ -131,7 +143,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   const olharRef = React.useRef<SVGGElement>(null);
   const atual: EstadoAgente = estado === "dormindo" && interativo && (sobre || reagindo) ? "parceiro" : estado;
   const e = ESTADOS_DO_AGENTE[atual];
-  const rosto = reagindo ? REACOES[(toques - 1) % REACOES.length] : e.rosto;
+  const rosto = reagindo ? AO_TOCAR[estado] : e.rosto;
   const id = `ag${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const base = cor ?? (atual === "frio" ? "var(--color-danger, #F43F5E)" : "var(--color-primary-blue, #7C3AED)");
   const claro = `color-mix(in srgb, ${base} 62%, #fff)`;
@@ -144,9 +156,9 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
 
   React.useEffect(() => {
     if (!reagindo) return;
-    const t = setTimeout(() => setReagindo(false), 1100);
+    const t = setTimeout(() => setReagindo(false), 1300);
     return () => clearTimeout(t);
-  }, [reagindo, toques]);
+  }, [reagindo]);
 
   // Os olhos seguem o ponteiro direto no DOM, no máximo uma vez por quadro (sem redesenhar o React).
   React.useEffect(() => {
@@ -168,12 +180,12 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   }, [seguirCursor, olhar?.x, olhar?.y]);
 
   const classes = ["agente", `agente--${atual}`, animado && "agente--animado", interativo && "agente--interativo",
-    entrando && "agente--entrada", tampado && "agente--tampado", reagindo && `agente--reacao${(toques - 1) % REACOES.length}`, className].filter(Boolean).join(" ");
+    entrando && "agente--entrada", tampado && "agente--tampado", reagindo && `agente--tocado agente--toque-${estado}`, className].filter(Boolean).join(" ");
 
   return (
     <svg
       ref={svgRef} viewBox="10 -6 190 194" width={size} height={Math.round((size * 194) / 190)} className={classes}
-      {...(interativo ? { onPointerEnter: () => setSobre(true), onPointerLeave: () => setSobre(false), onClick: () => { setToques((n) => n + 1); setReagindo(true); } } : {})}
+      {...(interativo ? { onPointerEnter: () => setSobre(true), onPointerLeave: () => setSobre(false), onClick: () => setReagindo(true) } : {})}
       {...(texto ? { role: "img", "aria-label": texto } : { "aria-hidden": true })}
     >
       <defs>

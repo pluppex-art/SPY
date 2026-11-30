@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useData } from "../../../contexts/DataContext";
 
 import { HelpTip } from "../../../components/ui/help-tip";
+import { PreviaDoSla } from "./PreviaDoSla";
 import { SlaRespostaCard } from "./SettingsSLAResposta";
 import { RepescagemAuroraCard } from "./SettingsRepescagemAurora";
 interface SLARule {
@@ -161,21 +162,11 @@ export function ConfigCRMSLA() {
           <div>
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--color-border-subtle)]">
               <span className="text-xs font-black text-[var(--color-text-primary)] uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Prévia Visual do Lead
+                <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Veja o SLA acontecendo
               </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[var(--color-text-primary)]">Lead em Atendimento</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger/10 text-danger border border-danger/20">
-                  Prioridade {activePriority}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                Limite de resposta definido para <strong>{currentRule.limitHours}h</strong> com alerta aos <strong>{currentRule.alertBeforeMinutes}m</strong>.
-              </p>
-            </div>
+            <PreviaDoSla key={activePriority} regra={currentRule} />
           </div>
         </Card>
       </div>

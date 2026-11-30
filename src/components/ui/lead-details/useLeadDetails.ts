@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useData } from "../../../contexts/DataContext";
+import { situacaoDoSla, teveContatoComOLead } from "../../../lib/slaPrimeiroContato";
 import { useLocalization } from "../../../contexts/LocalizationContext";
 import { supabase } from "../../../lib/supabase";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ function buildStages(funis: any[], isSDR: boolean, preferredFunilId?: string | n
 
 export function useLeadDetails(lead: any, onClose: () => void) {
   const { activeTenantId } = useAuth();
-  const { leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase } = useData();
+  const { leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase, reunioes, tasks } = useData();
   const { formatCurrency } = useLocalization();
   // Empresa sem funil gravado usa os funis padrão (mesma regra do Pipeline, Radar e Configurações).
   const funis = funisDb.length > 0 ? funisDb : (FUNIS_DEFAULT as any[]);
@@ -89,8 +90,12 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   const [score, setScore]             = useState(0);
   const [temperature, setTemperature] = useState<"Quente" | "Morno" | "Frio">("Frio");
   const [probability, setProbability] = useState(0);
-  const [slaStatus]                   = useState<"Em Dia" | "Crítico" | "Atrasado">("Em Dia");
   const [timeIdle]                    = useState("");
+  // SLA de primeiro contato, pela regra de Configurações › CRM › SLA (antes aparecia sempre "Em Dia").
+  const sla = situacaoDoSla({
+    regras: (appSettings as any)?.crm_sla_rules, prioridade: lead?.priority, status: lead?.status, criadoEm: lead?.date,
+    teveContato: teveContatoComOLead(lead?.id ?? "", leadActivities as any[], reunioes as any[], tasks as any[]),
+  });
 
   // ── Tags personalizadas ───────────────────────────────────────────────────────
   const [customTags, setCustomTags]   = useState<string[]>([]);
@@ -621,7 +626,7 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     score, setScore,
     temperature, setTemperature,
     probability, setProbability,
-    slaStatus, timeIdle,
+    sla, timeIdle,
     handleUpdateScore,
     // Tags
     customTags, newTagInput, setNewTagInput,
