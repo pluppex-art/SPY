@@ -33,6 +33,19 @@ export const ITENS_SPY: Record<string, DefinicaoItem> = {
   "SPY-MOD-EDUCACAO": def("segmento", ["educacao"]),
 };
 
+/** Checkout de cliente novo: o que aparece junto dos planos (mais gente) e o que fica no passo dos adicionais.
+ * Os demais itens continuam à venda para quem já é cliente (cadeado e Liberar módulos). */
+export const NO_PASSO_DO_PLANO = ["SPY-ADD-USUARIO"];
+export const DESTAQUES_DOS_ADICIONAIS = ["SPY-ADD-RADAR", "SPY-ADD-JULIA"];
+
+/** Separa o catálogo pelos dois passos. Item já marcado no link da compra aparece nos adicionais, para a pessoa poder tirar. */
+export function itensDosPassos<T extends { sku: string }>(catalogo: T[], marcadosNoLink: string[] = []): { doPlano: T[]; adicionais: T[] } {
+  return {
+    doPlano: catalogo.filter((i) => NO_PASSO_DO_PLANO.includes(i.sku)),
+    adicionais: catalogo.filter((i) => !NO_PASSO_DO_PLANO.includes(i.sku) && (DESTAQUES_DOS_ADICIONAIS.includes(i.sku) || marcadosNoLink.includes(i.sku))),
+  };
+}
+
 /** Item à venda, com o preço do catálogo. */
 export interface ItemVenda { sku: string; nome: string; descricao: string; mensalCents: number; implCents: number }
 /** Item dentro de um pedido ou de uma assinatura. */

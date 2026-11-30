@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTemaEscuro } from "../../hooks/useTemaEscuro";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 import { Link, useSearchParams } from "react-router-dom";
 import QRCode from "qrcode";
@@ -7,7 +8,7 @@ import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
 import { Perguntas, PERGUNTAS } from "../vendas/comum";
-import { DESCONTO_ANUAL, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
+import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import "./checkout.css";
 
@@ -80,6 +81,7 @@ function Depois({ feitos }: { feitos?: number }) {
 
 /** Checkout público: plano, cadastro e pagamento por Pix com QR Code; termina na tela de obrigado. */
 export default function Checkout() {
+  useTemaEscuro();
   const [params] = useSearchParams();
   const [passo, setPasso] = useState(0);
   const [dados, setDados] = useState<Dados>({ nome: "", telefone: "", email: "", documento: "", empresa: "" });
@@ -143,7 +145,9 @@ export default function Checkout() {
   }, []);
   useEffect(() => { if (!single && !renovar && !avulso && planos?.some((p) => p.plan.code === planoCode)) void cotar(planoCode, cupom, ciclo, pedidoItens); }, [planos, planoCode, ciclo, pedidoItens]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const temAdicionais = catalogo.length > 0;
+  const [marcadosNoLink] = useState(() => Object.keys(marcadosNaUrl(params)));
+  const { doPlano, adicionais } = useMemo(() => itensDosPassos(catalogo, marcadosNoLink), [catalogo, marcadosNoLink]);
+  const temAdicionais = adicionais.length > 0;
   const PASSOS = renovar ? ["Pagamento"] : avulso ? ["Adicionais", "Pagamento"] : single ? ["Seus dados", "Pagamento"] : temAdicionais ? ["Plano", "Adicionais", "Seus dados", "Pagamento"] : ["Plano", "Seus dados", "Pagamento"];
   const payIdx = PASSOS.length - 1;
   const passoDados = PASSOS.indexOf("Seus dados");
@@ -317,6 +321,24 @@ export default function Checkout() {
   const alerta = erro && <p role="alert" className="ck-erro">{erro}</p>;
   const voltar = (n: number) => (<button type="button" className="sp-btn sp-btn--outline" onClick={() => irPara(n)}><ArrowLeft size={18} aria-hidden="true" /> Voltar</button>);
 
+  // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
+  const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />;
+  const seta = <ArrowRight size={18} aria-hidden="true" />;
+  const acoes = renovar || pedido ? null
+    : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} Gerar Pix</button> : null)
+    : passo === passoDados ? (
+      <>
+        <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} Gerar Pix</button>
+        {!single && voltar(passoDados - 1)}
+      </>
+    ) : !single && passo === 0 ? <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(1)}>Continuar {seta}</button>
+    : !single && temAdicionais && passo === 1 ? (
+      <>
+        <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(passoDados)}>{adicionais.some((i) => (escolhidos[i.sku] || 0) > 0) ? "Continuar" : "Continuar sem adicionais"} {seta}</button>
+        {voltar(0)}
+      </>
+    ) : null;
+
   return (
     <div className="sp-root sv ck">
       <header className="sp-header ck-topo">
@@ -437,9 +459,13 @@ export default function Checkout() {
                       ))}
                       {planos!.length === 0 && <p>Nenhum plano disponível no momento.</p>}
                     </div>
+                    {doPlano.length > 0 && (
+                      <>
+                        <h3 className="ck-grupo">Precisa de mais gente?</h3>
+                        <Adicionais itens={doPlano} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
+                      </>
+                    )}
                     <p className="ck-nota">Mais de 10 pessoas? <Link to="/contato" className="sp-link">Peça uma proposta Enterprise</Link></p>
-                    {alerta}
-                    <button type="button" className="sp-btn sp-btn--primary ck-largo" disabled={!cotacaoPronta} onClick={() => irPara(1)}>Continuar <ArrowRight size={18} aria-hidden="true" /></button>
                   </>
                 )}
 
@@ -447,12 +473,7 @@ export default function Checkout() {
                   <>
                     <h2>2. Quer somar alguma coisa?</h2>
                     <p className="ck-texto">Opcional. Você também pode incluir depois, de dentro do sistema.</p>
-                    <Adicionais itens={catalogo} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} />
-                    {alerta}
-                    <div className="ck-botoes">
-                      {voltar(0)}
-                      <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(passoDados)}>{pedidoItens.length ? "Continuar" : "Continuar sem adicionais"} <ArrowRight size={18} aria-hidden="true" /></button>
-                    </div>
+                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
                   </>
                 )}
 
@@ -464,16 +485,12 @@ export default function Checkout() {
                     <>
                       <h2>O que você quer liberar?</h2>
                       <Adicionais itens={extra.catalogo} escolhidos={escolhidos} ciclo={extra.ciclo} marcar={marcar} ativos={extra.ativos} />
-                      {alerta}
-                      <button type="button" className="sp-btn sp-btn--primary ck-largo" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>
-                        {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />} Gerar Pix
-                      </button>
                     </>
                   )
                 )}
 
                 {!renovar && !avulso && passo === passoDados && !pedido && (
-                  <form noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
+                  <form id="ck-form" noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
                     <h2>{passoDados + 1}. Seus dados</h2>
                     <div className="ck-campos">
                       <label className="ck-inteiro">Nome completo<input id="ck-nome" autoComplete="name" value={dados.nome} onChange={set("nome")} /></label>
@@ -486,13 +503,6 @@ export default function Checkout() {
                       <input type="checkbox" checked={aceite} onChange={(e) => { setAceite(e.target.checked); setErro(""); }} />
                       <span>Li e concordo com os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e com a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>, e autorizo o uso dos meus dados para o cadastro, a cobrança e o contato sobre a minha assinatura (LGPD).</span>
                     </label>
-                    {alerta}
-                    <div className="ck-botoes">
-                      {!single && voltar(passoDados - 1)}
-                      <button type="submit" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>
-                        {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />} Gerar Pix
-                      </button>
-                    </div>
                   </form>
                 )}
 
@@ -572,6 +582,7 @@ export default function Checkout() {
                   )}
                   {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>Total hoje</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
                 </dl>
+                {acoes && <div className="ck-acoes">{acoes}{alerta}</div>}
                 {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
                   <p className="ck-nota">{extra.proporcional ? "Hoje você paga só os dias que faltam do período atual; na renovação entra o valor cheio." : `Hoje você paga o primeiro ${extra.ciclo === "yearly" ? "ano" : "mês"}.`}</p>

@@ -5,8 +5,8 @@ export type Escolhidos = Record<string, number>;
 
 const GRUPOS: [DefinicaoItem["grupo"], string][] = [["adicional", "Inteligência artificial"], ["modulo", "Módulos"], ["segmento", "Do seu segmento"]];
 
-/** Lista de adicionais e módulos do checkout. `ativos` = o que a empresa já tem. */
-export function Adicionais({ itens, escolhidos, ciclo, marcar, ativos = [] }: { itens: ItemVenda[]; escolhidos: Escolhidos; ciclo: Ciclo; marcar: (sku: string, qtd: number) => void; ativos?: string[] }) {
+/** Lista de adicionais e módulos do checkout. `ativos` = o que a empresa já tem; `semGrupos` = lista curta, sem os títulos. */
+export function Adicionais({ itens, escolhidos, ciclo, marcar, ativos = [], semGrupos = false }: { itens: ItemVenda[]; escolhidos: Escolhidos; ciclo: Ciclo; marcar: (sku: string, qtd: number) => void; ativos?: string[]; semGrupos?: boolean }) {
   return (
     <>
       {GRUPOS.map(([grupo, titulo]) => {
@@ -14,7 +14,7 @@ export function Adicionais({ itens, escolhidos, ciclo, marcar, ativos = [] }: { 
         if (!lista.length) return null;
         return (
           <section key={grupo} aria-label={titulo}>
-            <h3 className="ck-grupo">{titulo}</h3>
+            {!semGrupos && <h3 className="ck-grupo">{titulo}</h3>}
             <div className="ck-adicionais">
               {lista.map((i) => {
                 const qtd = escolhidos[i.sku] || 0;

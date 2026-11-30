@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { createCheckoutRouter } from "../../server/checkout.js";
-import { escolherItens, jaAtivo, precoDoCiclo, proporcional, skuDoModulo, unirItens, ITENS_SPY, SOBRE_O_MODULO } from "../../src/lib/catalogoSpy.js";
+import { escolherItens, itensDosPassos, jaAtivo, precoDoCiclo, proporcional, skuDoModulo, unirItens, ITENS_SPY, SOBRE_O_MODULO } from "../../src/lib/catalogoSpy.js";
 
 /** Banco de mentira com o suficiente do supabase-js para o checkout: filtros, insert, update e maybeSingle. */
 function banco(tabelas: Record<string, any[]>) {
@@ -136,4 +136,17 @@ test("adicionais: só o administrador; cobra proporcional; libera uma vez sem me
 test("adicionais: assinatura vencida precisa renovar antes", async () => {
   const t = cenario(); t.tenant_subscriptions[0].status = "suspended"; const s = await subir(t);
   try { assert.equal((await s.post("/addon-quote", { itens: [] })).status, 409); } finally { s.fechar(); }
+});
+
+test("checkout novo: usuário adicional junto dos planos; nos adicionais, só Radar e Júlia", () => {
+  const catalogo = Object.keys(ITENS_SPY).map((sku) => ({ sku }));
+  const { doPlano, adicionais } = itensDosPassos(catalogo);
+  assert.deepEqual(doPlano.map((i) => i.sku), ["SPY-ADD-USUARIO"]);
+  assert.deepEqual(adicionais.map((i) => i.sku), ["SPY-ADD-RADAR", "SPY-ADD-JULIA"]);
+});
+
+test("checkout novo: item marcado no link aparece nos adicionais e o usuário adicional não se repete", () => {
+  const catalogo = Object.keys(ITENS_SPY).map((sku) => ({ sku }));
+  const { adicionais } = itensDosPassos(catalogo, ["SPY-MOD-FINANCEIRO", "SPY-ADD-USUARIO"]);
+  assert.deepEqual(adicionais.map((i) => i.sku), ["SPY-ADD-RADAR", "SPY-ADD-JULIA", "SPY-MOD-FINANCEIRO"]);
 });

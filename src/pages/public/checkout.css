@@ -78,7 +78,11 @@
 .ck-envio input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
 .ck-resumo { align-self: start; }
-@media (min-width: 920px) { .ck-resumo { position: sticky; top: 96px; } }
+/* só acompanha a rolagem em tela alta: em tela baixa o botão abaixo do total ficaria cortado */
+@media (min-width: 920px) and (min-height: 820px) { .ck-resumo { position: sticky; top: 96px; } }
+.ck-acoes { display: grid; gap: 10px; margin-top: 18px; }
+.ck-acoes .sp-btn { width: 100%; justify-content: center; }
+.ck-acoes .ck-erro { margin-top: 4px; text-align: center; }
 .ck-resumo__topo { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--sp-line); }
 .ck-selo { display: block; flex: none; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sp-brand), 0 0 24px var(--sp-glow); }
 .ck-selo img { display: block; border-radius: 50%; }
