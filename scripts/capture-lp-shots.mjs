@@ -112,13 +112,13 @@ for (let mo = -5; mo <= 1; mo++) {
     const off = mo * 30 + k * 3 - 12;
     const past = off < 0;
     finance.push({ id: uid(3000 + fi++), tenant_id: TENANT_ID, description: `${recCats[k % 3]} — ${clientes[k]}`, category: recCats[k % 3], type: 'Receber',
-      value: Math.round(([2970, 5970, 1297, 8900, 2490, 3200, 1800, 4350][k] + mo * 40) * 1.9), date: ymd(off), status: past ? 'Pago' : 'A Vencer', counterparty: clientes[k],
+      value: Math.round(([2970, 5970, 1297, 8900, 2490, 3200, 1800, 4350][k] + mo * 40) * 1.9), date: ymd(off), date_normalized: ymd(off), conta_bancaria_id: uid(3600), status: past ? 'Pago' : 'A Vencer', counterparty: clientes[k],
       payment_method: ['Pix', 'Boleto', 'Cartão'][k % 3], competencia_date: ymd(off), tags: [], created_at: iso(off - 5), updated_at: iso(off) });
   }
   for (let k = 0; k < 6; k++) {
     const off = mo * 30 + k * 4 - 10;
     finance.push({ id: uid(3000 + fi++), tenant_id: TENANT_ID, description: despCats[k] + ' — ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul'][(mo + 5) % 7], category: despCats[k], type: 'Pagar',
-      value: [14800, 3900, 2100, 4200, 3300, 1250][k], date: ymd(off), status: off < -2 ? 'Pago' : (off < 0 ? 'Atrasado' : 'A Vencer'), counterparty: ['Equipe', 'Meta Ads', 'Cloud', 'Imobiliária Centro', 'Receita Federal', 'SaaS Diversos'][k],
+      value: [14800, 3900, 2100, 4200, 3300, 1250][k], date: ymd(off), date_normalized: ymd(off), conta_bancaria_id: uid(3600), status: off < -2 ? 'Pago' : (off < 0 ? 'Atrasado' : 'A Vencer'), counterparty: ['Equipe', 'Meta Ads', 'Cloud', 'Imobiliária Centro', 'Receita Federal', 'SaaS Diversos'][k],
       payment_method: 'Pix', competencia_date: ymd(off), tags: [], created_at: iso(off - 5), updated_at: iso(off) });
   }
 }
