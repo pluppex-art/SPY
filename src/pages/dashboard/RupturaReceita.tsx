@@ -12,6 +12,7 @@ import { useLocalization } from "../../contexts/LocalizationContext";
 import { parseCurrencyBR } from "../../lib/utils";
 import { isLeadLost, isLeadWon } from "../../lib/leadStatus";
 import { diaDoGanhoISO } from "../../lib/vendasDiretas";
+import { OPCOES_SEM_COMPRAR, prazoInicialSemComprar } from "../../lib/semComprar";
 import { categoriaDoMotivo } from "../../lib/motivos";
 import type { DashboardData } from "./revenueInsights";
 import VendasCanceladas from "./components/VendasCanceladas";
@@ -136,6 +137,8 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
   }, [products]);
 
   // ── Tempo sem comprar ────────────────────────────────────────────────────
+  // Prazo próprio desta aba (o período da página é por data de cadastro e deixava empresa nova sem nada).
+  const [prazoEscolhido, setPrazo] = useState<number | null>(null);
   // Última compra por cliente e última venda por produto, a partir das vendas fechadas e dos contratos.
   const tempo = useMemo(() => {
     const hoje = Date.now();
@@ -166,25 +169,25 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
     }
     for (const c of contratos) marca(String(c.client || ""), parse(c.date), parseCurrencyBR(c.mrr));
 
-    // Parado = sem compra desde o início do período escolhido na página (sem período, 60 dias).
-    const corte = dataDe(dashboard.dateFrom ? `${dashboard.dateFrom}T00:00:00` : null) ?? new Date(hoje - 60 * dia);
     const dias = (d: Date) => Math.max(0, Math.floor((hoje - d.getTime()) / dia));
     const listaClientes = [...clientes.values()].map((c) => ({ ...c, dias: dias(c.ultima) })).sort((a, b) => b.dias - a.dias);
-    const paradosC = listaClientes.filter((c) => c.ultima < corte);
+    // Parado = sem compra há esse número de dias ou mais.
+    const prazo = prazoEscolhido ?? prazoInicialSemComprar(listaClientes.map((c) => c.dias));
+    const paradosC = listaClientes.filter((c) => c.dias >= prazo);
     const semCompra = ((clienteBase as any[]) || []).filter((c) => !clientes.has(norm(c.name))).length;
 
     const listaProdutos = ((products as any[]) || []).filter((p) => p.active !== false).map((p) => {
       const u = produtos.get(String(p.id));
       return { p, ultima: u ?? null, dias: u ? dias(u) : null as number | null };
     });
-    const paradosP = listaProdutos.filter((x) => !x.ultima || x.ultima < corte)
+    const paradosP = listaProdutos.filter((x) => x.dias === null || x.dias >= prazo)
       .sort((a, b) => (b.dias ?? 1e9) - (a.dias ?? 1e9));
     return {
-      paradosC, paradosP, semCompra, totalC: listaClientes.length, totalP: listaProdutos.length,
+      prazo, paradosC, paradosP, semCompra, totalC: listaClientes.length, totalP: listaProdutos.length,
       valorEmRisco: paradosC.reduce((s, c) => s + (c.compras > 0 ? c.valor / c.compras : 0), 0),
       nuncaVendidos: paradosP.filter((x) => x.dias === null).length,
     };
-  }, [todosOsLeads, dashboard.dateFrom, contratos, products, clienteBase]);
+  }, [todosOsLeads, prazoEscolhido, contratos, products, clienteBase]);
 
   // ── Funil ────────────────────────────────────────────────────────────────
   const funil = useMemo(() => {
@@ -391,10 +394,19 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
 
       {visao === "tempo" && (
         <>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Sem comprar há quantos dias">
+            <span className="text-[11px] font-bold text-[var(--color-text-muted)] mr-1">Sem comprar há</span>
+            {OPCOES_SEM_COMPRAR.map((n) => (
+              <button key={n} type="button" aria-pressed={tempo.prazo === n} onClick={() => setPrazo(n)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border ${tempo.prazo === n ? "bg-[var(--color-primary-blue)] !text-[#fff] border-transparent" : "bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] border-[var(--color-border-default)]"}`}>
+                {n} dias
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
-            <StatCard icon={Users} tone="danger" label="Clientes sem comprar" value={String(tempo.paradosC.length)} caption="agora" sub={`sem compra no período · de ${tempo.totalC} com compra`} />
+            <StatCard icon={Users} tone="danger" label="Clientes sem comprar" value={String(tempo.paradosC.length)} caption="agora" sub={`há ${tempo.prazo} dias ou mais · de ${tempo.totalC} com compra`} />
             <StatCard icon={TrendingDown} tone="warning" label="Valor médio em risco" value={formatCurrency(tempo.valorEmRisco)} caption="agora" sub="soma da compra média desses clientes" />
-            <StatCard icon={PackageX} tone="danger" label="Produtos parados" value={String(tempo.paradosP.length)} caption="agora" sub="sem venda no período" />
+            <StatCard icon={PackageX} tone="danger" label="Produtos parados" value={String(tempo.paradosP.length)} caption="agora" sub={`sem venda há ${tempo.prazo} dias ou mais`} />
             <StatCard icon={Ban} tone="warning" label="Nunca vendidos" value={String(tempo.nuncaVendidos)} caption="agora" sub={`${tempo.semCompra} cliente(s) cadastrado(s) sem nenhuma compra`} />
           </div>
 
@@ -403,7 +415,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
               <div className="p-5 pb-3">
                 <SectionTitle as="h4">Clientes há muito tempo sem comprar <HelpTip label="Sobre Clientes há muito tempo sem comprar">Clientes que não compram há mais tempo, do mais antigo para o mais recente. É uma boa hora para um contato de retomada: uma mensagem simples costuma reabrir a conversa.</HelpTip></SectionTitle>
               </div>
-              {tempo.paradosC.length === 0 ? <Vazio>Nenhum cliente parado no período.</Vazio> : (
+              {tempo.paradosC.length === 0 ? <Vazio>{tempo.totalC === 0 ? "Ainda não há vendas ganhas para medir." : `Todos os ${tempo.totalC} clientes compraram há menos de ${tempo.prazo} dias.`}</Vazio> : (
                 <ul className="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)] max-h-[480px] overflow-y-auto">
                   {tempo.paradosC.slice(0, 50).map((c) => (
                     <li key={c.nome} className="px-5 py-3 flex items-center justify-between gap-3">
@@ -422,7 +434,7 @@ export default function RupturaReceita({ dashboard }: { dashboard: DashboardData
               <div className="p-5 pb-3">
                 <SectionTitle as="h4">Produtos há muito tempo sem vender <HelpTip label="Sobre Produtos há muito tempo sem vender">Produtos que estão parados, ordenados pela data da última venda fechada com eles. Quanto mais antiga a data, mais tempo o produto está sem sair.</HelpTip></SectionTitle>
               </div>
-              {tempo.paradosP.length === 0 ? <Vazio>Nenhum produto parado no período.</Vazio> : (
+              {tempo.paradosP.length === 0 ? <Vazio>{tempo.totalP === 0 ? "Nenhum produto cadastrado. Conecte a Max Data em Configurações › Integrações ou cadastre os produtos." : `Nenhum produto parado há ${tempo.prazo} dias ou mais.`}</Vazio> : (
                 <ul className="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)] max-h-[480px] overflow-y-auto">
                   {tempo.paradosP.slice(0, 50).map(({ p, ultima, dias }) => (
                     <li key={p.id} className="px-5 py-3 flex items-center justify-between gap-3">
