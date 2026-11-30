@@ -51,7 +51,8 @@ export async function lembretesNoSino(db: any, agora = Date.now(), enviar: typeo
   if (!reunioes.length && !listaDeTarefas.length) return { criados: 0 };
 
   const empresas = [...new Set([...reunioes.map((x) => x.r.tenant_id), ...listaDeTarefas.map((t: any) => t.tenant_id)])];
-  const idsDeLead = [...new Set(reunioes.map((x) => x.r.leadId).filter(Boolean))];
+  // reunioes.leadId é texto e leads.id é uuid: um valor fora do formato derrubaria a consulta inteira
+  const idsDeLead = [...new Set(reunioes.map((x) => String(x.r.leadId || "")).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))];
   const [usuarios, leads] = await Promise.all([
     db.from("users").select("id, tenant_id, name, email, active, preferences").in("tenant_id", empresas).limit(1000),
     idsDeLead.length ? db.from("leads").select("id, tenant_id, seller, seller_id").in("id", idsDeLead) : Promise.resolve({ data: [] }),
