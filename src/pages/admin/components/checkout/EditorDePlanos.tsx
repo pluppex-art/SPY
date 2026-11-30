@@ -90,7 +90,7 @@ export function EditorDePlanos({ planos, rodar, ocupado, foco }: { planos: Plano
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 items-start">
-        {planos.map((p) => <CartaoDoPlano key={p.id} plano={p} rodar={rodar} ocupado={ocupado} foco={foco === p.id} />)}
+        {planos.map((p) => <CartaoDoPlano key={p.id} plano={p} rodar={rodar} ocupado={ocupado} foco={foco === p.id || foco === p.code} />)}
       </div>
       {planos.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Nenhum plano cadastrado.</p>}
     </div>

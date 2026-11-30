@@ -9,6 +9,12 @@
 
 .ck-topo__barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; }
 .ck-seguro { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--sp-body); }
+/* atalhos do administrador para o painel */
+.ck-dono { border-bottom: 1px solid var(--sp-line); background: var(--sp-brand-tint); font-size: 13px; }
+.ck-dono .sp-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 10px; }
+.ck-dono span { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--sp-body); font-weight: 600; }
+.sp-root.ck .ck-dono a { padding: 5px 12px; border: 1px solid var(--sp-line-strong); border-radius: 999px; color: var(--sp-text); font-weight: 700; }
+.sp-root.ck .ck-dono a:hover { border-color: var(--sp-brand); background: var(--sp-brand); color: #0b1120; }
 .ck-abertura { text-align: center; padding-block: 40px 8px; background: radial-gradient(700px 320px at 50% 0%, var(--sp-brand-tint), transparent 70%); }
 .ck-abertura h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.1; letter-spacing: -0.02em; }
 .ck-abertura p { color: var(--sp-body); font-size: 17px; margin-top: 10px; }

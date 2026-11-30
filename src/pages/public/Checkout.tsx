@@ -11,6 +11,8 @@ import { Perguntas } from "../vendas/comum";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
+import { CheckoutBarraDoDono } from "./CheckoutBarraDoDono";
+import { useAuth } from "../../contexts/AuthContext";
 import "./checkout.css";
 
 type Quote = {
@@ -82,6 +84,7 @@ function Depois({ etapas, feitos }: { etapas: [string, string][]; feitos?: numbe
 /** Checkout público: plano, cadastro e pagamento por Pix com QR Code; termina na tela de obrigado. */
 export default function Checkout() {
   useTemaEscuro();
+  const dono = !!useAuth().user?.isMaster;
   const [params] = useSearchParams();
   const [passo, setPasso] = useState(0);
   const [dados, setDados] = useState<Dados>({ nome: "", telefone: "", email: "", documento: "", empresa: "" });
@@ -123,7 +126,7 @@ export default function Checkout() {
   useEffect(() => { document.title = "Assinar o SPY"; }, []);
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
-  useEffect(() => {
+  const carregar = useCallback(() => (
     api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pagina?: unknown }>("/api/checkout/plans")
       .then((r) => {
         setCatalogo(r.itens || []);
@@ -136,8 +139,17 @@ export default function Checkout() {
         if (r.single) { setSingle(r.single); setCotacao(r.single); setPlanoCode(r.single.plan.code); return; }
         setPlanoCode((atual) => (r.plans.some((p) => p.plan.code === atual) ? atual : (r.plans.find((p) => p.highlight) ?? r.plans[0])?.plan.code ?? ""));
       })
-      .catch(() => setPlanos([]));
-  }, []);
+      // numa releitura que falha, fica o que já estava na tela
+      .catch(() => setPlanos((atuais) => atuais ?? []))
+  ), []);
+  useEffect(() => { void carregar(); }, [carregar]);
+  // Quem edita volta para esta aba depois de salvar no painel: relê a página sozinho.
+  useEffect(() => {
+    if (!dono || pedido) return;
+    const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => document.removeEventListener("visibilitychange", aoVoltar);
+  }, [dono, pedido, carregar]);
 
   const cotar = useCallback(async (code: string, promoCode: string, c: Ciclo, itens: { sku: string; qtd: number }[]) => {
     if (!code) return;
@@ -355,6 +367,7 @@ export default function Checkout() {
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {t.seloPagamento}</span>
         </div>
       </header>
+      {dono && <CheckoutBarraDoDono plano={planoCode} />}
 
       <main ref={topo}>
         <div className="ck-abertura">
