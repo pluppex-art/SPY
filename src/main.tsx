@@ -4,6 +4,9 @@ import App from './App.tsx';
 import './index.css';
 import { applyThemeColor, DEFAULT_BRAND_COLOR } from './lib/theme';
 import { iniciarRelatorDeErros } from './lib/errorReporter';
+import { instalarAvisos } from "./lib/avisos";
+
+instalarAvisos(); // todos os avisos do sistema saem no cartão do S.P.Y.
 
 // Aplica a cor padrão e o favicon imediatamente no carregamento; a cor real
 // do tenant chega depois, assim que o Supabase resolver (ver useLoginTheme /

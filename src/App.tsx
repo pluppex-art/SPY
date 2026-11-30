@@ -245,7 +245,7 @@ const ProjetoDetalhesDev = lazy(() => import("./pages/dev/ProjetoDetalhesDev"));
 import { AuthProvider } from "./contexts/AuthContext";
 import { DataProvider, useData } from "./contexts/DataContext";
 import { LocalizationProvider } from "./contexts/LocalizationContext";
-import { Toaster } from "sonner";
+import { PilhaDeAvisos } from "./lib/avisos";
 const InteractiveForm = lazy(() => import("./pages/common/InteractiveForm").then(m => ({ default: m.InteractiveForm })));
 import { ConfirmDialogHost } from "./components/ui/confirm-dialog";
 import { AvisoNovaVersao } from "./components/AvisoNovaVersao";
@@ -253,7 +253,7 @@ import { AvisoNovaVersao } from "./components/AvisoNovaVersao";
 function AppContent() {
   const location = useLocation();
   const isAppRoute = location.pathname.startsWith('/app') || location.pathname.startsWith('/login');
-  // /app/* já renderiza <Layout>, que monta seu próprio <Toaster> com o estilo
+  // /app/* já renderiza <Layout>, que monta sua própria <PilhaDeAvisos> com o estilo
   // certo do S.P.Y. — montar outro aqui também duplicaria toda notificação.
   // /login não passa pelo Layout, então precisa do seu próprio.
   const isLoginRoute = location.pathname.startsWith('/login');
@@ -267,7 +267,7 @@ function AppContent() {
 
   return (
     <>
-      {isLoginRoute && <Toaster theme={theme} position="bottom-right" richColors closeButton />}
+      {isLoginRoute && <PilhaDeAvisos theme={theme} position="bottom-right" />}
       {isAppRoute && <ConfirmDialogHost />}
       {isAppRoute && <AvisoNovaVersao />}
       <Suspense fallback={<TelaCarregando cheia />}>

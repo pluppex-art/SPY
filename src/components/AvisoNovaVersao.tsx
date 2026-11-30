@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { AvisoCard } from "./ui/AvisoCard";
 import { haVersaoNova } from "../lib/versaoNova";
 
 // Depois de uma publicação, a aba aberta continua com o código antigo (SPA: navegar não busca JS novo).
@@ -42,18 +42,15 @@ export function AvisoNovaVersao() {
   if (!disponivel || Date.now() < adiadoAte) return null;
 
   return (
-    <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-6 z-[2147483000] w-[calc(100%-2rem)] max-w-md flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--color-primary-blue)]/40 bg-[var(--color-surface-elevated)] p-3 shadow-2xl animate-in fade-in slide-in-from-bottom-4">
-      <div className="p-2 rounded-xl bg-[var(--color-primary-blue)]/10 shrink-0"><Sparkles className="w-4 h-4 text-[var(--color-primary-blue)]" /></div>
-      <div className="flex-1 min-w-[13rem]">
-        <p className="text-sm font-black text-[var(--color-text-primary)]">Nova atualização disponível</p>
-        <p className="text-[11px] text-[var(--color-text-muted)]">Salve o que estiver preenchendo e atualize.</p>
-      </div>
-      <div className="ml-auto flex items-center gap-1">
-        <button type="button" onClick={() => setAdiadoAte(Date.now() + ADIAR_MS)} className="shrink-0 px-2 py-2 text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer bg-transparent border-none">Depois</button>
-        <button type="button" disabled={atualizando} onClick={() => { setAtualizando(true); window.location.reload(); }} className="shrink-0 flex items-center gap-1.5 rounded-xl bg-[var(--color-primary-blue)] px-3.5 py-2 text-xs font-bold !text-white cursor-pointer border-none disabled:opacity-60">
-          <RefreshCw className={`w-3.5 h-3.5 ${atualizando ? "animate-spin" : ""}`} /> Atualizar
-        </button>
-      </div>
+    <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-6 z-[2147483000] w-[calc(100%-1.5rem)] max-w-[400px]">
+      <AvisoCard
+        estado="piscadinha"
+        titulo="Nova atualização disponível"
+        descricao="Salve o que estiver preenchendo e atualize."
+        rotuloAcao={atualizando ? "Atualizando…" : "Atualizar"}
+        onAbrir={() => { if (!atualizando) { setAtualizando(true); window.location.reload(); } }}
+        onFechar={() => setAdiadoAte(Date.now() + ADIAR_MS)}
+      />
     </div>
   );
 }

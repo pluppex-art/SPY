@@ -9,8 +9,9 @@ import { Card } from "../ui/card";
 import { EmptyState } from "../ui/empty-state";
 import { CommandPalette } from "../CommandPalette";
 import { Logo } from "../ui/Logo";
+import { AvisoDaLista } from "../ui/AvisoDaLista";
 import { AgenteSecretoConexao } from "../AgenteSecretoConexao";
-import { Sun, Moon, ArrowLeft, Bell, CheckCircle2, AlertTriangle, Info, Users, Settings2, AlertCircle, CheckCheck, Trash2, X, ChevronDown } from "lucide-react";
+import { Sun, Moon, ArrowLeft, Bell, Users, Settings2, AlertCircle, CheckCheck, Trash2, X } from "lucide-react";
 
 interface TopbarProps {
   isSidebarCollapsed: boolean;
@@ -185,25 +186,14 @@ export function Topbar({
       return next;
     });
 
+  const destinoDoAviso = (n: Notification) => n.link_url || (n.title?.toLowerCase().includes("tarefa") ? "/app/tarefas" : undefined);
+
   const openNotification = (n: Notification) => {
     markNotificationAsRead(n.id);
-    const target = n.link_url || (n.title?.toLowerCase().includes("tarefa") ? "/app/tarefas" : undefined);
+    const target = destinoDoAviso(n);
     if (target) {
       navigate(target);
       setIsNotificationsOpen(false);
-    }
-  };
-
-  const getTypeStyle = (type?: string) => {
-    switch (type) {
-      case "success":
-        return { icon: CheckCircle2, bg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" };
-      case "warning":
-        return { icon: AlertTriangle, bg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" };
-      case "error":
-        return { icon: AlertCircle, bg: "bg-rose-500/10 text-rose-500 border-rose-500/20" };
-      default:
-        return { icon: Info, bg: "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-[var(--color-primary-blue)]/20" };
     }
   };
 
@@ -374,73 +364,35 @@ export function Topbar({
                         <div className="sticky top-0 z-10 px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                           {day}
                         </div>
-                        <div className="divide-y divide-[var(--color-border-subtle)]">
+                        <div className="flex flex-col gap-2 p-2">
                           {groups.map((g) => {
                             const latest = g.items[0];
-                            const style = getTypeStyle(latest.type);
-                            const IconComp = style.icon;
                             const count = g.items.length;
                             const unread = g.items.filter((i) => !i.is_read).length;
                             const expanded = expandedGroups.has(g.key);
                             const rows = count > 1 && expanded ? g.items : [latest];
 
                             return (
-                              <div key={g.key}>
+                              <div key={g.key} className="flex flex-col gap-2">
                                 {rows.map((n, idx) => (
-                                  <div
+                                  <AvisoDaLista
                                     key={n.id}
-                                    onClick={() => openNotification(n)}
-                                    className={`pl-4 pr-3 py-3 hover:bg-[var(--color-surface-sunken)] cursor-pointer transition-all flex gap-3 relative group ${
-                                      !n.is_read ? "bg-[var(--color-primary-blue)]/[0.04]" : ""
-                                    } ${idx > 0 ? "border-t border-[var(--color-border-subtle)]" : ""}`}
-                                  >
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${style.bg}`}>
-                                      <IconComp className="w-4 h-4" />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex justify-between items-start mb-0.5 gap-2">
-                                        <h5 className={`text-xs font-bold truncate flex items-center gap-1.5 ${!n.is_read ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-muted)]"}`}>
-                                          {!n.is_read && <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary-blue)] shrink-0" />}
-                                          <span className="truncate">{n.title}</span>
-                                          {idx === 0 && count > 1 && !expanded && (
-                                            <span className="px-1.5 py-px rounded-full text-[9px] font-mono font-bold bg-[var(--color-border-default)] text-[var(--color-text-muted)] shrink-0">
-                                              {count}
-                                            </span>
-                                          )}
-                                        </h5>
-                                        <span className="text-[10px] text-[var(--color-text-faint)] font-mono shrink-0 group-hover:hidden">
-                                          {formatNotificationTime(n.created_at)}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            deleteNotifications(count > 1 && !expanded ? g.items.map((i) => i.id) : [n.id]);
-                                          }}
-                                          className="hidden group-hover:flex p-0.5 rounded text-[var(--color-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer bg-transparent border-none shrink-0"
-                                          title={count > 1 && !expanded ? t("Excluir grupo") : t("Excluir")}
-                                        >
-                                          <X className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                      <p className="text-[11px] text-[var(--color-text-muted)] line-clamp-2 leading-relaxed">
-                                        {n.description}
-                                      </p>
-                                      {idx === 0 && count > 1 && (
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            toggleGroup(g.key);
-                                          }}
-                                          className="mt-1 text-[10px] font-bold text-[var(--color-primary-blue)] hover:underline flex items-center gap-0.5 cursor-pointer bg-transparent border-none p-0"
-                                        >
-                                          <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
-                                          {expanded ? t("Recolher") : `${t("Ver mais")} ${count - 1}${unread > 0 ? ` · ${unread} ${t("não lidas")}` : ""}`}
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
+                                    titulo={n.title}
+                                    descricao={n.description}
+                                    tipo={n.type}
+                                    hora={formatNotificationTime(n.created_at)}
+                                    naoLida={!n.is_read}
+                                    quantidade={idx === 0 && !expanded ? count : 1}
+                                    temDestino={!!destinoDoAviso(n)}
+                                    onAbrir={() => openNotification(n)}
+                                    rotuloExcluir={count > 1 && !expanded ? t("Excluir grupo") : t("Excluir")}
+                                    onExcluir={() => deleteNotifications(count > 1 && !expanded ? g.items.map((i) => i.id) : [n.id])}
+                                    mais={idx === 0 && count > 1 ? {
+                                      aberto: expanded,
+                                      rotulo: expanded ? t("Recolher") : `${t("Ver mais")} ${count - 1}${unread > 0 ? ` · ${unread} ${t("não lidas")}` : ""}`,
+                                      alternar: () => toggleGroup(g.key),
+                                    } : undefined}
+                                  />
                                 ))}
                               </div>
                             );

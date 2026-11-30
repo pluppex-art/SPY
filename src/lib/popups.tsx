@@ -6,7 +6,7 @@ import { estadoDoAviso, estadoDoLeadNovo, temperaturaDoLead } from "./estadoDoAv
 import { isSaleSoundEnabled, playSaleSound } from "./notifications";
 
 // Pop-ups do S.P.Y. (modelo do manual da marca): cartão escuro com o Agente Secreto na expressão do aviso (piscando,
-// alerta de repescagem, lead frio, mão levantada, venda), texto e uma ação principal. Renderizados pelo <Toaster />
+// alerta de repescagem, lead frio, mão levantada, venda), texto e uma ação principal. Renderizados pela <PilhaDeAvisos />
 // do Layout via toast.custom (dentro do Router, então useNavigate funciona).
 
 // Importação em massa: centenas de leads novos chegam pelo tempo real de uma vez e não podem virar centenas de pop-ups.

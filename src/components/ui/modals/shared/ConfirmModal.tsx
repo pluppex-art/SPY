@@ -1,6 +1,7 @@
 import { Modal } from "../../modal";
 import { Button } from "../../button";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import { Agente } from "../../Agente";
 import { useLocalization } from "../../../../contexts/LocalizationContext";
 
 interface ConfirmModalProps {
@@ -39,11 +40,8 @@ export function ConfirmModal({
       closeOnBackdrop={!success}
     >
       <div className="flex flex-col items-center text-center space-y-4 pt-2 pb-2">
-        <div className={success
-          ? "w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 mb-1"
-          : "w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shadow-xl shadow-rose-950/20 mb-1"}>
-          {success ? <CheckCircle2 className="w-8 h-8" /> : <AlertTriangle className="w-8 h-8" />}
-        </div>
+        {/* o agente confirma junto: alegre para criar ou ativar, em alerta para o que não tem volta */}
+        <Agente estado={success ? "venda" : "alerta"} size={84} fundo="auto" rotulo="" entrada seguirCursor interativo />
 
         <p className="text-sm text-[var(--color-text-muted)] font-sans leading-relaxed max-w-sm px-4">
           {t(message)}

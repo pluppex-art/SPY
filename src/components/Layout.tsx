@@ -3,7 +3,7 @@ import { setSaleSoundEnabled } from "../lib/notifications";
 import { useState, useEffect, Suspense } from "react";
 import { prefetchMainRoutes } from "../lib/prefetchRoutes";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { modulosDoCargo, cargoPermiteModulo, moduloDaRota } from "../lib/accessControl";
 import { useAuth } from "../contexts/AuthContext";
 import { Sidebar } from "./layout/Sidebar";
@@ -18,11 +18,7 @@ import { useData } from "../contexts/DataContextTypes";
 import { BillingBanner, SuspendedScreen, useIsBlocked } from "./BillingGate";
 import { InstallAppPrompt } from "./InstallAppPrompt";
 import { TelaCarregando } from "./ui/TelaCarregando";
-import { Agente, type EstadoAgente } from "./ui/Agente";
-
-// Os avisos rápidos (salvou, deu erro, enviando) também falam pela cara do agente.
-const miniAgente = (estado: EstadoAgente) => <Agente estado={estado} size={24} fundo="auto" rotulo="" />;
-const ICONES_DOS_AVISOS = { success: miniAgente("venda"), error: miniAgente("erro"), warning: miniAgente("alerta"), loading: miniAgente("pensando") };
+import { PilhaDeAvisos } from "../lib/avisos";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -124,19 +120,7 @@ export default function Layout() {
       <OnboardingWizard />
       <WhatsAppPairingModal />
 
-      <Toaster
-        theme={theme}
-        position={typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "top-center" : "top-right"}
-        richColors
-        closeButton
-        icons={ICONES_DOS_AVISOS}
-        toastOptions={{
-          classNames: {
-            toast: "!rounded-[var(--radius-panel)] !border-[var(--color-border-default)] !bg-[var(--color-surface-elevated)] !text-[var(--color-text-primary)] !shadow-[var(--shadow-panel)]",
-            description: "!text-[var(--color-text-muted)]",
-          },
-        }}
-      />
+      <PilhaDeAvisos theme={theme} />
     </div>
   );
 }

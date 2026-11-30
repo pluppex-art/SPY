@@ -145,7 +145,30 @@ html.dark .aviso__botao:hover { filter: brightness(1.15); }
 .tela-carregando > * { animation: aviso-linha .3s .25s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .tela-carregando > * { animation: none; } }
 
-/* Mini agente nos avisos rápidos (Toaster do Layout): o espaço do ícone cresce para caber o desenho. */
-[data-sonner-toast] [data-icon]:has(.agente) { width: 26px; height: 26px; justify-content: center; }
-[data-sonner-toast] [data-icon] .agente { margin: 0; }
-[data-sonner-toast] .sonner-loader:has(.agente) { position: static; transform: none; }
+/* Avisos rápidos dentro da pilha: ocupam a largura que a pilha dá (400px no computador, a tela no celular). */
+[data-sonner-toast] .aviso { width: 100%; max-width: 100%; }
+[data-sonner-toast] [data-content], [data-sonner-toast] [data-title] { width: 100%; }
+[data-sonner-toast]:has(.aviso) > [data-icon] { display: none; } /* o agente já é o ícone do aviso */
+@media (min-width: 601px) { [data-sonner-toaster] [data-sonner-toast]:has(.aviso) { width: var(--width); } } /* todos do mesmo tamanho */
+.aviso__titulo--longo { font-size: 15px; line-height: 1.35; }
+.aviso__corpo--parado { cursor: default; }
+.aviso--embutido { width: 100%; max-width: none; }
+
+/* O mesmo cartão em tamanho de lista, no sino. */
+.aviso--lista { width: 100%; max-width: none; flex: none; padding: 12px 12px 10px; gap: 8px; border-radius: 14px; box-shadow: none; animation: none; }
+html.dark .aviso--lista { box-shadow: none; }
+.aviso--lista .aviso__corpo { gap: 12px; align-items: flex-start; }
+.aviso--lista .aviso__textos { gap: 2px; padding-right: 0; }
+.aviso--lista .aviso__textos > *, .aviso--lista .aviso__botoes > * { animation: none; }
+.aviso--lista .aviso__marca { display: flex; align-items: center; gap: 6px; padding-right: 28px; }
+.aviso--lista .aviso__titulo { font-size: 13px; line-height: 1.3; }
+.aviso--lista .aviso__texto { font-size: 12px; -webkit-line-clamp: 2; }
+.aviso--lista .aviso__botao { min-height: 32px; padding: 5px 12px; border-radius: 8px; font-size: 12px; }
+.aviso--lista .aviso__fechar { top: 8px; right: 8px; width: 26px; height: 26px; }
+.aviso--lida { background: var(--color-surface-sunken, #F1F5F9); }
+.aviso--lida::before { opacity: .35; }
+.aviso--lida .aviso__titulo { color: var(--color-text-muted, #526077); }
+.aviso__ponto { width: 7px; height: 7px; border-radius: 999px; background: var(--color-primary-blue, #7C3AED); }
+.aviso__contagem { padding: 1px 7px; border-radius: 999px; background: var(--color-border-default, #E2E8F0); color: var(--color-text-primary, #0F172A); letter-spacing: 0; }
+.aviso__mais { align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 11px; font-weight: 700; color: var(--color-primary-blue, #7C3AED); cursor: pointer; }
+.aviso__mais:hover { text-decoration: underline; }
