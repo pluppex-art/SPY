@@ -41,25 +41,26 @@
     </svg>`;
   }
 
-  /** O Agente Secreto: o espião do logo (chapéu, olhos e mira) em versão animável. Mesmas formas da logo oficial. */
+  /** O Agente Secreto: o espião da logo "mira com seta" em versão animável. Mesmas formas da logo oficial. */
   let quantos = 0;
   function espiao({ mira = true, corpo = false, classe = "" } = {}) {
     // id próprio: um degradê definido numa cena escondida não pinta as outras
     const cor = `marca${++quantos}`;
+    // as formas vêm nas coordenadas da logo (anel de raio 68 em 100,100); o quadro do vídeo usa raio 160 em 200,200
+    const e = (formas) => `<g transform="translate(200 200) scale(2.3529) translate(-100 -100)">${formas}</g>`;
+    const tinta = `fill="url(#${cor})"`;
     return `<svg class="espiao ${classe}" viewBox="0 0 400 ${corpo ? 520 : 400}" aria-hidden="true">
-      <defs><linearGradient id="${cor}" gradientUnits="userSpaceOnUse" x1="60" y1="40" x2="340" y2="360"><stop offset="0" stop-color="#b57bff"/><stop offset=".55" stop-color="#8b3cf7"/><stop offset="1" stop-color="#6616e4"/></linearGradient></defs>
-      ${mira ? `<g class="mira"><circle cx="200" cy="200" r="160" fill="none" stroke="url(#${cor})" stroke-width="18"/><path fill="url(#${cor})" d="M188 12h24v56h-24zM188 332h24v56h-24zM12 188h56v24H12zM332 188h56v24h-56z"/></g>` : ""}
+      <defs><linearGradient id="${cor}" gradientUnits="userSpaceOnUse" x1="37" y1="20" x2="163" y2="175"><stop offset="0" stop-color="#b57bff"/><stop offset=".55" stop-color="#8b3cf7"/><stop offset="1" stop-color="#6616e4"/></linearGradient></defs>
+      ${mira ? `<g class="mira">${e(`<path d="M157.71 63.97A68 68 0 1 1 100 32" fill="none" stroke="url(#${cor})" stroke-width="10.7" stroke-linecap="round"/><path d="M117.55 27.64L92.59 51.87L84.09 17.97Z" ${tinta} stroke="url(#${cor})" stroke-width="2.9" stroke-linejoin="round"/>`)}</g>
+      ${e(`<path ${tinta} d="M93.2 154.4h13.6v27.2H93.2zM18.5 93.2h27.2v13.6H18.5zM154.45 93.2h27.2v13.6h-27.2z"/>`)}` : ""}
       <g class="flutua">
         ${corpo ? `<path d="M96 520c0-110 38-196 104-196s104 86 104 196z" fill="#2a2342"/><path d="M158 330l42 72 42-72 28 20-48 110-22-40-22 40-48-110z" fill="#8b3cf7"/>` : ""}
         <ellipse cx="200" cy="230" rx="76" ry="76" fill="#0d0b16"/>
-        <g class="olhar">
-          <path class="olho-e" d="M132 234L186 246Q178 266 154 266Q132 260 132 234Z" fill="#fff"/>
-          <path class="olho-d" d="M268 234L214 246Q222 266 246 266Q268 260 268 234Z" fill="#fff"/>
-        </g>
-        <path d="M138 156h124l2 18H136z" fill="#0d0b16"/>
-        <path fill="url(#${cor})" d="M139.2 158L144 130Q150 112 176 108Q200 118 224 108Q250 112 256 130L260.8 158Z"/>
-        <path fill="url(#${cor})" d="M136.8 172L136 180H264L263.2 172Z"/>
-        <path fill="url(#${cor})" d="M98 198Q98 180 132 178H268Q302 180 302 198Q302 216 268 216H132Q98 216 98 198Z"/>
+        <g class="olhar">${e(`<path class="olho-e" d="M75.3 119.43H97.64V123.8C97.64 130.28 93.92 133.51 86.47 133.51C79.02 133.51 75.3 130.28 75.3 123.8Z" fill="#fff"/><path class="olho-d" d="M102.5 119.43H124.84V123.8C124.84 130.28 121.11 133.51 113.67 133.51C106.22 133.51 102.5 130.28 102.5 123.8Z" fill="#fff"/>`)}</g>
+        ${e(`<path d="M92.3 139.83C97.48 143.07 102.66 143.07 107.84 139.83" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M78.5 88h43v6h-43z" fill="#0d0b16"/>
+        <path ${tinta} d="M79.18 89.32L82.1 69.89C82.42 67.3 84.04 66.01 86.95 66.01L93.75 66.01C97.96 67.95 102.17 67.95 106.38 66.01L113.18 66.01C116.09 66.01 117.71 67.3 118.04 69.89L120.95 89.32Z"/>
+        <path ${tinta} d="M78.21 92.72H121.92V96.6H138.92C142.48 96.6 144.26 98.38 144.26 101.95C144.26 105.51 142.48 107.29 138.92 107.29H61.21C57.65 107.29 55.87 105.51 55.87 101.95C55.87 98.38 57.65 96.6 61.21 96.6H78.21Z"/>`)}
       </g>
     </svg>`;
   }
@@ -90,14 +91,14 @@
   const logo = (classe = "") => `<img class="logo ${classe}" src="logo.svg" alt="SPY">`;
 
   // ---------- termômetro do cliente: mesmas cores e faixas do cartão do funil no sistema ----------
-  const faixa = (n) => (n > 70 ? ["#10b981", "Quente"] : n > 50 ? ["#f59e0b", "Morno"] : ["#f43f5e", "Frio"]);
+  const faixa = (n) => (n > 70 ? ["#f43f5e", "Quente"] : n > 50 ? ["#f59e0b", "Morno"] : ["#3b82f6", "Frio"]);
 
   /** Cartão do funil que esquenta. `calor` = "marca:nota|marca:nota"; a primeira nota é a de entrada. */
   const cartaoCalor = (nome, texto, calor, { extra = "", atributos = "" } = {}) =>
     `<div class="cartao cartao--calor" data-calor="${calor}" ${atributos}><b>${nome}</b><small>${texto}</small>
       <div class="nota"><div><i></i></div><strong></strong></div>${extra}</div>`;
 
-  const legendaCalor = `<div class="termometro"><span style="--c:#f43f5e">Frio</span><span style="--c:#f59e0b">Morno</span><span style="--c:#10b981">Quente: pronto para vender</span></div>`;
+  const legendaCalor = `<div class="termometro"><span style="--c:#3b82f6">Frio</span><span style="--c:#f59e0b">Morno</span><span style="--c:#f43f5e">Quente: pronto para vender</span></div>`;
 
   function esquentar(el, t, em) {
     el.querySelectorAll("[data-calor]").forEach((c) => {

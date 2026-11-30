@@ -69,11 +69,11 @@ h2 { font: 700 70px/1.08 var(--titulo); letter-spacing: -0.025em; }
 .cartao small { display: block; color: var(--suave); font-size: 22px; margin-bottom: 8px; }
 .cartao .etiqueta { font-size: 19px; padding: 6px 12px; }
 .cartao--fantasma { border-left-color: #5b5782; opacity: .55; }
-.cartao--calor { border-left: 12px solid var(--calor, #f43f5e); box-shadow: 0 0 34px -12px var(--calor, #f43f5e); }
+.cartao--calor { border-left: 12px solid var(--calor, #3b82f6); box-shadow: 0 0 34px -12px var(--calor, #3b82f6); }
 .nota { display: flex; flex-direction: column; gap: 9px; margin: 6px 0 10px; }
 .nota > div { height: 14px; background: #0f0e1d; border-radius: 6px; overflow: hidden; }
-.nota i { display: block; height: 100%; background: var(--calor, #f43f5e); border-radius: 6px; }
-.nota strong { font: 800 24px/1 var(--corpo); color: var(--calor, #f43f5e); white-space: nowrap; }
+.nota i { display: block; height: 100%; background: var(--calor, #3b82f6); border-radius: 6px; }
+.nota strong { font: 800 24px/1 var(--corpo); color: var(--calor, #3b82f6); white-space: nowrap; }
 .cartao .etiqueta--passo { font-size: 28px; padding: 10px 22px; }
 .termometro { display: flex; justify-content: center; gap: 34px; font-weight: 700; font-size: 28px; }
 .termometro span { display: flex; align-items: center; gap: 12px; }

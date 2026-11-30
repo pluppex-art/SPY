@@ -37,7 +37,7 @@ Só entra o que o sistema faz. Conferido no código e no n8n em 27/11/2026:
 |---|---|
 | Agente Secreto cria o lead, registra a análise, cria tarefa e reunião | Módulo contratado e WhatsApp do vendedor conectado |
 | Preço enviado leva o negócio a Orçamento | Cliente presente na conversa |
-| Cartão muda de cor: vermelho (frio), amarelo-alaranjado (morno), verde (quente) | Cor pela nota do cliente: até 50, de 51 a 70, acima de 70 (`LeadCard.tsx`). O Agente Secreto soma a nota pelo que descobre na conversa; esperar resposta **não** baixa a nota |
+| Cartão muda de cor: azul (frio), amarelo-alaranjado (morno), vermelho (quente); venda ganha em verde | Cor pela nota do cliente: até 50, de 51 a 70, acima de 70 (`LeadCard.tsx`). O Agente Secreto soma a nota pelo que descobre na conversa; esperar resposta **não** baixa a nota |
 | Aviso na tela e pela Aurora no WhatsApp | "Cliente esperando resposta" ligado (vem desligado e em modo de teste). Avisa só o vendedor |
 | Aurora chama o cliente, ele levanta a mão e o vendedor é avisado | "Repescagem pela Aurora" ligada em Configurações › CRM › SLA e fora do modo de teste (vem desligada). Vale para o cliente que **parou de responder** (padrão 48 h). Ver `scripts/n8n/repescagem-aurora/LEIA.md` |
 | Radar e Ruptura | Telas do sistema; não avisam ninguém |
