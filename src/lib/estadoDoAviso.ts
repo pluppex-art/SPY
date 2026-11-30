@@ -9,6 +9,8 @@ export function estadoDoAviso(titulo: string, tipo?: string | null): EstadoAgent
   if (t.includes("levantou a mao")) return "levantou";
   if (t.includes("pediu para nao ser chamado")) return "parceiro";
   if (t.includes("repescagem") || t.includes("aurora chamou")) return "repescagem";
+  if (t.includes("reuniao comecando") || t.includes("vence em breve") || t.includes("tarefa vencida")) return "alerta";
+  if (t.includes("reuniao") || t.includes("nova tarefa")) return "piscadinha";
   if (t.includes("esperando resposta") || /\bsla\b/.test(t) || t.includes("lead parado")) return "alerta";
   if (/\bfrio\b/.test(t)) return "frio";
   if (tipo === "warning" || tipo === "error") return "alerta";

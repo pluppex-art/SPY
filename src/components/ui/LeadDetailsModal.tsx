@@ -19,6 +19,7 @@ import { LeadDetailsModalFooter } from "./lead-details/LeadDetailsModal.Footer";
 import { LeadDetailsModalHero } from "./lead-details/LeadDetailsModalHero";
 
 import { useLeadDetails } from "./lead-details/useLeadDetails";
+import { ABAS_DO_LEAD } from "../../lib/linksDoAviso";
 import { LeadCopilot } from "./LeadCopilot";
 import { ProfileSection } from "./lead-details/ProfileSection";
 import { TimelineSection } from "./lead-details/TimelineSection";
@@ -37,9 +38,11 @@ interface LeadDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   lead: any;
+  /** Vindo de um aviso: a aba a mostrar e a tarefa/reunião a destacar. `vez` muda a cada clique. */
+  abrirEm?: { aba: string | null; item: string | null; vez: number } | null;
 }
 
-export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProps) {
+export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetailsModalProps) {
   const { updateLead, leadActivities, loadLeadHistory, proposals, products, leads: allLeads } = useData();
   const { formatCurrency } = useLocalization();
   const { activeTenantId } = useAuth();
@@ -97,9 +100,10 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
   } = useLeadDetails(lead, onClose);
 
   useEffect(() => {
-    setCurrentTab("informacoes");
+    const pedida = ABAS_DO_LEAD.find((a) => a === abrirEm?.aba);
+    setCurrentTab(pedida ?? "informacoes");
     setShowCopilot(false);
-  }, [lead?.id]);
+  }, [lead?.id, abrirEm?.vez]);
 
   const handleReuniaoConfirm = async (reuniaoId: string, _meetLink: string) => {
     setShowAgendarReuniao(false);
@@ -395,6 +399,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead }: LeadDetailsModalProp
 
                 {currentTab === "tarefas" && (
                   <TarefasSection
+                    destaque={abrirEm?.item}
                     lead={lead}
                     leadName={leadName}
                     seller={seller}

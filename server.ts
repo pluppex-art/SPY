@@ -36,6 +36,7 @@ import { emailNotifyTenant } from "./server/emailNotify.js";
 import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { cronAutorizado } from "./server/cronAuth.js";
+import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerAdsConversionRoutes } from "./server/adsConversions.js";
@@ -7244,7 +7245,10 @@ app.get("/api/notifications/cron", async (req: any, res) => {
 // Só o envio ao celular dos avisos que nascem no banco (leve, para rodar a cada minuto pelo agendador do banco).
 app.get("/api/push/cron", async (req: any, res) => {
   if (!supabaseService || !(await cronAutorizado(req, supabaseService))) return res.status(401).json({ error: "unauthorized" });
-  res.json({ ok: true, ...(await enviarPushDosAvisos(supabaseService)) });
+  // primeiro os avisos que nasceram no banco; depois os lembretes de reunião e tarefa (que já enviam o próprio push)
+  const push = await enviarPushDosAvisos(supabaseService);
+  const lembretes = await lembretesNoSino(supabaseService).catch((e: any) => { console.error("[lembretes-no-sino]", e?.message); return { criados: 0 }; });
+  res.json({ ok: true, ...push, ...lembretes });
 });
 
 // Rotina diária do Radar: grava o retrato do dia (negócios esfriando e esquentando) de cada empresa, para o

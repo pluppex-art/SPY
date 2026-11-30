@@ -10,6 +10,7 @@ import { EmptyState } from "../ui/empty-state";
 import { CommandPalette } from "../CommandPalette";
 import { Logo } from "../ui/Logo";
 import { AvisoDaLista } from "../ui/AvisoDaLista";
+import { destinoDoAviso } from "../../lib/linksDoAviso";
 import { AgenteSecretoConexao } from "../AgenteSecretoConexao";
 import { Sun, Moon, ArrowLeft, Bell, Users, Settings2, AlertCircle, CheckCheck, Trash2, X } from "lucide-react";
 
@@ -186,11 +187,9 @@ export function Topbar({
       return next;
     });
 
-  const destinoDoAviso = (n: Notification) => n.link_url || (n.title?.toLowerCase().includes("tarefa") ? "/app/tarefas" : undefined);
-
   const openNotification = (n: Notification) => {
     markNotificationAsRead(n.id);
-    const target = destinoDoAviso(n);
+    const target = destinoDoAviso(n.title, n.link_url);
     if (target) {
       navigate(target);
       setIsNotificationsOpen(false);
@@ -383,7 +382,7 @@ export function Topbar({
                                     hora={formatNotificationTime(n.created_at)}
                                     naoLida={!n.is_read}
                                     quantidade={idx === 0 && !expanded ? count : 1}
-                                    temDestino={!!destinoDoAviso(n)}
+                                    temDestino={!!destinoDoAviso(n.title, n.link_url)}
                                     onAbrir={() => openNotification(n)}
                                     rotuloExcluir={count > 1 && !expanded ? t("Excluir grupo") : t("Excluir")}
                                     onExcluir={() => deleteNotifications(count > 1 && !expanded ? g.items.map((i) => i.id) : [n.id])}

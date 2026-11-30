@@ -63,7 +63,7 @@ self.addEventListener("message", (event) => {
 // Um sinal por tipo de aviso: é o que dá para "animar" na tela bloqueada (o desenho da notificação é do aparelho).
 const SINAIS = [
   [/levantou a m[aã]o/i, "🙋"], [/pediu para n[aã]o/i, "🕵️"], [/aurora chamou|repescagem/i, "🔔"], [/esperando resposta|\bsla\b/i, "⏰"],
-  [/venda|proposta aceita|pagamento/i, "🎉"], [/lead.*frio/i, "❄️"], [/lead.*quente/i, "🔥"], [/desconectad/i, "⚠️"],
+  [/reuni/i, "📅"], [/tarefa/i, "📝"], [/venda|proposta aceita|pagamento/i, "🎉"], [/lead.*frio/i, "❄️"], [/lead.*quente/i, "🔥"], [/desconectad/i, "⚠️"],
 ];
 // A Apple cancela a inscrição de quem recebe push e não mostra notificação: no iPhone sempre mostramos.
 const DA_APPLE = /iphone|ipad|ipod/i.test(self.navigator.userAgent);

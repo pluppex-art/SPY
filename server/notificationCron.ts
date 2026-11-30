@@ -1,4 +1,5 @@
 import { emailNotifyTenant } from "./emailNotify.js";
+import { linkDoCompromisso } from "../src/lib/linksDoAviso.js";
 import { formatBRL } from "../src/lib/dinheiro.js";
 import { getWhatsAppProvider, isWahaConfigured } from "./whatsappProvider.js";
 
@@ -66,7 +67,7 @@ export async function runNotificationReminders(db: any, baseUrl: string): Promis
       title: kind === "proxima" ? "Tarefa vence em breve" : "Tarefa vencida",
       description: t.title,
       kind: kind === "proxima" ? "warning" : "error",
-      linkPath: "/app/tarefas",
+      linkPath: linkDoCompromisso("tarefa", t.lead_id, t.id),
       userIds: [t.assigned_to],
       details: [
         { label: "Tarefa", value: t.title },

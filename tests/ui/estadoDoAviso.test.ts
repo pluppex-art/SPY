@@ -9,7 +9,7 @@ test("cada aviso do sistema ganha a expressão certa do agente", () => {
   assert.equal(estadoDoAviso("Cliente esperando resposta", "warning"), "alerta");
   assert.equal(estadoDoAviso("SLA de primeiro contato estourado", "warning"), "alerta");
   assert.equal(estadoDoAviso("Novo Cliente na Base", "success"), "venda");
-  assert.equal(estadoDoAviso("Nova Tarefa", "info"), "parceiro");
+  assert.equal(estadoDoAviso("Nova Tarefa", "info"), "piscadinha");
   assert.equal(estadoDoAviso("Algo deu errado", "error"), "alerta");
 });
 

@@ -2,6 +2,7 @@ import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
 import React, { useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { toast } from 'sonner';
+import { linkDoCompromisso } from "../lib/linksDoAviso";
 import { queueNotificationPopup, showPendingSummaryPopup, showSalePopup, showNewLeadPopup } from '../lib/popups';
 import { shouldPopupNewLead, shouldPopupNotification, isRuidoDeAutomacao } from '../lib/notificationRules';
 import { sendPushNotification } from "../lib/notifications";
@@ -2339,7 +2340,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!opts?.silent) addNotification({
       title: "Nova Tarefa",
       description: `Agendada: ${task.title}`,
-      link_url: task.lead_id ? `/app/crm/pipeline?leadId=${task.lead_id}` : `/app/tarefas`,
+      link_url: linkDoCompromisso("tarefa", task.lead_id, newTask.id),
       type: "info"
     }, true);
 

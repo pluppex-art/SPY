@@ -105,15 +105,20 @@ export default function Pipeline() {
     next.delete("novo");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, setIsModalOpen]);
+  // Link de aviso (?leadId=&aba=&item=): abre o lead na aba pedida. Os parâmetros saem do endereço em seguida,
+  // para o lead não reabrir sozinho quando a lista atualiza e para o mesmo aviso funcionar de novo.
+  const [abrirEm, setAbrirEm] = useState<{ leadId: string; aba: string | null; item: string | null; vez: number } | null>(null);
   useEffect(() => {
     const targetLeadId = searchParams.get("leadId") || searchParams.get("lead");
-    if (targetLeadId && (leads as any[]).length > 0) {
-      const found = (leads as any[]).find((l: any) => l.id === targetLeadId);
-      if (found) {
-        setSelectedLead(found);
-      }
-    }
-  }, [searchParams, leads, setSelectedLead]);
+    if (!targetLeadId) return;
+    const found = (leads as any[]).find((l: any) => l.id === targetLeadId);
+    if (!found) return; // os leads ainda estão carregando
+    setSelectedLead(found);
+    setAbrirEm({ leadId: targetLeadId, aba: searchParams.get("aba"), item: searchParams.get("item"), vez: Date.now() });
+    const next = new URLSearchParams(searchParams);
+    ["leadId", "lead", "aba", "item"].forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, leads, setSelectedLead]);
 
   useEffect(() => {
     setMinimizedColumns(
@@ -288,7 +293,8 @@ export default function Pipeline() {
       </div>
 
       <NewLeadModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} firstComercialStageId={firstComercialStageId} firstSdrStageId={firstSdrStageId} />
-      <LeadDetailsModal isOpen={!!selectedLead} onClose={() => setSelectedLead(null)} lead={selectedLead} />
+      <LeadDetailsModal isOpen={!!selectedLead} onClose={() => { setSelectedLead(null); setAbrirEm(null); }} lead={selectedLead}
+        abrirEm={abrirEm && abrirEm.leadId === selectedLead?.id ? abrirEm : null} />
       <WebhookModal webhookModalLead={webhookModalLead} setWebhookModalLead={setWebhookModalLead} webhookUrl={webhookUrl} setWebhookUrl={setWebhookUrl} />
       {agendarReuniaoLead && (
         <AgendarReuniaoModal

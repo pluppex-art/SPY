@@ -12,14 +12,18 @@ import { Badge } from "../badge";
 import { Input } from "../input";
 import { FormField } from "../form-field";
 import { confirmDialog } from "../confirm-dialog";
+import { ReunioesDoLead } from "./ReunioesDoLead";
+import "../agente.css";
 
 interface TarefasSectionProps {
   lead: any;
   leadName: string;
   seller: string;
+  /** Id da tarefa ou reunião que veio de um aviso. */
+  destaque?: string | null;
 }
 
-export function TarefasSection({ lead, leadName, seller }: TarefasSectionProps) {
+export function TarefasSection({ lead, leadName, seller, destaque }: TarefasSectionProps) {
   const { tasks, addTask, updateTask, deleteTask, colaboradores } = useData();
   const { activeTenantId, user } = useAuth();
 
@@ -364,6 +368,8 @@ export function TarefasSection({ lead, leadName, seller }: TarefasSectionProps) 
         </Card>
       )}
 
+      <ReunioesDoLead leadId={lead.id} destaque={destaque} />
+
       {/* Lista pendentes */}
       {pending.length > 0 && (
         <div className="space-y-2">
@@ -371,7 +377,7 @@ export function TarefasSection({ lead, leadName, seller }: TarefasSectionProps) 
             Pendentes ({pending.length})
           </p>
           {pending.map((task) => (
-            <TaskCard key={task.id} task={task} onToggle={toggleDone} onDelete={deleteTask} colaboradores={colaboradores as any[]} />
+            <TaskCard key={task.id} task={task} destacada={task.id === destaque} onToggle={toggleDone} onDelete={deleteTask} colaboradores={colaboradores as any[]} />
           ))}
         </div>
       )}
@@ -383,7 +389,7 @@ export function TarefasSection({ lead, leadName, seller }: TarefasSectionProps) 
             Concluídas ({done.length})
           </p>
           {done.map((task) => (
-            <TaskCard key={task.id} task={task} onToggle={toggleDone} onDelete={deleteTask} dimmed colaboradores={colaboradores as any[]} />
+            <TaskCard key={task.id} task={task} destacada={task.id === destaque} onToggle={toggleDone} onDelete={deleteTask} dimmed colaboradores={colaboradores as any[]} />
           ))}
         </div>
       )}
@@ -400,7 +406,8 @@ export function TarefasSection({ lead, leadName, seller }: TarefasSectionProps) 
   );
 }
 
-function TaskCard({ task, onToggle, onDelete, dimmed, colaboradores }: {
+function TaskCard({ task, onToggle, onDelete, dimmed, colaboradores, destacada }: {
+  destacada?: boolean;
   task: any;
   onToggle: (t: any) => void;
   onDelete: (id: string) => void;
@@ -419,8 +426,9 @@ function TaskCard({ task, onToggle, onDelete, dimmed, colaboradores }: {
   })();
 
   return (
-    <Card className={cn(
+    <Card ref={destacada ? (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" }) : undefined} className={cn(
       "flex items-start gap-3 p-3 transition-all",
+      destacada && "item-em-destaque",
       dimmed
         ? "bg-[var(--color-surface-sunken)] opacity-60"
         : "bg-[var(--color-surface-elevated)] hover:border-[var(--color-border-default)]"

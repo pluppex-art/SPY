@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { formatBRL } from "./dinheiro";
 import { useNavigate } from "react-router-dom";
 import { AvisoCard, type AvisoCardProps } from "../components/ui/AvisoCard";
+import { acaoDoAviso, destinoDoAviso } from "./linksDoAviso";
 import { estadoDoAviso, estadoDoLeadNovo, temperaturaDoLead } from "./estadoDoAviso";
 import { isSaleSoundEnabled, playSaleSound } from "./notifications";
 
@@ -34,7 +35,7 @@ export function showNotificationPopup(n: Aviso) {
   const estado = n.estado ?? estadoDoAviso(n.title, kind);
   toast.custom(
     (id) => <PopupCard toastId={id} estado={estado} titulo={n.title} descricao={n.description || undefined} temperatura={n.temperatura}
-      cor={kind === "error" ? "var(--color-danger)" : undefined} linkUrl={n.link_url} />,
+      cor={kind === "error" ? "var(--color-danger)" : undefined} linkUrl={destinoDoAviso(n.title, n.link_url)} rotuloAcao={acaoDoAviso(n.title)} />,
     // Alerta pede ação de alguém: fica mais tempo na tela.
     { duration: estado === "levantou" || estado === "repescagem" || estado === "quente" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500 },
   );

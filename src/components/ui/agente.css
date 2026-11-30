@@ -243,3 +243,8 @@ html.dark .aviso--lista { box-shadow: none; }
 @keyframes selo-girar { 0%, 55% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
 @keyframes selo-chamar { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sla-cor) 45%, transparent); } 60% { box-shadow: 0 0 0 4px transparent; } }
 @media (prefers-reduced-motion: reduce) { .selo-agente *, .selo-sla, .selo-sla__icone { animation: none !important; } }
+
+/* A tarefa ou reunião que veio de um aviso: contorno na cor da empresa, pulsando algumas vezes. */
+.item-em-destaque { outline: 2px solid var(--color-primary-blue, #7C3AED); outline-offset: 1px; animation: item-chamar 1.2s ease-out 4; }
+@keyframes item-chamar { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary-blue, #7C3AED) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .item-em-destaque { animation: none; } }

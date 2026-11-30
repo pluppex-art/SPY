@@ -1,6 +1,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Agente } from "./Agente";
+import { acaoDoAviso } from "../../lib/linksDoAviso";
 import { ACAO_DO_ESTADO, corDoEstado, estadoDoAviso } from "../../lib/estadoDoAviso";
 
 interface Props {
@@ -39,7 +40,7 @@ export function AvisoDaLista({ titulo, descricao, tipo, hora, naoLida, quantidad
       </button>
       {(temDestino || mais) && (
         <div className="aviso__botoes" style={{ alignItems: "center", flexWrap: "wrap" }}>
-          {temDestino && <button type="button" className="aviso__botao aviso__botao--principal" onClick={onAbrir}>{ACAO_DO_ESTADO[estado]}</button>}
+          {temDestino && <button type="button" className="aviso__botao aviso__botao--principal" onClick={onAbrir}>{acaoDoAviso(titulo) ?? ACAO_DO_ESTADO[estado]}</button>}
           {mais && <button type="button" className="aviso__mais" aria-expanded={mais.aberto} onClick={mais.alternar}>{mais.rotulo}</button>}
         </div>
       )}
