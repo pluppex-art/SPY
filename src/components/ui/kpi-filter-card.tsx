@@ -1,4 +1,5 @@
 import { colunasBalanceadas } from "../../lib/gridCols";
+import { NumeroVivo } from "./numero-vivo";
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BarChart3, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
@@ -82,7 +83,7 @@ export function KpiTiles({ items }: { items: KpiItem[] }) {
           )}
         >
           {Icon && <Icon className={cn("w-5 h-5 mb-2 sm:mb-3", TONE_CLASS[tone])} />}
-          <div className="text-lg sm:text-2xl font-display font-black text-[var(--color-text-primary)] mb-1 italic truncate">{value}</div>
+          <div className="text-lg sm:text-2xl font-display font-black text-[var(--color-text-primary)] mb-1 italic truncate">{typeof value === "string" || typeof value === "number" ? <NumeroVivo valor={value} /> : value}</div>
           <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider">{label}</div>
           <div className="mt-1 min-h-[1.25rem] text-[10px] text-[var(--color-text-faint)] font-medium leading-tight line-clamp-2">{hint ?? ""}</div>
         </Card>

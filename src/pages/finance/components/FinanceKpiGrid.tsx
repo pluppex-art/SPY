@@ -47,6 +47,7 @@ export function FinanceKpiGrid({ cards, noDeltaLabel = "Sem per√≠odo p/ compara√
         return (
           <Card
             key={k.label}
+            data-sem-movimento
             onClick={k.onClick}
             style={{ "--bar": k.danger ? "#f43f5e" : BAR_COLORS[i % BAR_COLORS.length] } as React.CSSProperties}
             className={cn(

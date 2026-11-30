@@ -221,7 +221,7 @@ export function Sidebar({
               const isOpen = isSidebarCollapsed || section.semTitulo || !!openSections[section.title];
 
               return (
-              <div key={idx} className="space-y-1">
+              <div key={idx} className="menu-secao space-y-1">
                 {section.semTitulo ? null : !isSidebarCollapsed ? (
                   <button
                     type="button"
@@ -240,7 +240,8 @@ export function Sidebar({
                   const btnContent = (
                     <button
                       type="button"
-                      className={`w-full flex items-center ${isSidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"} text-xs font-bold rounded-[var(--radius-control)] transition-all cursor-pointer border-none text-left ${
+                      data-ativo={isActive || undefined}
+                      className={`menu-item w-full flex items-center ${isSidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"} text-xs font-bold rounded-[var(--radius-control)] transition-all cursor-pointer border-none text-left ${
                         isActive
                           ? "bg-[var(--color-primary-blue)] !text-white font-bold shadow-md shadow-[var(--color-primary-blue)]/25"
                           : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"

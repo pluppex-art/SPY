@@ -243,7 +243,7 @@ export function Topbar({
           className="p-2 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent max-md:shadow-none max-md:border-none"
           title={t("Alternar Tema (Light/Dark)")}
         >
-          {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+          <span key={theme} className="troca-de-tema">{theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-500" />}</span>
         </button>
 
         <div ref={notificationsRef} className="relative">
@@ -259,9 +259,9 @@ export function Topbar({
             }`}
             title={t("Notificações")}
           >
-            <Bell className="w-4 h-4" />
+            <span key={unreadNotifications} className={unreadNotifications > 0 ? "sino--novo" : "inline-flex"}><Bell className="w-4 h-4" /></span>
             {unreadNotifications > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
+              <span key={`contagem-${unreadNotifications}`} className="contagem-nova absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
                 {unreadNotifications}
               </span>
             )}

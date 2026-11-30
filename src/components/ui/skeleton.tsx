@@ -5,7 +5,7 @@ function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>)
   return (
     <div
       className={cn(
-        "animate-pulse rounded-[var(--radius-control)] bg-[var(--color-surface-sunken)]",
+        "esqueleto rounded-[var(--radius-control)] bg-[var(--color-surface-sunken)]",
         className
       )}
       {...props}

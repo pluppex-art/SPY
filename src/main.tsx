@@ -2,6 +2,7 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import './animacoes.css';
 import { applyThemeColor, DEFAULT_BRAND_COLOR } from './lib/theme';
 import { iniciarRelatorDeErros } from './lib/errorReporter';
 import { instalarAvisos } from "./lib/avisos";
