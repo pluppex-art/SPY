@@ -7,7 +7,7 @@ import { notaDoLead } from "../lib/notaDoLead";
 import { notaDaTela } from "../lib/inteligenciaDoLead";
 import { buildStagesForFunil } from "../lib/funilStages";
 import { temperaturaDaNota } from "../lib/estadoDoAviso";
-import { mapaDeUltimoContato } from "../lib/ultimoContato";
+import { agruparPorLead } from "../lib/ultimoContato";
 import { queueNotificationPopup, showPendingSummaryPopup, showSalePopup, showNewLeadPopup } from '../lib/popups';
 import { shouldPopupNewLead, shouldPopupNotification, isRuidoDeAutomacao } from '../lib/notificationRules';
 import { sendPushNotification } from "../lib/notifications";
@@ -591,8 +591,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!activeFilialId) return avaliados;
     return avaliados.filter((l: any) => l.customFields?.origin === 'maxdata' ? l.customFields?.fonte === unidadeFilial : (l.filial_id === activeFilialId || (filialAtivaEhPrincipal && !l.filial_id)));
   }, [leadsRaw, funis, notasCache, activeFilialId, unidadeFilial, filialAtivaEhPrincipal]);
-  /** Negócio -> contato registrado mais recente (relógio "sem contato" do funil e da lista). */
-  const ultimoContatoPorLead = useMemo(() => mapaDeUltimoContato(leadActivities), [leadActivities]);
+  /** Negócio -> atividades dele (relógio de inatividade do funil e da lista). */
+  const atividadesPorLead = useMemo(() => agruparPorLead(leadActivities), [leadActivities]);
   // Ticket médio dos leads Fechado do tenant — usado só como ESTIMATIVA de
   // exibição pra leads "Novo" sem valor/produto ainda (ex.: cliente cadastrado
   // que nunca reservou/comprou). Nunca escreve em leads.value nem entra em
@@ -3785,7 +3785,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <DataContext.Provider value={{
-      leads: vis?.leads ?? leads, avgWonTicket, tasks: vis?.tasks ?? tasks, contracts: vis?.contracts ?? contracts, vendasDiretas, notifications: visibleNotifications, leadActivities: vis?.leadActivities ?? leadActivities, ultimoContatoPorLead, loadLeadHistory, financeEntries, appointments,
+      leads: vis?.leads ?? leads, avgWonTicket, tasks: vis?.tasks ?? tasks, contracts: vis?.contracts ?? contracts, vendasDiretas, notifications: visibleNotifications, leadActivities: vis?.leadActivities ?? leadActivities, atividadesPorLead, loadLeadHistory, financeEntries, appointments,
       sellerRestricted,
       theme, toggleTheme,
       addLead, ensureLeadForCliente, updateLead, deleteLead, moveLead,

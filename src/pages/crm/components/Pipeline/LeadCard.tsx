@@ -13,7 +13,8 @@ import { cn, parseCurrencyBR } from '../../../../lib/utils';
 import { SeloDoAgente } from '../../../../components/ui/SeloDoAgente';
 import { SeloDoSla } from '../../../../components/ui/SeloDoSla';
 import { situacaoDoSla, teveContatoComOLead, momentoDeChegada } from '../../../../lib/slaPrimeiroContato';
-import { diasSemContato } from '../../../../lib/ultimoContato';
+import { inatividadeDoLead } from '../../../../lib/inteligenciaDoLead';
+import { useMinuto } from '../../../../hooks/useMinuto';
 import { temperaturaDoLead } from '../../../../lib/estadoDoAviso';
 import '../../../../components/ui/agente.css';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
@@ -79,7 +80,8 @@ export function LeadCard({
   setSelectedLead, handleTransferToComercial, handleExportIAResume,
   setWebhookModalLead, currentPipeline,
 }: LeadCardProps) {
-  const { products, squads, proposals, proposalItems, appSettings, leadActivities, reunioes, ultimoContatoPorLead } = useData();
+  const { products, squads, proposals, proposalItems, appSettings, leadActivities, reunioes, atividadesPorLead } = useData();
+  useMinuto(); // o tempo parado anda sozinho
   const { formatCurrency } = useLocalization();
 
   const isDragging    = draggedLeadId === item.id;
@@ -98,7 +100,11 @@ export function LeadCard({
   const nivel     = temperaturaDoLead(score, item.status)?.nivel ?? 'frio';
   const calor     = { nivel, ...CORES[nivel] };
   const tags      = Array.isArray(item.tags) ? item.tags : [];
-  const timeIdleNum = diasSemContato(item, ultimoContatoPorLead); // dias desde o último contato registrado
+  // Tempo parado, com a mesma conta dos detalhes do lead (cliente esperando, sem contato ou desde o último contato).
+  const parado = isLeadOpen(item.status) ? inatividadeDoLead({
+    lead: item, atividades: atividadesPorLead.get(item.id) ?? [],
+    regras: (appSettings as any)?.crm_sla_rules, resposta: (appSettings as any)?.crm_sla_resposta,
+  }) : null;
 
   const linkedProducts = (products as any[]).filter(p => (item.productIds || []).includes(p.id));
   // Produtos de Interesse: tag leve marcada na aba Produtos do lead (ver
@@ -482,12 +488,16 @@ export function LeadCard({
               <span className="text-[9px] text-[var(--color-text-faint)] font-medium">{createdLabel}</span>
             )}
           </div>
-          <span className={cn(
-            "text-[9px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shrink-0",
-            NEUTRAL_BADGE
-          )} title={`${timeIdleNum} dia(s) sem contato`}>
-            <Clock className="w-2.5 h-2.5" /> {timeIdleNum}d
-          </span>
+          {parado && parado.texto !== "—" && (
+            <span className={cn(
+              "text-[9px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shrink-0",
+              parado.situacao === "estourado" ? "bg-danger/10 border-danger/30 text-danger"
+              : parado.situacao === "perto" ? "bg-warning/10 border-warning/30 text-warning"
+              : NEUTRAL_BADGE
+            )} title={[parado.frase, parado.sla].filter(Boolean).join(" · ")}>
+              <Clock className="w-2.5 h-2.5" /> {parado.texto}
+            </span>
+          )}
         </div>
 
       </div>

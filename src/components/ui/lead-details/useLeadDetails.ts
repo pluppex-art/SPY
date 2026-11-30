@@ -3,6 +3,7 @@ import { useData } from "../../../contexts/DataContext";
 import { situacaoDoSla, teveContatoComOLead, momentoDeChegada } from "../../../lib/slaPrimeiroContato";
 import { inatividadeDoLead, notaDaTela, posicaoNoFunil, probabilidadeDeGanho } from "../../../lib/inteligenciaDoLead";
 import { temperaturaDaNota } from "../../../lib/estadoDoAviso";
+import { useMinuto } from "../../../hooks/useMinuto";
 import { useLocalization } from "../../../contexts/LocalizationContext";
 import { supabase } from "../../../lib/supabase";
 import { toast } from "sonner";
@@ -180,6 +181,7 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   // ── Inteligência do lead ─────────────────────────────────────────────────────
   // Sai da versão ao vivo do lead (a prop é um retrato de quando a janela abriu): mudou a etapa, a nota ou chegou
   // uma conversa, os três números acompanham.
+  useMinuto(); // o tempo parado anda sozinho
   const leadVivo = (leadsDoSistema as any[]).find((l) => l.id === lead?.id) ?? lead;
   const score: number = leadVivo?.notaNaTela ?? notaDaTela(leadVivo, stagesDef.find((s: any) => s.id === leadVivo?.stageId)?.name, stagesDef);
   const temperature = NOME_DA_TEMPERATURA[temperaturaDaNota(score, leadVivo?.status)];

@@ -27,6 +27,18 @@ export function mapaDeUltimoContato(atividades: readonly AtividadeDeContato[] | 
   return mapa;
 }
 
+/** Negócio -> as atividades dele (para não varrer a lista inteira a cada cartão do funil). */
+export function agruparPorLead<T extends AtividadeDeContato>(atividades: readonly T[] | null | undefined): Map<string, T[]> {
+  const mapa = new Map<string, T[]>();
+  for (const a of atividades || []) {
+    const id = a.leadId ?? a.lead_id;
+    if (!id) continue;
+    const lista = mapa.get(id);
+    if (lista) lista.push(a); else mapa.set(id, [a]);
+  }
+  return mapa;
+}
+
 export function diasSemContato(lead: LeadComContato, contatos: Map<string, number>, agora = Date.now()): number {
   const contato = Math.max(contatos.get(lead.id) ?? 0, instante(lead.last_contact_at));
   const referencia = contato || instante(lead.created_at) || instante(lead.updated_at);

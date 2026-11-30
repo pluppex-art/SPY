@@ -191,8 +191,8 @@ export interface DataContextType {
   leadActivities: LeadActivity[];
   /** Carrega (sob demanda) o histórico de mudanças de etapa importado de outro CRM para um lead. */
   loadLeadHistory: (leadId: string) => Promise<void>;
-  /** Negócio -> instante do contato registrado mais recente. */
-  ultimoContatoPorLead: Map<string, number>;
+  /** Negócio -> atividades dele. */
+  atividadesPorLead: Map<string, LeadActivity[]>;
   financeEntries: FinanceEntry[];
   appointments: Appointment[];
   /** Negócio ganho sem proposta/contrato, no formato de contrato, só para painéis de vendas (não é MRR). */

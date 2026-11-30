@@ -77,3 +77,9 @@ test("chegada: usa a hora do cadastro quando é do mesmo dia", () => {
   assert.equal(momentoDeChegada({ date: "2026-11-30", created_at: "2026-11-30T14:00:00Z" }), "2026-11-30T14:00:00Z");
   assert.equal(momentoDeChegada({ date: "2025-01-10", created_at: "2026-11-30T14:00:00Z" }), "2025-01-10");
 });
+
+test("atividades separadas por negócio", async () => {
+  const { agruparPorLead } = await import("../../src/lib/ultimoContato.js");
+  const m = agruparPorLead([{ leadId: "a" }, { lead_id: "b" }, { leadId: "a" }, {}]);
+  assert.deepEqual([m.get("a")!.length, m.get("b")!.length, m.size], [2, 1, 2]);
+});
