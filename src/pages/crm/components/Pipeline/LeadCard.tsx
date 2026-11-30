@@ -209,8 +209,6 @@ export function LeadCard({
       ? proposalProductIds.map(id => (products as any[]).find(p => p.id === id)).filter(Boolean)
       : linkedProducts.slice(0, 1);
 
-  const semValorNaVenda = isLeadWon(item.status) && !isRecurringDeal && displayValue === 'R$ 0';
-
   const leadSquad = (squads as any[]).find(s =>
     (s.membros || []).some((m: string) => m === item.seller || m === item.sellerId)
   ) ?? null;
@@ -455,10 +453,7 @@ export function LeadCard({
                   : undefined
               }
             >
-              {/* venda ganha sem valor não é R$ 0: falta informar (o clique no cartão abre o lead) */}
-              {semValorNaVenda
-                ? <span className="selo-sla selo-sla--perto" title="Esta venda está sem valor. Abra o lead e informe quanto foi vendido.">Venda sem valor</span>
-                : isRecurringDeal ? formatCurrency(monthlyValue as number) : displayValue}
+              {isRecurringDeal ? formatCurrency(monthlyValue as number) : displayValue}
               {!!contractMonths && (
                 <span className={cn("text-[8px] font-bold px-1.5 py-0.5 rounded-full border", NEUTRAL_BADGE)} title="Duração do contrato vendida">
                   {contractMonths}m
