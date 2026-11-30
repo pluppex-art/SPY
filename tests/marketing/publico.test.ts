@@ -1009,3 +1009,34 @@ test("contagem desligada: links originais e sem imagem invisível; o teste é a 
   assert.match(sem.html, /href="https:\/\/site\.com\/x"/);
   assert.doesNotMatch(sem.html, /api\/email\/(c|o)\//);
 });
+
+test("acrescentar pessoas: só quem é novo entra; campanha enviada volta a pronta sem o agendamento antigo", async () => {
+  const CID = "12121212-1212-4121-8121-121212121212";
+  const db = criarFakeDb({
+    tenants: [{ id: T, name: "E", modules: { marketing: true } }], users: [{ id: "u1", is_master: false, is_tenant_admin: true, tenant_id: T }],
+    email_campaigns: [{ id: CID, tenant_id: T, name: "Aula", subject: "Oi", body: "Texto", status: "done", total: 1, sent: 1, failed: 0, audience: { semRastreio: true }, agendada_para: "2026-11-30T20:00:00-03:00", finished_at: "2026-11-30T23:01:00Z" }],
+    email_campaign_recipients: [{ id: "r1", tenant_id: T, campaign_id: CID, email: "ja@x.com", status: "sent" }], email_optouts: [{ tenant_id: T, email: "saiu@x.com" }],
+  });
+  const app = express(); app.use(express.json());
+  registerEmailCampaignRoutes(app as any, { requireUser: (q: any, _s: any, n: any) => { q.user = { id: "u1" }; n(); }, resolveRequestedTenantId: async () => T, limiter: (_q: any, _s: any, n: any) => n(), supabaseService: db });
+  const srv = app.listen(0); const base = `http://127.0.0.1:${(srv.address() as any).port}/api/email-campaigns`;
+  const post = (path: string, body: any) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const audience = { leads: false, manual: [{ email: "JA@x.com" }, { email: "nova@x.com" }, { email: "saiu@x.com" }] };
+  try {
+    const previa = await (await post("/audience-preview", { audience, campanhaId: CID })).json();
+    assert.deepEqual([previa.total, previa.jaNaCampanha, previa.sample.map((s: any) => s.email)], [1, 1, ["nova@x.com"]]);
+    assert.deepEqual(await (await post(`/${CID}/destinatarios`, { audience })).json(), { adicionados: 1, jaNaCampanha: 1, total: 2 });
+    const c = db.t.email_campaigns[0];
+    assert.deepEqual([c.status, c.total, c.agendada_para, c.finished_at], ["ready", 2, null, null]);
+    assert.deepEqual(c.audience, { semRastreio: true, pausada: false, reaberta: true });
+    assert.deepEqual(db.t.email_campaign_recipients.map((r: any) => [r.email, r.status]), [["ja@x.com", "sent"], ["nova@x.com", "pending"]]);
+    assert.equal((await post(`/${CID}/destinatarios`, { audience })).status, 400); // ninguém novo
+    // agendada que ainda não saiu mantém o horário
+    Object.assign(c, { agendada_para: "2026-12-01T10:00:00-03:00" });
+    assert.equal((await post(`/${CID}/destinatarios`, { audience: { leads: false, manual: [{ email: "outra@x.com" }] } })).status, 200);
+    assert.deepEqual([c.status, c.total, c.agendada_para], ["ready", 3, "2026-12-01T10:00:00-03:00"]);
+    c.status = "sending";
+    assert.equal((await post(`/${CID}/destinatarios`, { audience: { leads: false, manual: [{ email: "mais@x.com" }] } })).status, 409);
+    assert.equal(db.t.email_campaign_recipients.length, 3);
+  } finally { srv.close(); }
+});

@@ -410,6 +410,13 @@ export async function resolveAudience(db: any, tenantId: string, aud: Audience) 
   return dedupeCandidates(cands, await optoutSet(db, tenantId), new Set((aud.excluir || []).map((e) => String(e).trim().toLowerCase())));
 }
 
+/** Separa quem ainda não está na campanha: o mesmo e-mail nunca entra duas vezes (para mandar de novo existe o reenvio). */
+export function separarNovos<T extends { email: string }>(rows: T[], naCampanha: { email: string }[]) {
+  const ja = new Set(naCampanha.map((r) => String(r.email).toLowerCase()));
+  const novos = rows.filter((r) => !ja.has(r.email.toLowerCase()));
+  return { novos, jaNaCampanha: rows.length - novos.length };
+}
+
 /** Corpo da requisição → público (só campos conhecidos, com limites). */
 export function parseAudience(raw: any): Audience {
   const arr = (v: any) => (Array.isArray(v) ? v.map(String).slice(0, 100) : []);
@@ -503,16 +510,23 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
   app.post("/api/email-campaigns/audience-preview", requireUser, limiter, async (req: any, res: any) => {
     if (!supabaseService) return noDb(res);
     const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
+    // Acrescentando pessoas a uma campanha: a conta mostra só quem ainda não está nela.
+    const campanhaId = String(req.body?.campanhaId || "");
+    if (campanhaId && !UUID.test(campanhaId)) return res.status(400).json({ error: "Campanha inválida." });
     try {
       const sel = await resolveAudience(supabaseService, tenantId, parseAudience(req.body?.audience));
-      res.json({ total: sel.rows.length, semEmail: sel.semEmail, descadastrados: sel.descadastrados, repetidos: sel.repetidos, excluidos: sel.excluidos, sample: sel.rows.slice(0, 200).map((r) => ({ name: r.name, email: r.email })) });
+      const { novos, jaNaCampanha } = separarNovos(sel.rows, campanhaId ? await destinatariosDe(tenantId, campanhaId) : []);
+      res.json({ total: novos.length, jaNaCampanha, semEmail: sel.semEmail, descadastrados: sel.descadastrados, repetidos: sel.repetidos, excluidos: sel.excluidos, sample: novos.slice(0, 200).map((r) => ({ name: r.name, email: r.email })) });
     } catch (e: any) { res.status(500).json({ error: e?.message || "Falha ao calcular o público." }); }
   });
+
+  const destinatariosDe = (tenantId: string, campanhaId: string) =>
+    pagedTable(supabaseService, "email_campaign_recipients", "email", tenantId, (q) => q.eq("campaign_id", campanhaId).order("id", { ascending: true }));
 
   app.get("/api/email-campaigns", requireUser, limiter, async (req: any, res: any) => {
     if (!supabaseService) return noDb(res);
     const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
-    const colunas = "id, name, subject, status, total, sent, failed, sender, created_at, started_at, finished_at, sem_rastreio:audience->semRastreio";
+    const colunas = "id, name, subject, status, total, sent, failed, sender, created_at, started_at, finished_at, sem_rastreio:audience->semRastreio, reaberta:audience->reaberta";
     // Colunas novas (métricas e agendamento) podem ainda não existir no banco: tenta com tudo e vai tirando.
     let data: any[] | null = null; let error: any = null;
     for (const extra of [", opened, clicked, agendada_para, subject_b", ", opened, clicked, agendada_para", ", opened, clicked", ""]) {
@@ -836,7 +850,7 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
 
   const ehDeSequencia = (camp: any) => String(camp.name).startsWith("[Sequência] ");
 
-  // Editar a própria campanha (nome, assunto e conteúdo); quem recebe não muda. Vale para o próximo envio ou reenvio.
+  // Editar a própria campanha (nome, assunto e conteúdo). Vale para o próximo envio ou reenvio; pessoas entram pela rota abaixo.
   app.put("/api/email-campaigns/:id", requireUser, limiter, async (req: any, res: any) => {
     if (!supabaseService) return noDb(res);
     const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
@@ -858,6 +872,44 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
     const { error } = await supabaseService.from("email_campaigns").update(mudancas).eq("id", camp.id).neq("status", "sending");
     if (error) return res.status(500).json({ error: error.message });
     res.json({ ok: true });
+  });
+
+  // Acrescentar pessoas a uma campanha que já existe. Nada é enviado aqui: elas entram na fila. Campanha já enviada (ou
+  // cancelada) volta a "pronta" sem agendamento, e o disparo seguinte sai só para quem está na fila.
+  app.post("/api/email-campaigns/:id/destinatarios", requireUser, limiter, async (req: any, res: any) => {
+    if (!supabaseService) return noDb(res);
+    const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
+    if (!(await liberarMarketing(req, res, tenantId))) return;
+    const camp = await loadCampaign(req, res, tenantId); if (!camp) return;
+    if (ehDeSequencia(camp)) return res.status(409).json({ error: "Inclua pessoas dessa sequência em Sequências." });
+    if (camp.status === "sending") return res.status(409).json({ error: "A campanha está sendo enviada. Espere terminar para acrescentar pessoas." });
+    try {
+      const sel = await resolveAudience(supabaseService, tenantId, parseAudience(req.body?.audience));
+      const atuais = await destinatariosDe(tenantId, camp.id);
+      const { novos, jaNaCampanha } = separarNovos(sel.rows, atuais);
+      if (!novos.length) return res.status(400).json({ error: jaNaCampanha ? "Todas essas pessoas já estão na campanha. Para mandar de novo, use Reenviar." : "Nenhum destinatário novo com e-mail válido." });
+      const total = atuais.length + novos.length;
+      if (total > MAX_RECIPIENTS) return res.status(400).json({ error: `A campanha ficaria com ${total} pessoas; o máximo é ${MAX_RECIPIENTS}.` });
+      const inseridos: string[] = [];
+      for (let i = 0; i < novos.length; i += 500) {
+        const { data, error } = await supabaseService.from("email_campaign_recipients")
+          .insert(novos.slice(i, i + 500).map((r, j) => ({ ...r, campaign_id: camp.id, tenant_id: tenantId, status: "pending", ...(camp.subject_b ? { variant: varianteDaPosicao(atuais.length + i + j) } : {}) }))).select("id");
+        if (error) { // tudo ou nada
+          for (let k = 0; k < inseridos.length; k += 200) await supabaseService.from("email_campaign_recipients").delete().in("id", inseridos.slice(k, k + 200));
+          throw new Error(error.message);
+        }
+        inseridos.push(...(data || []).map((r: any) => r.id));
+      }
+      const { error: e1 } = await supabaseService.from("email_campaigns").update({ total }).eq("id", camp.id);
+      if (e1) throw new Error(e1.message);
+      // Só reabre quem já tinha terminado (confere no banco: a rotina automática pode ter terminado agora há pouco).
+      // O agendamento antigo sai: com a data no passado, a rotina dispararia sozinha.
+      const { error: e2 } = await supabaseService.from("email_campaigns")
+        .update({ status: "ready", finished_at: null, audience: { ...(camp.audience || {}), pausada: false, reaberta: true }, ...(camp.agendada_para !== undefined ? { agendada_para: null } : {}) })
+        .eq("id", camp.id).in("status", ["done", "cancelled"]);
+      if (e2) throw new Error(e2.message);
+      res.json({ adicionados: novos.length, jaNaCampanha, total });
+    } catch (e: any) { res.status(500).json({ error: e?.message || "Não foi possível acrescentar as pessoas." }); }
   });
 
   // Excluir: sai da lista e o que não foi enviado não sai. O histórico fica guardado (limite diário e descadastros).

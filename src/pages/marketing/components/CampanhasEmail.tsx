@@ -7,7 +7,7 @@ import { ViewToggle } from "../../../components/ui/view-toggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu";
 import { cn } from "../../../lib/utils";
 
-export interface Campanha { id: string; name: string; subject: string; status: string; total: number; sent: number; failed: number; opened?: number; clicked?: number; agendada_para?: string | null; subject_b?: string | null; sender: string | null; created_at: string; /** enviada sem contar aberturas e cliques */ sem_rastreio?: boolean | null }
+export interface Campanha { id: string; name: string; subject: string; status: string; total: number; sent: number; failed: number; opened?: number; clicked?: number; agendada_para?: string | null; subject_b?: string | null; sender: string | null; created_at: string; /** enviada sem contar aberturas e cliques */ sem_rastreio?: boolean | null; /** já tinha terminado e recebeu pessoas novas */ reaberta?: boolean | null }
 export interface AcoesDaCampanha {
   disparar: (c: Campanha) => void;
   retomar: (c: Campanha) => void;

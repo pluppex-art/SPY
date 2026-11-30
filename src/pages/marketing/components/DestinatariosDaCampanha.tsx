@@ -1,6 +1,6 @@
 /** Quem recebeu uma campanha: situação de cada pessoa, motivo das falhas e reenvio para uma ou várias, na própria campanha. */
 import { useEffect, useRef, useState } from "react";
-import { Download, Loader2, Search, Send } from "lucide-react";
+import { Download, Loader2, Search, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
@@ -31,7 +31,7 @@ function situacaoDe(l: Linha): [string, string] {
   return ["Na fila", "text-[var(--color-primary-blue)]"];
 }
 
-export function DestinatariosDaCampanha({ campanha, api, remetente, onFechar, onReenviar }: {
+export function DestinatariosDaCampanha({ campanha, api, remetente, onFechar, onReenviar, onAdicionar }: {
   campanha: Campanha | null;
   api: (path: string, init?: RequestInit) => Promise<Response>;
   /** E-mail de onde as mensagens saem, para onde voltam as recusas. */
@@ -39,6 +39,8 @@ export function DestinatariosDaCampanha({ campanha, api, remetente, onFechar, on
   onFechar: () => void;
   /** Pede confirmação e reenvia; devolve se reenviou. */
   onReenviar: (c: Campanha, emails: string[]) => Promise<boolean>;
+  /** Abre a edição da campanha no passo de acrescentar pessoas. */
+  onAdicionar: (c: Campanha) => void;
 }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [ab, setAb] = useState<any>(null);
@@ -78,6 +80,7 @@ export function DestinatariosDaCampanha({ campanha, api, remetente, onFechar, on
     <Modal isOpen={!!campanha} onClose={onFechar} title={campanha ? `Destinatários · ${campanha.name}` : "Destinatários"} maxWidth="max-w-3xl"
       footer={<>
         <Button variant="outline" onClick={exportar} disabled={!linhas?.length} className="h-9 px-3 text-xs gap-1.5 mr-auto"><Download className="w-3.5 h-3.5" /> Exportar planilha</Button>
+        {campanha && campanha.status !== "sending" && <Button variant="outline" onClick={() => onAdicionar(campanha)} className="h-9 px-3 text-xs gap-1.5"><UserPlus className="w-3.5 h-3.5" /> Adicionar pessoas</Button>}
         {podeReenviar && <Button onClick={() => void reenviar(escolhidos)} disabled={!escolhidos.length} className="h-9 px-4 text-xs font-bold gap-1.5"><Send className="w-3.5 h-3.5" /> Reenviar selecionados{escolhidos.length ? ` (${escolhidos.length})` : ""}</Button>}
       </>}>
       {linhas === null ? <div className="grid place-items-center py-12"><Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-faint)]" /></div> : (

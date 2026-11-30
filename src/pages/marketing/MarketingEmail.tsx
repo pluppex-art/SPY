@@ -34,13 +34,13 @@ import { Paperclip } from "lucide-react";
 
 interface Option { value: string; count: number }
 interface Options { sources: Option[]; statuses: Option[]; canais?: Option[]; campanhas?: Option[]; sender: { kind: "tenant" | "platform"; from?: string } }
-interface Preview { total: number; semEmail: number; descadastrados: number; repetidos: number; excluidos?: number; sample: { name: string; email: string }[] }
+interface Preview { total: number; jaNaCampanha?: number; semEmail: number; descadastrados: number; repetidos: number; excluidos?: number; sample: { name: string; email: string }[] }
 
 
 /** Bloco numerado do formulário da campanha. */
 function Etapa({ numero, titulo, ajuda, children }: { numero: number; titulo: string; ajuda?: string; children: ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section data-etapa={numero} className="space-y-3 scroll-mt-2">
       <h4 className="flex items-center gap-2 text-sm font-black text-[var(--color-text-primary)]">
         <span className="grid place-items-center w-6 h-6 rounded-full bg-[var(--color-primary-blue)] text-[11px] !text-white">{numero}</span>
         {titulo}{ajuda && <HelpTip label={titulo}>{ajuda}</HelpTip>}
@@ -133,6 +133,8 @@ export default function MarketingEmail() {
   const [doRadar, setDoRadar] = useState<ContatoDoRadar[]>([]);
   const audience = { leads: inclLeads, clientes: inclClientes, contatos: inclContatos, equipe: inclEquipe, sources, statuses, canais, campanhas, manual: [...manual, ...doRadar], excluir };
   const temCadastros = inclLeads || inclClientes || inclContatos || inclEquipe;
+  /** Na edição nada vem marcado: só há gente a acrescentar depois que a pessoa escolhe uma fonte ou uma lista. */
+  const temAcrescimo = temCadastros || manual.length > 0 || doRadar.length > 0;
 
   const onManualText = (t: string) => { setManualText(t); setFileName(""); setManual(parseManualText(t)); };
   const [lendoArquivo, setLendoArquivo] = useState(false);
@@ -178,14 +180,15 @@ export default function MarketingEmail() {
 
   // Prévia do público ao mudar os filtros.
   useEffect(() => {
-    if (!open || editando) return;
+    if (!open) return;
+    if (editando && !temAcrescimo) { setPreview(null); setPreviewing(false); return; }
     setPreviewing(true);
-    const t0 = activeTenantId;
+    let vale = true; // resposta de uma escolha anterior é descartada
     const t = setTimeout(() => {
-      apiFetchTenant("/api/email-campaigns/audience-preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audience }) })
-        .then(json).then((p) => { if (tenantRef.current === t0) setPreview(p); }).catch(() => setPreview(null)).finally(() => setPreviewing(false));
+      apiFetchTenant("/api/email-campaigns/audience-preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audience, ...(editando ? { campanhaId: editando.id } : {}) }) })
+        .then(json).then((p) => { if (vale) setPreview(p); }).catch(() => { if (vale) setPreview(null); }).finally(() => { if (vale) setPreviewing(false); });
     }, 350);
-    return () => clearTimeout(t);
+    return () => { vale = false; clearTimeout(t); };
   }, [open, editando, activeTenantId, sources, statuses, canais, campanhas, inclLeads, inclClientes, inclContatos, inclEquipe, manual, doRadar, excluir]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
@@ -201,26 +204,45 @@ export default function MarketingEmail() {
 
   const limparFormulario = () => {
     setEditando(null); setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("modelo"); setCartoes(cartoesIniciais()); setLogoNo(conteudoVazio().logo); setModeloId(""); setNomeDoModelo(null); setAgendarPara(""); setAgendarHora("09:00"); setRastrear(true);
-    setSources([]); setStatuses([]); setCanais([]); setCampanhas([]); setManual([]); setDoRadar([]); setManualText(""); setFileName(""); setExcluir([]); setShowList(false);
+    setSources([]); setStatuses([]); setCanais([]); setCampanhas([]); setManual([]); setDoRadar([]); setManualText(""); setFileName(""); setExcluir([]); setShowList(false); setPreview(null);
     setInclLeads(true); setInclClientes(false); setInclContatos(false); setInclEquipe(false);
   };
   const novaCampanha = () => { if (editando) limparFormulario(); setOpen(true); };
   const fecharFormulario = () => { setOpen(false); if (editando) limparFormulario(); };
-  const editar = async (c: Campaign) => {
+  const formulario = useRef<HTMLDivElement>(null);
+  const editar = async (c: Campaign, irParaPessoas = false) => {
     try {
       const r = await apiFetchTenant(`/api/email-campaigns/${c.id}`).then(json);
-      limparFormulario(); setEditando(c); setName(r.name); setSubject(r.subject); setSubjectB(r.subjectB || ""); abrirCorpo(r.body); setRastrear(r.rastrear !== false);
-      setReenvio(null); setOpen(true);
+      limparFormulario(); setInclLeads(false); setEditando(c); setName(r.name); setSubject(r.subject); setSubjectB(r.subjectB || ""); abrirCorpo(r.body); setRastrear(r.rastrear !== false);
+      setReenvio(null); setVendo(null); setOpen(true);
+      if (irParaPessoas) setTimeout(() => formulario.current?.querySelector('[data-etapa="3"]')?.scrollIntoView({ block: "start", behavior: "smooth" }), 350);
     } catch (e: any) { toast.error(e.message); }
   };
-  const salvarEdicao = async (depoisReenviar: boolean) => {
-    if (!editando) return; setSalvando(true);
+  const novos = editando && temAcrescimo ? preview?.total ?? 0 : 0;
+  const contandoNovos = !!editando && temAcrescimo && (previewing || lendoArquivo);
+  const jaTerminou = editando?.status === "done" || editando?.status === "cancelled";
+  const salvarEdicao = async (depois: "nada" | "reenviar" | "enviarNovos") => {
+    if (!editando) return;
+    if (depois === "enviarNovos") {
+      if (running) { toast.error("Espere o envio atual terminar (ou pause)."); return; }
+      if (!(await confirmDialog({ title: "Enviar para as pessoas novas?", description: `"${subject.trim()}" vai para ${novos} pessoa(s) acrescentada(s) agora. Quem já recebeu não recebe de novo.`, confirmLabel: "Enviar agora" }))) return;
+    }
+    setSalvando(true);
     try {
       await apiFetchTenant(`/api/email-campaigns/${editando.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, subject, body: corpo, subjectB: subjectB.trim(), rastrear }) }).then(json);
       const atualizada = { ...editando, name: name.trim(), subject: subject.trim(), subject_b: subjectB.trim() || null, sem_rastreio: !rastrear };
-      toast.success("Campanha atualizada.");
+      let entraram = 0;
+      if (novos > 0) {
+        try { entraram = (await apiFetchTenant(`/api/email-campaigns/${editando.id}/destinatarios`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audience }) }).then(json)).adicionados; }
+        catch (e: any) { // o formulário fica aberto, com a escolha, para tentar de novo
+          toast.error(`O texto foi salvo, mas as pessoas não entraram: ${semRede(e) ? "a conexão caiu" : e.message}`, { duration: 12000 });
+          void load(); return;
+        }
+      }
+      toast.success(!entraram ? "Campanha atualizada." : depois === "enviarNovos" ? `${entraram} pessoa(s) acrescentada(s). Enviando…` : editando.agendada_para && editando.status === "ready" ? `${entraram} pessoa(s) acrescentada(s) ao envio agendado.` : `${entraram} pessoa(s) acrescentada(s). Elas recebem quando você clicar em Disparar.`);
       setOpen(false); limparFormulario(); await load();
-      if (depoisReenviar) setReenvio(atualizada);
+      if (depois === "reenviar") setReenvio(atualizada);
+      if (depois === "enviarNovos") void run({ ...atualizada, status: "ready" });
     } catch (e: any) { toast.error(e.message); } finally { setSalvando(false); }
   };
 
@@ -291,7 +313,9 @@ export default function MarketingEmail() {
   };
 
   const send = async (c: Campaign) => {
-    if (!(await confirmDialog({ title: "Disparar campanha?", description: `Vai enviar "${c.subject}" para ${c.total} pessoa(s). Pode fechar a página: o que faltar continua saindo sozinho.`, confirmLabel: "Enviar agora" }))) return;
+    // Campanha reaberta para receber gente nova: o total inclui quem já recebeu, e só a fila sai.
+    const paraQuem = c.reaberta ? "só para quem está na fila (as pessoas acrescentadas). Quem já recebeu não recebe de novo" : `para ${c.total} pessoa(s)`;
+    if (!(await confirmDialog({ title: "Disparar campanha?", description: `Vai enviar "${c.subject}" ${paraQuem}. Pode fechar a página: o que faltar continua saindo sozinho.`, confirmLabel: "Enviar agora" }))) return;
     void run(c);
   };
 
@@ -408,7 +432,7 @@ export default function MarketingEmail() {
           )}
       </div>
 
-      <DestinatariosDaCampanha campanha={vendo} api={apiFetchTenant} remetente={options?.sender.from ?? null} onFechar={() => setVendo(null)} onReenviar={reenviarSelecionados} />
+      <DestinatariosDaCampanha campanha={vendo} api={apiFetchTenant} remetente={options?.sender.from ?? null} onFechar={() => setVendo(null)} onReenviar={reenviarSelecionados} onAdicionar={(c) => void editar(c, true)} />
       <ReenviarCampanha campanha={reenvio} onFechar={() => setReenvio(null)} onEditar={(c) => void editar(c)}
         onConfirmar={(c, quem, mudancas) => reenviarNaCampanha(c, { quem, ...mudancas })} />
 
@@ -431,10 +455,15 @@ export default function MarketingEmail() {
 
       <Modal isOpen={open} onClose={() => !creating && !salvando && fecharFormulario()} closeOnBackdrop={false} title={editando ? "Editar campanha" : "Nova campanha de e-mail"} maxWidth="max-w-6xl"
         footer={editando ? <>
-          <span className="mr-auto text-[11px] text-[var(--color-text-faint)]">Quem recebe não muda. A alteração vale no próximo envio.</span>
+          <span className="mr-auto text-[11px] text-[var(--color-text-faint)]">
+            {contandoNovos ? "Contando as pessoas novas…"
+              : novos > 0 ? (jaTerminou ? "Quem já recebeu não recebe de novo." : editando.agendada_para ? "As pessoas novas entram no envio agendado." : "As pessoas novas entram na lista e saem quando você disparar.")
+                : temAcrescimo ? "Ninguém novo para acrescentar." : "Dá para acrescentar pessoas no passo 3. A alteração vale no próximo envio."}
+          </span>
           <Button variant="outline" onClick={fecharFormulario} disabled={salvando} className="h-9 px-4 text-xs">Cancelar</Button>
-          {(editando.status === "done" || editando.status === "cancelled") && <Button variant="outline" onClick={() => void salvarEdicao(true)} disabled={salvando || !name.trim() || !subject.trim() || !corpo.trim()} className="h-9 px-4 text-xs font-bold">Salvar e reenviar</Button>}
-          <Button onClick={() => void salvarEdicao(false)} disabled={salvando || !name.trim() || !subject.trim() || !corpo.trim()} className="h-9 px-5 text-xs font-bold gap-1.5">{salvando && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Salvar alterações</Button>
+          {jaTerminou && !temAcrescimo && <Button variant="outline" onClick={() => void salvarEdicao("reenviar")} disabled={salvando || !name.trim() || !subject.trim() || !corpo.trim()} className="h-9 px-4 text-xs font-bold">Salvar e reenviar</Button>}
+          <Button variant={jaTerminou && novos > 0 ? "outline" : undefined} onClick={() => void salvarEdicao("nada")} disabled={salvando || contandoNovos || !name.trim() || !subject.trim() || !corpo.trim()} className="h-9 px-5 text-xs font-bold gap-1.5">{salvando && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {novos > 0 ? `Salvar e adicionar ${novos}` : "Salvar alterações"}</Button>
+          {jaTerminou && novos > 0 && <Button onClick={() => void salvarEdicao("enviarNovos")} disabled={salvando || contandoNovos || !!running || !name.trim() || !subject.trim() || !corpo.trim()} className="h-9 px-5 text-xs font-bold">Salvar e enviar para {novos}</Button>}
         </> : <>
           {!canCreate && !creating && falta.length > 0 && <span className="mr-auto text-[11px] text-[var(--color-text-faint)]">Para criar, falta: {falta.join(", ")}.</span>}
           <label className="flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]" >Enviar em
@@ -446,7 +475,7 @@ export default function MarketingEmail() {
           <Button variant="outline" onClick={fecharFormulario} disabled={creating} className="h-9 px-4 text-xs">Cancelar</Button>
           <Button onClick={() => void create()} disabled={!canCreate} className="h-9 px-5 text-xs font-bold gap-1.5">{creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {agendarPara ? "Agendar campanha" : "Criar campanha"}</Button>
         </>}>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-start">
+        <div ref={formulario} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-start">
           <div className="space-y-5 min-w-0">
           <Etapa numero={1} titulo="Campanha">
             <div className="grid sm:grid-cols-2 gap-3">
@@ -482,8 +511,8 @@ export default function MarketingEmail() {
               mostrarLogo={logoNo[formato]} onMostrarLogo={(v) => setLogoNo((p) => ({ ...p, [formato]: v }))} enviarImagem={(arquivo) => enviarImagemDeEmail(activeTenantId || "", arquivo)} />
           </Etapa>
 
-          {!editando && (
-          <Etapa numero={3} titulo="Quem recebe" ajuda="Pode ser gente que está no sistema ou não: marque as fontes e/ou use uma lista própria.">
+          <Etapa numero={3} titulo={editando ? "Adicionar pessoas" : "Quem recebe"} ajuda="Pode ser gente que está no sistema ou não: marque as fontes e/ou use uma lista própria.">
+            {editando && <p className="text-[11px] text-[var(--color-text-muted)]">A campanha já tem <b className="text-[var(--color-text-primary)]">{editando.total.toLocaleString("pt-BR")}</b> pessoa(s), e elas continuam. Marque uma fonte ou use a lista própria só para acrescentar: quem já está nela não entra de novo.</p>}
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[var(--color-text-primary)]">
               {([["Leads", inclLeads, setInclLeads], ["Clientes", inclClientes, setInclClientes], ["Contatos das empresas", inclContatos, setInclContatos], ["Equipe (usuários do sistema)", inclEquipe, setInclEquipe]] as const).map(([l, v, set]) => (
                 <label key={l} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} /> {l}</label>))}
@@ -518,8 +547,10 @@ export default function MarketingEmail() {
             )}
             <div className="p-3 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-muted)]">
               {/* Enquanto recalcula, a lista continua na tela (não some nem volta ao topo a cada retirada). */}
-              {previewing && !preview ? <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando…</span>
-                : preview ? <><b className="text-[var(--color-text-primary)] text-sm">{preview.total.toLocaleString("pt-BR")}</b> destinatário(s){previewing && <Loader2 className="inline w-3.5 h-3.5 ml-1 align-text-bottom animate-spin" />}{preview.repetidos + preview.descadastrados + preview.semEmail > 0 && <> · fora da lista: {preview.repetidos} repetido(s), {preview.descadastrados} descadastrado(s), {preview.semEmail} com e-mail inválido</>}
+              {editando && !temAcrescimo ? "Ninguém para acrescentar ainda."
+                : previewing && !preview ? <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculando…</span>
+                : preview ? <><b className="text-[var(--color-text-primary)] text-sm">{preview.total.toLocaleString("pt-BR")}</b> {editando ? "pessoa(s) nova(s)" : "destinatário(s)"}{previewing && <Loader2 className="inline w-3.5 h-3.5 ml-1 align-text-bottom animate-spin" />}{preview.repetidos + preview.descadastrados + preview.semEmail > 0 && <> · fora da lista: {preview.repetidos} repetido(s), {preview.descadastrados} descadastrado(s), {preview.semEmail} com e-mail inválido</>}
+                  {!!preview.jaNaCampanha && <> · {preview.jaNaCampanha} já na campanha</>}
                   {!!preview.excluidos && <> · {preview.excluidos} retirado(s) por você</>}
                   {(preview.sample.length > 0 || excluir.length > 0) && (
                     <div className="mt-1.5">
@@ -531,7 +562,6 @@ export default function MarketingEmail() {
                   : "Não foi possível calcular o público."}
             </div>
           </Etapa>
-          )}
           </div>
           <div className="lg:sticky lg:top-0 min-w-0">
             <PreviaEmail assunto={subject} corpo={corpo} api={apiFetchTenant} />
