@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, ChevronDown, Star } from "lucide-react";
 import { usePublicPlans } from "../../lib/usePublicPlans";
 import { DESCONTO_ANUAL } from "../../lib/catalogoSpy";
+import { PERGUNTAS_PADRAO } from "../../lib/paginaDoCheckout";
 import { anualDoPlano } from "../landing/anual";
 import { useDocumentMeta } from "../landing/useDocumentMeta";
 import { useRevealOnScroll } from "../landing/useRevealOnScroll";
@@ -89,20 +90,14 @@ export function PlanosDeVenda({ titulo, texto, botao }: { titulo: string; texto:
 
 export type Pergunta = [pergunta: string, resposta: string];
 
-export const PERGUNTAS: Pergunta[] = [
-  ["O que vem em cada usuário?", "O Agente Secreto de Vendas e a Aurora, com CRM, agenda, tarefas, catálogo, propostas e contratos."],
-  ["Como funciona o pagamento?", "Por Pix, no checkout. A primeira cobrança soma a mensalidade e a implantação, que é paga uma vez. O acesso é liberado depois da confirmação do pagamento."],
-  ["Existe plano anual?", `Sim. Pago de uma vez, o ano tem ${DESCONTO_ANUAL}% de desconto na mensalidade e nos adicionais. A implantação não muda.`],
-  ["O que está na implantação?", "Configuração do ambiente e do funil, integrações, importação de dados, ajuste da Aurora e dos agentes, conexão do WhatsApp de cada usuário, treinamento e acompanhamento por 30 dias."],
-  ["O que o Agente Secreto consegue ler?", "As conversas dos números de WhatsApp que a empresa conecta. A empresa deve avisar a equipe e tratar os dados conforme a LGPD."],
-];
+export const PERGUNTAS: Pergunta[] = PERGUNTAS_PADRAO;
 
-export function Perguntas({ itens = PERGUNTAS }: { itens?: Pergunta[] }) {
+export function Perguntas({ itens = PERGUNTAS, titulo = "Antes de decidir." }: { itens?: Pergunta[]; titulo?: string }) {
   const [aberta, setAberta] = useState<number | null>(0);
   return (
     <section className="sp-section sv-perguntas" aria-labelledby="sv-faq-titulo">
       <div className="sp-wrap">
-        <h2 id="sv-faq-titulo" className="sp-h2" {...rv()}>Antes de decidir.</h2>
+        <h2 id="sv-faq-titulo" className="sp-h2" {...rv()}>{titulo}</h2>
         <div className="sp-faq">
           {itens.map(([q, a], i) => (
             <div className="sp-faq__item" key={q}>

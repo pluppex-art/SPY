@@ -29,6 +29,7 @@ function banco(tabelas: Record<string, any[]>) {
       contains: (c: string, v: any) => { filtros.push((r) => Object.entries(v).every(([k, x]) => r[c]?.[k] === x)); return q; },
       insert: (r: any) => { novas = Array.isArray(r) ? r : [r]; return q; },
       update: (p: any) => { patch = p; return q; },
+      upsert: (r: any) => { const achada = linhas().find((x) => x.id === r.id); if (achada) Object.assign(achada, r); else linhas().push({ ...r }); return q; },
       maybeSingle: async () => ({ data: rodar()[0] ?? null, error: null }),
       single: async () => ({ data: rodar()[0] ?? null, error: null }),
       then: (ok: any, no: any) => Promise.resolve({ data: rodar(), error: null, count: 0 }).then(ok, no),
@@ -70,7 +71,12 @@ async function subir(t: Record<string, any[]>) {
     const r = await fetch(base + caminho, { method: "POST", headers: { "Content-Type": "application/json", "x-usuario": usuario }, body: JSON.stringify(corpo) });
     return { status: r.status, corpo: (await r.json()) as any };
   };
-  return { post, fechar: () => server.close() };
+  const put = async (caminho: string, corpo: any) => {
+    const r = await fetch(base + caminho, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    return { status: r.status, corpo: (await r.json()) as any };
+  };
+  const get = async (caminho: string) => (await (await fetch(base + caminho)).json()) as any;
+  return { post, put, get, fechar: () => server.close() };
 }
 
 test("contas: anual com 20% de desconto, proporcional e soma sem remover nada", () => {
@@ -149,4 +155,44 @@ test("checkout novo: item marcado no link aparece nos adicionais e o usuário ad
   const catalogo = Object.keys(ITENS_SPY).map((sku) => ({ sku }));
   const { adicionais } = itensDosPassos(catalogo, ["SPY-MOD-FINANCEIRO", "SPY-ADD-USUARIO"]);
   assert.deepEqual(adicionais.map((i) => i.sku), ["SPY-ADD-RADAR", "SPY-ADD-JULIA", "SPY-MOD-FINANCEIRO"]);
+});
+
+test("editor: textos e lugares são gravados no checkout e chegam à página pública", async () => {
+  const t = cenario(); const s = await subir(t);
+  try {
+    assert.equal((await s.put("/admin/pagina", { pagina: { textos: { titulo: "Assine" } } })).status, 200);
+    assert.equal((await s.put("/admin/pagina", { pagina: { lugares: { "SPY-MOD-FINANCEIRO": "lista" } } })).status, 200);
+    assert.deepEqual(t.checkout_config[0].pagina, { textos: { titulo: "Assine" }, lugares: { "SPY-MOD-FINANCEIRO": "lista" } });
+    assert.equal(t.checkout_config[0].pix_key, "pix@exemplo.com");
+    const r = await s.get("/plans");
+    assert.equal(r.pagina.textos.titulo, "Assine");
+    assert.equal(r.pagina.lugares["SPY-MOD-FINANCEIRO"], "lista");
+  } finally { s.fechar(); }
+});
+
+test("editor: preço do plano muda no plano e no produto; valor inválido não grava", async () => {
+  const t = cenario(); const s = await subir(t);
+  try {
+    for (const priceCents of [0, -1, "985", null, 99]) assert.equal((await s.put("/admin/planos/p5", { nome: "5 usuários", priceCents, setupCents: 0 })).status, 400, String(priceCents));
+    assert.equal(t.subscription_plans[0].price_cents, 98500);
+    const r = await s.put("/admin/planos/p5", { nome: "Time", tagline: "x", features: ["CRM", " "], priceCents: 100000, setupCents: 200000, showOnSite: true, highlight: true, sortOrder: 2 });
+    assert.equal(r.status, 200);
+    const p = t.subscription_plans[0];
+    assert.deepEqual([p.name, p.price_cents, p.setup_price_cents, p.features, p.show_on_site], ["Time", 100000, 200000, ["CRM"], true]);
+    const prod = t.products.find((x) => x.id === "prod5")!;
+    assert.deepEqual([prod.price, prod.implementation_fee], [1000, 2000]);
+  } finally { s.fechar(); }
+});
+
+test("editor: adicional muda no produto da empresa dona, mantendo o prefixo; SKU de fora é recusado", async () => {
+  const t = cenario(); t.products.forEach((p, i) => { p.id ||= `item${i}`; });
+  const s = await subir(t);
+  try {
+    assert.equal((await s.put("/admin/itens/PLANO", { nome: "x", mensalCents: 1000, implCents: 0 })).status, 404);
+    assert.equal((await s.put("/admin/itens/SPY-ADD-RADAR", { nome: "x", mensalCents: 0, implCents: 0 })).status, 400);
+    assert.equal((await s.put("/admin/itens/SPY-ADD-RADAR", { nome: "Radar novo", descricao: "Busca", mensalCents: 12990, implCents: 0 })).status, 200);
+    const p = t.products.find((x) => x.sku === "SPY-ADD-RADAR")!;
+    assert.deepEqual([p.name, p.description, p.price, p.implementation_fee], ["S.P.Y. | Radar novo", "Busca", 129.9, 0]);
+    assert.equal(t.products.find((x) => x.sku === "SPY-MOD-BI")!.price, 1); // produto de outra empresa não muda
+  } finally { s.fechar(); }
 });

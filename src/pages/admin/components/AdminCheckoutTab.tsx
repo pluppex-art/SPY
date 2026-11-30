@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, ExternalLink, RefreshCw, Trash2, X } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
-import { apiFetch } from "../../../lib/apiClient";
 import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { brl } from "../../../lib/saasApi";
 
 import { HelpTip } from "../../../components/ui/help-tip";
+import { PAGINA_PADRAO, type PaginaCheckout } from "../../../lib/paginaDoCheckout";
+import type { LugarDoItem } from "../../../lib/catalogoSpy";
+import { call, campo } from "./checkout/comum";
+import { EditorDePerguntas, EditorDeTextos } from "./checkout/EditorDaPagina";
+import { EditorDePlanos, type PlanoDoPainel } from "./checkout/EditorDePlanos";
+import { EditorDeAdicionais, type ItemDoPainel } from "./checkout/EditorDeAdicionais";
 type Config = { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null };
 type Promo = { id: string; code: string | null; label: string; plan_code: string | null; percent_off: number; amount_off_cents: number; setup_waived: boolean; valid_until: string | null; max_uses: number | null; uses: number; active: boolean };
 type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; itens?: { sku: string; nome: string; qtd: number }[] };
@@ -21,18 +26,14 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   expired: { label: "Expirado", cls: "text-[var(--color-text-muted)]" },
 };
 
-const campo = "w-full bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary-blue)]";
 const th = "py-1.5 text-left font-semibold text-[var(--color-text-muted)]";
 const row = "border-t border-[var(--color-border-default)]";
 
-async function call<T = any>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await apiFetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error || `Erro ${res.status}`);
-  return json as T;
-}
+const ABAS = [["textos", "Textos"], ["planos", "Planos"], ["adicionais", "Adicionais"], ["perguntas", "Perguntas"], ["pix", "Pix e avisos"], ["cupons", "Cupons"], ["pedidos", "Pedidos"]] as const;
+type Aba = (typeof ABAS)[number][0];
+const mesmos = (a: PaginaCheckout, b: PaginaCheckout, chaves: (keyof PaginaCheckout)[]) => chaves.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
-/** Checkout por Pix: dados do recebedor, promoções (troca de valores) e pedidos para confirmar. */
+/** Editor do checkout: textos, planos, adicionais, perguntas, Pix, cupons e pedidos para confirmar. */
 export function AdminCheckoutTab() {
   const [cfg, setCfg] = useState<Config>({ active: false, pix_key: "", receiver_name: "", receiver_city: "", notify_email: "", single_plan_code: null, list_price_cents: 0, offer_cents: null });
   const [promos, setPromos] = useState<Promo[]>([]);
@@ -40,24 +41,48 @@ export function AdminCheckoutTab() {
   const [busy, setBusy] = useState(false);
   const [novo, setNovo] = useState({ code: "", label: "", planCode: "", percentOff: "", amountOff: "", setupWaived: false, validUntil: "", maxUses: "" });
 
+  const [planos, setPlanos] = useState<PlanoDoPainel[]>([]);
+  const [itens, setItens] = useState<ItemDoPainel[]>([]);
+  /** A página gravada e o que está sendo editado; nulo até carregar, para nunca salvar o padrão por cima do que existe. */
+  const [salva, setSalva] = useState<PaginaCheckout | null>(null);
+  const [rascunho, setRascunho] = useState<PaginaCheckout>(PAGINA_PADRAO);
+  const [aba, setAba] = useState<Aba | null>(null);
+  const primeira = useRef(true);
+  const cfgSuja = useRef(false);
+
   const load = useCallback(async () => {
     try {
-      const r = await call<{ config: Config | null; promos: Promo[]; orders: Order[] }>("GET", "/api/checkout/admin");
-      if (r.config) setCfg(r.config);
-      setPromos(r.promos); setOrders(r.orders);
+      const r = await call<{ config: Config | null; promos: Promo[]; orders: Order[]; planos?: PlanoDoPainel[]; itens?: ItemDoPainel[]; pagina?: PaginaCheckout }>("GET", "/api/checkout/admin");
+      if (r.config && !cfgSuja.current) setCfg(r.config);
+      setPromos(r.promos); setOrders(r.orders); setPlanos(r.planos || []); setItens(r.itens || []);
+      if (primeira.current && r.pagina) {
+        primeira.current = false;
+        setSalva(r.pagina); setRascunho(r.pagina);
+      }
+      // Havendo pagamento para conferir, abre direto nos pedidos (é para onde o e-mail de aviso aponta).
+      setAba((a) => a ?? (r.orders.some((o) => o.status === "awaiting_confirmation") ? "pedidos" : "textos"));
     } catch (e: any) { toast.error(e.message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
-    try { await fn(); toast.success(ok); await load(); } catch (e: any) { toast.error(e.message || "Falha na operação."); } finally { setBusy(false); }
+    try { await fn(); toast.success(ok); await load(); return true; } catch (e: any) { toast.error(e.message || "Falha na operação."); return false; } finally { setBusy(false); }
   };
 
-  const salvarConfig = () => run(() => call("PUT", "/api/checkout/admin/config", {
+  /** Salva só as partes indicadas; o que estiver sendo editado nas outras abas continua na tela. */
+  const salvarPagina = (parte: Partial<PaginaCheckout>, chaves: (keyof PaginaCheckout)[]) => run(async () => {
+    const r = await call<{ pagina: PaginaCheckout }>("PUT", "/api/checkout/admin/pagina", { pagina: parte });
+    setSalva(r.pagina);
+    setRascunho((d) => ({ ...d, ...Object.fromEntries(chaves.map((k) => [k, r.pagina[k]])) }));
+  }, "Página salva.");
+  const mudarLugar = (sku: string, lugar: LugarDoItem) => void salvarPagina({ lugares: { [sku]: lugar } }, ["lugares"]);
+  const mudarCfg = (c: Config) => { cfgSuja.current = true; setCfg(c); };
+
+  const salvarConfig = () => run(async () => { await call("PUT", "/api/checkout/admin/config", {
     active: cfg.active, pixKey: cfg.pix_key, receiverName: cfg.receiver_name, receiverCity: cfg.receiver_city, notifyEmail: cfg.notify_email,
     singlePlanCode: cfg.single_plan_code || "", listPriceCents: cfg.list_price_cents, listSetupCents: cfg.list_setup_cents || 0, listMonthlyCents: cfg.list_monthly_cents || 0, offerCents: cfg.offer_cents,
-  }), "Configuração salva.");
+  }); cfgSuja.current = false; }, "Configuração salva.");
 
   const criarPromo = () => run(async () => {
     await call("POST", "/api/checkout/admin/promos", {
@@ -93,44 +118,79 @@ export function AdminCheckoutTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex gap-1.5 flex-wrap" role="tablist" aria-label="Partes do checkout">
+          {ABAS.map(([id, nome]) => {
+            const aviso = id === "pedidos" ? orders.filter((o) => o.status === "awaiting_confirmation").length : 0;
+            return (
+              <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${aba === id ? "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-[var(--color-primary-blue)]/30" : "bg-transparent text-[var(--color-text-muted)] border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"}`}>
+                {nome}{aviso > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] text-black">{aviso}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <a href="/checkout" target="_blank" rel="noreferrer" className="text-xs font-semibold text-[var(--color-primary-blue)] inline-flex items-center gap-1">Abrir checkout <ExternalLink className="w-3 h-3" /></a>
+      </div>
+
+      {aba === null && <p className="text-xs text-[var(--color-text-muted)]">Carregando…</p>}
+
+      {/* As abas ficam montadas e só escondidas, para não perder o que foi digitado ao trocar de aba. */}
+      {salva && (
+        <>
+          <div hidden={aba !== "textos"}>
+            <EditorDeTextos rascunho={rascunho} mudar={setRascunho} ocupado={busy} alterado={!mesmos(rascunho, salva, ["textos", "depois", "mostrar"])}
+              salvar={() => void salvarPagina({ textos: rascunho.textos, depois: rascunho.depois, mostrar: rascunho.mostrar }, ["textos", "depois", "mostrar"])} />
+          </div>
+          <div hidden={aba !== "planos"}><EditorDePlanos planos={planos} rodar={run} ocupado={busy} /></div>
+          <div hidden={aba !== "adicionais"}><EditorDeAdicionais itens={itens} lugares={salva.lugares} mudarLugar={mudarLugar} rodar={run} ocupado={busy} /></div>
+          <div hidden={aba !== "perguntas"}>
+            <EditorDePerguntas rascunho={rascunho} mudar={setRascunho} ocupado={busy} alterado={!mesmos(rascunho, salva, ["perguntas"])}
+              salvar={() => void salvarPagina({ perguntas: rascunho.perguntas }, ["perguntas"])} />
+          </div>
+        </>
+      )}
+
+      <div hidden={aba !== "pix"}>
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h3 className="font-black text-sm">Checkout por Pix <HelpTip label="Sobre Checkout por Pix">É a página pública em que o cliente se cadastra e paga por Pix. Os preços vêm dos planos cadastrados; as promoções e cupons abaixo trocam o valor na hora, sem precisar mexer no plano.</HelpTip></h3>
           </div>
-          <a href="/checkout" target="_blank" rel="noreferrer" className="text-xs font-semibold text-[var(--color-primary-blue)] inline-flex items-center gap-1">Abrir checkout <ExternalLink className="w-3 h-3" /></a>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">Chave Pix (onde o dinheiro cai)
-            <input className={`${campo} mt-1`} value={cfg.pix_key} onChange={(e) => setCfg({ ...cfg, pix_key: e.target.value })} placeholder="CNPJ, e-mail, telefone ou chave aleatória" /></label>
+            <input className={`${campo} mt-1`} value={cfg.pix_key} onChange={(e) => mudarCfg({ ...cfg, pix_key: e.target.value })} placeholder="CNPJ, e-mail, telefone ou chave aleatória" /></label>
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">E-mails que recebem os avisos (financeiro, comercial…)
-            <input className={`${campo} mt-1`} value={cfg.notify_email} onChange={(e) => setCfg({ ...cfg, notify_email: e.target.value })} placeholder="financeiro@empresa.com, comercial@empresa.com" /></label>
+            <input className={`${campo} mt-1`} value={cfg.notify_email} onChange={(e) => mudarCfg({ ...cfg, notify_email: e.target.value })} placeholder="financeiro@empresa.com, comercial@empresa.com" /></label>
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">Nome do recebedor (até 25 letras)
-            <input className={`${campo} mt-1`} maxLength={25} value={cfg.receiver_name} onChange={(e) => setCfg({ ...cfg, receiver_name: e.target.value })} /></label>
+            <input className={`${campo} mt-1`} maxLength={25} value={cfg.receiver_name} onChange={(e) => mudarCfg({ ...cfg, receiver_name: e.target.value })} /></label>
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">Cidade do recebedor
-            <input className={`${campo} mt-1`} maxLength={15} value={cfg.receiver_city} onChange={(e) => setCfg({ ...cfg, receiver_city: e.target.value })} /></label>
+            <input className={`${campo} mt-1`} maxLength={15} value={cfg.receiver_city} onChange={(e) => mudarCfg({ ...cfg, receiver_city: e.target.value })} /></label>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">Produto único (código do plano)
-            <input className={`${campo} mt-1`} value={cfg.single_plan_code ?? ""} onChange={(e) => setCfg({ ...cfg, single_plan_code: e.target.value })} placeholder="start — vazio = cliente escolhe o plano" /></label>
+            <input className={`${campo} mt-1`} value={cfg.single_plan_code ?? ""} onChange={(e) => mudarCfg({ ...cfg, single_plan_code: e.target.value })} placeholder="start — vazio = cliente escolhe o plano" /></label>
           <div className="text-xs font-semibold text-[var(--color-text-muted)]">Valor de tabela (riscado): implantação + mensalidade, R$
             <div className="mt-1 grid grid-cols-2 gap-2">
-              <input className={campo} inputMode="decimal" aria-label="Implantação de tabela" value={cfg.list_setup_cents ? String(cfg.list_setup_cents / 100) : ""} onChange={(e) => setCfg({ ...cfg, list_setup_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="5000" />
-              <input className={campo} inputMode="decimal" aria-label="Mensalidade de tabela" value={cfg.list_monthly_cents ? String(cfg.list_monthly_cents / 100) : ""} onChange={(e) => setCfg({ ...cfg, list_monthly_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="2000" />
+              <input className={campo} inputMode="decimal" aria-label="Implantação de tabela" value={cfg.list_setup_cents ? String(cfg.list_setup_cents / 100) : ""} onChange={(e) => mudarCfg({ ...cfg, list_setup_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="5000" />
+              <input className={campo} inputMode="decimal" aria-label="Mensalidade de tabela" value={cfg.list_monthly_cents ? String(cfg.list_monthly_cents / 100) : ""} onChange={(e) => mudarCfg({ ...cfg, list_monthly_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="2000" />
             </div>
             <span className="mt-1 block font-normal">Total riscado: {brl((cfg.list_setup_cents || 0) + (cfg.list_monthly_cents || 0) || cfg.list_price_cents)}</span></div>
           <label className="text-xs font-semibold text-[var(--color-text-muted)]">Valor promocional hoje, R$ (sem implantação)
-            <input className={`${campo} mt-1`} inputMode="decimal" value={cfg.offer_cents ? String(cfg.offer_cents / 100) : ""} onChange={(e) => setCfg({ ...cfg, offer_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="1000" /></label>
+            <input className={`${campo} mt-1`} inputMode="decimal" value={cfg.offer_cents ? String(cfg.offer_cents / 100) : ""} onChange={(e) => mudarCfg({ ...cfg, offer_cents: Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100) || null })} placeholder="1000" /></label>
         </div>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input type="checkbox" checked={cfg.active} onChange={(e) => setCfg({ ...cfg, active: e.target.checked })} /> Checkout ativo (aceitando pedidos)
+            <input type="checkbox" checked={cfg.active} onChange={(e) => mudarCfg({ ...cfg, active: e.target.checked })} /> Checkout ativo (aceitando pedidos)
           </label>
           <Button size="sm" disabled={busy} onClick={() => void salvarConfig()}>Salvar</Button>
         </div>
       </Card>
+      </div>
 
+      <div hidden={aba !== "cupons"}>
       <Card className="p-5 space-y-4">
         <h3 className="font-black text-sm">Promoções e cupons <HelpTip label="Sobre Promoções e cupons">Promoção sem cupom é automática: aparece para todo mundo que entra no checkout. Promoção com cupom só vale quando o cliente digita o código. Use cupom para campanhas e parcerias específicas.</HelpTip></h3>
         <div className="grid gap-2 sm:grid-cols-4">
@@ -171,7 +231,9 @@ export function AdminCheckoutTab() {
           </div>
         )}
       </Card>
+      </div>
 
+      <div hidden={aba !== "pedidos"}>
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-black text-sm">Pedidos</h3>
@@ -216,6 +278,7 @@ export function AdminCheckoutTab() {
           </div>
         )}
       </Card>
+      </div>
     </div>
   );
 }

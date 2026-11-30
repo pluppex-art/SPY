@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTemaEscuro } from "../../hooks/useTemaEscuro";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 import { Link, useSearchParams } from "react-router-dom";
@@ -7,8 +7,9 @@ import { supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
-import { Perguntas, PERGUNTAS } from "../vendas/comum";
-import { DESCONTO_ANUAL, DESTAQUES_DOS_ADICIONAIS, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
+import { Perguntas } from "../vendas/comum";
+import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
+import { PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import "./checkout.css";
 
@@ -58,23 +59,22 @@ const porCiclo = (c: Ciclo) => (c === "yearly" ? "/ano" : "/mês");
 const marcadosNaUrl = (p: URLSearchParams): Escolhidos =>
   Object.fromEntries(`${p.get("add") || ""},${p.get("adicionar") || ""}`.split(",").map((s) => s.trim().toUpperCase()).filter((s) => s.startsWith("SPY-")).map((s) => [s, 1]));
 
-const DEPOIS: [typeof Check, string, string][] = [
-  [CheckCircle2, "Pagamento conferido", "Você anexa o comprovante e a nossa equipe confirma o Pix."],
-  [UserCheck, "Acesso liberado", "O link para criar a sua senha chega no e-mail informado."],
-  [MessageCircle, "Implantação", "A equipe chama no WhatsApp para configurar, conectar e treinar o time."],
-];
+const ICONES_DEPOIS = [CheckCircle2, UserCheck, MessageCircle];
 
 /** O que acontece depois do pagamento. Na tela de obrigado, `feitos` marca as etapas concluídas e a próxima fica em destaque. */
-function Depois({ feitos }: { feitos?: number }) {
+function Depois({ etapas, feitos }: { etapas: [string, string][]; feitos?: number }) {
   return (
     <ol className="ck-depois">
-      {DEPOIS.map(([Icone, titulo, texto], i) => (
-        <li key={titulo} data-feito={feitos !== undefined && i < feitos} data-atual={i === feitos}>
-          <span className="ck-depois__icone"><Icone size={22} strokeWidth={1.75} aria-hidden="true" /></span>
-          <h3>{titulo}</h3>
-          <p>{texto}</p>
-        </li>
-      ))}
+      {etapas.map(([titulo, texto], i) => {
+        const Icone = ICONES_DEPOIS[i] ?? Check;
+        return (
+          <li key={i} data-feito={feitos !== undefined && i < feitos} data-atual={i === feitos}>
+            <span className="ck-depois__icone"><Icone size={22} strokeWidth={1.75} aria-hidden="true" /></span>
+            <h3>{titulo}</h3>
+            <p>{texto}</p>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -112,6 +112,8 @@ export default function Checkout() {
   const [extra, setExtra] = useState<CotacaoAdicional | null>(null);
   const [erroExtra, setErroExtra] = useState("");
   const [temRecorrencia, setTemRecorrencia] = useState(false);
+  const [pagina, setPagina] = useState(PAGINA_PADRAO);
+  const t = pagina.textos;
   const [modo, setModo] = useState<Modo>(params.get("pagamento") === "recorrente" ? "recorrente" : "avulso");
   const pedidoItens = useMemo(() => Object.entries(escolhidos).filter(([, q]) => q > 0).map(([sku, qtd]) => ({ sku, qtd })), [escolhidos]);
   const ordem = useRef(0);
@@ -122,9 +124,12 @@ export default function Checkout() {
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
   useEffect(() => {
-    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean }>("/api/checkout/plans")
+    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pagina?: unknown }>("/api/checkout/plans")
       .then((r) => {
         setCatalogo(r.itens || []);
+        const lida = lerPagina(r.pagina);
+        setPagina(lida);
+        if (!lida.mostrar.anual) setCiclo("monthly");
         setTemRecorrencia(!!r.recorrente);
         setHabilitado(r.enabled);
         setPlanos(r.plans);
@@ -146,11 +151,12 @@ export default function Checkout() {
   useEffect(() => { if (!single && !renovar && !avulso && planos?.some((p) => p.plan.code === planoCode)) void cotar(planoCode, cupom, ciclo, pedidoItens); }, [planos, planoCode, ciclo, pedidoItens]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [marcadosNoLink] = useState(() => Object.keys(marcadosNaUrl(params)));
-  const { doPlano, adicionais } = useMemo(() => itensDosPassos(catalogo, marcadosNoLink), [catalogo, marcadosNoLink]);
+  const { doPlano, adicionais, destaques } = useMemo(() => itensDosPassos(catalogo, marcadosNoLink, pagina.lugares), [catalogo, marcadosNoLink, pagina]);
   const temAdicionais = adicionais.length > 0;
-  const PASSOS = renovar ? ["Pagamento"] : avulso ? ["Adicionais", "Pagamento"] : single ? ["Seus dados", "Pagamento"] : temAdicionais ? ["Plano", "Adicionais", "Seus dados", "Pagamento"] : ["Plano", "Seus dados", "Pagamento"];
-  const payIdx = PASSOS.length - 1;
-  const passoDados = PASSOS.indexOf("Seus dados");
+  const etapas = renovar ? ["pagamento"] : avulso ? ["adicionais", "pagamento"] : single ? ["dados", "pagamento"] : temAdicionais ? ["plano", "adicionais", "dados", "pagamento"] : ["plano", "dados", "pagamento"];
+  const NOMES: Record<string, string> = { plano: t.etapaPlano, adicionais: t.etapaAdicionais, dados: t.etapaDados, pagamento: t.etapaPagamento };
+  const payIdx = etapas.length - 1;
+  const passoDados = etapas.indexOf("dados");
   const irPara = (n: number) => { setErro(""); setPasso(n); topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const cotacaoPronta = !!cotacao && cotada === chave;
   const marcar = (sku: string, qtd: number) => { setErro(""); setEscolhidos((e) => ({ ...e, [sku]: qtd })); };
@@ -181,7 +187,7 @@ export default function Checkout() {
         setInfo({ kind: r.kind, emailEnviado: r.emailEnviado, email: r.email });
         setPedidoPlano(r.planName || "");
         await mostrarPedido({ token, totalCents: r.totalCents, pixPayload: r.pixPayload, status: r.status });
-        setPasso(PASSOS.length - 1);
+        setPasso(etapas.length - 1);
       })
       .catch(() => lsSet(""));
   }, [planos, single, renovar]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -319,22 +325,22 @@ export default function Checkout() {
   const cicloDoResumo: Ciclo = detalhe?.ciclo ?? (detalhe?.plan.interval === "yearly" ? "yearly" : "monthly");
 
   const alerta = erro && <p role="alert" className="ck-erro">{erro}</p>;
-  const voltar = (n: number) => (<button type="button" className="sp-btn sp-btn--outline" onClick={() => irPara(n)}><ArrowLeft size={18} aria-hidden="true" /> Voltar</button>);
+  const voltar = (n: number) => (<button type="button" className="sp-btn sp-btn--outline" onClick={() => irPara(n)}><ArrowLeft size={18} aria-hidden="true" /> {t.botaoVoltar}</button>);
 
   // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
   const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />;
   const seta = <ArrowRight size={18} aria-hidden="true" />;
   const acoes = renovar || pedido ? null
-    : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} Gerar Pix</button> : null)
+    : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} {t.botaoPix}</button> : null)
     : passo === passoDados ? (
       <>
-        <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} Gerar Pix</button>
+        <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {t.botaoPix}</button>
         {!single && voltar(passoDados - 1)}
       </>
-    ) : !single && passo === 0 ? <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(1)}>Continuar {seta}</button>
+    ) : !single && passo === 0 ? <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(1)}>{t.botaoContinuar} {seta}</button>
     : !single && temAdicionais && passo === 1 ? (
       <>
-        <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(passoDados)}>{adicionais.some((i) => (escolhidos[i.sku] || 0) > 0) ? "Continuar" : "Continuar sem adicionais"} {seta}</button>
+        <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(passoDados)}>{adicionais.some((i) => (escolhidos[i.sku] || 0) > 0) ? t.botaoContinuar : t.botaoSemAdicionais} {seta}</button>
         {voltar(0)}
       </>
     ) : null;
@@ -346,22 +352,23 @@ export default function Checkout() {
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
             <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY" width={720} height={320} decoding="async" />
           </Link>
-          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> Pagamento por Pix</span>
+          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {t.seloPagamento}</span>
         </div>
       </header>
 
       <main ref={topo}>
         <div className="ck-abertura">
-          <div className="sp-wrap">
-            <h1>{obrigado ? (pago ? "Pagamento confirmado!" : "Pedido recebido!") : renovar ? "Renovar a assinatura" : avulso ? "Libere mais no seu SPY" : "Coloque o SPY no seu time"}</h1>
-            <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? "Escolha o que falta e pague por Pix." : "Escolha o plano, informe seus dados e pague por Pix."}</p>
+          {/* escondido até a página carregar, para não piscar o texto padrão antes do editado */}
+          <div className="sp-wrap" style={planos === null ? { visibility: "hidden" } : undefined}>
+            <h1>{obrigado ? (pago ? t.tituloConfirmado : t.tituloRecebido) : renovar ? t.tituloRenovar : avulso ? t.tituloAdicionar : t.titulo}</h1>
+            <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? t.subtituloAdicionar : t.subtitulo}</p>
             <ol className="ck-passos" aria-label="Etapas">
-              {PASSOS.map((nome, i) => {
+              {etapas.map((etapa, i) => {
                 const feito = i < passo || obrigado;
                 return (
-                  <li key={nome} data-feito={feito} aria-current={i === passo && !obrigado ? "step" : undefined}>
+                  <li key={etapa} data-feito={feito} aria-current={i === passo && !obrigado ? "step" : undefined}>
                     <span>{feito ? <Check size={16} aria-hidden="true" /> : i + 1}</span>
-                    <em>{nome}</em>
+                    <em>{NOMES[etapa]}</em>
                   </li>
                 );
               })}
@@ -390,11 +397,11 @@ export default function Checkout() {
               ) : !pago ? (
                 <>
                   <h2>Obrigado{dados.nome ? `, ${dados.nome.trim().split(" ")[0]}` : ""}! O comprovante chegou.</h2>
-                  <p>Assim que a nossa equipe conferir o pagamento, liberamos o seu acesso e avisamos em <strong>{info?.email || dados.email}</strong>. Esta tela atualiza sozinha.</p>
+                  <p>{t.textoRecebido.split("{email}").map((trecho, i) => <Fragment key={i}>{i > 0 && <strong>{info?.email || dados.email}</strong>}{trecho}</Fragment>)}</p>
                 </>
               ) : (
                 <>
-                  <h2>Bem-vindo ao SPY!</h2>
+                  <h2>{t.boasVindas}</h2>
                   <p>
                     {(info?.emailEnviado ?? null) === null
                       ? <>Estamos finalizando seu acesso… Esta tela atualiza sozinha e, em instantes, você recebe o link para definir sua senha em <strong>{info?.email || dados.email}</strong>.</>
@@ -408,7 +415,7 @@ export default function Checkout() {
                 {pedidoPlano && info?.kind !== "addon" && <span>Plano <strong>{pedidoPlano}</strong></span>}
                 <span>Valor do Pix <strong>{brl(pedido!.totalCents)}</strong></span>
               </div>
-              {info?.kind === "new" && <Depois feitos={pago ? 2 : 0} />}
+              {info?.kind === "new" && <Depois etapas={pagina.depois} feitos={pago ? 2 : 0} />}
               {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página do Asaas. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
               <div className="ck-botoes">
                 {pago && noCartao && info?.kind !== "addon" && (
@@ -428,11 +435,13 @@ export default function Checkout() {
               <div className="ck-cartao">
                 {!renovar && !avulso && !single && passo === 0 && (
                   <>
-                    <h2>1. Quantas pessoas vão usar?</h2>
-                    <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
-                      <button type="button" role="radio" aria-checked={ciclo === "monthly"} onClick={() => setCiclo("monthly")}>Mensal</button>
-                      <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>Anual <em>{DESCONTO_ANUAL}% de desconto</em></button>
-                    </div>
+                    <h2>1. {t.tituloPlano}</h2>
+                    {pagina.mostrar.anual && (
+                      <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
+                        <button type="button" role="radio" aria-checked={ciclo === "monthly"} onClick={() => setCiclo("monthly")}>{t.rotuloMensal}</button>
+                        <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual} <em>{DESCONTO_ANUAL}% de desconto</em></button>
+                      </div>
+                    )}
                     {temRecorrencia && ciclo === "monthly" && (
                       <div className="ck-modos" role="radiogroup" aria-label="Como pagar os próximos meses">
                         <button type="button" role="radio" aria-checked={modo === "avulso"} onClick={() => setModo("avulso")}>
@@ -461,19 +470,19 @@ export default function Checkout() {
                     </div>
                     {doPlano.length > 0 && (
                       <>
-                        <h3 className="ck-grupo">Precisa de mais gente?</h3>
+                        <h3 className="ck-grupo">{t.tituloMaisGente}</h3>
                         <Adicionais itens={doPlano} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
                       </>
                     )}
-                    <p className="ck-nota">Mais de 10 pessoas? <Link to="/contato" className="sp-link">Peça uma proposta Enterprise</Link></p>
+                    {pagina.mostrar.enterprise && <p className="ck-nota">{t.textoEnterprise} <Link to="/contato" className="sp-link">{t.linkEnterprise}</Link></p>}
                   </>
                 )}
 
                 {!renovar && !avulso && !single && temAdicionais && passo === 1 && (
                   <>
-                    <h2>2. Quer somar alguma coisa?</h2>
-                    <p className="ck-texto">Opcional. Você também pode incluir depois, de dentro do sistema.</p>
-                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={DESTAQUES_DOS_ADICIONAIS} />
+                    <h2>2. {t.tituloAdicionais}</h2>
+                    <p className="ck-texto">{t.textoAdicionais}</p>
+                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={destaques} />
                   </>
                 )}
 
@@ -491,7 +500,7 @@ export default function Checkout() {
 
                 {!renovar && !avulso && passo === passoDados && !pedido && (
                   <form id="ck-form" noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
-                    <h2>{passoDados + 1}. Seus dados</h2>
+                    <h2>{passoDados + 1}. {t.tituloDados}</h2>
                     <div className="ck-campos">
                       <label className="ck-inteiro">Nome completo<input id="ck-nome" autoComplete="name" value={dados.nome} onChange={set("nome")} /></label>
                       <label>Telefone (WhatsApp)<input id="ck-fone" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" value={dados.telefone} onChange={set("telefone")} /></label>
@@ -514,7 +523,7 @@ export default function Checkout() {
 
                 {pagando && (
                   <div className="ck-centro">
-                    <h2>Pague com Pix</h2>
+                    <h2>{t.tituloPix}</h2>
                     {single && single.listCents > pedido!.totalCents && (
                       <p className="ck-nota">De <s>{brl(single.listCents)}</s> por</p>
                     )}
@@ -527,25 +536,25 @@ export default function Checkout() {
                     ) : (
                       <>
                         {qr && <img src={qr} alt="QR Code do Pix" width={240} height={240} className="ck-qr" />}
-                        <p className="ck-nota">Abra o app do seu banco, escolha Pix e leia o QR Code, ou use o Pix copia e cola:</p>
+                        <p className="ck-nota">{t.instrucaoPix}</p>
                         <div className="ck-copia">
                           <input readOnly aria-label="Pix copia e cola" value={pedido!.pixPayload} onFocus={(e) => e.target.select()} />
                           <button type="button" className="sp-btn sp-btn--outline" onClick={() => void copiar()}>{copiado ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {copiado ? "Copiado" : "Copiar"}</button>
                         </div>
                         <label className="ck-envio" htmlFor="ck-comp">
                           <Upload size={22} aria-hidden="true" />
-                          <strong>Depois de pagar, anexe o comprovante</strong>
+                          <strong>{t.tituloComprovante}</strong>
                           <span>{arquivo ? arquivo.name : "Foto ou PDF, até 3 MB"}</span>
                           <input id="ck-comp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
                             onChange={(e) => { const f = e.target.files?.[0] ?? null; setErro(f && f.size > 3 * 1024 * 1024 ? "O comprovante precisa ter até 3 MB." : ""); setArquivo(f && f.size <= 3 * 1024 * 1024 ? f : null); }} />
                         </label>
                         <button type="button" className="sp-btn sp-btn--primary ck-largo" disabled={ocupado || !arquivo} onClick={() => void avisarPagamento()}>
-                          {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />} Já fiz o pagamento
+                          {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />} {t.botaoPaguei}
                         </button>
                       </>
                     )}
                     {alerta}
-                    <p className="ck-nota"><Lock size={14} aria-hidden="true" /> O Pix vai direto para a conta da empresa. Validade: 24 horas.</p>
+                    <p className="ck-nota"><Lock size={14} aria-hidden="true" /> {t.notaPix}</p>
                   </div>
                 )}
               </div>
@@ -553,14 +562,14 @@ export default function Checkout() {
               <aside className="ck-cartao ck-resumo" aria-label="Seu pedido">
                 <div className="ck-resumo__topo">
                   <span className="ck-selo"><img src="/spy-icon.png" alt="" width={56} height={56} /></span>
-                  <div><span>Seu pedido</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
+                  <div><span>{t.seuPedido}</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
                 </div>
                 {detalhe?.plan.features.length ? (
                   <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>
                 ) : null}
-                {!pedido && !single && !renovar && !avulso && (
+                {pagina.mostrar.cupom && !pedido && !single && !renovar && !avulso && (
                   <div className="ck-cupom">
-                    <input id="ck-cupom" aria-label="Cupom" value={cupom} onChange={(e) => setCupom(e.target.value)} placeholder="Tem um cupom?" />
+                    <input id="ck-cupom" aria-label="Cupom" value={cupom} onChange={(e) => setCupom(e.target.value)} placeholder={t.campoCupom} />
                     <button type="button" className="sp-btn sp-btn--outline" onClick={() => void cotar(planoCode, cupom, ciclo, pedidoItens)}>Aplicar</button>
                   </div>
                 )}
@@ -580,27 +589,27 @@ export default function Checkout() {
                       {extra.setupCents > 0 && <div><dt>Implantação (uma vez)</dt><dd>{brl(extra.setupCents)}</dd></div>}
                     </>
                   )}
-                  {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>Total hoje</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
+                  {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
                 </dl>
                 {acoes && <div className="ck-acoes">{acoes}{alerta}</div>}
                 {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
                   <p className="ck-nota">{extra.proporcional ? "Hoje você paga só os dias que faltam do período atual; na renovação entra o valor cheio." : `Hoje você paga o primeiro ${extra.ciclo === "yearly" ? "ano" : "mês"}.`}</p>
                 )}
-                <p className="ck-nota"><ShieldCheck size={14} aria-hidden="true" /> Seus dados são usados só para o cadastro e a cobrança (LGPD).</p>
+                <p className="ck-nota"><ShieldCheck size={14} aria-hidden="true" /> {t.notaDados}</p>
               </aside>
             </div>
           )}
 
-          {aberto && !obrigado && !renovar && !avulso && (
+          {aberto && !obrigado && !renovar && !avulso && pagina.mostrar.depois && (
             <>
-              <h2 className="sp-h2 ck-titulo">Depois do pagamento.</h2>
-              <Depois />
+              <h2 className="sp-h2 ck-titulo">{t.tituloDepois}</h2>
+              <Depois etapas={pagina.depois} />
             </>
           )}
         </div>
 
-        {aberto && !obrigado && !renovar && !avulso && <Perguntas itens={PERGUNTAS} />}
+        {aberto && !obrigado && !renovar && !avulso && pagina.mostrar.perguntas && pagina.perguntas.length > 0 && <Perguntas itens={pagina.perguntas} titulo={t.tituloPerguntas} />}
       </main>
 
       <footer className="sv-rodape">
@@ -615,7 +624,7 @@ export default function Checkout() {
           <p>© {new Date().getFullYear()} SPY. Todos os direitos reservados.</p>
         </div>
       </footer>
-      <SocialProofPopup />
+      {pagina.mostrar.avisoDeVendas && <SocialProofPopup />}
     </div>
   );
 }

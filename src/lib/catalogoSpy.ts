@@ -33,16 +33,19 @@ export const ITENS_SPY: Record<string, DefinicaoItem> = {
   "SPY-MOD-EDUCACAO": def("segmento", ["educacao"]),
 };
 
-/** Checkout de cliente novo: o que aparece junto dos planos (mais gente) e o que fica no passo dos adicionais.
- * Os demais itens continuam à venda para quem já é cliente (cadeado e Liberar módulos). */
-export const NO_PASSO_DO_PLANO = ["SPY-ADD-USUARIO"];
-export const DESTAQUES_DOS_ADICIONAIS = ["SPY-ADD-RADAR", "SPY-ADD-JULIA"];
+/** Checkout de cliente novo: onde cada adicional aparece. Os demais continuam à venda para quem já é cliente
+ * (cadeado e Liberar módulos). A escolha é editável em Planos › Checkout; aqui fica o padrão. */
+export type LugarDoItem = "plano" | "destaque" | "lista" | "oculto";
+export const LUGARES_PADRAO: Record<string, LugarDoItem> = { "SPY-ADD-USUARIO": "plano", "SPY-ADD-RADAR": "destaque", "SPY-ADD-JULIA": "destaque" };
 
-/** Separa o catálogo pelos dois passos. Item já marcado no link da compra aparece nos adicionais, para a pessoa poder tirar. */
-export function itensDosPassos<T extends { sku: string }>(catalogo: T[], marcadosNoLink: string[] = []): { doPlano: T[]; adicionais: T[] } {
+/** Separa o catálogo pelos dois passos, com os destaques na frente. Item já marcado no link da compra aparece nos adicionais, para a pessoa poder tirar. */
+export function itensDosPassos<T extends { sku: string }>(catalogo: T[], marcadosNoLink: string[] = [], lugares: Record<string, LugarDoItem> = LUGARES_PADRAO): { doPlano: T[]; adicionais: T[]; destaques: string[] } {
+  const lugar = (sku: string) => lugares[sku] ?? "oculto";
+  const destacados = catalogo.filter((i) => lugar(i.sku) === "destaque");
   return {
-    doPlano: catalogo.filter((i) => NO_PASSO_DO_PLANO.includes(i.sku)),
-    adicionais: catalogo.filter((i) => !NO_PASSO_DO_PLANO.includes(i.sku) && (DESTAQUES_DOS_ADICIONAIS.includes(i.sku) || marcadosNoLink.includes(i.sku))),
+    doPlano: catalogo.filter((i) => lugar(i.sku) === "plano"),
+    adicionais: [...destacados, ...catalogo.filter((i) => lugar(i.sku) === "lista" || (lugar(i.sku) === "oculto" && marcadosNoLink.includes(i.sku)))],
+    destaques: destacados.map((i) => i.sku),
   };
 }
 

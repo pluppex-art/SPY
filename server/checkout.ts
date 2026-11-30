@@ -22,6 +22,7 @@ import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { ErroDeRecorrencia, asaasDoAmbiente, createRecorrencia, type AsaasApi } from "./recorrencia.js";
+import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
 import { DESCONTO_ANUAL, ITENS_SPY, cicloValido, escolherItens, itensGravados, jaAtivo, modulosDosItens, precoDoCiclo, proporcional, reprecificar, somaItens, unirItens, type Ciclo, type ItemPedido, type ItemVenda } from "../src/lib/catalogoSpy.js";
 
 type Deps = {
@@ -135,20 +136,26 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   /** priceCents = plano no ciclo; itensCents = adicionais no ciclo; setupCents = implantação do plano + dos adicionais. */
   type Quote = { plan: any; promo: any | null; priceCents: number; setupCents: number; discountCents: number; totalCents: number; listCents: number; listSetupCents?: number; listMonthlyCents?: number; ciclo?: Ciclo; itens?: ItemPedido[]; itensCents?: number };
 
-  /** Adicionais à venda: produtos ativos, com SKU conhecido, na mesma empresa que é dona dos produtos dos planos. */
-  async function catalogo(): Promise<ItemVenda[]> {
+  /** Produtos dos adicionais na empresa que é dona dos produtos dos planos (ativos ou não). */
+  async function produtosDosAdicionais(): Promise<any[]> {
     const { data: planos } = await db!.from("subscription_plans").select("product_id").eq("active", true);
     const ids = (planos || []).map((p: any) => p.product_id).filter(Boolean);
     if (!ids.length) return [];
     const { data: donos } = await db!.from("products").select("tenant_id").in("id", ids);
     const tenants = [...new Set((donos || []).map((d: any) => d.tenant_id).filter(Boolean))];
     if (!tenants.length) return [];
-    const { data, error } = await db!.from("products").select("sku,name,description,price,implementation_fee,deleted_at").in("tenant_id", tenants).in("sku", Object.keys(ITENS_SPY)).eq("active", true);
+    const { data, error } = await db!.from("products").select("id,sku,name,description,price,implementation_fee,active,deleted_at").in("tenant_id", tenants).in("sku", Object.keys(ITENS_SPY));
     if (error) { console.error("[checkout] catálogo:", error.message); return []; }
     const ordem = Object.keys(ITENS_SPY);
-    return (data || []).filter((p: any) => !p.deleted_at && Number(p.price) > 0)
-      .map((p: any) => ({ sku: String(p.sku), nome: String(p.name).replace(/^(S\.P\.Y\.|SPY) \| /, ""), descricao: String(p.description || ""), mensalCents: Math.round(Number(p.price) * 100), implCents: Math.max(0, Math.round(Number(p.implementation_fee || 0) * 100)) }))
-      .sort((a: ItemVenda, b: ItemVenda) => ordem.indexOf(a.sku) - ordem.indexOf(b.sku));
+    return (data || []).filter((p: any) => !p.deleted_at).sort((a: any, b: any) => ordem.indexOf(a.sku) - ordem.indexOf(b.sku));
+  }
+
+  const PREFIXO_DO_PRODUTO = /^(S\.P\.Y\.|SPY) \| /;
+  const itemDeVenda = (p: any): ItemVenda => ({ sku: String(p.sku), nome: String(p.name).replace(PREFIXO_DO_PRODUTO, ""), descricao: String(p.description || ""), mensalCents: Math.round(Number(p.price) * 100), implCents: Math.max(0, Math.round(Number(p.implementation_fee || 0) * 100)) });
+
+  /** Adicionais à venda: produtos ativos, com SKU conhecido e preço. */
+  async function catalogo(): Promise<ItemVenda[]> {
+    return (await produtosDosAdicionais()).filter((p) => p.active === true && Number(p.price) > 0).map(itemDeVenda);
   }
 
   async function quoteFor(planCode: string, promoCode?: string, ciclo: Ciclo = "monthly"): Promise<Quote> {
@@ -213,7 +220,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
 
   async function config() {
     const { data } = await db!.from("checkout_config").select("*").eq("id", "main").maybeSingle();
-    return data as { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null } | null;
+    return data as { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null; pagina?: unknown } | null;
   }
 
   class FulfillError extends Error { constructor(msg: string, public code = 500) { super(msg); } }
@@ -620,13 +627,13 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       .eq("active", true).eq("show_on_site", true).order("sort_order").order("price_cents");
     const enabled = !!(cfg?.active && cfg.pix_key);
     if (cfg?.single_plan_code) {
-      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas }); } catch { /* cai na lista */ }
+      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas, pagina: lerPagina(cfg.pagina) }); } catch { /* cai na lista */ }
     }
     const plans = [];
     for (const p of data || []) {
       try { plans.push({ ...quoteJson(await quoteFor((p as any).code)), badge: (p as any).badge ?? null, highlight: !!(p as any).highlight }); } catch { /* plano sem cotação */ }
     }
-    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas });
+    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas, pagina: lerPagina(cfg?.pagina) });
   });
 
   router.post("/quote", pub, async (req, res) => {
@@ -987,7 +994,14 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       db.from("checkout_orders").select("id,status,plan_name,nome,empresa,email,telefone,documento,total_cents,discount_cents,promo_code,created_at,informed_paid_at,paid_at,error,tenant_id,comprovante_path,kind,fulfilled_at,agentes_ok,agentes_erro,acesso_email_ok,ciclo,itens")
         .order("created_at", { ascending: false }).limit(100),
     ]);
-    res.json({ config: cfg, promos: promos.data || [], orders: orders.data || [] });
+    const [planos, produtos] = await Promise.all([
+      db.from("subscription_plans").select("id,code,name,tagline,badge,features,highlight,show_on_site,active,sort_order,price_cents,setup_price_cents,billing_interval,product_id").order("sort_order").order("price_cents"),
+      produtosDosAdicionais(),
+    ]);
+    res.json({
+      config: cfg, promos: promos.data || [], orders: orders.data || [], planos: planos.data || [],
+      itens: produtos.map((p) => ({ ...itemDeVenda(p), ativo: p.active === true })), pagina: lerPagina(cfg?.pagina),
+    });
   });
 
   router.put("/admin/config", requireUser, requireMaster, async (req, res) => {
@@ -1012,6 +1026,64 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     // Banco ainda sem as colunas do detalhamento (SQL pendente): salva o resto normalmente.
     if (error && /list_setup_cents|list_monthly_cents/.test(error.message || "")) ({ error } = await db.from("checkout_config").upsert(row, { onConflict: "id" }));
     if (error) return res.status(400).json({ error: "Erro ao salvar." });
+    res.json({ ok: true });
+  });
+
+  // ── Editor da página (super admin) ────────────────────────────────────────
+  router.put("/admin/pagina", requireUser, requireMaster, async (req, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const pagina = juntarPagina(lerPagina((await config())?.pagina), req.body?.pagina);
+    const { error } = await db.from("checkout_config").upsert({ id: "main", pagina: diferencasDaPagina(pagina), updated_at: new Date().toISOString() }, { onConflict: "id" });
+    if (error) { console.error("[checkout] página:", error.message); return res.status(400).json({ error: "Erro ao salvar a página." }); }
+    res.json({ ok: true, pagina });
+  });
+
+  /** Centavos válidos vindos do painel; null = recusar (nunca vira zero por engano). */
+  const valorEmCentavos = (v: unknown, minimo: number) => (typeof v === "number" && Number.isInteger(v) && v >= minimo && v <= 100_000_000 ? v : null);
+  const textoCurto = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+
+  // Preço do plano vale na vitrine, no checkout e nas próximas renovações; o produto ligado acompanha.
+  router.put("/admin/planos/:id", requireUser, requireMaster, async (req, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const b = req.body || {};
+    const nome = textoCurto(b.nome, 80);
+    const mensal = valorEmCentavos(b.priceCents, 100);
+    const implantacao = valorEmCentavos(b.setupCents, 0);
+    if (!nome) return res.status(400).json({ error: "Informe o nome do plano." });
+    if (mensal === null) return res.status(400).json({ error: "Informe um preço válido, a partir de R$ 1,00." });
+    if (implantacao === null) return res.status(400).json({ error: "Informe um valor de implantação válido (pode ser zero)." });
+    const { data: plano } = await db.from("subscription_plans").select("id,product_id").eq("id", String(req.params.id)).maybeSingle();
+    if (!plano) return res.status(404).json({ error: "Plano não encontrado." });
+    if (plano.product_id) {
+      const { error } = await db.from("products").update({ price: mensal / 100, implementation_fee: implantacao / 100, updated_at: new Date().toISOString() }).eq("id", plano.product_id);
+      if (error) { console.error("[checkout] produto do plano:", error.message); return res.status(400).json({ error: "Não foi possível mudar o preço no produto do plano." }); }
+    }
+    const { error } = await db.from("subscription_plans").update({
+      name: nome, tagline: textoCurto(b.tagline, 300), badge: textoCurto(b.badge, 40) || null,
+      features: (Array.isArray(b.features) ? b.features : []).map((f: unknown) => textoCurto(f, 120)).filter(Boolean).slice(0, 30),
+      price_cents: mensal, setup_price_cents: implantacao, highlight: b.highlight === true, show_on_site: b.showOnSite === true,
+      sort_order: Math.min(9999, Math.max(0, Math.round(Number(b.sortOrder) || 0))), updated_at: new Date().toISOString(),
+    }).eq("id", plano.id);
+    if (error) { console.error("[checkout] plano:", error.message); return res.status(400).json({ error: "Erro ao salvar o plano." }); }
+    res.json({ ok: true });
+  });
+
+  router.put("/admin/itens/:sku", requireUser, requireMaster, async (req, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const b = req.body || {};
+    const nome = textoCurto(b.nome, 80);
+    const mensal = valorEmCentavos(b.mensalCents, 100);
+    const implantacao = valorEmCentavos(b.implCents, 0);
+    if (!nome) return res.status(400).json({ error: "Informe o nome do adicional." });
+    if (mensal === null) return res.status(400).json({ error: "Informe um preço válido, a partir de R$ 1,00." });
+    if (implantacao === null) return res.status(400).json({ error: "Informe um valor de implantação válido (pode ser zero)." });
+    const produtos = (await produtosDosAdicionais()).filter((p) => p.sku === req.params.sku);
+    if (!produtos.length) return res.status(404).json({ error: "Adicional não encontrado no catálogo." });
+    for (const p of produtos) {
+      const prefixo = String(p.name).match(PREFIXO_DO_PRODUTO)?.[0] ?? "";
+      const { error } = await db.from("products").update({ name: `${prefixo}${nome}`, description: textoCurto(b.descricao, 400), price: mensal / 100, implementation_fee: implantacao / 100, updated_at: new Date().toISOString() }).eq("id", p.id);
+      if (error) { console.error("[checkout] adicional:", error.message); return res.status(400).json({ error: "Erro ao salvar o adicional." }); }
+    }
     res.json({ ok: true });
   });
 
