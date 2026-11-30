@@ -9,9 +9,10 @@ import { saasApi, planPayload, tierPayload, brl, type Plan, type CreditTier } fr
 import { invalidateBillingStatus } from "../../../hooks/useBillingStatus";
 
 import { HelpTip } from "../../../components/ui/help-tip";
+import { AdicionaisDoCatalogo } from "./AdicionaisDoCatalogo";
 /**
- * Visão geral dos planos e pacotes de créditos. É só consulta + atalhos: o cadastro (preço, módulos,
- * teto de IA, vitrine) mora no PRODUTO — o botão "Editar no produto" abre o produto na aba Plano & SaaS.
+ * Visão geral dos planos, adicionais e pacotes de créditos, ligada ao Checkout (mesmo cadastro). Módulos e teto de IA
+ * moram no PRODUTO (aba Plano & SaaS); preço e vitrine podem ser mudados lá ou na aba Checkout.
  */
 export function AdminPlanosCatalogoTab() {
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ export function AdminPlanosCatalogoTab() {
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="font-black text-sm">Planos de assinatura <HelpTip label="Sobre Planos de assinatura">O preço, os módulos incluídos, o limite de uso de IA e a exibição na vitrine são definidos no cadastro do produto. Nesta tela você acompanha os planos e liga ou desliga cada um no site.</HelpTip></h3>
+            <h3 className="font-black text-sm">Planos de assinatura <HelpTip label="Sobre Planos de assinatura">É o mesmo cadastro usado no checkout e no site: o que mudar em uma tela vale nas outras. Preço, textos e vitrine podem ser editados no checkout ou no produto; módulos e limite de IA, no produto.</HelpTip></h3>
           </div>
           <div className="flex gap-2">
             {missingProducts > 0 && (
@@ -69,28 +70,32 @@ export function AdminPlanosCatalogoTab() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr><th className={th}>Plano</th><th className={th}>Preço</th><th className={th}>Módulos</th><th className={th}>IA / mês</th><th className={th}>Site</th><th className={th}>Status</th><th /></tr></thead>
+            <thead><tr><th className={th}>Plano</th><th className={th}>Preço</th><th className={th}>Implantação</th><th className={th}>Módulos</th><th className={th}>IA / mês</th><th className={th}>Site e checkout</th><th className={th}>Status</th><th /></tr></thead>
             <tbody>
               {plans.map((p) => (
                 <tr key={p.id} className={row}>
                   <td className="py-2 font-semibold">{p.name} <span className="text-xs text-[var(--color-text-muted)]">({p.code})</span></td>
                   <td>{brl(p.price_cents)}/{p.billing_interval === "yearly" ? "ano" : "mês"}</td>
+                  <td>{p.setup_price_cents ? brl(p.setup_price_cents) : "—"}</td>
                   <td className="text-xs">{Object.values(p.modules || {}).filter(Boolean).length || "—"}</td>
                   <td className="text-xs">{p.ai_monthly_tokens ? p.ai_monthly_tokens.toLocaleString("pt-BR") : "Sem teto"}</td>
-                  <td>{siteSwitch(!!p.show_on_site, () => void run(() => saasApi.savePlan(planPayload(p, { showOnSite: !p.show_on_site })), p.show_on_site ? "Plano oculto do site." : "Plano no site."))}</td>
+                  <td>{siteSwitch(!!p.show_on_site, () => void run(() => saasApi.savePlan(planPayload(p, { showOnSite: !p.show_on_site })), p.show_on_site ? "Plano oculto do site e do checkout." : "Plano no site e no checkout."))}</td>
                   <td><Badge variant={p.active ? "success" : "neutral"}>{p.active ? "Ativo" : "Inativo"}</Badge></td>
-                  <td className="text-right">
+                  <td className="text-right whitespace-nowrap">
+                    <Button size="sm" variant="outline" className="mr-2" onClick={() => navigate(`/app/admin?tab=plans&sub=checkout&aba=planos&foco=${p.id}`)}>Editar no checkout</Button>
                     {p.product_id
                       ? <Button size="sm" variant="outline" onClick={() => editInProduct(p.product_id!)}><ExternalLink className="w-3.5 h-3.5 mr-1" /> Editar no produto</Button>
                       : <Button size="sm" variant="outline" disabled={busy} title="Plano antigo, sem produto: cria o produto no catálogo e liga os dois" onClick={() => void run(() => saasApi.createPlanProduct(p.id), "Produto criado e ligado ao plano.")}>Criar produto</Button>}
                   </td>
                 </tr>
               ))}
-              {plans.length === 0 && <tr><td colSpan={7} className="py-3 text-[var(--color-text-muted)]">Nenhum plano ainda. Cadastre um produto e use a aba "Plano & SaaS".</td></tr>}
+              {plans.length === 0 && <tr><td colSpan={8} className="py-3 text-[var(--color-text-muted)]">Nenhum plano ainda. Cadastre um produto e use a aba "Plano & SaaS".</td></tr>}
             </tbody>
           </table>
         </div>
       </Card>
+
+      <AdicionaisDoCatalogo />
 
       <Card className="p-5 space-y-4">
         <h3 className="font-black text-sm">Pacotes de créditos de IA</h3>
@@ -116,7 +121,7 @@ export function AdminPlanosCatalogoTab() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-[var(--color-text-muted)]">Mudanças de preço e de "No site" aparecem nas landings em até 1 minuto.</p>
+        <p className="text-xs text-[var(--color-text-muted)]">Mudanças de preço e de "No site" aparecem nas landings em até 1 minuto; no checkout, na hora.</p>
       </Card>
     </div>
   );

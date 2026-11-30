@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, ExternalLink, RefreshCw, Trash2, X } from "lucide-react";
 import { Card } from "../../../components/ui/card";
@@ -46,7 +47,10 @@ export function AdminCheckoutTab() {
   /** A página gravada e o que está sendo editado; nulo até carregar, para nunca salvar o padrão por cima do que existe. */
   const [salva, setSalva] = useState<PaginaCheckout | null>(null);
   const [rascunho, setRascunho] = useState<PaginaCheckout>(PAGINA_PADRAO);
-  const [aba, setAba] = useState<Aba | null>(null);
+  /** Atalho vindo de Planos & Pacotes: ?aba=planos&foco=<plano ou SKU>. */
+  const [params] = useSearchParams();
+  const foco = params.get("foco");
+  const [aba, setAba] = useState<Aba | null>(() => ABAS.find(([id]) => id === params.get("aba"))?.[0] ?? null);
   const primeira = useRef(true);
   const cfgSuja = useRef(false);
 
@@ -143,8 +147,8 @@ export function AdminCheckoutTab() {
             <EditorDeTextos rascunho={rascunho} mudar={setRascunho} ocupado={busy} alterado={!mesmos(rascunho, salva, ["textos", "depois", "mostrar"])}
               salvar={() => void salvarPagina({ textos: rascunho.textos, depois: rascunho.depois, mostrar: rascunho.mostrar }, ["textos", "depois", "mostrar"])} />
           </div>
-          <div hidden={aba !== "planos"}><EditorDePlanos planos={planos} rodar={run} ocupado={busy} /></div>
-          <div hidden={aba !== "adicionais"}><EditorDeAdicionais itens={itens} lugares={salva.lugares} mudarLugar={mudarLugar} rodar={run} ocupado={busy} /></div>
+          <div hidden={aba !== "planos"}><EditorDePlanos planos={planos} rodar={run} ocupado={busy} foco={foco} /></div>
+          <div hidden={aba !== "adicionais"}><EditorDeAdicionais itens={itens} lugares={salva.lugares} mudarLugar={mudarLugar} rodar={run} ocupado={busy} foco={foco} /></div>
           <div hidden={aba !== "perguntas"}>
             <EditorDePerguntas rascunho={rascunho} mudar={setRascunho} ocupado={busy} alterado={!mesmos(rascunho, salva, ["perguntas"])}
               salvar={() => void salvarPagina({ perguntas: rascunho.perguntas }, ["perguntas"])} />

@@ -8,10 +8,11 @@ import { confirmDialog } from "../../../../components/ui/confirm-dialog";
 import { lerCentavos } from "../../../../lib/dinheiro";
 import { brl } from "../../../../lib/saasApi";
 import { call, campo, emReais, rotulo, type Rodar } from "./comum";
+import { LinkDoProduto, useFoco } from "./LinkDoProduto";
 
 export interface PlanoDoPainel {
   id: string; code: string; name: string; tagline: string | null; badge: string | null; features: string[] | null; highlight: boolean | null;
-  show_on_site: boolean | null; active: boolean; sort_order: number | null; price_cents: number; setup_price_cents: number | null; billing_interval: string;
+  show_on_site: boolean | null; active: boolean; sort_order: number | null; price_cents: number; setup_price_cents: number | null; billing_interval: string; product_id?: string | null;
 }
 
 const doPlano = (p: PlanoDoPainel) => ({
@@ -19,7 +20,8 @@ const doPlano = (p: PlanoDoPainel) => ({
   showOnSite: !!p.show_on_site, sortOrder: String(p.sort_order ?? 0), mensal: emReais(p.price_cents), implantacao: emReais(p.setup_price_cents),
 });
 
-function CartaoDoPlano({ plano, rodar, ocupado }: { plano: PlanoDoPainel; rodar: Rodar; ocupado: boolean }) {
+function CartaoDoPlano({ plano, rodar, ocupado, foco }: { plano: PlanoDoPainel; rodar: Rodar; ocupado: boolean; foco: boolean }) {
+  const cartao = useFoco(foco);
   const [f, setF] = useState(() => doPlano(plano));
   const origem = JSON.stringify(doPlano(plano));
   // Só refaz o formulário quando ESTE plano muda no servidor; salvar outro não apaga o que está sendo digitado.
@@ -45,10 +47,14 @@ function CartaoDoPlano({ plano, rodar, ocupado }: { plano: PlanoDoPainel; rodar:
   };
 
   return (
+    <div ref={cartao} className={foco ? "rounded-2xl ring-2 ring-[var(--color-primary-blue)]" : undefined}>
     <Card className="p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-black text-sm">{plano.name} <span className="text-xs font-semibold text-[var(--color-text-muted)]">({plano.code})</span></h3>
-        {!plano.active && <Badge variant="neutral">Inativo</Badge>}
+        <div className="flex items-center gap-2">
+          {!plano.active && <Badge variant="neutral">Inativo</Badge>}
+          {plano.product_id && <LinkDoProduto produtoId={plano.product_id} aba="saas" />}
+        </div>
       </div>
       <label className={rotulo}>Nome<input className={`${campo} mt-1`} maxLength={80} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></label>
       <label className={rotulo}>Frase do plano<textarea className={`${campo} mt-1`} rows={2} maxLength={300} value={f.tagline} onChange={(e) => setF({ ...f, tagline: e.target.value })} /></label>
@@ -68,19 +74,23 @@ function CartaoDoPlano({ plano, rodar, ocupado }: { plano: PlanoDoPainel; rodar:
         <Button size="sm" disabled={ocupado || !alterado || !f.nome.trim() || mensal < 100} onClick={() => void salvar()}>Salvar plano</Button>
       </div>
     </Card>
+    </div>
   );
 }
 
-export function EditorDePlanos({ planos, rodar, ocupado }: { planos: PlanoDoPainel[]; rodar: Rodar; ocupado: boolean }) {
+export function EditorDePlanos({ planos, rodar, ocupado, foco }: { planos: PlanoDoPainel[]; rodar: Rodar; ocupado: boolean; foco?: string | null }) {
   const navigate = useNavigate();
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-[var(--color-text-muted)]">Módulos liberados e limite de IA continuam no cadastro do produto.</p>
-        <Button size="sm" variant="outline" onClick={() => navigate("/app/produtos?novo=1&type=Digital")}><Plus className="w-3.5 h-3.5 mr-1" /> Novo plano</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => navigate("/app/admin?tab=plans&sub=catalogo")}>Ver em Planos & Pacotes</Button>
+          <Button size="sm" variant="outline" onClick={() => navigate("/app/produtos?novo=1&type=Digital")}><Plus className="w-3.5 h-3.5 mr-1" /> Novo plano</Button>
+        </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 items-start">
-        {planos.map((p) => <CartaoDoPlano key={p.id} plano={p} rodar={rodar} ocupado={ocupado} />)}
+        {planos.map((p) => <CartaoDoPlano key={p.id} plano={p} rodar={rodar} ocupado={ocupado} foco={foco === p.id} />)}
       </div>
       {planos.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Nenhum plano cadastrado.</p>}
     </div>

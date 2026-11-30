@@ -17,6 +17,7 @@ import { bloqueiaAcesso, type Situacao } from "../src/lib/situacaoEmpresa.js";
 import axios from "axios";
 import rateLimit from "express-rate-limit";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
+import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, asaasDoAmbiente, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
 
@@ -249,6 +250,14 @@ export function createSaas(deps: Deps) {
     }
     row.price_cents = Math.min(100_000_000, row.price_cents);
     row.features = row.features.map((f: string) => f.trim().slice(0, 120)).filter(Boolean);
+    // Implantação alterada num plano ligado a produto: muda também o produto de implantação, senão o banco desfaz.
+    if (b.id && row.product_id && supabaseService) {
+      const { data: antes } = await req.supabase.from("subscription_plans").select("setup_price_cents").eq("id", b.id).maybeSingle();
+      if (antes && Number(antes.setup_price_cents || 0) !== row.setup_price_cents) {
+        const recusa = await aplicarImplantacao(supabaseService, b.id, row.product_id, row.setup_price_cents);
+        if (recusa) return res.status(recusa.status).json({ error: recusa.error });
+      }
+    }
     const { data, error } = b.id
       ? await req.supabase.from("subscription_plans").update(row).eq("id", b.id).select().single()
       : await req.supabase.from("subscription_plans").insert(row).select().single();

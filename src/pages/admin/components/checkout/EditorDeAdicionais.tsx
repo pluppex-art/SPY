@@ -7,14 +7,16 @@ import { lerCentavos } from "../../../../lib/dinheiro";
 import { brl } from "../../../../lib/saasApi";
 import type { ItemVenda, LugarDoItem } from "../../../../lib/catalogoSpy";
 import { call, campo, emReais, rotulo, type Rodar } from "./comum";
+import { LinkDoProduto, useFoco } from "./LinkDoProduto";
 
-export type ItemDoPainel = ItemVenda & { ativo: boolean };
+export type ItemDoPainel = ItemVenda & { ativo: boolean; produtoId?: string };
 
-const LUGARES: [LugarDoItem, string][] = [["plano", "Junto dos planos (passo 1)"], ["destaque", "Destaque nos adicionais"], ["lista", "Lista dos adicionais"], ["oculto", "Não aparece para cliente novo"]];
+export const LUGARES: [LugarDoItem, string][] = [["plano", "Junto dos planos (passo 1)"], ["destaque", "Destaque nos adicionais"], ["lista", "Lista dos adicionais"], ["oculto", "Não aparece para cliente novo"]];
 
 const doItem = (i: ItemDoPainel) => ({ nome: i.nome, descricao: i.descricao, mensal: emReais(i.mensalCents), implantacao: emReais(i.implCents) });
 
-function CartaoDoItem({ item, lugar, mudarLugar, rodar, ocupado }: { item: ItemDoPainel; lugar: LugarDoItem; mudarLugar: (l: LugarDoItem) => void; rodar: Rodar; ocupado: boolean }) {
+function CartaoDoItem({ item, lugar, mudarLugar, rodar, ocupado, foco }: { item: ItemDoPainel; lugar: LugarDoItem; mudarLugar: (l: LugarDoItem) => void; rodar: Rodar; ocupado: boolean; foco: boolean }) {
+  const cartao = useFoco(foco);
   const [f, setF] = useState(() => doItem(item));
   const origem = JSON.stringify(doItem(item));
   useEffect(() => { setF(JSON.parse(origem)); }, [origem]);
@@ -35,10 +37,14 @@ function CartaoDoItem({ item, lugar, mudarLugar, rodar, ocupado }: { item: ItemD
   };
 
   return (
+    <div ref={cartao} className={foco ? "rounded-2xl ring-2 ring-[var(--color-primary-blue)]" : undefined}>
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-black text-sm">{item.nome}</h3>
-        {!item.ativo && <Badge variant="neutral">Inativo no catálogo</Badge>}
+        <div className="flex items-center gap-2">
+          {!item.ativo && <Badge variant="neutral">Inativo no catálogo</Badge>}
+          {item.produtoId && <LinkDoProduto produtoId={item.produtoId} />}
+        </div>
       </div>
       <label className={rotulo}>Onde aparece
         <select className={`${campo} mt-1`} value={lugar} disabled={ocupado} onChange={(e) => mudarLugar(e.target.value as LugarDoItem)}>
@@ -56,17 +62,18 @@ function CartaoDoItem({ item, lugar, mudarLugar, rodar, ocupado }: { item: ItemD
         <Button size="sm" disabled={ocupado || !alterado || !f.nome.trim() || mensal < 100} onClick={() => void salvar()}>Salvar</Button>
       </div>
     </Card>
+    </div>
   );
 }
 
-export function EditorDeAdicionais({ itens, lugares, mudarLugar, rodar, ocupado }: { itens: ItemDoPainel[]; lugares: Record<string, LugarDoItem>; mudarLugar: (sku: string, l: LugarDoItem) => void; rodar: Rodar; ocupado: boolean }) {
+export function EditorDeAdicionais({ itens, lugares, mudarLugar, rodar, ocupado, foco }: { itens: ItemDoPainel[]; lugares: Record<string, LugarDoItem>; mudarLugar: (sku: string, l: LugarDoItem) => void; rodar: Rodar; ocupado: boolean; foco?: string | null }) {
   const ordem: LugarDoItem[] = ["plano", "destaque", "lista", "oculto"];
   return (
     <div className="space-y-4">
       <p className="text-xs text-[var(--color-text-muted)]">“Onde aparece” salva na hora e vale para cliente novo. Quem já é cliente vê todos os adicionais ao liberar módulos.</p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 items-start">
         {[...itens].sort((a, b) => ordem.indexOf(lugares[a.sku]) - ordem.indexOf(lugares[b.sku])).map((i) => (
-          <CartaoDoItem key={i.sku} item={i} lugar={lugares[i.sku] ?? "oculto"} mudarLugar={(l) => mudarLugar(i.sku, l)} rodar={rodar} ocupado={ocupado} />
+          <CartaoDoItem key={i.sku} item={i} lugar={lugares[i.sku] ?? "oculto"} mudarLugar={(l) => mudarLugar(i.sku, l)} rodar={rodar} ocupado={ocupado} foco={foco === i.sku} />
         ))}
       </div>
       {itens.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Nenhum adicional no catálogo.</p>}
