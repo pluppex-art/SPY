@@ -179,8 +179,27 @@ test("editor: preço do plano muda no plano e no produto; valor inválido não g
     assert.equal(r.status, 200);
     const p = t.subscription_plans[0];
     assert.deepEqual([p.name, p.price_cents, p.setup_price_cents, p.features, p.show_on_site], ["Time", 100000, 200000, ["CRM"], true]);
-    const prod = t.products.find((x) => x.id === "prod5")!;
-    assert.deepEqual([prod.price, prod.implementation_fee], [1000, 2000]);
+    assert.equal(t.products.find((x) => x.id === "prod5")!.price, 1000);
+  } finally { s.fechar(); }
+});
+
+test("editor: implantação muda no produto ligado ao plano; se outro plano usa o mesmo, recusa", async () => {
+  const t = cenario();
+  t.products.find((x) => x.id === "prod5")!.linked_product_ids = ["impl5"];
+  t.products.push({ id: "impl5", tenant_id: DONO, sku: "IMPL", category: "Implantação", price: 4500 });
+  const s = await subir(t);
+  try {
+    const corpo = { nome: "5 usuários", priceCents: 98500, setupCents: 500000 };
+    assert.equal((await s.put("/admin/planos/p5", corpo)).status, 200);
+    assert.deepEqual([t.products.find((x) => x.id === "impl5")!.price, t.subscription_plans[0].setup_price_cents], [5000, 500000]);
+    t.subscription_plans.push({ id: "p10", name: "10 usuários", product_id: "prod10", active: true });
+    t.products.push({ id: "prod10", tenant_id: DONO, price: 1970, linked_product_ids: ["impl5"] });
+    const r = await s.put("/admin/planos/p5", { ...corpo, setupCents: 100000 });
+    assert.equal(r.status, 409);
+    assert.match(r.corpo.error, /10 usuários/);
+    assert.equal(t.products.find((x) => x.id === "impl5")!.price, 5000);
+    // sem mudar a implantação, o resto salva normalmente
+    assert.equal((await s.put("/admin/planos/p5", { ...corpo, nome: "Cinco" })).status, 200);
   } finally { s.fechar(); }
 });
 

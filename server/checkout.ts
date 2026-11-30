@@ -1055,8 +1055,26 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const { data: plano } = await db.from("subscription_plans").select("id,product_id").eq("id", String(req.params.id)).maybeSingle();
     if (!plano) return res.status(404).json({ error: "Plano não encontrado." });
     if (plano.product_id) {
-      const { error } = await db.from("products").update({ price: mensal / 100, implementation_fee: implantacao / 100, updated_at: new Date().toISOString() }).eq("id", plano.product_id);
-      if (error) { console.error("[checkout] produto do plano:", error.message); return res.status(400).json({ error: "Não foi possível mudar o preço no produto do plano." }); }
+      // O banco recalcula a implantação do plano pelo produto "Implantação" ligado a ele: o valor tem de mudar lá.
+      const { data: produto } = await db.from("products").select("linked_product_ids").eq("id", plano.product_id).maybeSingle();
+      const ligados: string[] = (produto as any)?.linked_product_ids || [];
+      const { data: vinculados } = ligados.length ? await db.from("products").select("id,category,price,deleted_at").in("id", ligados) : { data: [] as any[] };
+      const implantacoes = (vinculados || []).filter((p: any) => p.category === "Implantação" && !p.deleted_at);
+      const mudam = implantacoes.filter((p: any) => Math.round(Number(p.price) * 100) !== implantacao);
+      if (mudam.length) {
+        const { data: planos } = await db.from("subscription_plans").select("id,name,product_id");
+        const outros = (planos || []).filter((p: any) => p.id !== plano.id && p.product_id);
+        const { data: seusProdutos } = outros.length ? await db.from("products").select("id,linked_product_ids").in("id", outros.map((p: any) => p.product_id)) : { data: [] as any[] };
+        const dividido = (seusProdutos || []).find((p: any) => (p.linked_product_ids || []).some((id: string) => mudam.some((m: any) => m.id === id)));
+        if (dividido) {
+          const nomeDoOutro = outros.find((p: any) => p.product_id === dividido.id)?.name;
+          return res.status(409).json({ error: `Esta implantação é a mesma do plano ${nomeDoOutro}. Separe os produtos no cadastro antes de mudar o valor.` });
+        }
+      }
+      for (const [id, preco] of [...mudam.map((p: any) => [p.id, implantacao] as const), [plano.product_id, mensal] as const]) {
+        const { error } = await db.from("products").update({ price: preco / 100, updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) { console.error("[checkout] produto do plano:", error.message); return res.status(400).json({ error: "Não foi possível mudar o preço no produto do plano." }); }
+      }
     }
     const { error } = await db.from("subscription_plans").update({
       name: nome, tagline: textoCurto(b.tagline, 300), badge: textoCurto(b.badge, 40) || null,
