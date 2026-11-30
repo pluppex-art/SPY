@@ -1,15 +1,13 @@
 import { toast } from "sonner";
 import { formatBRL } from "./dinheiro";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Info, AlertTriangle, XCircle, CircleDollarSign, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { corDaEmpresaAtual, gerarIconeMarca } from "./theme";
+import { AvisoCard, type AvisoCardProps } from "../components/ui/AvisoCard";
+import { estadoDoAviso, temperaturaDoLead } from "./estadoDoAviso";
 import { isSaleSoundEnabled, playSaleSound } from "./notifications";
 
-// Pop-ups do S.P.Y. no formato de notificação de app (banner do Instagram/TikTok/YouTube): logo do S.P.Y. com um
-// emblema do tipo no canto, "S.P.Y. · agora", título e texto, cartão inteiro clicável. A venda fechada segue o
-// estilo Hotmart ("Venda realizada!" com o valor em destaque). Renderizados pelo <Toaster /> do Layout via
-// toast.custom (dentro do Router, então useNavigate funciona) e usando só tokens do tema.
+// Pop-ups do S.P.Y. (modelo do manual da marca): cartão escuro com o Agente Secreto na expressão do aviso (piscando,
+// alerta de repescagem, lead frio, mão levantada, venda), texto e uma ação principal. Renderizados pelo <Toaster />
+// do Layout via toast.custom (dentro do Router, então useNavigate funciona).
 
 // Importação em massa: centenas de leads novos chegam pelo tempo real de uma vez e não podem virar centenas de pop-ups.
 let suppressedUntil = 0;
@@ -18,122 +16,68 @@ const popupsSuppressed = () => Date.now() < suppressedUntil;
 
 export type PopupKind = "success" | "info" | "warning" | "error";
 
-const KIND_STYLE: Record<PopupKind, { icon: ReactNode; color: string }> = {
-  success: { icon: <CheckCircle2 className="w-3 h-3" strokeWidth={3} />, color: "var(--color-success)" },
-  info: { icon: <Info className="w-3 h-3" strokeWidth={3} />, color: "var(--color-primary-blue)" },
-  warning: { icon: <AlertTriangle className="w-3 h-3" strokeWidth={3} />, color: "var(--color-warning)" },
-  error: { icon: <XCircle className="w-3 h-3" strokeWidth={3} />, color: "var(--color-danger)" },
-};
+type CardProps = Omit<AvisoCardProps, "onAbrir" | "onFechar"> & { toastId: string | number; linkUrl?: string | null };
 
-interface CardProps {
-  toastId: string | number;
-  badge: ReactNode;
-  color: string;
-  title: string;
-  description?: string;
-  meta?: string;
-  highlight?: string;
-  linkUrl?: string | null;
-  celebratory?: boolean;
-}
-
-function PopupCard({ toastId, badge, color, title, description, meta, highlight, linkUrl, celebratory }: CardProps) {
+function PopupCard({ toastId, linkUrl, ...aviso }: CardProps) {
   const navigate = useNavigate();
-  // Logo na cor da empresa (a mesma dos botões e do favicon); até gerar, ou sem canvas, fica o ícone padrão.
-  const [iconeMarca, setIconeMarca] = useState("/pwa-192.png");
-  useEffect(() => {
-    const cor = corDaEmpresaAtual();
-    if (!cor) return;
-    let vivo = true;
-    gerarIconeMarca(cor, 96, false).then((url) => { if (vivo && url) setIconeMarca(url); });
-    return () => { vivo = false; };
-  }, []);
   // Só segue links internos do app (nunca um endereço externo vindo de uma notificação).
   const internalLink = linkUrl && linkUrl.startsWith("/") && !linkUrl.startsWith("//") ? linkUrl : null;
-  const open = () => { if (internalLink) navigate(internalLink); toast.dismiss(toastId); };
-
-  return (
-    <div className="relative w-[calc(100vw-1.5rem)] sm:w-[380px]">
-      <button
-        type="button"
-        onClick={open}
-        aria-label={[title, description, meta, highlight].filter(Boolean).join(". ")}
-        className="w-full text-left flex items-start gap-3 p-3 rounded-[22px] border border-[var(--color-border-default)] backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(15,23,42,0.35)] cursor-pointer active:scale-[0.98] transition-transform"
-        style={{ background: `color-mix(in srgb, ${celebratory ? color : "var(--color-surface-elevated)"} ${celebratory ? 9 : 0}%, color-mix(in srgb, var(--color-surface-elevated) 92%, transparent))` }}
-      >
-        <span className="relative shrink-0 mt-0.5">
-          <img src={iconeMarca} alt="" aria-hidden="true" width={40} height={40} className="w-10 h-10 rounded-[10px] object-cover" />
-          <span
-            className="absolute -right-1.5 -bottom-1.5 w-[18px] h-[18px] rounded-full flex items-center justify-center text-white ring-2 ring-[var(--color-surface-elevated)]"
-            style={{ background: color }}
-          >
-            {badge}
-          </span>
-        </span>
-        <span className="min-w-0 flex-1 pr-1">
-          <span className="flex items-center justify-between gap-2 text-[11px] leading-none text-[var(--color-text-faint)]">
-            <span className="font-bold tracking-wide uppercase">S.P.Y.</span>
-            <span className="sm:mr-7">agora</span>
-          </span>
-          <span className="block mt-1 text-[15px] font-extrabold text-[var(--color-text-primary)] leading-tight break-words">{title}</span>
-          {description && <span className="mt-0.5 text-[13px] text-[var(--color-text-muted)] leading-snug line-clamp-2 break-words">{description}</span>}
-          {meta && <span className="block text-xs text-[var(--color-text-faint)] leading-snug">{meta}</span>}
-          {highlight && <span className="block mt-1 text-[22px] font-black leading-none tracking-tight" style={{ color }}>{highlight}</span>}
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={() => toast.dismiss(toastId)}
-        aria-label="Fechar aviso"
-        className="hidden sm:flex absolute top-2 right-2.5 w-8 h-8 items-center justify-center rounded-full text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)] bg-transparent border-none cursor-pointer"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
-    </div>
-  );
+  const fechar = () => toast.dismiss(toastId);
+  return <AvisoCard {...aviso} onFechar={fechar} onAbrir={internalLink ? () => { navigate(internalLink); fechar(); } : undefined} />;
 }
 
-export function showNotificationPopup(n: { title: string; description?: string | null; type?: string | null; link_url?: string | null }) {
+type Aviso = { title: string; description?: string | null; type?: string | null; link_url?: string | null; estado?: AvisoCardProps["estado"]; temperatura?: AvisoCardProps["temperatura"] };
+
+export function showNotificationPopup(n: Aviso) {
   if (popupsSuppressed()) return;
   const kind: PopupKind = n.type === "success" || n.type === "warning" || n.type === "error" ? n.type : "info";
-  const s = KIND_STYLE[kind];
+  const estado = n.estado ?? estadoDoAviso(n.title, kind);
   toast.custom(
-    (id) => <PopupCard toastId={id} badge={s.icon} color={s.color} title={n.title} description={n.description || undefined} linkUrl={n.link_url} />,
-    { duration: kind === "error" ? 9000 : 6500 },
+    (id) => <PopupCard toastId={id} estado={estado} titulo={n.title} descricao={n.description || undefined} temperatura={n.temperatura}
+      cor={kind === "error" ? "var(--color-danger)" : undefined} linkUrl={n.link_url} />,
+    // Alerta pede ação de alguém: fica mais tempo na tela.
+    { duration: estado === "levantou" || estado === "repescagem" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500 },
   );
 }
 
 // Leads novos em sequência (IA, webhook, sincronização) viram UM aviso: o primeiro sai na hora; os que chegarem
 // nos 5 s seguintes são somados e saem juntos ("N novos leads"), em vez de uma fila de pop-ups.
 const LEAD_BATCH_MS = 5000;
-let leadBatch: { names: string[]; lastId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+let leadBatch: { names: string[]; lastId: string; lastScore?: unknown; timer: ReturnType<typeof setTimeout> } | null = null;
 let leadBatchOpenedAt = 0;
 
 const leadLink = (id: string) => `/app/crm/pipeline?leadId=${encodeURIComponent(id)}`;
+
+/** Um lead só: o agente mostra se ele chegou frio e a etiqueta traz a nota. */
+function avisoDeUmLead(nome: string, id: string, nota: unknown): Aviso {
+  const temperatura = temperaturaDoLead(nota);
+  return { title: `Novo lead: ${nome}`, description: "Recebido agora", type: "info", link_url: leadLink(id), temperatura, estado: temperatura?.nivel === "frio" ? "frio" : "parceiro" };
+}
 
 function flushLeadBatch() {
   const b = leadBatch;
   leadBatch = null;
   if (!b || b.names.length === 0) return;
+  if (b.names.length === 1) return showNotificationPopup(avisoDeUmLead(b.names[0], b.lastId, b.lastScore));
   showNotificationPopup({
-    title: b.names.length === 1 ? `Novo lead: ${b.names[0]}` : `${b.names.length} novos leads`,
-    description: b.names.length === 1 ? "Recebido agora" : b.names.slice(0, 3).join(", ") + (b.names.length > 3 ? "…" : ""),
+    title: `${b.names.length} novos leads`,
+    description: b.names.slice(0, 3).join(", ") + (b.names.length > 3 ? "…" : ""),
     type: "info",
-    link_url: b.names.length === 1 ? leadLink(b.lastId) : "/app/crm/pipeline",
+    link_url: "/app/crm/pipeline",
   });
 }
 
-export function showNewLeadPopup(lead: { id: string; name?: string | null }) {
+export function showNewLeadPopup(lead: { id: string; name?: string | null; score?: unknown }) {
   if (popupsSuppressed()) return;
   const label = lead.name || "Sem nome";
-  if (leadBatch) { leadBatch.names.push(label); leadBatch.lastId = lead.id; return; }
+  if (leadBatch) { leadBatch.names.push(label); leadBatch.lastId = lead.id; leadBatch.lastScore = lead.score; return; }
   const now = Date.now();
   if (now - leadBatchOpenedAt > LEAD_BATCH_MS * 2) {
     // Primeiro da rajada: avisa na hora.
-    showNotificationPopup({ title: `Novo lead: ${label}`, description: "Recebido agora", type: "info", link_url: leadLink(lead.id) });
+    showNotificationPopup(avisoDeUmLead(label, lead.id, lead.score));
     leadBatch = { names: [], lastId: lead.id, timer: setTimeout(flushLeadBatch, LEAD_BATCH_MS) };
   } else {
-    leadBatch = { names: [label], lastId: lead.id, timer: setTimeout(flushLeadBatch, LEAD_BATCH_MS) };
+    leadBatch = { names: [label], lastId: lead.id, lastScore: lead.score, timer: setTimeout(flushLeadBatch, LEAD_BATCH_MS) };
   }
   leadBatchOpenedAt = now;
 }
@@ -168,14 +112,12 @@ export function showSalePopup(sale: { leadId: string; name: string; company?: st
     (id) => (
       <PopupCard
         toastId={id}
-        badge={<CircleDollarSign className="w-3 h-3" strokeWidth={3} />}
-        color="var(--color-success)"
-        title="Venda realizada!"
-        description={[sale.name, sale.company].filter(Boolean).join(" · ")}
+        estado="venda"
+        titulo="Venda realizada!"
+        descricao={[sale.name, sale.company].filter(Boolean).join(" · ")}
         meta={sale.seller ? `Vendedor: ${sale.seller}` : undefined}
-        highlight={formatLeadValue(sale.value)}
+        destaque={formatLeadValue(sale.value)}
         linkUrl={`/app/crm/pipeline?leadId=${encodeURIComponent(sale.leadId)}`}
-        celebratory
       />
     ),
     { duration: 10000 },
@@ -211,5 +153,6 @@ export function showPendingSummaryPopup(total: number, tipo: "pendentes" | "nova
     description: "Abra o sino para ver o que precisa da sua atenção.",
     type: "info",
     link_url: null,
+    estado: "piscadinha",
   });
 }

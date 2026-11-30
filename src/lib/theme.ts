@@ -64,7 +64,7 @@ function loadImg(src: string): Promise<HTMLImageElement> {
 
 const iconeCache = new Map<string, string>();
 
-/** Ícone oficial do espião pintado com a cor da empresa, sobre um disco escuro (PNG em data URL). Mesmo desenho do favicon. */
+/** Ícone oficial do agente pintado com a cor da empresa, sobre um disco escuro (PNG em data URL). Mesmo desenho do favicon. */
 export async function gerarIconeMarca(hex: string, N = 128, redondo = true): Promise<string | null> {
   if (typeof document === "undefined" || !isValidBrandHex(hex)) return null;
   const chave = `${hex.toLowerCase()}:${N}:${redondo ? "r" : "q"}`;
@@ -76,15 +76,17 @@ export async function gerarIconeMarca(hex: string, N = 128, redondo = true): Pro
     canvas.width = canvas.height = N;
     const g = canvas.getContext("2d");
     if (!g) return null;
-    g.fillStyle = "#0B1120";
+    g.fillStyle = "#0E0F11";
     g.beginPath();
     if (redondo) g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2); else g.rect(0, 0, N, N);
     g.fill();
-    g.drawImage(white, 0, 0, N, N);
+    const lado = N * (redondo ? 0.78 : 0.82); // folga para a ponta da seta ficar dentro do fundo
+    const borda = (N - lado) / 2;
+    g.drawImage(white, borda, borda, lado, lado);
     const tint = document.createElement("canvas");
     tint.width = tint.height = N;
     const t = tint.getContext("2d")!;
-    t.drawImage(mask, 0, 0, N, N);
+    t.drawImage(mask, borda, borda, lado, lado);
     t.globalCompositeOperation = "source-in";
     t.fillStyle = hex;
     t.fillRect(0, 0, N, N);

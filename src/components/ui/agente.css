@@ -1,0 +1,83 @@
+/* Movimentos do Agente Secreto (components/ui/Agente.tsx). Parado, cada estado continua reconhecível pelo rosto e selo. */
+.agente { display: block; flex: none; overflow: visible; }
+.agente .ag-corpo, .agente .ag-seta, .agente .ag-olhos, .agente .ag-chapeu,
+.agente .ag-selo, .agente .ag-icone, .agente .ag-festa path, .agente .ag-neve circle { transform-box: fill-box; transform-origin: center; }
+.agente .ag-pulso { transform-origin: 100px 100px; opacity: 0; }
+.agente .ag-aberto, .agente .ag-festa path, .agente .ag-neve circle { opacity: 0; }
+
+/* piscando e apontando para cima */
+.agente--animado .ag-olhos { animation: ag-piscar 4s ease-in-out infinite; }
+.agente--animado .ag-seta { animation: ag-apontar 4s ease-in-out infinite; }
+
+/* piscadinha: abre o olho e pisca de novo */
+.agente--animado.agente--piscadinha .ag-aberto,
+.agente--animado.agente--repescagem .ag-aberto { animation: ag-aberto 3.2s steps(1) infinite; }
+.agente--animado.agente--piscadinha .ag-fechado,
+.agente--animado.agente--repescagem .ag-fechado { animation: ag-fechado 3.2s steps(1) infinite; }
+
+/* analisando: olha de um lado para o outro */
+.agente--animado.agente--pensando .ag-olhos { animation: ag-procurar 2.4s ease-in-out infinite; }
+
+/* venda: pula e solta faíscas */
+.agente--animado.agente--venda .ag-corpo { animation: ag-pular 1.6s cubic-bezier(.3,.7,.4,1.4) infinite; }
+.agente--animado.agente--venda .ag-festa path { animation: ag-faisca 1.6s ease-out infinite; }
+
+/* alerta e repescagem: ondas, seta agitada e sino tocando */
+.agente--animado .ag-pulso { animation: ag-onda 1.6s ease-out infinite; }
+.agente--animado.agente--repescagem .ag-seta, .agente--animado.agente--alerta .ag-seta { animation: ag-apontar 0.9s ease-in-out infinite; }
+.agente--animado.agente--repescagem .ag-icone, .agente--animado.agente--alerta .ag-icone { animation: ag-tocar 1.4s ease-in-out infinite; }
+
+/* frio: treme, cai neve e o chapéu afunda */
+.agente--animado.agente--frio .ag-corpo { animation: ag-tremer 2.2s linear infinite; }
+.agente--animado.agente--frio .ag-olhos { animation: ag-piscar 5s ease-in-out infinite; }
+.agente--animado.agente--frio .ag-chapeu { animation: ag-encolher 2.2s ease-in-out infinite; }
+.agente--animado.agente--frio .ag-neve circle { animation: ag-nevar 2.2s linear infinite; }
+.agente--animado.agente--frio .ag-seta { animation: none; }
+
+/* levantou a mão: o selo entra e acena */
+.agente--animado .ag-selo { animation: ag-entrar 0.5s cubic-bezier(.3,.7,.4,1.5) both; }
+.agente--animado.agente--levantou .ag-icone { transform-origin: 50% 90%; animation: ag-acenar 1.2s ease-in-out infinite; }
+
+@keyframes ag-piscar { 0%, 90%, 100% { transform: scaleY(1); } 93%, 95% { transform: scaleY(0.08); } }
+@keyframes ag-apontar { 0%, 70%, 100% { transform: translate(0, 0); } 80% { transform: translate(5px, -5px); } 88% { transform: translate(-1px, 1px); } }
+@keyframes ag-aberto { 0% { opacity: 0; } 45% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes ag-fechado { 0% { opacity: 1; } 45% { opacity: 0; } 75% { opacity: 1; } }
+@keyframes ag-procurar { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+@keyframes ag-pular { 0%, 55%, 100% { transform: translateY(0) scale(1); } 15% { transform: translateY(0) scale(1.05, .94); } 32% { transform: translateY(-12px) scale(.98, 1.03); } }
+@keyframes ag-faisca { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1.15); } 75%, 100% { opacity: 0; transform: scale(.6) translateY(-8px); } }
+@keyframes ag-onda { 0% { opacity: .85; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes ag-tocar { 0%, 55%, 100% { transform: rotate(0); } 10% { transform: rotate(18deg); } 22% { transform: rotate(-16deg); } 34% { transform: rotate(11deg); } 44% { transform: rotate(-6deg); } }
+@keyframes ag-tremer { 0%, 40%, 100% { transform: translateX(0); } 5%, 15%, 25%, 35% { transform: translateX(-2.5px); } 10%, 20%, 30% { transform: translateX(2.5px); } }
+@keyframes ag-encolher { 0%, 50%, 100% { transform: translateY(0); } 20% { transform: translateY(4px); } }
+@keyframes ag-nevar { 0% { opacity: 0; transform: translateY(-6px); } 20% { opacity: .9; } 100% { opacity: 0; transform: translateY(46px); } }
+@keyframes ag-entrar { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+@keyframes ag-acenar { 0%, 60%, 100% { transform: rotate(0) translateY(0); } 10% { transform: rotate(-18deg) translateY(-3px); } 20% { transform: rotate(16deg) translateY(-3px); } 30% { transform: rotate(-12deg) translateY(-3px); } 40% { transform: rotate(10deg) translateY(-2px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .agente * { animation: none !important; }
+}
+
+/* ---------- Pop-up do S.P.Y. (manual da marca, "Interface"): cartão escuro, personagem e uma ação principal ---------- */
+.aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: #0E0F11; border: 1px solid #26292E; box-shadow: 0 12px 40px rgba(14, 15, 17, .28); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .35s cubic-bezier(.2,.8,.3,1.2) both; }
+.aviso::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--aviso-cor); }
+.aviso--alerta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--aviso-cor); animation: aviso-chamar 1.6s ease-in-out 4; opacity: 0; }
+.aviso__corpo { display: flex; gap: 16px; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.aviso__corpo:disabled { cursor: default; }
+.aviso__textos { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 18px; }
+.aviso__marca { font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9AA1A9; }
+.aviso__titulo { font-family: var(--font-display, inherit); font-size: 17px; line-height: 1.25; font-weight: 800; color: #FFFFFF; overflow-wrap: anywhere; }
+.aviso__texto { font-size: 13.5px; line-height: 1.45; color: #C3C8CE; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.aviso__meta { font-size: 12px; line-height: 1.35; color: #9AA1A9; }
+.aviso__destaque { margin-top: 3px; font-size: 22px; line-height: 1.1; font-weight: 900; letter-spacing: -.01em; color: var(--aviso-cor); }
+.aviso__etiqueta { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 700; color: #FFFFFF; background: color-mix(in srgb, var(--etiqueta-cor) 26%, #0E0F11); border: 1px solid var(--etiqueta-cor); }
+.aviso__botoes { display: flex; gap: 10px; }
+.aviso__botao { min-height: 40px; padding: 9px 16px; border-radius: 10px; border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #FFFFFF; background: #26292E; }
+.aviso__botao--principal { background: var(--color-primary-blue, #7C3AED); }
+.on-primary-dark .aviso__botao--principal { color: #0E0F11; }
+.aviso__botao:hover { filter: brightness(1.12); }
+.aviso__botao:focus-visible, .aviso__corpo:focus-visible, .aviso__fechar:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+.aviso__fechar { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: #9AA1A9; cursor: pointer; }
+.aviso__fechar:hover { color: #FFFFFF; background: #26292E; }
+@keyframes aviso-entrar { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes aviso-chamar { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .aviso, .aviso::after { animation: none; } }

@@ -1077,7 +1077,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           // Patch incremental em vez de refetch da tabela inteira — ver
           // applyRealtimeUpsert acima. INSERT ainda mostra o toast de aviso.
           if (payload.eventType === 'INSERT' && payload.new && (payload.new as any).tenant_id === tenantId && !createdLeadIdsRef.current.has((payload.new as any).id)) {
-            if (shouldPopupNewLead(userRef.current as any, payload.new as any)) showNewLeadPopup({ id: (payload.new as any).id, name: (payload.new as any).name });
+            if (shouldPopupNewLead(userRef.current as any, payload.new as any)) showNewLeadPopup({ id: (payload.new as any).id, name: (payload.new as any).name, score: (payload.new as any).scoreIA ?? (payload.new as any).score_ia });
           }
           // Venda fechada por QUALQUER pessoa do tenant aparece pra equipe toda. Quem fechou aqui já tem o
           // status otimista em leadsRef (a transição não existe mais quando o eco do banco chega), então
