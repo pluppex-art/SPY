@@ -1,4 +1,5 @@
-node_modules/
+# sem a barra, para ignorar também um atalho (link) com esse nome
+node_modules
 build/
 dist/
 coverage/
