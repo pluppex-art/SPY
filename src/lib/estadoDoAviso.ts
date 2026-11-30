@@ -29,6 +29,11 @@ export function temperaturaDoLead(nota: unknown): Temperatura | null {
   return { nivel: "frio", rotulo: `Frio · ${pct}%`, cor: "var(--color-danger, #F43F5E)" };
 }
 
+/** Lead que acabou de chegar: o agente mostra a temperatura; sem nota ou morno, ele está captando. */
+export function estadoDoLeadNovo(t: Temperatura | null): EstadoAgente {
+  return t?.nivel === "quente" ? "quente" : t?.nivel === "frio" ? "frio" : "capturando";
+}
+
 export const ACAO_DO_ESTADO: Record<EstadoAgente, string> = {
   parceiro: "Abrir",
   piscadinha: "Ver agora",
@@ -38,11 +43,15 @@ export const ACAO_DO_ESTADO: Record<EstadoAgente, string> = {
   alerta: "Ver agora",
   frio: "Ver lead",
   levantou: "Atender agora",
+  quente: "Atender agora",
+  capturando: "Ver lead",
+  dormindo: "Abrir",
+  erro: "Ver agora",
 };
 
 export function corDoEstado(estado: EstadoAgente): string {
-  if (estado === "frio") return "var(--color-danger, #F43F5E)";
+  if (estado === "frio" || estado === "erro") return "var(--color-danger, #F43F5E)";
   if (estado === "repescagem" || estado === "alerta") return "var(--color-warning, #F59E0B)";
-  if (estado === "venda" || estado === "levantou") return "var(--color-success, #10B981)";
+  if (estado === "venda" || estado === "levantou" || estado === "quente") return "var(--color-success, #10B981)";
   return "var(--color-primary-blue, #7C3AED)";
 }

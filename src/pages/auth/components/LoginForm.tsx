@@ -7,6 +7,7 @@ import { signIn, requestPasswordReset, verifyMfaAndFinish } from "../../../lib/s
 import { toast } from "sonner";
 import { persistTenantTheme } from "../hooks/useLoginTheme";
 import { LOGIN_DEFAULT_COLOR } from "../../../lib/theme";
+import { AgenteDoLogin } from "./AgenteDoLogin";
 
 interface LoginFormProps {
   /** Cor primária do tenant (resolvida pelo useLoginTheme) */
@@ -87,6 +88,7 @@ export function LoginForm({ primaryColor = LOGIN_DEFAULT_COLOR, onEmailChange }:
   const { login } = useAuth();
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  const [campo, setCampo] = useState<"email" | "senha" | null>(null); // onde a pessoa está digitando, para o agente reagir
   const from      = location.state?.from?.pathname || "/app/dashboard";
 
   const r = parseInt(primaryColor.slice(1, 3), 16);
@@ -275,7 +277,13 @@ export function LoginForm({ primaryColor = LOGIN_DEFAULT_COLOR, onEmailChange }:
 
   /* ── Formulário principal ── */
   return (
-    <form onSubmit={handleLogin} className="space-y-5">
+    <form
+      onSubmit={handleLogin}
+      className="space-y-5"
+      onFocus={(e) => setCampo(e.target.id === "login-email" ? "email" : e.target.id === "login-password" ? "senha" : null)}
+      onBlur={() => setCampo(null)}
+    >
+      <AgenteDoLogin cor={primaryColor} campo={campo} letras={email.length} entrando={loading} erro={!!error} />
 
       {/* E-mail */}
       <div className="space-y-1.5">
@@ -334,6 +342,7 @@ export function LoginForm({ primaryColor = LOGIN_DEFAULT_COLOR, onEmailChange }:
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
+              onMouseDown={(e) => e.preventDefault()} // o cursor continua na senha e o agente continua sem olhar
               className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors duration-200"
               style={{ color: "#475569" }}
               onMouseEnter={(e) => (e.currentTarget.style.color = "#94A3B8")}

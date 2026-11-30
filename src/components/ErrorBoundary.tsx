@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { relatarErro } from "../lib/errorReporter";
+import { Agente } from "./ui/Agente";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -121,9 +122,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
       return (
         <div className="min-h-[60dvh] flex flex-col items-center justify-center gap-4 text-center p-8">
-          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
-            <AlertTriangle className="w-7 h-7 text-rose-500" />
-          </div>
+          <Agente estado="erro" size={96} fundo="auto" rotulo="" interativo entrada />
           <div>
             <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Não foi possível carregar esta página</h2>
             <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-md">

@@ -263,6 +263,7 @@
   pointer-events: none;
 }
 .sp-emblem .sp-emblem__agente {
+  pointer-events: auto; /* o emblema em volta ignora o mouse; o agente reage */
   position: relative;
   display: block;
   width: 100%;

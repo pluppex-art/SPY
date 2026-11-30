@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estadoDoAviso, temperaturaDoLead } from "../../src/lib/estadoDoAviso";
+import { estadoDoAviso, estadoDoLeadNovo, temperaturaDoLead } from "../../src/lib/estadoDoAviso";
 
 test("cada aviso do sistema ganha a expressão certa do agente", () => {
   assert.equal(estadoDoAviso("Cliente levantou a mão", "warning"), "levantou");
@@ -23,4 +23,11 @@ test("temperatura do lead usa as mesmas faixas da barra do cartão no funil", ()
   assert.equal(temperaturaDoLead(null), null);
   assert.equal(temperaturaDoLead("abc"), null);
   assert.equal(temperaturaDoLead(140)?.rotulo, "Quente · 100%");
+});
+
+test("lead novo: quente comemora, frio treme e o resto aparece captando", () => {
+  assert.equal(estadoDoLeadNovo(temperaturaDoLead(90)), "quente");
+  assert.equal(estadoDoLeadNovo(temperaturaDoLead(60)), "capturando");
+  assert.equal(estadoDoLeadNovo(temperaturaDoLead(30)), "frio");
+  assert.equal(estadoDoLeadNovo(null), "capturando");
 });

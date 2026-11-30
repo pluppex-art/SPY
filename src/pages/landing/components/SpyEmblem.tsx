@@ -1,7 +1,7 @@
 import { Agente } from "../../../components/ui/Agente";
 
 /**
- * Emblema do espião (o personagem da marca, que pisca) com radar: anéis que pulsam e um aro tracejado girando.
+ * Emblema do espião (o personagem da marca: pisca, segue o mouse e reage ao clique) com radar: anéis que pulsam e um aro tracejado girando.
  * Puramente decorativo (aria-hidden); o movimento vem do CSS e respeita prefers-reduced-motion.
  */
 export function SpyEmblem({ className = "" }: { className?: string }) {
@@ -13,7 +13,7 @@ export function SpyEmblem({ className = "" }: { className?: string }) {
         <circle cx="50" cy="50" r="48" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 5" strokeLinecap="round" />
       </svg>
       <span className="sp-emblem__eye">
-        <Agente cor="#8B3CF7" rotulo="" className="sp-emblem__agente" />
+        <Agente cor="#8B3CF7" rotulo="" className="sp-emblem__agente" interativo seguirCursor entrada />
       </span>
     </div>
   );

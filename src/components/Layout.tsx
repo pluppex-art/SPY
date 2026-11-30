@@ -17,6 +17,12 @@ import { SDRWebhookModal } from "./ui/modals/crm/SDRWebhookModal";
 import { useData } from "../contexts/DataContextTypes";
 import { BillingBanner, SuspendedScreen, useIsBlocked } from "./BillingGate";
 import { InstallAppPrompt } from "./InstallAppPrompt";
+import { TelaCarregando } from "./ui/TelaCarregando";
+import { Agente, type EstadoAgente } from "./ui/Agente";
+
+// Os avisos rápidos (salvou, deu erro, enviando) também falam pela cara do agente.
+const miniAgente = (estado: EstadoAgente) => <Agente estado={estado} size={24} fundo="auto" rotulo="" />;
+const ICONES_DOS_AVISOS = { success: miniAgente("venda"), error: miniAgente("erro"), warning: miniAgente("alerta"), loading: miniAgente("pensando") };
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -91,7 +97,7 @@ export default function Layout() {
 
         <div className={`flex-1 min-h-0 relative ${location.pathname.includes("/messaging") || location.pathname.includes("/mensageria") ? "overflow-clip p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-2 md:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-2.5" : "overflow-y-auto overscroll-contain p-4 md:px-8 md:pt-4 md:pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"}`}>
           <ErrorBoundary resetKey={location.pathname}>
-            <Suspense fallback={<div role="status" aria-live="polite" className="flex items-center justify-center py-24 text-sm text-[var(--color-text-faint)]">Carregando...</div>}>
+            <Suspense fallback={<TelaCarregando />}>
               {isBlocked ? <SuspendedScreen /> : <AcessoPorPerfil><Outlet /></AcessoPorPerfil>}
             </Suspense>
           </ErrorBoundary>
@@ -123,6 +129,7 @@ export default function Layout() {
         position={typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? "top-center" : "top-right"}
         richColors
         closeButton
+        icons={ICONES_DOS_AVISOS}
         toastOptions={{
           classNames: {
             toast: "!rounded-[var(--radius-panel)] !border-[var(--color-border-default)] !bg-[var(--color-surface-elevated)] !text-[var(--color-text-primary)] !shadow-[var(--shadow-panel)]",

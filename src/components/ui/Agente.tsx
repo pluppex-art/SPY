@@ -1,12 +1,13 @@
 import * as React from "react";
-import { BellRing, Clock, Hand, Snowflake, type LucideIcon } from "lucide-react";
+import { BellRing, Clock, Flame, Hand, MessageCircle, Snowflake, X, type LucideIcon } from "lucide-react";
 import "./agente.css";
 
 export type EstadoAgente =
   | "parceiro" | "piscadinha" | "venda" | "pensando"   // as 4 expressões do manual da marca
-  | "repescagem" | "alerta" | "frio" | "levantou";     // as mesmas expressões com um sinal animado por cima
+  | "repescagem" | "alerta" | "frio" | "levantou"      // as mesmas expressões com um sinal animado por cima
+  | "quente" | "capturando" | "dormindo" | "erro";
 
-type Rosto = "parceiro" | "piscadinha" | "venda" | "pensando";
+type Rosto = "parceiro" | "piscadinha" | "venda" | "pensando" | "dormindo";
 
 interface Estado { rosto: Rosto; rotulo: string; selo?: LucideIcon; corSelo?: string; pulso?: string }
 
@@ -19,7 +20,14 @@ export const ESTADOS_DO_AGENTE: Record<EstadoAgente, Estado> = {
   alerta: { rosto: "parceiro", rotulo: "Alerta", selo: Clock, corSelo: "var(--color-warning, #F59E0B)", pulso: "var(--color-warning, #F59E0B)" },
   frio: { rosto: "pensando", rotulo: "Lead frio", selo: Snowflake, corSelo: "var(--color-danger, #F43F5E)" },
   levantou: { rosto: "parceiro", rotulo: "Cliente levantou a mão", selo: Hand, corSelo: "var(--color-success, #10B981)", pulso: "var(--color-success, #10B981)" },
+  quente: { rosto: "venda", rotulo: "Lead quente", selo: Flame, corSelo: "var(--color-success, #10B981)", pulso: "var(--color-success, #10B981)" },
+  capturando: { rosto: "parceiro", rotulo: "Captando informações", selo: MessageCircle, corSelo: "var(--color-primary-blue, #7C3AED)" },
+  dormindo: { rosto: "dormindo", rotulo: "Nada por aqui ainda" },
+  erro: { rosto: "pensando", rotulo: "Algo deu errado", selo: X, corSelo: "var(--color-danger, #F43F5E)" },
 };
+
+/** O que o agente faz quando é clicado, em rodízio. */
+const REACOES: Rosto[] = ["piscadinha", "venda", "parceiro"];
 
 // Geometria dos vetores oficiais (Brand Kit, personagem/svg). Não redesenhar: copiar do kit se a marca mudar.
 const ANEL = "M100.00 32.00 A68 68 0 1 0 160.04 68.08";
@@ -32,6 +40,15 @@ const OLHO_D = "M136 121 L108 121 Q108 137 122 137 Q136 137 136 121 Z";
 
 function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
   const traco = { fill: "none", stroke: cor, strokeLinecap: "round" as const };
+  if (rosto === "dormindo") {
+    return (
+      <g className="ag-rosto">
+        <path d="M66 129 Q78 136 90 129" {...traco} strokeWidth={7} />
+        <path d="M110 129 Q122 136 134 129" {...traco} strokeWidth={7} />
+        <path d="M94 147 L106 147" {...traco} strokeWidth={5} />
+      </g>
+    );
+  }
   if (rosto === "venda") {
     return (
       <g className="ag-rosto">
@@ -76,27 +93,85 @@ export interface AgenteProps {
   size?: number;
   /** Cor da mira e do chapéu. Sem isso, usa a cor da empresa (no lead frio, vermelho, como no funil). */
   cor?: string;
-  /** Fundo onde ele aparece: no escuro o rosto é branco; no claro, escuro. */
-  fundo?: "escuro" | "claro";
+  /** Fundo onde ele aparece: no escuro o rosto é branco; no claro, escuro; "auto" segue o texto do tema. */
+  fundo?: "escuro" | "claro" | "auto";
   animado?: boolean;
+  /** Passar o mouse anima; clicar faz ele reagir. Dormindo, acorda com o mouse em cima. */
+  interativo?: boolean;
+  /** Os olhos acompanham o ponteiro pela tela. */
+  seguirCursor?: boolean;
+  /** Para onde olhar, de -1 a 1 em cada eixo (tem prioridade sobre o ponteiro). */
+  olhar?: { x: number; y: number } | null;
+  /** Abaixa o chapéu sobre os olhos (campo de senha: ele não olha). */
+  tampado?: boolean;
+  /** Entra se montando: a mira se desenha, o chapéu cai e a seta sobe. */
+  entrada?: boolean;
   className?: string;
   /** Texto para leitor de tela. Passe "" quando o desenho for só enfeite. */
   rotulo?: string;
 }
 
+const limitar = (v: number) => Math.max(-1, Math.min(1, v));
+const MIRADA = { x: 7, y: 5 }; // quanto o rosto anda, em unidades do desenho
+const mirada = (x: number, y: number) => `translate(${(limitar(x) * MIRADA.x).toFixed(1)}px, ${(limitar(y) * MIRADA.y).toFixed(1)}px)`;
+
 /** O Agente Secreto: o personagem da marca, parceiro do vendedor. Cada estado tem um rosto e um movimento. */
-export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, className, rotulo }: AgenteProps) {
-  const e = ESTADOS_DO_AGENTE[estado];
+export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, interativo, seguirCursor, olhar, tampado, entrada, className, rotulo }: AgenteProps) {
+  const [sobre, setSobre] = React.useState(false);
+  const [toques, setToques] = React.useState(0);
+  const [reagindo, setReagindo] = React.useState(false);
+  // A entrada roda uma vez só: depois a classe sai, para não repetir ao tampar os olhos nem travar o movimento do mouse.
+  const [entrando, setEntrando] = React.useState(!!entrada);
+  React.useEffect(() => {
+    if (!entrando) return;
+    const t = setTimeout(() => setEntrando(false), 1100);
+    return () => clearTimeout(t);
+  }, [entrando]);
+  const svgRef = React.useRef<SVGSVGElement>(null);
+  const olharRef = React.useRef<SVGGElement>(null);
+  const atual: EstadoAgente = estado === "dormindo" && interativo && (sobre || reagindo) ? "parceiro" : estado;
+  const e = ESTADOS_DO_AGENTE[atual];
+  const rosto = reagindo ? REACOES[(toques - 1) % REACOES.length] : e.rosto;
   const id = `ag${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const base = cor ?? (estado === "frio" ? "var(--color-danger, #F43F5E)" : "var(--color-primary-blue, #7C3AED)");
+  const base = cor ?? (atual === "frio" ? "var(--color-danger, #F43F5E)" : "var(--color-primary-blue, #7C3AED)");
   const claro = `color-mix(in srgb, ${base} 62%, #fff)`;
   const tinta = `url(#${id})`;
+  const tintaDoRosto = fundo === "escuro" ? "#FFFFFF" : fundo === "claro" ? "#0E0F11" : "var(--color-text-primary, #0E0F11)";
   const texto = rotulo ?? e.rotulo;
   const Selo = e.selo;
+
+  React.useEffect(() => {
+    if (!reagindo) return;
+    const t = setTimeout(() => setReagindo(false), 1100);
+    return () => clearTimeout(t);
+  }, [reagindo, toques]);
+
+  // Os olhos seguem o ponteiro direto no DOM, no máximo uma vez por quadro (sem redesenhar o React).
+  React.useEffect(() => {
+    const alvo = olharRef.current;
+    if (!alvo) return;
+    if (olhar) { alvo.style.transform = mirada(olhar.x, olhar.y); return; }
+    alvo.style.transform = "";
+    if (!seguirCursor || typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let quadro = 0;
+    const mover = (ev: PointerEvent) => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(() => {
+        const r = svgRef.current?.getBoundingClientRect();
+        if (r) alvo.style.transform = mirada((ev.clientX - (r.left + r.width / 2)) / 180, (ev.clientY - (r.top + r.height / 2)) / 180);
+      });
+    };
+    window.addEventListener("pointermove", mover, { passive: true });
+    return () => { cancelAnimationFrame(quadro); window.removeEventListener("pointermove", mover); };
+  }, [seguirCursor, olhar?.x, olhar?.y]);
+
+  const classes = ["agente", `agente--${atual}`, animado && "agente--animado", interativo && "agente--interativo",
+    entrando && "agente--entrada", tampado && "agente--tampado", reagindo && `agente--reacao${(toques - 1) % REACOES.length}`, className].filter(Boolean).join(" ");
+
   return (
     <svg
-      viewBox="10 -6 190 194" width={size} height={Math.round((size * 194) / 190)}
-      className={`agente agente--${estado}${animado ? " agente--animado" : ""}${className ? ` ${className}` : ""}`}
+      ref={svgRef} viewBox="10 -6 190 194" width={size} height={Math.round((size * 194) / 190)} className={classes}
+      {...(interativo ? { onPointerEnter: () => setSobre(true), onPointerLeave: () => setSobre(false), onClick: () => { setToques((n) => n + 1); setReagindo(true); } } : {})}
       {...(texto ? { role: "img", "aria-label": texto } : { "aria-hidden": true })}
     >
       <defs>
@@ -105,36 +180,62 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
           <stop offset="1" style={{ stopColor: base }} />
         </linearGradient>
       </defs>
+      {/* área de toque inteira, para o mouse não "cair" nos vãos do desenho */}
+      {interativo && <circle cx="100" cy="100" r="84" fill="transparent" />}
       {e.pulso && [0, 1].map((i) => (
         <circle key={i} className="ag-pulso" cx="100" cy="100" r="74" fill="none" strokeWidth="5" style={{ stroke: e.pulso, animationDelay: `${i * 0.8}s` }} />
       ))}
       <g className="ag-corpo">
-        <path d={ANEL} fill="none" stroke={tinta} strokeWidth={12} strokeLinecap="round" />
-        <g className="ag-seta" style={{ fill: claro, stroke: claro }}>
-          <path d={HASTE} fill="none" strokeWidth={12} strokeLinecap="round" />
-          <path d={PONTA} strokeWidth={3} strokeLinejoin="round" />
+        {atual === "capturando" && (
+          <path className="ag-radar" d="M100 100 L100 42 A58 58 0 0 1 150 71 Z" style={{ fill: claro }} />
+        )}
+        <path className="ag-anel" d={ANEL} pathLength={100} fill="none" stroke={tinta} strokeWidth={12} strokeLinecap="round" />
+        <g className="ag-impulso">
+          <g className="ag-seta" style={{ fill: claro, stroke: claro }}>
+            <path d={HASTE} fill="none" strokeWidth={12} strokeLinecap="round" />
+            <path d={PONTA} strokeWidth={3} strokeLinejoin="round" />
+          </g>
         </g>
-        <rect x="93" y="16" width="14" height="30" rx="2" style={{ fill: claro }} />
-        <rect x="93" y="154" width="14" height="30" rx="2" fill={tinta} />
-        <rect x="16" y="93" width="30" height="14" rx="2" fill={tinta} />
-        <rect x="154" y="93" width="30" height="14" rx="2" fill={tinta} />
-        <g className="ag-chapeu">
-          <path d={COPA} fill={tinta} />
-          <path d={ABA} fill={tinta} />
+        <g className="ag-marcas">
+          <rect x="93" y="16" width="14" height="30" rx="2" style={{ fill: claro }} />
+          <rect x="93" y="154" width="14" height="30" rx="2" fill={tinta} />
+          <rect x="16" y="93" width="30" height="14" rx="2" fill={tinta} />
+          <rect x="154" y="93" width="30" height="14" rx="2" fill={tinta} />
         </g>
-        <Face rosto={e.rosto} cor={fundo === "escuro" ? "#FFFFFF" : "#0E0F11"} />
+        <g ref={olharRef} className="ag-mirada"><Face rosto={rosto} cor={tintaDoRosto} /></g>
+        {/* o chapéu vem depois do rosto para poder cobrir os olhos */}
+        <g className="ag-tampa">
+          <g className="ag-chapeu">
+            <path d={COPA} fill={tinta} />
+            <path d={ABA} fill={tinta} />
+          </g>
+        </g>
       </g>
-      {estado === "venda" && (
+      {(atual === "venda" || (reagindo && rosto === "venda")) && (
         <g className="ag-festa" style={{ fill: claro }}>
           {[[34, 40], [172, 62], [40, 166], [168, 156]].map(([x, y], i) => (
             <path key={i} d={`M${x} ${y - 11}l3 8 8 3-8 3-3 8-3-8-8-3 8-3z`} style={{ animationDelay: `${i * 0.35}s` }} />
           ))}
         </g>
       )}
-      {estado === "frio" && (
+      {atual === "frio" && (
         <g className="ag-neve" fill="#FFFFFF">
           {[[44, 30], [72, 12], [140, 50], [178, 120], [28, 128]].map(([x, y], i) => (
             <circle key={i} cx={x} cy={y} r={4} style={{ animationDelay: `${i * 0.45}s` }} />
+          ))}
+        </g>
+      )}
+      {atual === "capturando" && (
+        <g className="ag-dados" style={{ fill: claro }}>
+          {[[-70, -30], [74, 6], [-62, 54], [30, 76]].map(([x, y], i) => (
+            <circle key={i} cx="100" cy="100" r="6" style={{ "--dx": `${x}px`, "--dy": `${y}px`, animationDelay: `${i * 0.4}s` } as React.CSSProperties} />
+          ))}
+        </g>
+      )}
+      {atual === "dormindo" && (
+        <g className="ag-sono" style={{ fill: claro }} fontWeight="800" fontFamily="Arial, sans-serif">
+          {[[150, 66, 22], [166, 44, 28], [180, 18, 36]].map(([x, y, t], i) => (
+            <text key={i} x={x} y={y} fontSize={t} style={{ animationDelay: `${i * 0.6}s` }}>z</text>
           ))}
         </g>
       )}

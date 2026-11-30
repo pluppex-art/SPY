@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { formatBRL } from "./dinheiro";
 import { useNavigate } from "react-router-dom";
 import { AvisoCard, type AvisoCardProps } from "../components/ui/AvisoCard";
-import { estadoDoAviso, temperaturaDoLead } from "./estadoDoAviso";
+import { estadoDoAviso, estadoDoLeadNovo, temperaturaDoLead } from "./estadoDoAviso";
 import { isSaleSoundEnabled, playSaleSound } from "./notifications";
 
 // Pop-ups do S.P.Y. (modelo do manual da marca): cartão escuro com o Agente Secreto na expressão do aviso (piscando,
@@ -36,7 +36,7 @@ export function showNotificationPopup(n: Aviso) {
     (id) => <PopupCard toastId={id} estado={estado} titulo={n.title} descricao={n.description || undefined} temperatura={n.temperatura}
       cor={kind === "error" ? "var(--color-danger)" : undefined} linkUrl={n.link_url} />,
     // Alerta pede ação de alguém: fica mais tempo na tela.
-    { duration: estado === "levantou" || estado === "repescagem" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500 },
+    { duration: estado === "levantou" || estado === "repescagem" || estado === "quente" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500 },
   );
 }
 
@@ -48,10 +48,10 @@ let leadBatchOpenedAt = 0;
 
 const leadLink = (id: string) => `/app/crm/pipeline?leadId=${encodeURIComponent(id)}`;
 
-/** Um lead só: o agente mostra se ele chegou frio e a etiqueta traz a nota. */
+/** Um lead só: o agente mostra a temperatura em que ele chegou e a etiqueta traz a nota. */
 function avisoDeUmLead(nome: string, id: string, nota: unknown): Aviso {
   const temperatura = temperaturaDoLead(nota);
-  return { title: `Novo lead: ${nome}`, description: "Recebido agora", type: "info", link_url: leadLink(id), temperatura, estado: temperatura?.nivel === "frio" ? "frio" : "parceiro" };
+  return { title: `Novo lead: ${nome}`, description: "Recebido agora", type: "info", link_url: leadLink(id), temperatura, estado: estadoDoLeadNovo(temperatura) };
 }
 
 function flushLeadBatch() {

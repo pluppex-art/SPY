@@ -4,6 +4,7 @@ import { AI_OUTSIDE_AURORA_ENABLED } from "./lib/featureFlags";
 import { requestNotificationPermission } from "./lib/notifications";
 import { ensurePushSubscription } from "./lib/push";
 import { LpRedirect } from "./pages/landing/LpRedirect";
+import { TelaCarregando } from "./components/ui/TelaCarregando";
 const LandingPage = lazy(() => import("./pages/landing/LandingPage"));
 const ModulosDaEmpresa = lazy(() => import("./pages/settings/ModulosDaEmpresa"));
 const VendaEspiao = lazy(() => import("./pages/vendas/VendaEspiao"));
@@ -269,7 +270,7 @@ function AppContent() {
       {isLoginRoute && <Toaster theme={theme} position="bottom-right" richColors closeButton />}
       {isAppRoute && <ConfirmDialogHost />}
       {isAppRoute && <AvisoNovaVersao />}
-      <Suspense fallback={<div className="min-h-dvh bg-white" />}>
+      <Suspense fallback={<TelaCarregando cheia />}>
       <Routes>
         <Route path="/" element={<Navigate to="/app" replace />} />
         <Route path="/landing" element={<LandingPage />} />
