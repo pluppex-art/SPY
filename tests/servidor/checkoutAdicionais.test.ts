@@ -215,3 +215,13 @@ test("editor: adicional muda no produto da empresa dona, mantendo o prefixo; SKU
     assert.equal(t.products.find((x) => x.sku === "SPY-MOD-BI")!.price, 1); // produto de outra empresa não muda
   } finally { s.fechar(); }
 });
+
+test("cupom: a data de validade vale até o fim do dia em Brasília; data completa passa como está", async () => {
+  const t = cenario(); const s = await subir(t);
+  try {
+    assert.equal((await s.post("/admin/promos", { code: "LANCAMENTO", amountOffCents: 100000, validUntil: "2026-12-31" })).status, 200);
+    assert.equal(t.checkout_promos[0].valid_until, "2027-01-01T02:59:59.000Z");
+    assert.equal((await s.post("/admin/promos", { code: "OUTRO", percentOff: 10, validUntil: "2026-12-31T12:00:00.000Z" })).status, 200);
+    assert.equal(t.checkout_promos[1].valid_until, "2026-12-31T12:00:00.000Z");
+  } finally { s.fechar(); }
+});

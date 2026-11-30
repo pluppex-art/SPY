@@ -1090,6 +1090,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     res.json({ ok: true });
   });
 
+  /** Data escolhida no painel vale até o fim daquele dia no horário de Brasília (lida como UTC, acabaria na véspera às 21h). */
+  const fimDaValidade = (v: unknown) => (!v ? null : new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? `${v}T23:59:59-03:00` : String(v)).toISOString());
+
   router.post("/admin/promos", requireUser, requireMaster, async (req, res) => {
     if (!db) return res.status(503).json({ error: "Service role não configurada." });
     const b = req.body || {};
@@ -1100,7 +1103,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       percent_off: Math.min(100, Math.max(0, Math.round(Number(b.percentOff) || 0))),
       amount_off_cents: Math.max(0, Math.round(Number(b.amountOffCents) || 0)),
       setup_waived: b.setupWaived === true,
-      valid_until: b.validUntil ? new Date(b.validUntil).toISOString() : null,
+      valid_until: fimDaValidade(b.validUntil),
       max_uses: Number(b.maxUses) > 0 ? Math.round(Number(b.maxUses)) : null,
       active: b.active !== false,
     };
