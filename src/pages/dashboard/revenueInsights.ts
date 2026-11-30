@@ -5,16 +5,16 @@
 // já carregado no DataContext (leads/contracts/proposals/proposalItems/
 // products/clienteBase) — nenhuma métrica é inventada ou fixa por tenant.
 
-import { parseCurrencyBR } from "../../lib/utils";
-import { buildStagesForFunil } from "../../lib/funilStages";
-import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes";
-import type { useDashboard } from "./useDashboard";
+import { parseCurrencyBR } from "../../lib/utils.js";
+import { buildStagesForFunil } from "../../lib/funilStages.js";
+import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes.js";
 
 /** Shape devolvido por useDashboard() — as 5 telas da suíte de Receita
  * recebem isso via prop (ver CentralReceita.tsx) em vez de chamar o hook de
  * novo, pra todas compartilharem o MESMO filtro de período (dateFrom/dateTo)
  * já que agora vivem como abas da mesma página, não rotas separadas. */
-export type DashboardData = ReturnType<typeof useDashboard>;
+// O tipo entra por import() para o servidor (server/receita.ts) não arrastar o hook do navegador.
+export type DashboardData = ReturnType<typeof import("./useDashboard.js").useDashboard>;
 
 export function diasDesde(iso?: string | null): number {
   if (!iso) return 0;

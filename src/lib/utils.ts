@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
-import { formatBRL, lerValorPositivo } from "./dinheiro";
+import { formatBRL, lerValorPositivo } from "./dinheiro.js";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {

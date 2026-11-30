@@ -39,6 +39,7 @@ import { cronAutorizado } from "./server/cronAuth.js";
 import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
+import { registerReceitaRoutes } from "./server/receita.js";
 import { registerAdsConversionRoutes } from "./server/adsConversions.js";
 import { registerLoyaltyRoutes } from "./server/loyalty.js";
 import { registerVarejoSupervisorRoutes } from "./server/varejoSupervisor.js";
@@ -7323,6 +7324,9 @@ registerEmailCampaignRoutes(app, { requireUser, resolveRequestedTenantId, limite
 
 // Métricas de aquisição (CPL, MQL, CPLQ, CAC, ROAS) por empresa.
 registerAcquisitionRoutes(app, { requireUserOrInternalService, resolveRequestedTenantId, limiter: emailCampaignLimiter });
+
+// Central de Receita (as contas das telas) para a Aurora consultar.
+registerReceitaRoutes(app, { requireUserOrInternalService, resolveRequestedTenantId, fetchAllRows: fetchAllRowsPaginated });
 
 // Conversões do CRM para a Meta (lead qualificado e compra), disparadas pelo trigger do banco.
 registerAdsConversionRoutes(app, { supabaseService, requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter });

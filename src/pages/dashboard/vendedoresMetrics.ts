@@ -1,6 +1,6 @@
-import { parseCurrencyBR } from "../../lib/utils";
-import { nomeConfere, normNome } from "../../lib/sellerScope";
-import { getProposalItemMonthlyValue, getProposalItemRealValue, getProposalDiscountRatio } from "../../lib/saleCalculator";
+import { parseCurrencyBR } from "../../lib/utils.js";
+import { nomeConfere, normNome } from "../../lib/sellerScope.js";
+import { getProposalItemMonthlyValue, getProposalItemRealValue, getProposalDiscountRatio } from "../../lib/saleCalculator.js";
 
 /** Números por vendedor da Central de Receita › Mapa da Receita › Vendedores.
  *  Tudo sai dos dados reais já carregados (leads, propostas, contratos,

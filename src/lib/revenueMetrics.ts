@@ -1,5 +1,5 @@
-import { parseCurrencyBR } from "./utils";
-import { isLeadLost } from "./leadStatus";
+import { parseCurrencyBR } from "./utils.js";
+import { isLeadLost } from "./leadStatus.js";
 
 /**
  * Fonte única de verdade pras métricas financeiras/comerciais usadas em todos

@@ -1,4 +1,4 @@
-import { restritoAosProprios } from "./cargosUsuario";
+import { restritoAosProprios } from "./cargosUsuario.js";
 /**
  * Escopo de vendedor: quem tem um cargo marcado com "Restringir aos próprios
  * dados" (cargos.restringir_aos_proprios_dados) enxerga só o que é dele —
