@@ -1110,22 +1110,50 @@ html:has(.sp-root) body {
   .sp-emblem__eye { transform: none; }
 }
 
-/* =====================================================================
-   HERO simétrico: duas colunas iguais, centradas na altura, título em duas linhas
-   ===================================================================== */
-.sp-hero__grid { align-items: center; }
-.sp-hero__grid > div:first-child { container-type: inline-size; min-width: 0; }
+/* hero: ajustes comuns à landing e às páginas de venda */
 .sp-hero h1 { font-size: 26px; font-size: clamp(24px, 7.3cqi, 46px); line-height: 1.16; max-width: none; }
-.sp-hero__linha { display: block; white-space: nowrap; }
 .sp-hero__sub { max-width: none; }
-.sp-hero .sp-caption { text-align: center; }
-@media (max-width: 1039px) { .sp-hero__grid > figure { padding-top: 40px; } } /* espaço para o emblema não cobrir o texto */
-/* o emblema fica no meio da borda de cima da tela */
 .sp-hero .sp-emblem { width: 96px; height: 96px; top: -64px; right: auto; left: calc(50% - 48px); }
 @media (min-width: 1040px) {
   .sp-hero { padding-block: 104px 96px; }
-  .sp-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
   .sp-hero .sp-emblem { width: 128px; height: 128px; top: -84px; left: calc(50% - 64px); }
+}
+
+/* =====================================================================
+   HERO centrado (landing): texto no eixo da página e a tela do sistema embaixo
+   ===================================================================== */
+.sp-hero--centro {
+  padding-block: 48px 64px;
+  background:
+    radial-gradient(900px 520px at 50% 62%, rgba(139, 92, 246, 0.22), transparent 62%),
+    linear-gradient(180deg, #0b1120 0%, #0e1628 100%);
+}
+.sp-hero--centro::before {
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 75%);
+}
+.sp-hero--centro .sp-hero__radar { right: auto; left: 50%; margin-left: -490px; top: 66%; }
+.sp-hero--centro .sp-hero__grid { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: center; text-align: center; }
+.sp-hero--centro .sp-hero__grid > * { width: 100%; min-width: 0; }
+.sp-hero--centro h1 { font-size: clamp(36px, 6.2vw, 72px); line-height: 1.1; max-width: none; margin-inline: auto; }
+.sp-hero--centro .sp-hero__linha { display: block; }
+.sp-hero--centro .sp-hero__sub { max-width: 62ch; margin-inline: auto; text-wrap: balance; }
+.sp-hero--centro .sp-hero__sub strong { display: block; }
+.sp-hero--centro .sp-hero__actions { justify-content: center; }
+.sp-hero--centro .sp-hero__note { justify-content: center; text-align: center; }
+.sp-hero--centro .sp-hero__grid > figure { max-width: 960px; padding-top: 80px; }
+.sp-hero--centro .sp-caption { text-align: center; }
+@media (min-width: 760px) {
+  /* em telas largas o título cabe em uma linha */
+  .sp-hero--centro .sp-hero__linha { display: inline; }
+}
+@media (max-width: 759px) {
+  .sp-hero--centro .sp-hero__note { display: block; }
+  .sp-hero--centro .sp-hero__note::before { display: inline-block; margin-right: 8px; vertical-align: middle; }
+}
+@media (min-width: 1040px) {
+  .sp-hero--centro { padding-block: 80px 96px; }
+  .sp-hero--centro .sp-hero__grid > figure { padding-top: 112px; }
 }
 
 /* =====================================================================

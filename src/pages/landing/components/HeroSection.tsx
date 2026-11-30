@@ -20,7 +20,7 @@ export function HeroSection() {
         };
 
   return (
-    <section className="sp-hero" aria-labelledby="sp-hero-title">
+    <section className="sp-hero sp-hero--centro" aria-labelledby="sp-hero-title">
       <div className="sp-hero__radar" aria-hidden="true" />
       <div className="sp-wrap sp-hero__grid">
         <div>
