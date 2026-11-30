@@ -150,6 +150,18 @@
 .ck-qtd button:disabled { opacity: .35; cursor: default; }
 .ck-qtd b { min-width: 24px; text-align: center; }
 
+/* Radar e Júlia: cartões grandes, com ícone, preço em destaque e botão na largura toda */
+.ck-item--destaque { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px; padding: 20px; border: 2px solid var(--sp-brand); border-radius: 18px; background: linear-gradient(160deg, rgba(139,92,246,.24), rgba(139,92,246,.06) 70%); box-shadow: 0 18px 40px -22px var(--sp-glow); }
+.ck-item--destaque + .ck-item--destaque { margin-top: 4px; }
+.ck-item--destaque[data-marcado="true"] { background: linear-gradient(160deg, rgba(139,92,246,.42), rgba(139,92,246,.16) 70%); box-shadow: 0 0 0 3px var(--sp-brand-tint), 0 18px 44px -18px var(--sp-glow); }
+.ck-item__icone { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--sp-brand); color: #0b1120; }
+.ck-item--destaque strong { font: 700 20px/1.25 var(--sp-display); }
+.ck-item--destaque p { margin-top: 4px; color: var(--sp-body); font-size: 14px; }
+.ck-item--destaque small { margin-top: 10px; font: 700 22px/1.2 var(--sp-display); color: var(--sp-brand-text); }
+.ck-item--destaque > .sp-btn, .ck-item--destaque > .ck-qtd, .ck-item--destaque > .ck-ativo { grid-column: 1 / -1; }
+.ck-item--destaque > .sp-btn { width: 100%; justify-content: center; min-height: 48px; font-size: 15px; }
+.ck-item--destaque > .ck-qtd { justify-content: center; min-height: 48px; gap: 20px; font-size: 18px; }
+
 
 /* no celular o preço desce para baixo do nome, em vez de espremer o texto */
 @media (max-width: 560px) {

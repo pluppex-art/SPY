@@ -8,7 +8,7 @@ import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
 import { Perguntas, PERGUNTAS } from "../vendas/comum";
-import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
+import { DESCONTO_ANUAL, DESTAQUES_DOS_ADICIONAIS, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import "./checkout.css";
 
@@ -473,7 +473,7 @@ export default function Checkout() {
                   <>
                     <h2>2. Quer somar alguma coisa?</h2>
                     <p className="ck-texto">Opcional. Você também pode incluir depois, de dentro do sistema.</p>
-                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
+                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={DESTAQUES_DOS_ADICIONAIS} />
                   </>
                 )}
 
