@@ -76,7 +76,7 @@ export default function FollowUps() {
           { label: "Total em Retomada", value: base.length, icon: Clock, tone: "primary" },
           { label: "Atenção / Urgentes", value: urgentCount, icon: AlertCircle, tone: "danger" },
           { label: "Parados > 3 Dias", value: base.filter(l => l.daysInactive >= 3).length, icon: Calendar, tone: "warning" },
-          { label: "Leads Quentes", value: base.filter(l => l.temperature === "quente").length, icon: CheckCircle2, tone: "success" },
+          { label: "Leads Quentes", value: base.filter(l => l.temperature === "quente").length, icon: CheckCircle2, tone: "danger" },
         ]}
       >
         <FilterBar>

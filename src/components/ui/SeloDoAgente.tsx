@@ -1,18 +1,20 @@
 import { temperaturaDoLead } from "../../lib/estadoDoAviso";
 import "./agente.css";
 
+const SORRISO = <><path d="M66 134 Q78 118 90 134M110 134 Q122 118 134 134" fill="none" strokeWidth={9} strokeLinecap="round" className="selo-traco" /><path d="M85 142 Q100 160 115 142 Z" className="selo-cheio" /></>;
 const ROSTO = {
-  quente: <><path d="M66 134 Q78 118 90 134M110 134 Q122 118 134 134" fill="none" strokeWidth={9} strokeLinecap="round" className="selo-traco" /><path d="M85 142 Q100 160 115 142 Z" className="selo-cheio" /></>,
+  quente: SORRISO,
+  ganho: SORRISO,
   morno: <><g className="selo-olhos"><path d="M64 120 L92 120 Q92 139 78 139 Q64 139 64 120ZM136 120 L108 120 Q108 139 122 139 Q136 139 136 120Z" className="selo-cheio" /></g><path d="M89 145 Q100 154 111 145" fill="none" strokeWidth={7} strokeLinecap="round" className="selo-traco" /></>,
   frio: <><g className="selo-olhos"><path d="M70 120 L94 120 Q94 137 82 137 Q70 137 70 120ZM128 120 L104 120 Q104 137 116 137 Q128 137 128 120Z" className="selo-cheio" /></g><path d="M91 150 L109 150" fill="none" strokeWidth={7} strokeLinecap="round" className="selo-traco" /></>,
 };
 
 /**
- * O Agente Secreto bem pequeno, na cor da nota do lead (mesmas faixas da barra do cartão). É um desenho leve, sem
+ * O Agente Secreto bem pequeno, na cor da temperatura do lead (a mesma da barra do cartão). É um desenho leve, sem
  * estado nem degradê, porque o funil mostra centenas de cartões. Passe o mouse: cada temperatura reage do seu jeito.
  */
-export function SeloDoAgente({ nota, size = 26 }: { nota: number; size?: number }) {
-  const t = temperaturaDoLead(nota) ?? temperaturaDoLead(0)!;
+export function SeloDoAgente({ nota, status, size = 26 }: { nota: number; status?: string | null; size?: number }) {
+  const t = temperaturaDoLead(nota, status) ?? temperaturaDoLead(0)!;
   return (
     <svg viewBox="10 -6 190 194" width={size} height={size} className={`selo-agente selo-agente--${t.nivel}`} style={{ color: t.cor }} role="img" aria-label={`Agente Secreto: lead ${t.rotulo.toLowerCase()}`}>
       <title>{t.rotulo}</title>

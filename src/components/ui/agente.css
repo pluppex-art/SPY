@@ -19,8 +19,8 @@
 .agente--animado.agente--pensando .ag-olhos { animation: ag-procurar 2.4s ease-in-out infinite; }
 
 /* venda: pula e solta faíscas */
-.agente--animado.agente--venda .ag-corpo { animation: ag-pular 1.6s cubic-bezier(.3,.7,.4,1.4) infinite; }
-.agente--animado.agente--venda .ag-festa path { animation: ag-faisca 1.6s ease-out infinite; }
+.agente--animado.agente--venda .ag-corpo { animation: ag-pular 1.2s cubic-bezier(.3,.7,.4,1.4) .1s 1, ag-respirar 3.6s ease-in-out 1.4s infinite; }
+.agente--animado.agente--venda .ag-festa path { animation: ag-faisca 2.8s ease-out infinite; }
 
 /* olhar, chapéu que cobre os olhos e área clicável */
 .agente .ag-mirada { transition: transform .18s ease-out; }
@@ -91,8 +91,8 @@
 .agente--entrada .ag-mirada { animation: ag-surgir .3s .55s both; }
 
 /* lead quente: pulsa de alegria e a chama tremula */
-.agente--animado.agente--quente .ag-corpo { animation: ag-pular 1.4s cubic-bezier(.3,.7,.4,1.4) infinite; }
-.agente--animado.agente--quente .ag-icone { transform-origin: 50% 90%; animation: ag-chama .5s ease-in-out infinite alternate; }
+.agente--animado.agente--quente .ag-corpo { animation: ag-respirar 2.4s ease-in-out infinite; }
+.agente--animado.agente--quente .ag-icone { transform-origin: 50% 90%; animation: ag-chama 1.1s ease-in-out infinite alternate; }
 
 /* capturando: radar girando e dados entrando na mira */
 .agente .ag-radar { transform-box: view-box; transform-origin: 100px 100px; opacity: .22; }
@@ -106,23 +106,23 @@
 .agente--animado .ag-sono text { opacity: 0; animation: ag-ronco 2.4s ease-out infinite; }
 
 /* erro: balança a cabeça */
-.agente--animado.agente--erro .ag-corpo { animation: ag-negar 2.2s ease-in-out infinite; }
+.agente--animado.agente--erro .ag-corpo { animation: ag-negar 1.4s ease-in-out .2s 1; }
 
 /* alerta e repescagem: ondas, seta agitada e sino tocando */
-.agente--animado .ag-pulso { animation: ag-onda 1.6s ease-out infinite; }
+.agente--animado .ag-pulso { animation: ag-onda 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
 .agente--animado.agente--repescagem .ag-seta, .agente--animado.agente--alerta .ag-seta { animation: ag-apontar 0.9s ease-in-out infinite; }
-.agente--animado.agente--repescagem .ag-icone, .agente--animado.agente--alerta .ag-icone { animation: ag-tocar 1.4s ease-in-out infinite; }
+.agente--animado.agente--repescagem .ag-icone, .agente--animado.agente--alerta .ag-icone { animation: ag-tocar 2.4s ease-in-out infinite; }
 
 /* frio: treme, cai neve e o chapéu afunda */
-.agente--animado.agente--frio .ag-corpo { animation: ag-tremer 2.2s linear infinite; }
+.agente--animado.agente--frio .ag-corpo { animation: ag-flutuar 4.5s ease-in-out infinite; }
 .agente--animado.agente--frio .ag-olhos { animation: ag-piscar 5s ease-in-out infinite; }
-.agente--animado.agente--frio .ag-chapeu { animation: ag-encolher 2.2s ease-in-out infinite; }
-.agente--animado.agente--frio .ag-neve circle { animation: ag-nevar 2.2s linear infinite; }
+.agente--animado.agente--frio .ag-neve circle { animation: ag-nevar 3.8s linear infinite; }
+.agente .ag-neve circle:nth-child(n+4) { display: none; } /* poucos flocos, sem poluir */
 .agente--animado.agente--frio .ag-seta { animation: none; }
 
 /* levantou a mão: o selo entra e acena */
 .agente--animado .ag-selo { animation: ag-entrar 0.5s cubic-bezier(.3,.7,.4,1.5) both; }
-.agente--animado.agente--levantou .ag-icone { transform-origin: 50% 90%; animation: ag-acenar 1.2s ease-in-out infinite; }
+.agente--animado.agente--levantou .ag-icone { transform-origin: 50% 90%; animation: ag-acenar 2s ease-in-out infinite; }
 
 @keyframes ag-piscar { 0%, 90%, 100% { transform: scaleY(1); } 93%, 95% { transform: scaleY(0.08); } }
 @keyframes ag-apontar { 0%, 70%, 100% { transform: translate(0, 0); } 80% { transform: translate(5px, -5px); } 88% { transform: translate(-1px, 1px); } }
@@ -134,7 +134,7 @@
 @keyframes ag-onda { 0% { opacity: .85; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.45); } }
 @keyframes ag-tocar { 0%, 55%, 100% { transform: rotate(0); } 10% { transform: rotate(18deg); } 22% { transform: rotate(-16deg); } 34% { transform: rotate(11deg); } 44% { transform: rotate(-6deg); } }
 @keyframes ag-tremer { 0%, 40%, 100% { transform: translateX(0); } 5%, 15%, 25%, 35% { transform: translateX(-2.5px); } 10%, 20%, 30% { transform: translateX(2.5px); } }
-@keyframes ag-encolher { 0%, 50%, 100% { transform: translateY(0); } 20% { transform: translateY(4px); } }
+@keyframes ag-flutuar { 0%, 100% { transform: translateY(0) rotate(0); } 35% { transform: translateY(-4px) rotate(-2.5deg); } 70% { transform: translateY(2px) rotate(2deg); } }
 @keyframes ag-nevar { 0% { opacity: 0; transform: translateY(-6px); } 20% { opacity: .9; } 100% { opacity: 0; transform: translateY(46px); } }
 @keyframes ag-entrar { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
 @keyframes ag-acenar { 0%, 60%, 100% { transform: rotate(0) translateY(0); } 10% { transform: rotate(-18deg) translateY(-3px); } 20% { transform: rotate(16deg) translateY(-3px); } 30% { transform: rotate(-12deg) translateY(-3px); } 40% { transform: rotate(10deg) translateY(-2px); } }
@@ -157,7 +157,7 @@
 
 /* ---------- Pop-up do S.P.Y. (manual da marca, "Interface"): personagem, texto e uma ação principal.
    As cores são as do tema do sistema (tokens de index.css): claro no modo claro, escuro no modo escuro. ---------- */
-.aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: var(--color-surface-elevated, #FFFFFF); border: 1px solid var(--color-border-default, #E2E8F0); box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .24); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .35s cubic-bezier(.2,.8,.3,1.2) both; }
+.aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: var(--color-surface-elevated, #FFFFFF); border: 1px solid var(--color-border-default, #E2E8F0); box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .24); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .42s cubic-bezier(.2,.8,.2,1) both; }
 html.dark .aviso { box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .aviso::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--aviso-cor); }
 .aviso--alerta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--aviso-cor); animation: aviso-chamar 1.6s ease-in-out 4; opacity: 0; }
@@ -172,6 +172,10 @@ button.aviso__corpo { padding: 0; border: 0; background: none; text-align: left;
 .aviso__destaque { margin-top: 3px; font-size: 22px; line-height: 1.1; font-weight: 900; letter-spacing: -.01em; color: color-mix(in srgb, var(--aviso-cor) 68%, var(--color-text-primary, #0F172A)); }
 .aviso__etiqueta { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 700; color: color-mix(in srgb, var(--etiqueta-cor) 52%, var(--color-text-primary, #0F172A)); background: color-mix(in srgb, var(--etiqueta-cor) 14%, var(--color-surface-elevated, #FFFFFF)); border: 1px solid var(--etiqueta-cor); }
 .aviso__botoes { display: flex; gap: 10px; }
+/* linha do tempo do aviso: mostra quanto falta para ele sair; para enquanto o mouse está em cima */
+.aviso__tempo { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--aviso-cor) 70%, transparent); transform-origin: left center; animation: aviso-tempo linear both; }
+[data-sonner-toaster]:hover .aviso__tempo { animation-play-state: paused; }
+@keyframes aviso-tempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .aviso__textos > *, .aviso__botoes > * { animation: aviso-linha .3s ease-out both; }
 .aviso__textos > :nth-child(2) { animation-delay: .1s; }
 .aviso__textos > :nth-child(3) { animation-delay: .18s; }
@@ -186,9 +190,9 @@ html.dark .aviso__botao:hover { filter: brightness(1.15); }
 .aviso__fechar { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--color-text-faint, #5F6F86); cursor: pointer; }
 .aviso__fechar:hover { color: var(--color-text-primary, #0F172A); background: var(--color-surface-sunken, #F1F5F9); }
 @keyframes aviso-linha { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes aviso-entrar { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes aviso-entrar { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes aviso-chamar { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
-@media (prefers-reduced-motion: reduce) { .aviso, .aviso::after, .aviso__textos > *, .aviso__botoes > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .aviso, .aviso::after, .aviso__textos > *, .aviso__botoes > * { animation: none; } .aviso__tempo { display: none; } }
 
 /* Tela de carregamento (TelaCarregando.tsx) */
 .tela-carregando > * { animation: aviso-linha .3s .25s ease-out both; }
@@ -228,10 +232,32 @@ html.dark .aviso--lista { box-shadow: none; }
 .selo-agente .selo-traco.selo-traco { fill: none; }
 .selo-agente .selo-corpo, .selo-agente .selo-seta, .selo-agente .selo-olhos { transform-box: fill-box; transform-origin: center; }
 /* o cartão inteiro é a área do mouse: cada temperatura reage de um jeito */
-.group:hover .selo-agente--quente .selo-corpo, .selo-agente--quente:hover .selo-corpo { animation: ag-pular .9s cubic-bezier(.3,.7,.4,1.4) infinite; }
-.group:hover .selo-agente--morno .selo-olhos, .selo-agente--morno:hover .selo-olhos { animation: ag-piscar 1.6s ease-in-out infinite; }
-.group:hover .selo-agente--morno .selo-seta, .selo-agente--morno:hover .selo-seta { animation: ag-apontar 1.2s ease-in-out infinite; }
-.group:hover .selo-agente--frio .selo-corpo, .selo-agente--frio:hover .selo-corpo { animation: ag-tremer 1.1s linear infinite; }
+.selo-agente { animation: selo-chegar .45s cubic-bezier(.2,.8,.2,1.2) both; }
+.group:hover .selo-agente--quente .selo-corpo, .selo-agente--quente:hover .selo-corpo { animation: ag-respirar 1.4s ease-in-out infinite; }
+.group:hover .selo-agente--ganho .selo-corpo, .selo-agente--ganho:hover .selo-corpo { animation: ag-pular 1s cubic-bezier(.3,.7,.4,1.4) 1; }
+.group:hover .selo-agente--morno .selo-olhos, .selo-agente--morno:hover .selo-olhos { animation: ag-piscar 1.8s ease-in-out infinite; }
+.group:hover .selo-agente--morno .selo-seta, .selo-agente--morno:hover .selo-seta { animation: ag-apontar 1.6s ease-in-out infinite; }
+.group:hover .selo-agente--frio .selo-corpo, .selo-agente--frio:hover .selo-corpo { animation: ag-flutuar 2.4s ease-in-out infinite; }
+@keyframes selo-chegar { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+
+/* ---------- cartão do funil: a barra da nota enche, o cartão levanta no mouse e a venda ganha passa um brilho ---------- */
+.cartao-lead { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s, border-color .22s; }
+@media (hover: hover) { .cartao-lead:hover { transform: translateY(-2px); } }
+.barra-da-nota { transform-origin: left center; animation: barra-encher .8s cubic-bezier(.2,.8,.2,1) both; }
+.cartao-ganho::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--color-ganho, #10B981) 22%, transparent) 50%, transparent 62%); transform: translateX(-110%); animation: brilho-ganho 1.4s ease-out .35s 1 both; }
+.cartao-ganho:hover::after { animation: brilho-ganho-de-novo 1.1s ease-out 1 both; }
+@keyframes barra-encher { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes brilho-ganho { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@keyframes brilho-ganho-de-novo { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+
+/* ---------- detalhes do lead: anel em volta do agente que enche até a nota ---------- */
+.anel-da-nota { position: relative; display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; }
+.anel-da-nota > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.anel-da-nota circle { fill: none; stroke-width: 5; }
+.anel-da-nota__trilho { stroke: var(--color-border-default, #E2E8F0); }
+.anel-da-nota__valor { stroke: var(--anel); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--nota)); animation: anel-encher 1.1s cubic-bezier(.2,.8,.2,1) .15s both; transition: stroke-dashoffset .6s ease; }
+@keyframes anel-encher { from { stroke-dashoffset: 100; } to { stroke-dashoffset: calc(100 - var(--nota)); } }
+@media (prefers-reduced-motion: reduce) { .cartao-lead, .cartao-lead:hover { transform: none; transition: none; } .barra-da-nota, .cartao-ganho::after, .anel-da-nota__valor { animation: none !important; } }
 
 /* ---------- etiqueta de tempo do SLA (SeloDoSla) ---------- */
 .selo-sla { --sla-cor: var(--color-success, #10B981); display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font-size: 9px; line-height: 1.4; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; border: 1px solid color-mix(in srgb, var(--sla-cor) 45%, transparent); background: color-mix(in srgb, var(--sla-cor) 13%, transparent); color: color-mix(in srgb, var(--sla-cor) 60%, var(--color-text-primary, #0F172A)); }

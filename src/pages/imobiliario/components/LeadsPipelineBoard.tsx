@@ -569,7 +569,7 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
                   <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
                     <div
                       className={cn("h-full rounded-full transition-all duration-700",
-                        score >= 70 ? "bg-emerald-400" : score >= 40 ? "bg-amber-400" : "bg-blue-400"
+                        score >= 70 ? "bg-rose-500" : score >= 40 ? "bg-amber-400" : "bg-blue-400"
                       )}
                       style={{ width: `${score}%` }}
                     />
@@ -771,7 +771,7 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
                   <div className="h-2 bg-white/5 rounded-full overflow-hidden">
                     <div
                       className={cn("h-full rounded-full transition-all duration-700",
-                        score >= 70 ? "bg-gradient-to-r from-emerald-400 to-green-400"
+                        score >= 70 ? "bg-gradient-to-r from-orange-500 to-rose-500"
                         : score >= 40 ? "bg-gradient-to-r from-amber-400 to-yellow-400"
                         : "bg-gradient-to-r from-blue-400 to-cyan-400"
                       )}
@@ -791,7 +791,7 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
                     <p className="text-[9px] text-slate-500 mt-0.5">Na Etapa Atual</p>
                   </div>
                   <div className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-3 text-center">
-                    <p className={cn("text-lg font-black", score >= 70 ? "text-emerald-400" : score >= 40 ? "text-amber-400" : "text-blue-400")}>{score}%</p>
+                    <p className={cn("text-lg font-black", score >= 70 ? "text-rose-400" : score >= 40 ? "text-amber-400" : "text-blue-400")}>{score}%</p>
                     <p className="text-[9px] text-slate-500 mt-0.5">Prob. Conversão</p>
                   </div>
                 </div>

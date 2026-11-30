@@ -20,9 +20,9 @@ import {
 } from "../../../../lib/radarBoas";
 
 const NIVEL_META: Record<NivelBom, { label: string; color: string; dica: string }> = {
-  chamas: { label: "Em chamas", color: "#f97316", dica: `Negócios em aberto com nota da IA de ${SCORE_CHAMAS} ou mais. É onde o fechamento está mais perto: priorize.` },
-  quente: { label: "Quente", color: "#eab308", dica: `Negócios em aberto com temperatura quente ou nota da IA de ${SCORE_QUENTE} a ${SCORE_CHAMAS - 1}. Têm interesse real e merecem o próximo passo.` },
-  esquentando: { label: "Esquentando", color: "#22c55e", dica: "Negócios em aberto mexidos hoje ou ontem que ainda não são quentes. Vale agir enquanto há movimento." },
+  chamas: { label: "Em chamas", color: "#be123c", dica: `Negócios em aberto com nota da IA de ${SCORE_CHAMAS} ou mais. É onde o fechamento está mais perto: priorize.` },
+  quente: { label: "Quente", color: "#f43f5e", dica: `Negócios em aberto com temperatura quente ou nota da IA de ${SCORE_QUENTE} a ${SCORE_CHAMAS - 1}. Têm interesse real e merecem o próximo passo.` },
+  esquentando: { label: "Esquentando", color: "#f59e0b", dica: "Negócios em aberto mexidos hoje ou ontem que ainda não são quentes. Vale agir enquanto há movimento." },
 };
 
 interface Props {

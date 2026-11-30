@@ -1,4 +1,4 @@
-import { Clock, Flame, MessageSquare, Info, Package, ScrollText, Sun, StickyNote, ListTodo } from "lucide-react";
+import { Trophy, Clock, Flame, MessageSquare, Info, Package, ScrollText, Sun, StickyNote, ListTodo } from "lucide-react";
 
 // Removidas as abas "Chat" (mensagens — composição de template pra copiar/colar
 // manualmente, nunca teve envio real de WhatsApp/e-mail/Instagram) e "Relatório
@@ -16,6 +16,16 @@ export const LeadDetailsModalTabs = [
 ] as const;
 
 export const LeadDetailsTempCfg = {
+  Ganho: {
+    stripe: "from-emerald-500 via-green-400 to-emerald-500/0",
+    hero: "from-emerald-500/5 via-transparent to-transparent",
+    avatar: "bg-emerald-500/10 text-emerald-500 ring-emerald-500/30 border border-emerald-500/20",
+    badge: "bg-emerald-500/10 border-emerald-500/25 text-emerald-500",
+    icon: Trophy,
+    iconCls: "text-emerald-500",
+    label: "Ganho",
+    dot: "bg-emerald-500",
+  },
   Quente: {
     stripe: "from-rose-500 via-orange-400 to-rose-500/0",
     hero: "from-rose-500/5 via-transparent to-transparent",

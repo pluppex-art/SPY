@@ -28,6 +28,7 @@ import { supabase } from "../../lib/supabase";
 import { handleDownloadDevProjectPdf, type DevProjectPdfData } from "../dev/utils/devProjectPdf";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { temperaturaDoLead } from "../../lib/estadoDoAviso";
 function formatDateTime(iso: string) {
   try {
     return new Date(iso).toLocaleString("pt-BR", {
@@ -52,7 +53,7 @@ function useLiveTimer(startedAt: string | null) {
 }
 
 const TEMP_CONFIG: Record<string, { label: string; icon: typeof Flame; color: string; bg: string }> = {
-  quente: { label: "Quente", icon: Flame,       color: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
+  quente: { label: "Quente", icon: Flame,       color: "text-rose-400",   bg: "bg-rose-500/10 border-rose-500/20"     },
   morno:  { label: "Morno",  icon: Thermometer, color: "text-amber-400",  bg: "bg-amber-500/10 border-amber-500/20"  },
   frio:   { label: "Frio",   icon: Snowflake,   color: "text-sky-400",    bg: "bg-sky-500/10 border-sky-500/20"     },
 };
@@ -159,7 +160,7 @@ export default function ReuniaoRoom() {
   const initials = ((reuniao.companyName || reuniao.leadName || "R").slice(0, 2)).toUpperCase();
   const tempCfg = lead?.temperature ? TEMP_CONFIG[lead.temperature] : null;
   const scoreColor = !lead?.scoreIA ? "text-slate-400" :
-    lead.scoreIA >= 70 ? "text-emerald-400" : lead.scoreIA >= 40 ? "text-amber-400" : "text-rose-400";
+    ({ frio: "text-blue-400", morno: "text-amber-400", quente: "text-rose-400", ganho: "text-emerald-400" })[temperaturaDoLead(lead.scoreIA, lead.status)?.nivel ?? "frio"];
 
   const handleEnd = async () => {
     setEnding(true);

@@ -13,6 +13,8 @@ import { cn, parseCurrencyBR } from '../../../../lib/utils';
 import { SeloDoAgente } from '../../../../components/ui/SeloDoAgente';
 import { SeloDoSla } from '../../../../components/ui/SeloDoSla';
 import { situacaoDoSla, teveContatoComOLead } from '../../../../lib/slaPrimeiroContato';
+import { temperaturaDoLead } from '../../../../lib/estadoDoAviso';
+import '../../../../components/ui/agente.css';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
 import { etapaDeRepescagem, lerResumoAtendimento } from '../../../../lib/resumoAtendimento';
 import { getProposalMonthlyTotal, getProposalDiscountRatio } from '../../../../lib/saleCalculator';
@@ -36,13 +38,15 @@ interface LeadCardProps {
 }
 
 // Paleta padronizada do card (pedido real do usuário, 2a rodada: cor só em
-// DOIS lugares — a barra de score e a borda lateral, ambas seguindo o MESMO
-// gatilho, o score do lead: vermelho se baixo, amarelo se médio, verde
-// quando >70%. Todo o resto (nomes, badges, valores, ícones) vira neutro —
+// DOIS lugares — a barra de score e a borda lateral, ambas seguindo a
+// temperatura do lead: frio azul, morno amarelo, quente vermelho, ganho verde. Todo o resto (nomes, badges, valores, ícones) vira neutro —
 // preto no claro, branco no escuro — via --color-text-primary).
-const SCORE_BAR    = (s: number) => s > 70 ? 'bg-success' : s > 50 ? 'bg-warning' : 'bg-danger';
-const SCORE_TEXT   = (s: number) => s > 70 ? 'text-success' : s > 50 ? 'text-warning' : 'text-danger';
-const SCORE_BORDER = (s: number) => s > 70 ? 'border-l-success' : s > 50 ? 'border-l-warning' : 'border-l-danger';
+const CORES = {
+  frio:   { bar: 'bg-frio',   text: 'text-frio',   border: 'border-l-frio' },
+  morno:  { bar: 'bg-morno',  text: 'text-morno',  border: 'border-l-morno' },
+  quente: { bar: 'bg-quente', text: 'text-quente', border: 'border-l-quente' },
+  ganho:  { bar: 'bg-ganho',  text: 'text-ganho',  border: 'border-l-ganho' },
+};
 
 const NEUTRAL_BADGE = 'bg-[var(--color-surface-sunken)] text-[var(--color-text-primary)] border-[var(--color-border-default)]';
 
@@ -90,6 +94,8 @@ export function LeadCard({
   const repescagem = etapaDeRepescagem(stageName) ? lerResumoAtendimento(item.iaSummary) : null;
   const temp      = (item.temperature || 'frio').toLowerCase();
   const score     = isLeadWon(item.status) ? 100 : item.scoreIA ?? 45; // ganho é 100 assim que o cartão muda de etapa
+  const nivel     = temperaturaDoLead(score, item.status)?.nivel ?? 'frio';
+  const calor     = { nivel, ...CORES[nivel] };
   const tags      = Array.isArray(item.tags) ? item.tags : [];
   const timeIdleNum = Number(item.timeIdle) || 0;
 
@@ -234,10 +240,11 @@ export function LeadCard({
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", item.id); setDraggedLeadId(item.id); }}
       onClick={() => setSelectedLead(item)}
       className={cn(
-        "relative overflow-hidden cursor-grab active:cursor-grabbing group text-left select-none",
+        "cartao-lead relative overflow-hidden cursor-grab active:cursor-grabbing group text-left select-none",
         "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] border-l-3 rounded-[var(--radius-panel)] shadow-sm",
         "hover:border-[var(--color-primary-blue)]/50 hover:shadow-md transition-all duration-150",
-        SCORE_BORDER(score),
+        calor.border,
+        calor.nivel === 'ganho' && 'cartao-ganho',
         isDragging && "opacity-40 scale-[0.97] ring-2 ring-[var(--color-primary-blue)]",
       )}
     >
@@ -384,14 +391,14 @@ export function LeadCard({
 
         {/* Score bar — o agente mostra a temperatura de relance, na mesma cor da barra */}
         <div className="flex items-center gap-1.5">
-          <SeloDoAgente nota={score} />
+          <SeloDoAgente nota={score} status={item.status} />
           <div className="flex-1 h-1.5 bg-[var(--color-surface-sunken)] rounded-full overflow-hidden border border-[var(--color-border-subtle)]">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${SCORE_BAR(score)}`}
+              className={`barra-da-nota h-full rounded-full transition-all duration-700 ${calor.bar}`}
               style={{ width: `${score}%` }}
             />
           </div>
-          <span className={`text-[9px] font-bold tabular-nums ${SCORE_TEXT(score)}`}>{score}%</span>
+          <span className={`text-[9px] font-bold tabular-nums ${calor.text}`}>{score}%</span>
         </div>
 
         {/* Tags + squad + product — clientName some daqui: já é o título do

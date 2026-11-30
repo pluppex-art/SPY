@@ -16,6 +16,12 @@
   --color-destructive: var(--color-danger); /* alias — Badge já usava o nome "destructive" */
   --color-info: #3B82F6;
 
+  /* Temperatura do lead (a mesma em todo o sistema): frio azul, morno amarelo, quente vermelho, ganho verde */
+  --color-frio: #3B82F6;
+  --color-morno: #F59E0B;
+  --color-quente: #F43F5E;
+  --color-ganho: #10B981;
+
   /* Tokens semânticos de superfície/texto — valores CLAROS por padrão (tema claro é o novo default) */
   --color-surface: #F8FAFC;          /* fundo de página */
   --color-surface-elevated: #FFFFFF; /* cards, painéis */

@@ -33,11 +33,12 @@ export function showNotificationPopup(n: Aviso) {
   if (popupsSuppressed()) return;
   const kind: PopupKind = n.type === "success" || n.type === "warning" || n.type === "error" ? n.type : "info";
   const estado = n.estado ?? estadoDoAviso(n.title, kind);
+  // Alerta pede ação de alguém: fica mais tempo na tela.
+  const duracao = estado === "levantou" || estado === "repescagem" || estado === "quente" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500;
   toast.custom(
-    (id) => <PopupCard toastId={id} estado={estado} titulo={n.title} descricao={n.description || undefined} temperatura={n.temperatura}
+    (id) => <PopupCard toastId={id} duracao={duracao} estado={estado} titulo={n.title} descricao={n.description || undefined} temperatura={n.temperatura}
       cor={kind === "error" ? "var(--color-danger)" : undefined} linkUrl={destinoDoAviso(n.title, n.link_url)} rotuloAcao={acaoDoAviso(n.title)} />,
-    // Alerta pede ação de alguém: fica mais tempo na tela.
-    { duration: estado === "levantou" || estado === "repescagem" || estado === "quente" ? 12000 : kind === "error" || estado === "alerta" ? 9000 : 6500 },
+    { duration: duracao },
   );
 }
 
@@ -114,6 +115,7 @@ export function showSalePopup(sale: { leadId: string; name: string; company?: st
       <PopupCard
         toastId={id}
         estado="venda"
+        duracao={10000}
         titulo="Venda realizada!"
         descricao={[sale.name, sale.company].filter(Boolean).join(" · ")}
         meta={sale.seller ? `Vendedor: ${sale.seller}` : undefined}

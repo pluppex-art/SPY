@@ -18,9 +18,9 @@ export const ESTADOS_DO_AGENTE: Record<EstadoAgente, Estado> = {
   pensando: { rosto: "pensando", rotulo: "Analisando" },
   repescagem: { rosto: "piscadinha", rotulo: "Hora de retomar", selo: BellRing, corSelo: "var(--color-warning, #F59E0B)", pulso: "var(--color-warning, #F59E0B)" },
   alerta: { rosto: "parceiro", rotulo: "Alerta", selo: Clock, corSelo: "var(--color-warning, #F59E0B)", pulso: "var(--color-warning, #F59E0B)" },
-  frio: { rosto: "pensando", rotulo: "Lead frio", selo: Snowflake, corSelo: "var(--color-danger, #F43F5E)" },
+  frio: { rosto: "pensando", rotulo: "Lead frio", selo: Snowflake, corSelo: "var(--color-frio, #3B82F6)" },
   levantou: { rosto: "parceiro", rotulo: "Cliente levantou a mão", selo: Hand, corSelo: "var(--color-success, #10B981)", pulso: "var(--color-success, #10B981)" },
-  quente: { rosto: "venda", rotulo: "Lead quente", selo: Flame, corSelo: "var(--color-success, #10B981)", pulso: "var(--color-success, #10B981)" },
+  quente: { rosto: "venda", rotulo: "Lead quente", selo: Flame, corSelo: "var(--color-quente, #F43F5E)", pulso: "var(--color-quente, #F43F5E)" },
   capturando: { rosto: "parceiro", rotulo: "Captando informações", selo: MessageCircle, corSelo: "var(--color-primary-blue, #7C3AED)" },
   dormindo: { rosto: "dormindo", rotulo: "Nada por aqui ainda" },
   erro: { rosto: "pensando", rotulo: "Algo deu errado", selo: X, corSelo: "var(--color-danger, #F43F5E)" },
@@ -104,7 +104,7 @@ function Face({ rosto, cor }: { rosto: Rosto; cor: string }) {
 export interface AgenteProps {
   estado?: EstadoAgente;
   size?: number;
-  /** Cor da mira e do chapéu. Sem isso, usa a cor da empresa (no lead frio, vermelho, como no funil). */
+  /** Cor da mira e do chapéu. Sem isso, a da empresa; frio, quente e venda usam a cor da temperatura. */
   cor?: string;
   /** Fundo onde ele aparece: no escuro o rosto é branco; no claro, escuro; "auto" segue o texto do tema. */
   fundo?: "escuro" | "claro" | "auto";
@@ -145,7 +145,9 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   const e = ESTADOS_DO_AGENTE[atual];
   const rosto = reagindo ? AO_TOCAR[estado] : e.rosto;
   const id = `ag${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const base = cor ?? (atual === "frio" ? "var(--color-danger, #F43F5E)" : "var(--color-primary-blue, #7C3AED)");
+  // a mira e o chapéu mostram a temperatura: frio azul, quente vermelho, venda ganha verde
+  const doEstado = atual === "frio" ? "var(--color-frio, #3B82F6)" : atual === "quente" ? "var(--color-quente, #F43F5E)" : atual === "venda" ? "var(--color-ganho, #10B981)" : "var(--color-primary-blue, #7C3AED)";
+  const base = cor ?? doEstado;
   const claro = `color-mix(in srgb, ${base} 62%, #fff)`;
   const tinta = `url(#${id})`;
   const tintaDoRosto = fundo === "escuro" ? "#FFFFFF" : fundo === "claro" ? "#0E0F11" : "var(--color-text-primary, #0E0F11)";

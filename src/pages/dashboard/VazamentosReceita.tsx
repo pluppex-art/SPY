@@ -15,8 +15,8 @@ import { prepararValor, valorDoLead } from "../../lib/valorDoLead";
 
 const MOTIVO_PALETTE: Record<string, string> = {
   "Clientes esperando resposta": "#8b5cf6",
-  "Propostas sem retomada": "#ef4444",
-  "Leads quentes sem contato": "#f59e0b",
+  "Propostas sem retomada": "#f97316",
+  "Leads quentes sem contato": "#f43f5e",
   "Oportunidades paradas (+30d)": "var(--color-primary-blue)",
   "Clientes com risco de churn": "#14b8a6",
 };

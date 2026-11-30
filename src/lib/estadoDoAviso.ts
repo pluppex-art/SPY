@@ -1,5 +1,6 @@
 // Qual expressão o Agente Secreto usa em cada aviso (sem React, para poder testar).
 import type { EstadoAgente } from "../components/ui/Agente";
+import { isLeadWon } from "./leadStatus.js";
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -18,17 +19,26 @@ export function estadoDoAviso(titulo: string, tipo?: string | null): EstadoAgent
   return "parceiro";
 }
 
-export interface Temperatura { nivel: "frio" | "morno" | "quente"; rotulo: string; cor: string }
+export interface Temperatura { nivel: "frio" | "morno" | "quente" | "ganho"; rotulo: string; cor: string }
 
-/** Mesmas faixas e cores da barra lateral do cartão no funil: até 50 vermelho, até 70 amarelo, acima verde. */
-export function temperaturaDoLead(nota: unknown): Temperatura | null {
+/** A cor de cada temperatura, igual em todo o sistema (tokens de index.css). */
+export const COR_DA_TEMPERATURA: Record<Temperatura["nivel"], string> = {
+  frio: "var(--color-frio, #3B82F6)",
+  morno: "var(--color-morno, #F59E0B)",
+  quente: "var(--color-quente, #F43F5E)",
+  ganho: "var(--color-ganho, #10B981)",
+};
+
+/** Venda ganha é "Ganho" (verde); em aberto, até 50 é frio (azul), até 70 morno (amarelo) e acima quente (vermelho). */
+export function temperaturaDoLead(nota: unknown, status?: string | null): Temperatura | null {
+  if (isLeadWon(status)) return { nivel: "ganho", rotulo: "Ganho · 100%", cor: COR_DA_TEMPERATURA.ganho };
   if (nota === null || nota === undefined || nota === "") return null;
   const n = Number(nota);
   if (!Number.isFinite(n)) return null;
   const pct = Math.round(Math.min(100, Math.max(0, n)));
-  if (pct > 70) return { nivel: "quente", rotulo: `Quente · ${pct}%`, cor: "var(--color-success, #10B981)" };
-  if (pct > 50) return { nivel: "morno", rotulo: `Morno · ${pct}%`, cor: "var(--color-warning, #F59E0B)" };
-  return { nivel: "frio", rotulo: `Frio · ${pct}%`, cor: "var(--color-danger, #F43F5E)" };
+  const nivel = pct > 70 ? "quente" : pct > 50 ? "morno" : "frio";
+  const nome = { frio: "Frio", morno: "Morno", quente: "Quente" }[nivel];
+  return { nivel, rotulo: `${nome} · ${pct}%`, cor: COR_DA_TEMPERATURA[nivel] };
 }
 
 /** Lead que acabou de chegar: o agente mostra a temperatura; sem nota ou morno, ele está captando. */
@@ -52,8 +62,11 @@ export const ACAO_DO_ESTADO: Record<EstadoAgente, string> = {
 };
 
 export function corDoEstado(estado: EstadoAgente): string {
-  if (estado === "frio" || estado === "erro") return "var(--color-danger, #F43F5E)";
+  if (estado === "frio") return COR_DA_TEMPERATURA.frio;
+  if (estado === "quente") return COR_DA_TEMPERATURA.quente;
+  if (estado === "venda") return COR_DA_TEMPERATURA.ganho;
+  if (estado === "erro") return "var(--color-danger, #F43F5E)";
   if (estado === "repescagem" || estado === "alerta") return "var(--color-warning, #F59E0B)";
-  if (estado === "venda" || estado === "levantou" || estado === "quente") return "var(--color-success, #10B981)";
+  if (estado === "levantou") return "var(--color-success, #10B981)";
   return "var(--color-primary-blue, #7C3AED)";
 }

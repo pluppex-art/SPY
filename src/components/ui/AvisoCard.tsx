@@ -23,12 +23,14 @@ export interface AvisoCardProps {
   /** Sem isso (carregando, por exemplo), não há o que fechar: somem o X e os botões. */
   onFechar?: () => void;
   className?: string;
+  /** Em quantos milissegundos o aviso sai sozinho: desenha a linha do tempo no rodapé. */
+  duracao?: number;
 }
 
 const texto = (v: React.ReactNode) => (typeof v === "string" ? v : "");
 
 /** Pop-up do S.P.Y.: o Agente Secreto no estado do aviso, o texto e uma ação principal. Só apresentação. */
-export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatura, cor, marca = "S.P.Y. · agora", onAbrir, rotuloAcao, rotuloSecundario, onSecundario, onFechar, className }: AvisoCardProps) {
+export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatura, cor, marca = "S.P.Y. · agora", onAbrir, rotuloAcao, rotuloSecundario, onSecundario, onFechar, className, duracao }: AvisoCardProps) {
   const faixa = cor ?? corDoEstado(estado);
   const urgente = estado === "repescagem" || estado === "alerta" || estado === "levantou";
   const longo = texto(titulo).length > 60;
@@ -62,6 +64,7 @@ export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatu
           )}
         </div>
       )}
+      {!!duracao && Number.isFinite(duracao) && <span className="aviso__tempo" style={{ animationDuration: `${duracao}ms` }} aria-hidden="true" />}
       {onFechar && <button type="button" className="aviso__fechar" onClick={onFechar} aria-label="Fechar aviso"><X size={15} aria-hidden="true" /></button>}
     </div>
   );

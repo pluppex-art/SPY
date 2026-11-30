@@ -27,7 +27,7 @@ export function situacaoDe(l: any): { label: string; tone: "destructive" | "warn
   const idle = Number(l.timeIdle) || 0;
   if (idle > 10) return { label: "Estagnada", tone: "destructive" };
   if (idle > 5) return { label: "Em risco", tone: "warning" };
-  if ((l.scoreIA ?? 0) > 80) return { label: "Quente", tone: "success" };
+  if ((l.scoreIA ?? 0) > 80) return { label: "Quente", tone: "destructive" };
   return { label: "Em andamento", tone: "neutral" };
 }
 

@@ -12,7 +12,7 @@ import { LeadDetailsModalTabs } from "./lead-details/LeadDetailsModal.constants"
 import { LeadDetailsTempCfg } from "./lead-details/LeadDetailsModal.constants";
 import { formatLeadValueBRL, leadInterestEstimate, safeParseTimeIdle, safeParseProbability } from "./lead-details/LeadDetailsModal.helpers";
 import { findWonStage, getStageId } from "../../lib/funilStages";
-import { statusFromStageName, isLeadLost } from "../../lib/leadStatus";
+import { statusFromStageName, isLeadLost, isLeadWon } from "../../lib/leadStatus";
 import { MotivoModal } from "./MotivoModal";
 import { MOTIVOS_PERDA_LEAD } from "../../lib/motivos";
 import { LeadDetailsModalFooter } from "./lead-details/LeadDetailsModal.Footer";
@@ -135,7 +135,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
   const timeIdleNum = safeParseTimeIdle(timeIdle);
   const probNum = safeParseProbability(probability);
 
-  const tc = LeadDetailsTempCfg[temperature as keyof typeof LeadDetailsTempCfg] || LeadDetailsTempCfg.Frio;
+  const tc = isLeadWon(lead.status) ? LeadDetailsTempCfg.Ganho : LeadDetailsTempCfg[temperature as keyof typeof LeadDetailsTempCfg] || LeadDetailsTempCfg.Frio;
   // BUG real (achado em produção 2026-09-21): preferia a soma do preço ATUAL de catálogo dos
   // produtos vinculados em vez de lead.value — ignorava quantidade/desconto/valor realmente
   // fechado (mesmo bug corrigido no "Total de Ganhos" do Pipeline, ver usePipeline.ts).

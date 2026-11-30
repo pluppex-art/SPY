@@ -67,10 +67,10 @@ export function LeadDetailsModalHero({
 }: LeadDetailsModalHeroProps) {
   const TempIcon = tc.icon;
   const currentStageIdx = stagesDef.findIndex((s) => s.id === currentStageId);
-  const calor = temperaturaDoLead(score) ?? temperaturaDoLead(0)!;
+  const calor = temperaturaDoLead(score, lead.status) ?? temperaturaDoLead(0)!;
   // com o prazo apertando, o agente passa a mostrar o relógio; senão, a cara da temperatura
   const apertado = sla?.fase === "perto" || sla?.fase === "estourado";
-  const estadoDoAgente = apertado ? "alerta" : calor.nivel === "quente" ? "quente" : calor.nivel === "frio" ? "frio" : "parceiro";
+  const estadoDoAgente = calor.nivel === "ganho" ? "venda" : apertado ? "alerta" : calor.nivel === "quente" ? "quente" : calor.nivel === "frio" ? "frio" : "parceiro";
 
   return (
     <>
@@ -208,8 +208,12 @@ export function LeadDetailsModalHero({
           </div>
 
           {/* O Agente Secreto mostra o lead de relance: cor e cara pela nota; toque nele para a reação */}
-          <figure className="flex flex-col items-center gap-0.5 shrink-0 m-0">
-            <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={62} fundo="auto" rotulo={`Agente Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
+          <figure className="flex flex-col items-center gap-1 shrink-0 m-0">
+            {/* o anel em volta enche até a nota do lead */}
+            <span className="anel-da-nota" style={{ "--nota": calor.nivel === "ganho" ? 100 : Math.max(0, Math.min(100, score)), "--anel": calor.cor } as React.CSSProperties}>
+              <svg viewBox="0 0 100 100" aria-hidden="true"><circle className="anel-da-nota__trilho" cx="50" cy="50" r="46" pathLength={100} /><circle className="anel-da-nota__valor" cx="50" cy="50" r="46" pathLength={100} /></svg>
+              <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={58} fundo="auto" rotulo={`Agente Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
+            </span>
             <figcaption className="text-[10px] font-black uppercase tracking-wide whitespace-nowrap" style={{ color: `color-mix(in srgb, ${calor.cor} 62%, var(--color-text-primary))` }}>{calor.rotulo}</figcaption>
           </figure>
         </div>

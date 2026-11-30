@@ -47,6 +47,7 @@ function mostrar(tipo: Tipo, mensagem: Conteudo, opcoes: ExternalToast = {}) {
           rotuloSecundario={segundo?.rotulo}
           onSecundario={segundo ? (e) => { segundo.clicar(e); fechar(); } : undefined}
           onFechar={carregando ? undefined : fechar}
+          duracao={carregando ? undefined : duration ?? aviso.duracao}
         />
       );
     },
