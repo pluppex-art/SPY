@@ -90,6 +90,8 @@ export interface Lead {
   scoreIA?: number;
   /** Derivado do score (0-100) — sem coluna própria em `leads`; updateLead() o descarta antes de gravar. */
   probability?: number;
+  /** Calculada na tela (lib/inteligenciaDoLead): a mesma nota no funil, nos detalhes e nos filtros. */
+  notaNaTela?: number;
   temperature?: 'frio' | 'morno' | 'quente';
   iaSummary?: string;
   timeIdle?: number;
@@ -231,6 +233,7 @@ export interface LeadActivity {
   seller: string;
   date: string;
   files?: any[];
+  created_at?: string;
 }
 
 export interface FinanceEntry {

@@ -4,6 +4,10 @@ import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { toast } from 'sonner';
 import { linkDoCompromisso } from "../lib/linksDoAviso";
 import { notaDoLead } from "../lib/notaDoLead";
+import { notaDaTela } from "../lib/inteligenciaDoLead";
+import { buildStagesForFunil } from "../lib/funilStages";
+import { temperaturaDaNota } from "../lib/estadoDoAviso";
+import { mapaDeUltimoContato } from "../lib/ultimoContato";
 import { queueNotificationPopup, showPendingSummaryPopup, showSalePopup, showNewLeadPopup } from '../lib/popups';
 import { shouldPopupNewLead, shouldPopupNotification, isRuidoDeAutomacao } from '../lib/notificationRules';
 import { sendPushNotification } from "../lib/notifications";
@@ -554,6 +558,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return 'maxdata:nenhuma';
   }, [activeFilialId, appSettings]);
   useEffect(() => { setUnidadeMax(unidadeFilial); }, [unidadeFilial]);
+  // Nome da etapa de cada lead (entra na nota de quem ainda não foi avaliado) e a nota já calculada de cada um.
+  const etapaPorId = useMemo(() => {
+    const mapa = new Map<string, { nome: string; etapas: { id: string; name: string }[] }>();
+    for (const f of funis as any[]) {
+      const etapas = buildStagesForFunil(f);
+      for (const e of etapas) mapa.set(String(e.id), { nome: e.name, etapas });
+    }
+    return mapa;
+  }, [funis]);
+  const notasCache = useMemo(() => new WeakMap<object, any>(), [etapaPorId]);
   const leads = useMemo(() => {
     // "Ganho" e "Fechado" são a mesma coisa (ver leadStatus.ts): em memória todo sinônimo vira "Fechado", então
     // Pipeline, dashboards, totais e filtros tratam igual. Só clona o lead que de fato tem outro nome.
@@ -563,9 +577,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const base = leadsRaw.some((l: any) => l.status !== statusDe(l))
       ? leadsRaw.map((l: any) => (l.status !== statusDe(l) ? { ...l, status: statusDe(l), ...(statusDe(l) === 'Fechado' && !isLeadWon(l.status) ? { ganhoPelaEtapa: true } : {}), ...(statusDe(l) === 'Fechado' ? { scoreIA: 100, temperature: 'quente' } : {}) } : l))
       : leadsRaw;
-    if (!activeFilialId) return base;
-    return base.filter((l: any) => l.customFields?.origin === 'maxdata' ? l.customFields?.fonte === unidadeFilial : (l.filial_id === activeFilialId || (filialAtivaEhPrincipal && !l.filial_id)));
-  }, [leadsRaw, funis, activeFilialId, unidadeFilial, filialAtivaEhPrincipal]);
+    // Nota e temperatura das telas saem da mesma conta (cartão, detalhes, filtros). O dado gravado não muda aqui.
+    const avaliados = base.map((l: any) => {
+      let pronto = notasCache.get(l);
+      if (!pronto) {
+        const etapa = etapaPorId.get(String(l.stageId));
+        const notaNaTela = notaDaTela(l, etapa?.nome, etapa?.etapas);
+        pronto = { ...l, notaNaTela, temperature: temperaturaDaNota(notaNaTela, l.status) };
+        notasCache.set(l, pronto);
+      }
+      return pronto;
+    });
+    if (!activeFilialId) return avaliados;
+    return avaliados.filter((l: any) => l.customFields?.origin === 'maxdata' ? l.customFields?.fonte === unidadeFilial : (l.filial_id === activeFilialId || (filialAtivaEhPrincipal && !l.filial_id)));
+  }, [leadsRaw, funis, notasCache, activeFilialId, unidadeFilial, filialAtivaEhPrincipal]);
+  /** Negócio -> contato registrado mais recente (relógio "sem contato" do funil e da lista). */
+  const ultimoContatoPorLead = useMemo(() => mapaDeUltimoContato(leadActivities), [leadActivities]);
   // Ticket médio dos leads Fechado do tenant — usado só como ESTIMATIVA de
   // exibição pra leads "Novo" sem valor/produto ainda (ex.: cliente cadastrado
   // que nunca reservou/comprou). Nunca escreve em leads.value nem entra em
@@ -2093,7 +2120,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       try {
         // Strip unknown / non-DB fields and fix value type
-        const { customTags, probability, ...safeUpdates } = updates as any;
+        const { customTags, probability, notaNaTela, ...safeUpdates } = updates as any;
         if (safeUpdates.value !== undefined) {
           safeUpdates.value = parseCurrencyBR(safeUpdates.value);
         }
@@ -2616,6 +2643,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       type,
       title,
       description,
+      created_at: new Date().toISOString(), // só na tela: o banco grava o dele
       date: customDate || `Hoje, ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
       seller,
       files
@@ -3757,7 +3785,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <DataContext.Provider value={{
-      leads: vis?.leads ?? leads, avgWonTicket, tasks: vis?.tasks ?? tasks, contracts: vis?.contracts ?? contracts, vendasDiretas, notifications: visibleNotifications, leadActivities: vis?.leadActivities ?? leadActivities, loadLeadHistory, financeEntries, appointments,
+      leads: vis?.leads ?? leads, avgWonTicket, tasks: vis?.tasks ?? tasks, contracts: vis?.contracts ?? contracts, vendasDiretas, notifications: visibleNotifications, leadActivities: vis?.leadActivities ?? leadActivities, ultimoContatoPorLead, loadLeadHistory, financeEntries, appointments,
       sellerRestricted,
       theme, toggleTheme,
       addLead, ensureLeadForCliente, updateLead, deleteLead, moveLead,

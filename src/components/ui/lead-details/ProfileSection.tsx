@@ -15,6 +15,8 @@ import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
 import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
+import { lerResumoAtendimento } from "../../../lib/resumoAtendimento";
+import type { Inatividade } from "../../../lib/inteligenciaDoLead";
 
 interface ProfileSectionProps {
   lead: any;
@@ -39,7 +41,7 @@ interface ProfileSectionProps {
   score: number;
   temperature: "Quente" | "Morno" | "Frio";
   probability: number;
-  timeIdle: string;
+  inatividade: Inatividade;
   customTags: string[];
   newTagInput: string;
   setNewTagInput: (val: string) => void;
@@ -56,6 +58,27 @@ interface ProfileSectionProps {
   updateLead: any;
 }
 
+const TOM_DO_SLA: Record<Inatividade["situacao"], string> = {
+  estourado: "border-danger/40 bg-danger/[0.08]",
+  perto: "border-warning/40 bg-warning/[0.08]",
+  ok: "border-[var(--color-border-default)] bg-[var(--color-surface-elevated)]",
+  neutro: "border-[var(--color-border-default)] bg-[var(--color-surface-elevated)]",
+};
+
+function Indicador({ icone: Icone, titulo, detalhe, ajuda, tom = "neutro", children }: {
+  icone: React.ElementType; titulo: string; detalhe: string; ajuda?: string; tom?: Inatividade["situacao"]; children: React.ReactNode;
+}) {
+  return (
+    <Card className={`p-3 text-center border ${TOM_DO_SLA[tom]}`}>
+      <div title={ajuda} className="text-[10px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mb-1 flex items-center justify-center gap-1">
+        <Icone className="w-3 h-3 text-[var(--color-primary-blue)]" /> {titulo}
+      </div>
+      <div className={`text-lg font-display font-black ${tom === "estourado" ? "text-danger" : "text-[var(--color-text-primary)]"}`}>{children}</div>
+      <p title={detalhe} className={`mt-0.5 text-[10px] leading-snug ${tom === "estourado" ? "text-danger font-bold" : tom === "perto" ? "text-warning font-bold" : "text-[var(--color-text-muted)]"}`}>{detalhe}</p>
+    </Card>
+  );
+}
+
 export function ProfileSection({
   lead,
   companyName, setCompanyName,
@@ -67,7 +90,7 @@ export function ProfileSection({
   value, setValue,
   seller, setSeller,
   priority, setPriority,
-  score, temperature, probability, timeIdle,
+  score, temperature, probability, inatividade,
   customTags, newTagInput, setNewTagInput,
   isEditingInline, setIsEditingInline,
   customLeadFields, customFieldsState, setCustomFieldsState,
@@ -144,6 +167,9 @@ export function ProfileSection({
     return mrr > 0 ? formatCurrency(mrr) : null;
   }, [lead?.id, proposals, contracts, formatCurrency]);
 
+  const textoDoResumo: string | null | undefined = ((allLeads as any[]).find((l: any) => l.id === lead?.id) ?? lead)?.iaSummary;
+  const resumo = lerResumoAtendimento(textoDoResumo);
+
   const fetchCnpjData = async () => {
     const digits = (cnpj || lead.cnpj || "").replace(/\D/g, "");
     if (digits.length !== 14) return;
@@ -215,38 +241,25 @@ export function ProfileSection({
 
   return (
     <div className="space-y-4">
-      {/* ── Compact Key Metrics Bar (replaces the duplicate ProfileHeroCard) ── */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <Card className="p-3 text-center bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]">
-          <div className="text-[10px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mb-1 flex items-center justify-center gap-1">
-            <Sparkles className="w-3 h-3 text-[var(--color-primary-blue)]" /> Score IA
+      {/* ── Com resumo do atendimento: números do lead e o que o Agente Secreto entendeu. Sem resumo, os dados do
+          lead ficam logo no topo. ── */}
+      {resumo && (
+        <>
+          <div className="grid grid-cols-3 gap-2.5">
+            <Indicador icone={Sparkles} titulo="Score IA" detalhe={temperature}>
+              {score}<span className="text-xs text-[var(--color-text-faint)] font-normal">/100</span>
+            </Indicador>
+            <Indicador icone={TrendingUp} titulo="Probabilidade" detalhe="Pela nota e pela etapa" ajuda="Chance de fechar: metade vem do Score do lead e metade da posição dele no funil. Venda ganha é 100% e perdida é 0%.">
+              {probability}%
+            </Indicador>
+            <Indicador icone={Clock} titulo="Inatividade" detalhe={inatividade.detalhe} ajuda="Tempo parado, comparado ao prazo de Configurações › CRM › SLA." tom={inatividade.situacao}>
+              {inatividade.texto}
+            </Indicador>
           </div>
-          <div className="text-lg font-display font-black text-[var(--color-text-primary)]">
-            {score || 0}<span className="text-xs text-[var(--color-text-faint)] font-normal">/100</span>
-          </div>
-        </Card>
 
-        <Card className="p-3 text-center bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]">
-          <div className="text-[10px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mb-1 flex items-center justify-center gap-1">
-            <TrendingUp className="w-3 h-3 text-[var(--color-text-muted)]" /> Probabilidade
-          </div>
-          <div className="text-lg font-display font-black text-[var(--color-text-primary)]">
-            {Math.round(Number(probability) || 0)}%
-          </div>
-        </Card>
-
-        <Card className="p-3 text-center bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]">
-          <div className="text-[10px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mb-1 flex items-center justify-center gap-1">
-            <Clock className="w-3 h-3 text-[var(--color-text-muted)]" /> Inatividade
-          </div>
-          <div className="text-lg font-display font-black text-[var(--color-text-primary)]">
-            {timeIdle || "0h"}
-          </div>
-        </Card>
-      </div>
-
-      {/* ── O que o Agente Secreto entendeu da conversa ── */}
-      <ResumoAtendimentoCard key={lead?.id} texto={lead?.iaSummary} />
+          <ResumoAtendimentoCard key={lead?.id} texto={textoDoResumo} />
+        </>
+      )}
 
       {/* ── Main Data Form ── */}
       <ProfileDataForm

@@ -6,11 +6,10 @@ import { AgendarReuniaoModal } from "./modals/crm/AgendarReuniaoModal";
 import { supabase } from "../../lib/supabase";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { Modal } from "./modal";
-import { Phone, Activity, TrendingUp, AlertTriangle } from "lucide-react";
 
 import { LeadDetailsModalTabs } from "./lead-details/LeadDetailsModal.constants";
 import { LeadDetailsTempCfg } from "./lead-details/LeadDetailsModal.constants";
-import { formatLeadValueBRL, leadInterestEstimate, safeParseTimeIdle, safeParseProbability } from "./lead-details/LeadDetailsModal.helpers";
+import { formatLeadValueBRL, leadInterestEstimate } from "./lead-details/LeadDetailsModal.helpers";
 import { findWonStage, getStageId } from "../../lib/funilStages";
 import { statusFromStageName, isLeadLost, isLeadWon } from "../../lib/leadStatus";
 import { MotivoModal } from "./MotivoModal";
@@ -43,7 +42,7 @@ interface LeadDetailsModalProps {
 }
 
 export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetailsModalProps) {
-  const { updateLead, leadActivities, loadLeadHistory, proposals, products, leads: allLeads } = useData();
+  const { updateLead, loadLeadHistory, proposals, products, leads: allLeads } = useData();
   const { formatCurrency } = useLocalization();
   const { activeTenantId } = useAuth();
   const navigate = useNavigate();
@@ -80,7 +79,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
     temperature,
     probability,
     sla,
-    timeIdle,
+    inatividade,
     customTags,
     newTagInput, setNewTagInput,
     alterationLogs, setAlterationLogs,
@@ -131,9 +130,6 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
 
   if (!lead) return null;
 
-  const leadActs = leadActivities.filter((a: any) => a.leadId === lead.id);
-  const timeIdleNum = safeParseTimeIdle(timeIdle);
-  const probNum = safeParseProbability(probability);
 
   const tc = isLeadWon(lead.status) ? LeadDetailsTempCfg.Ganho : LeadDetailsTempCfg[temperature as keyof typeof LeadDetailsTempCfg] || LeadDetailsTempCfg.Frio;
   // BUG real (achado em produção 2026-09-21): preferia a soma do preço ATUAL de catálogo dos
@@ -290,7 +286,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
                       score={score}
                       temperature={temperature}
                       probability={probability}
-                      timeIdle={timeIdle}
+                      inatividade={inatividade}
                       customTags={customTags}
                       newTagInput={newTagInput}    setNewTagInput={setNewTagInput}
                       isEditingInline={isEditingInline}
@@ -306,79 +302,6 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
                       updateLead={updateLead}
                     />
 
-                    {/* Stats compactas */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="flex items-center gap-2 bg-[var(--color-surface-elevated)] border border-[var(--color-border-subtle)] rounded-xl px-3 py-2.5">
-                        <div className="w-6 h-6 rounded-lg bg-[var(--color-primary-blue)]/10 flex items-center justify-center shrink-0">
-                          <Activity className="w-3 h-3 text-[var(--color-primary-blue)]" />
-                        </div>
-                        <div>
-                          <div className="text-sm font-black text-[var(--color-text-primary)] tabular-nums leading-none">{leadActs.length}</div>
-                          <div className="text-[8px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">Interações</div>
-                        </div>
-                      </div>
-
-                      <div className={cn(
-                        "flex items-center gap-2 rounded-xl px-3 py-2.5 border",
-                        timeIdleNum > 7 ? "bg-danger/[0.08] border-danger/20"
-                        : timeIdleNum > 3 ? "bg-warning/[0.08] border-warning/15"
-                        : "bg-[var(--color-surface-elevated)] border-[var(--color-border-subtle)]"
-                      )}>
-                        <div className={cn(
-                          "w-6 h-6 rounded-lg flex items-center justify-center shrink-0",
-                          timeIdleNum > 7 ? "bg-danger/15" : timeIdleNum > 3 ? "bg-warning/15" : "bg-[var(--color-surface-sunken)]"
-                        )}>
-                          {timeIdleNum > 7
-                            ? <AlertTriangle className="w-3 h-3 text-danger animate-pulse" />
-                            : <Phone className={cn("w-3 h-3", timeIdleNum > 3 ? "text-warning" : "text-[var(--color-text-faint)]")} />
-                          }
-                        </div>
-                        <div>
-                          <div className={cn(
-                            "text-sm font-black tabular-nums leading-none",
-                            timeIdleNum > 7 ? "text-danger" : timeIdleNum > 3 ? "text-warning" : "text-[var(--color-text-primary)]"
-                          )}>
-                            {timeIdleNum}<span className="text-[10px]">d</span>
-                          </div>
-                          <div className="text-[8px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">Sem Contato</div>
-                        </div>
-                      </div>
-
-                      <div className={cn(
-                        "flex items-center gap-2 rounded-xl px-3 py-2.5 border",
-                        probNum >= 70 ? "bg-success/[0.08] border-success/20"
-                        : probNum >= 40 ? "bg-warning/[0.08] border-warning/15"
-                        : "bg-[var(--color-surface-elevated)] border-[var(--color-border-subtle)]"
-                      )}>
-                        <div className={cn(
-                          "w-6 h-6 rounded-lg flex items-center justify-center shrink-0",
-                          probNum >= 70 ? "bg-success/15" : probNum >= 40 ? "bg-warning/15" : "bg-[var(--color-surface-sunken)]"
-                        )}>
-                          <TrendingUp className={cn(
-                            "w-3 h-3",
-                            probNum >= 70 ? "text-success" : probNum >= 40 ? "text-warning" : "text-[var(--color-text-faint)]"
-                          )} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className={cn(
-                            "text-sm font-black tabular-nums leading-none",
-                            probNum >= 70 ? "text-success" : probNum >= 40 ? "text-warning" : "text-[var(--color-text-primary)]"
-                          )}>
-                            {probNum}<span className="text-[10px]">%</span>
-                          </div>
-                          <div className="mt-1 h-[2px] bg-[var(--color-border-subtle)] rounded-full overflow-hidden">
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all duration-700",
-                                probNum >= 70 ? "bg-success" : probNum >= 40 ? "bg-warning" : "bg-[var(--color-border-default)]"
-                              )}
-                              style={{ width: `${probNum}%` }}
-                            />
-                          </div>
-                          <div className="text-[8px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">Prob. Ganho</div>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 )}
 

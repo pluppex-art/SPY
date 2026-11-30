@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { useData } from "../../../../contexts/DataContext";
+import { diasSemContato } from "../../../../lib/ultimoContato";
 import { formatPhoneBR, whatsappDigits } from "../../../../lib/utils";
 import { leadCity, leadState } from "../../../../lib/leadLocation";
 import { Card } from "../../../../components/ui/card";
@@ -79,6 +81,7 @@ export function PipelineListaView({
   // Kanban), isso trava o navegador (DOM gigante), independente de quão
   // rápido os dados chegam. Pagina só a renderização aqui — os dados já
   // estão todos em memória, não é uma nova busca.
+  const { ultimoContatoPorLead } = useData();
   const [page, setPage] = useState(0);
   useEffect(() => { setPage(0); }, [listaLeads.length, temperatureFilter, sortOrder]);
   const totalPages = Math.max(1, Math.ceil(listaLeads.length / PAGE_SIZE));
@@ -151,13 +154,13 @@ export function PipelineListaView({
                   <td className="px-3 py-3.5 align-top text-[var(--color-text-muted)] text-xs">
                     <div className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {lead.date}</div>
                     <div className="text-[10px] mt-1 italic">{lead.title}</div>
-                    {lead.timeIdle !== undefined && (
+                    {(() => { const dias = diasSemContato(lead, ultimoContatoPorLead); return (
                       <div className="mt-1.5">
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold inline-block ${lead.timeIdle > 7 ? "bg-warning/10 text-warning border border-warning/25" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-faint)]"}`}>
-                          ⏳ {lead.timeIdle}d sem contato
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold inline-block ${dias > 7 ? "bg-warning/10 text-warning border border-warning/25" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-faint)]"}`}>
+                          ⏳ {dias}d sem contato
                         </span>
                       </div>
-                    )}
+                    ); })()}
                   </td>
                   <td className="pl-3 pr-6 py-3.5 align-top text-right">
                     <button className="p-2 bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] rounded-lg hover:bg-[var(--color-border-subtle)] transition-colors">

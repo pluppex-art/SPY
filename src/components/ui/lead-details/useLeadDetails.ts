@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { useData } from "../../../contexts/DataContext";
-import { situacaoDoSla, teveContatoComOLead } from "../../../lib/slaPrimeiroContato";
+import { situacaoDoSla, teveContatoComOLead, momentoDeChegada } from "../../../lib/slaPrimeiroContato";
+import { inatividadeDoLead, notaDaTela, posicaoNoFunil, probabilidadeDeGanho } from "../../../lib/inteligenciaDoLead";
+import { temperaturaDaNota } from "../../../lib/estadoDoAviso";
 import { useLocalization } from "../../../contexts/LocalizationContext";
 import { supabase } from "../../../lib/supabase";
 import { toast } from "sonner";
-import { calculateLeadScore } from "../../../lib/leadScore";
 import { aoGanharNegocio } from "../../../lib/implementationAutoStart";
 import { useAuth } from "../../../contexts/AuthContext";
 import { getStageId, findWonStage } from "../../../lib/funilStages";
@@ -12,6 +13,8 @@ import { FUNIS_DEFAULT } from "../../../pages/settings/sections/crm/funisTypes";
 import { WIN_FUNIL_CONFIG_KEY } from "../../../lib/implementationStage";
 import { statusFromStageName } from "../../../lib/leadStatus";
 import { margemPct } from "../../../lib/tabelaPrecos";
+
+const NOME_DA_TEMPERATURA = { quente: "Quente", morno: "Morno", frio: "Frio" } as const;
 
 // ─── Stage helpers ────────────────────────────────────────────────────────────
 
@@ -48,7 +51,7 @@ function buildStages(funis: any[], isSDR: boolean, preferredFunilId?: string | n
 
 export function useLeadDetails(lead: any, onClose: () => void) {
   const { activeTenantId } = useAuth();
-  const { leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase, reunioes, tasks } = useData();
+  const { leads: leadsDoSistema, leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase, reunioes, tasks } = useData();
   const { formatCurrency } = useLocalization();
   // Empresa sem funil gravado usa os funis padrão (mesma regra do Pipeline, Radar e Configurações).
   const funis = funisDb.length > 0 ? funisDb : (FUNIS_DEFAULT as any[]);
@@ -86,14 +89,9 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   const [seller, setSeller]           = useState("");
   const [priority, setPriority]       = useState<"Alta" | "Média" | "Baixa">("Média");
 
-  // ── Inteligência do lead ─────────────────────────────────────────────────────
-  const [score, setScore]             = useState(0);
-  const [temperature, setTemperature] = useState<"Quente" | "Morno" | "Frio">("Frio");
-  const [probability, setProbability] = useState(0);
-  const [timeIdle]                    = useState("");
   // SLA de primeiro contato, pela regra de Configurações › CRM › SLA (antes aparecia sempre "Em Dia").
   const sla = situacaoDoSla({
-    regras: (appSettings as any)?.crm_sla_rules, prioridade: lead?.priority, status: lead?.status, criadoEm: lead?.date,
+    regras: (appSettings as any)?.crm_sla_rules, prioridade: lead?.priority, status: lead?.status, criadoEm: momentoDeChegada(lead),
     teveContato: teveContatoComOLead(lead?.id ?? "", leadActivities as any[], reunioes as any[], tasks as any[]),
   });
 
@@ -179,6 +177,18 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   const funilDoLead = funilSel ?? ownerFunilId(funis as any[], lead?.stageId);
   const stagesDef = useMemo(() => buildStages(funis, isSDR, funilDoLead), [funis, isSDR, funilDoLead]);
 
+  // ── Inteligência do lead ─────────────────────────────────────────────────────
+  // Sai da versão ao vivo do lead (a prop é um retrato de quando a janela abriu): mudou a etapa, a nota ou chegou
+  // uma conversa, os três números acompanham.
+  const leadVivo = (leadsDoSistema as any[]).find((l) => l.id === lead?.id) ?? lead;
+  const score: number = leadVivo?.notaNaTela ?? notaDaTela(leadVivo, stagesDef.find((s: any) => s.id === leadVivo?.stageId)?.name, stagesDef);
+  const temperature = NOME_DA_TEMPERATURA[temperaturaDaNota(score, leadVivo?.status)];
+  const probability = probabilidadeDeGanho(score, leadVivo?.status, posicaoNoFunil(stagesDef, currentStageId));
+  const inatividade = inatividadeDoLead({
+    lead: leadVivo, atividades: leadActivities as any[],
+    regras: (appSettings as any)?.crm_sla_rules, resposta: (appSettings as any)?.crm_sla_resposta,
+  });
+
   // Sincroniza campos ao abrir/trocar lead
   useEffect(() => {
     if (!lead) return;
@@ -198,22 +208,6 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     setLinkedProductIds(isAccepted ? [] : (Array.isArray(lead.productIds) ? lead.productIds : []));
     setCustomTags(Array.isArray(lead.customFields?.tags) ? lead.customFields.tags : []);
 
-    // Calcula score dinâmico considerando a etapa e as notas do cliente
-    const calculated = calculateLeadScore(lead);
-    const effectiveScore = typeof lead.scoreIA === "number" && lead.scoreIA !== 50
-      ? lead.scoreIA
-      : calculated.score;
-
-    const t = (lead.temperature ?? "").toLowerCase();
-    const derivedTemp: "Quente" | "Morno" | "Frio" =
-      t === "quente" ? "Quente"
-      : t === "morno" ? "Morno"
-      : t === "frio" ? "Frio"
-      : calculated.temperature;
-
-    setScore(effectiveScore);
-    setTemperature(derivedTemp);
-    setProbability(effectiveScore >= 80 ? 85 : effectiveScore >= 70 ? 70 : effectiveScore >= 40 ? 45 : 20);
   }, [lead, linkedProposal?.status]);
 
   // Garante que propostas já aceitas não deixem produtos pendentes no carrinho do PDV
@@ -544,21 +538,14 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     return newProd.id;
   };
 
-  const handleUpdateScore = (newScore: number, customTemp?: "Quente" | "Morno" | "Frio") => {
+  const handleUpdateScore = (newScore: number, _temperaturaSugerida?: "Quente" | "Morno" | "Frio") => {
     const clampedScore = Math.max(0, Math.min(100, Math.round(newScore)));
-    const derivedTemp: "Quente" | "Morno" | "Frio" = customTemp || (
-      clampedScore >= 70 ? "Quente" : clampedScore >= 40 ? "Morno" : "Frio"
-    );
-    const newProb = clampedScore >= 80 ? 85 : clampedScore >= 70 ? 70 : clampedScore >= 40 ? 45 : 20;
-
-    setScore(clampedScore);
-    setTemperature(derivedTemp);
-    setProbability(newProb);
+    // A temperatura sempre acompanha a nota (a mesma régua do Agente no cartão).
+    const derivedTemp = NOME_DA_TEMPERATURA[temperaturaDaNota(clampedScore, lead.status)];
 
     updateLead(lead.id, {
       scoreIA: clampedScore,
       temperature: derivedTemp.toLowerCase() as any,
-      probability: newProb,
     });
 
     if (supabase) {
@@ -623,10 +610,10 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     seller, setSeller,
     priority, setPriority,
     // Intelligence
-    score, setScore,
-    temperature, setTemperature,
-    probability, setProbability,
-    sla, timeIdle,
+    score,
+    temperature,
+    probability,
+    sla, inatividade,
     handleUpdateScore,
     // Tags
     customTags, newTagInput, setNewTagInput,

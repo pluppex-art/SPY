@@ -10,6 +10,7 @@ export interface LeadActivity {
   date: string;
   seller: string;
   files?: { name: string; size: string; }[];
+  created_at?: string;
 }
 
 // Espelha as colunas reais de public.notifications (id uuid, tenant_id,
@@ -190,6 +191,8 @@ export interface DataContextType {
   leadActivities: LeadActivity[];
   /** Carrega (sob demanda) o histórico de mudanças de etapa importado de outro CRM para um lead. */
   loadLeadHistory: (leadId: string) => Promise<void>;
+  /** Negócio -> instante do contato registrado mais recente. */
+  ultimoContatoPorLead: Map<string, number>;
   financeEntries: FinanceEntry[];
   appointments: Appointment[];
   /** Negócio ganho sem proposta/contrato, no formato de contrato, só para painéis de vendas (não é MRR). */

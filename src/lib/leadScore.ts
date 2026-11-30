@@ -7,6 +7,7 @@
  */
 
 import { normalizeText } from "./utils";
+import { temperaturaDaNota } from "./estadoDoAviso.js";
 export { normalizeText };
 
 export interface NoteItem {
@@ -202,11 +203,8 @@ export function calculateLeadScore(
   }
 
   // 6. Derivar Temperatura e Probabilidade
-  const rawTemperature: "quente" | "morno" | "frio" =
-    finalScore >= 70 ? "quente" : finalScore >= 40 ? "morno" : "frio";
-
-  const temperature: "Quente" | "Morno" | "Frio" =
-    finalScore >= 70 ? "Quente" : finalScore >= 40 ? "Morno" : "Frio";
+  const rawTemperature = temperaturaDaNota(finalScore, stageStatus);
+  const temperature = ({ quente: "Quente", morno: "Morno", frio: "Frio" } as const)[rawTemperature];
 
   const probability =
     finalScore >= 80 ? 85 : finalScore >= 70 ? 70 : finalScore >= 40 ? 45 : 20;

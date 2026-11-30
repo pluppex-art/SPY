@@ -41,6 +41,12 @@ export function temperaturaDoLead(nota: unknown, status?: string | null): Temper
   return { nivel, rotulo: `${nome} · ${pct}%`, cor: COR_DA_TEMPERATURA[nivel] };
 }
 
+/** A temperatura gravada e filtrada ("quente" | "morno" | "frio") segue a mesma régua; venda ganha conta como quente. */
+export function temperaturaDaNota(nota: unknown, status?: string | null): "quente" | "morno" | "frio" {
+  const nivel = temperaturaDoLead(nota, status)?.nivel ?? "frio";
+  return nivel === "ganho" ? "quente" : nivel;
+}
+
 /** Lead que acabou de chegar: o agente mostra a temperatura; sem nota ou morno, ele está captando. */
 export function estadoDoLeadNovo(t: Temperatura | null): EstadoAgente {
   return t?.nivel === "quente" ? "quente" : t?.nivel === "frio" ? "frio" : "capturando";

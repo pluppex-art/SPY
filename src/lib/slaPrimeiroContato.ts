@@ -40,7 +40,16 @@ export function situacaoDoSla({ regras, prioridade, status, criadoEm, teveContat
 
 export function teveContatoComOLead(leadId: string, atividades: any[] | undefined, reunioes: any[] | undefined, tarefas: any[] | undefined): boolean {
   const doLead = (x: any) => (x?.leadId ?? x?.lead_id) === leadId;
-  return !!(atividades?.some(doLead) || reunioes?.some(doLead) || tarefas?.some(doLead));
+  // Registro automático do sistema (etapa mudada, aviso interno) não é contato com o cliente.
+  const contato = (a: any) => doLead(a) && !["sistema", "outro"].includes(String(a?.type ?? "").trim().toLowerCase());
+  return !!(atividades?.some(contato) || reunioes?.some(doLead) || tarefas?.some(doLead));
+}
+
+/** Quando o lead chegou: a data de cadastro, com a hora quando o registro foi criado nesse mesmo dia. */
+export function momentoDeChegada(lead: { date?: string | null; created_at?: string | null } | null | undefined): string | null {
+  const data = lead?.date || ""; const criado = lead?.created_at || "";
+  if (criado && (!data || criado.slice(0, 10) === data.slice(0, 10))) return criado;
+  return data || criado || null;
 }
 
 export function duracaoCurta(minutos: number): string {

@@ -12,7 +12,8 @@ import {
 import { cn, parseCurrencyBR } from '../../../../lib/utils';
 import { SeloDoAgente } from '../../../../components/ui/SeloDoAgente';
 import { SeloDoSla } from '../../../../components/ui/SeloDoSla';
-import { situacaoDoSla, teveContatoComOLead } from '../../../../lib/slaPrimeiroContato';
+import { situacaoDoSla, teveContatoComOLead, momentoDeChegada } from '../../../../lib/slaPrimeiroContato';
+import { diasSemContato } from '../../../../lib/ultimoContato';
 import { temperaturaDoLead } from '../../../../lib/estadoDoAviso';
 import '../../../../components/ui/agente.css';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
@@ -78,7 +79,7 @@ export function LeadCard({
   setSelectedLead, handleTransferToComercial, handleExportIAResume,
   setWebhookModalLead, currentPipeline,
 }: LeadCardProps) {
-  const { products, squads, proposals, proposalItems, appSettings, leadActivities, reunioes } = useData();
+  const { products, squads, proposals, proposalItems, appSettings, leadActivities, reunioes, ultimoContatoPorLead } = useData();
   const { formatCurrency } = useLocalization();
 
   const isDragging    = draggedLeadId === item.id;
@@ -87,17 +88,17 @@ export function LeadCard({
   );
   // SLA de primeiro contato (Configurações › CRM › SLA). No cartão só aparece quando pede ação: perto ou estourado.
   const sla = situacaoDoSla({
-    regras: (appSettings as any)?.crm_sla_rules, prioridade: item.priority, status: item.status, criadoEm: item.date,
+    regras: (appSettings as any)?.crm_sla_rules, prioridade: item.priority, status: item.status, criadoEm: momentoDeChegada(item),
     teveContato: teveContatoComOLead(item.id, leadActivities as any[], reunioes as any[], tasks),
   });
   const slaUrgente = sla && (sla.fase === 'perto' || sla.fase === 'estourado') ? sla : null;
   const repescagem = etapaDeRepescagem(stageName) ? lerResumoAtendimento(item.iaSummary) : null;
   const temp      = (item.temperature || 'frio').toLowerCase();
-  const score     = isLeadWon(item.status) ? 100 : item.scoreIA ?? 45; // ganho é 100 assim que o cartão muda de etapa
+  const score     = isLeadWon(item.status) ? 100 : item.notaNaTela ?? item.scoreIA ?? 45; // ganho é 100 assim que o cartão muda de etapa
   const nivel     = temperaturaDoLead(score, item.status)?.nivel ?? 'frio';
   const calor     = { nivel, ...CORES[nivel] };
   const tags      = Array.isArray(item.tags) ? item.tags : [];
-  const timeIdleNum = Number(item.timeIdle) || 0;
+  const timeIdleNum = diasSemContato(item, ultimoContatoPorLead); // dias desde o último contato registrado
 
   const linkedProducts = (products as any[]).filter(p => (item.productIds || []).includes(p.id));
   // Produtos de Interesse: tag leve marcada na aba Produtos do lead (ver
@@ -484,7 +485,7 @@ export function LeadCard({
           <span className={cn(
             "text-[9px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shrink-0",
             NEUTRAL_BADGE
-          )}>
+          )} title={`${timeIdleNum} dia(s) sem contato`}>
             <Clock className="w-2.5 h-2.5" /> {timeIdleNum}d
           </span>
         </div>
