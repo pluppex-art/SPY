@@ -224,7 +224,8 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
             companyName={companyName}
             leadName={leadName}
             formattedValue={formattedValue}
-            priority={priority}
+            probability={probability}
+            inatividade={inatividade}
             score={score}
             sla={sla}
             stagesDef={stagesDef}
@@ -284,9 +285,6 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
                       seller={seller}              setSeller={setSeller}
                       priority={priority}          setPriority={setPriority}
                       score={score}
-                      temperature={temperature}
-                      probability={probability}
-                      inatividade={inatividade}
                       customTags={customTags}
                       newTagInput={newTagInput}    setNewTagInput={setNewTagInput}
                       isEditingInline={isEditingInline}

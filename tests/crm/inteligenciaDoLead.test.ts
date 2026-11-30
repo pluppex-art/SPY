@@ -45,6 +45,7 @@ test("inatividade: sem contato conta da chegada e cobra o SLA da prioridade", ()
   const r = inatividadeDoLead({ lead, atividades: [{ leadId: "L", type: "Sistema", created_at: iso(1) }], regras, agora: AGORA });
   assert.deepEqual([r.texto, r.situacao], ["30 h", "estourado"]);
   assert.match(r.detalhe, /Sem nenhum contato · SLA estourado há 22 h/);
+  assert.deepEqual([r.frase, r.sla], ["Sem contato há 30 h", "SLA estourado há 22 h"]);
   assert.equal(teveContatoComOLead("L", [{ leadId: "L", type: "Sistema" }], [], []), false);
 });
 
@@ -62,6 +63,7 @@ test("inatividade: cliente esperando resposta vem primeiro", () => {
   const r = inatividadeDoLead({ lead, atividades, regras, agora: AGORA });
   assert.deepEqual([r.texto, r.situacao], ["10 h", "estourado"]);
   assert.match(r.detalhe, /Cliente esperando resposta/);
+  assert.equal(r.frase, "Esperando há 10 h");
 });
 
 test("prazo de resposta só conta dentro do expediente", () => {

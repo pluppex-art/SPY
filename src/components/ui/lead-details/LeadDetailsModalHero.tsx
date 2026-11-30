@@ -1,6 +1,6 @@
 import React from "react";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
-import { Trophy, ThumbsDown, X, Brain, ChevronRight, User, Check, CalendarPlus } from "lucide-react";
+import { Trophy, ThumbsDown, X, Brain, ChevronRight, User, Check, CalendarPlus, Clock, TrendingUp } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import { toast } from "sonner";
 import { findWonStage } from "../../../lib/funilStages";
@@ -9,6 +9,7 @@ import { Agente } from "../Agente";
 import { SeloDoSla } from "../SeloDoSla";
 import { temperaturaDoLead } from "../../../lib/estadoDoAviso";
 import type { SituacaoDoSla } from "../../../lib/slaPrimeiroContato";
+import type { Inatividade } from "../../../lib/inteligenciaDoLead";
 
 interface LeadDetailsModalHeroProps {
   tc: {
@@ -23,7 +24,10 @@ interface LeadDetailsModalHeroProps {
   companyName: string;
   leadName: string;
   formattedValue: string;
-  priority: string;
+  /** Chance de fechar (0 a 100), pela nota e pela etapa. */
+  probability: number;
+  /** Tempo parado comparado ao SLA: aparece embaixo do agente. */
+  inatividade: Inatividade;
   /** Nota do lead (0 a 100): define a cor e a cara do agente. */
   score: number;
   sla: SituacaoDoSla | null;
@@ -48,7 +52,8 @@ export function LeadDetailsModalHero({
   companyName,
   leadName,
   formattedValue,
-  priority,
+  probability,
+  inatividade,
   score,
   sla,
   stagesDef,
@@ -65,7 +70,6 @@ export function LeadDetailsModalHero({
   moveToFunil,
   onAgendarReuniao,
 }: LeadDetailsModalHeroProps) {
-  const TempIcon = tc.icon;
   const currentStageIdx = stagesDef.findIndex((s) => s.id === currentStageId);
   const calor = temperaturaDoLead(score, lead.status) ?? temperaturaDoLead(0)!;
   // com o prazo apertando, o agente passa a mostrar o relógio; senão, a cara da temperatura
@@ -172,13 +176,6 @@ export function LeadDetailsModalHero({
               <h2 className="text-base font-black text-[var(--color-text-primary)] truncate-desktop leading-tight">
                 {companyName || leadName || <span className="text-[var(--color-text-faint)] italic font-normal text-sm">Sem nome cadastrado</span>}
               </h2>
-              <span className={cn(
-                "inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full border uppercase tracking-wider shrink-0",
-                tc.badge
-              )}>
-                <TempIcon className="w-2.5 h-2.5" />
-                {tc.label}
-              </span>
             </div>
 
             {companyName && leadName && (
@@ -192,18 +189,18 @@ export function LeadDetailsModalHero({
               <span className="text-sm font-black text-[var(--color-primary-blue)] font-mono tracking-tight">
                 {formattedValue}
               </span>
-              <div className="w-px h-3 bg-[var(--color-border-default)] shrink-0" />
-              <span className={cn(
-                "text-[10px] font-bold px-2 py-0.5 rounded-full border",
-                priority === "Alta"
-                  ? "bg-danger/10 border-danger/20 text-danger"
-                  : priority === "Média"
-                  ? "bg-warning/10 border-warning/20 text-warning"
+              <span
+                title="Chance de fechar: metade vem do Score do lead e metade da posição dele no funil. Venda ganha é 100% e perdida é 0%."
+                className={cn(
+                  "inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                  probability >= 70 ? "bg-success/10 border-success/20 text-success"
+                  : probability >= 40 ? "bg-warning/10 border-warning/20 text-warning"
                   : "bg-[var(--color-surface-sunken)] border-[var(--color-border-default)] text-[var(--color-text-muted)]"
-              )}>
-                ▲ {priority}
+                )}>
+                <TrendingUp className="w-3 h-3" aria-hidden="true" /> {probability}% de chance
               </span>
-              {sla && <SeloDoSla situacao={sla} />}
+              {/* com o prazo apertando, o aviso já aparece embaixo do agente: não repete aqui */}
+              {sla && inatividade.situacao !== "perto" && inatividade.situacao !== "estourado" && <SeloDoSla situacao={sla} />}
             </div>
           </div>
 
@@ -215,6 +212,18 @@ export function LeadDetailsModalHero({
               <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={58} fundo="auto" rotulo={`Agente Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
             </span>
             <figcaption className="text-[10px] font-black uppercase tracking-wide whitespace-nowrap" style={{ color: `color-mix(in srgb, ${calor.cor} 62%, var(--color-text-primary))` }}>{calor.rotulo}</figcaption>
+            {/* tempo parado: amarelo perto do prazo do SLA, vermelho quando estoura */}
+            <div
+              title={inatividade.detalhe}
+              className={cn(
+                "flex flex-col items-center rounded-lg px-2 py-0.5 text-[10px] font-bold leading-tight whitespace-nowrap",
+                inatividade.situacao === "estourado" ? "bg-danger/10 text-danger"
+                : inatividade.situacao === "perto" ? "bg-warning/10 text-warning"
+                : "text-[var(--color-text-muted)]"
+              )}>
+              <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" aria-hidden="true" /> {inatividade.frase}</span>
+              {(inatividade.situacao === "estourado" || inatividade.situacao === "perto") && inatividade.sla && <span className="text-[9px]">{inatividade.sla}</span>}
+            </div>
           </figure>
         </div>
 
