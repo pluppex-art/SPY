@@ -137,6 +137,8 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
   const claro = `color-mix(in srgb, ${base} 62%, #fff)`;
   const tinta = `url(#${id})`;
   const tintaDoRosto = fundo === "escuro" ? "#FFFFFF" : fundo === "claro" ? "#0E0F11" : "var(--color-text-primary, #0E0F11)";
+  // o que contorna o selo e cai como neve acompanha o fundo, para aparecer no claro e no escuro
+  const tintaDoFundo = fundo === "escuro" ? "#0E0F11" : fundo === "claro" ? "#FFFFFF" : "var(--color-surface-elevated, #FFFFFF)";
   const texto = rotulo ?? e.rotulo;
   const Selo = e.selo;
 
@@ -219,7 +221,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
         </g>
       )}
       {atual === "frio" && (
-        <g className="ag-neve" fill="#FFFFFF">
+        <g className="ag-neve" style={{ fill: fundo === "escuro" ? "#FFFFFF" : claro }}>
           {[[44, 30], [72, 12], [140, 50], [178, 120], [28, 128]].map(([x, y], i) => (
             <circle key={i} cx={x} cy={y} r={4} style={{ animationDelay: `${i * 0.45}s` }} />
           ))}
@@ -242,7 +244,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       {Selo && (
         <g transform="translate(164 152)">
           <g className="ag-selo">
-            <circle r="34" style={{ fill: e.corSelo }} stroke="#0E0F11" strokeWidth="5" />
+            <circle r="34" style={{ fill: e.corSelo, stroke: tintaDoFundo }} strokeWidth="5" />
             <g className="ag-icone"><Selo x={-21} y={-21} width={42} height={42} color="#FFFFFF" strokeWidth={2.4} /></g>
           </g>
         </g>

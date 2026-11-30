@@ -25,7 +25,7 @@ export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatu
     <div className={`aviso${urgente ? " aviso--alerta" : ""}`} style={{ "--aviso-cor": faixa } as React.CSSProperties}>
       <button type="button" className="aviso__corpo" onClick={onAbrir} disabled={!onAbrir}
         aria-label={[titulo, descricao, meta, destaque, temperatura?.rotulo].filter(Boolean).join(". ")}>
-        <Agente estado={estado} size={64} rotulo="" entrada seguirCursor />
+        <Agente estado={estado} size={64} fundo="auto" rotulo="" entrada seguirCursor />
         <span className="aviso__textos">
           <span className="aviso__marca">S.P.Y. · agora</span>
           <span className="aviso__titulo">{titulo}</span>

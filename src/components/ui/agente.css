@@ -107,32 +107,35 @@
   .agente * { animation: none !important; transition: none !important; }
 }
 
-/* ---------- Pop-up do S.P.Y. (manual da marca, "Interface"): cartão escuro, personagem e uma ação principal ---------- */
-.aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: #0E0F11; border: 1px solid #26292E; box-shadow: 0 12px 40px rgba(14, 15, 17, .28); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .35s cubic-bezier(.2,.8,.3,1.2) both; }
+/* ---------- Pop-up do S.P.Y. (manual da marca, "Interface"): personagem, texto e uma ação principal.
+   As cores são as do tema do sistema (tokens de index.css): claro no modo claro, escuro no modo escuro. ---------- */
+.aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: var(--color-surface-elevated, #FFFFFF); border: 1px solid var(--color-border-default, #E2E8F0); box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .24); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .35s cubic-bezier(.2,.8,.3,1.2) both; }
+html.dark .aviso { box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .aviso::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--aviso-cor); }
 .aviso--alerta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--aviso-cor); animation: aviso-chamar 1.6s ease-in-out 4; opacity: 0; }
 .aviso__corpo { display: flex; gap: 16px; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
 .aviso__corpo:disabled { cursor: default; }
 .aviso__textos { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 18px; }
-.aviso__marca { font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9AA1A9; }
-.aviso__titulo { font-family: var(--font-display, inherit); font-size: 17px; line-height: 1.25; font-weight: 800; color: #FFFFFF; overflow-wrap: anywhere; }
-.aviso__texto { font-size: 13.5px; line-height: 1.45; color: #C3C8CE; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.aviso__meta { font-size: 12px; line-height: 1.35; color: #9AA1A9; }
-.aviso__destaque { margin-top: 3px; font-size: 22px; line-height: 1.1; font-weight: 900; letter-spacing: -.01em; color: var(--aviso-cor); }
-.aviso__etiqueta { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 700; color: #FFFFFF; background: color-mix(in srgb, var(--etiqueta-cor) 26%, #0E0F11); border: 1px solid var(--etiqueta-cor); }
+.aviso__marca { font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-faint, #5F6F86); }
+.aviso__titulo { font-family: var(--font-display, inherit); font-size: 17px; line-height: 1.25; font-weight: 800; color: var(--color-text-primary, #0F172A); overflow-wrap: anywhere; }
+.aviso__texto { font-size: 13.5px; line-height: 1.45; color: var(--color-text-muted, #526077); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.aviso__meta { font-size: 12px; line-height: 1.35; color: var(--color-text-faint, #5F6F86); }
+.aviso__destaque { margin-top: 3px; font-size: 22px; line-height: 1.1; font-weight: 900; letter-spacing: -.01em; color: color-mix(in srgb, var(--aviso-cor) 68%, var(--color-text-primary, #0F172A)); }
+.aviso__etiqueta { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 700; color: color-mix(in srgb, var(--etiqueta-cor) 52%, var(--color-text-primary, #0F172A)); background: color-mix(in srgb, var(--etiqueta-cor) 14%, var(--color-surface-elevated, #FFFFFF)); border: 1px solid var(--etiqueta-cor); }
 .aviso__botoes { display: flex; gap: 10px; }
 .aviso__textos > *, .aviso__botoes > * { animation: aviso-linha .3s ease-out both; }
 .aviso__textos > :nth-child(2) { animation-delay: .1s; }
 .aviso__textos > :nth-child(3) { animation-delay: .18s; }
 .aviso__textos > :nth-child(n+4) { animation-delay: .26s; }
 .aviso__botoes > * { animation-delay: .32s; }
-.aviso__botao { min-height: 40px; padding: 9px 16px; border-radius: 10px; border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #FFFFFF; background: #26292E; }
-.aviso__botao--principal { background: var(--color-primary-blue, #7C3AED); }
+.aviso__botao { min-height: 40px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--color-border-default, #E2E8F0); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: var(--color-text-primary, #0F172A); background: var(--color-surface-sunken, #F1F5F9); }
+.aviso__botao--principal { color: #FFFFFF; background: var(--color-primary-blue, #7C3AED); border-color: transparent; }
 .on-primary-dark .aviso__botao--principal { color: #0E0F11; }
-.aviso__botao:hover { filter: brightness(1.12); }
-.aviso__botao:focus-visible, .aviso__corpo:focus-visible, .aviso__fechar:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
-.aviso__fechar { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: #9AA1A9; cursor: pointer; }
-.aviso__fechar:hover { color: #FFFFFF; background: #26292E; }
+.aviso__botao:hover { filter: brightness(.95); }
+html.dark .aviso__botao:hover { filter: brightness(1.15); }
+.aviso__botao:focus-visible, .aviso__corpo:focus-visible, .aviso__fechar:focus-visible { outline: 2px solid var(--color-primary-blue, #7C3AED); outline-offset: 2px; }
+.aviso__fechar { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--color-text-faint, #5F6F86); cursor: pointer; }
+.aviso__fechar:hover { color: var(--color-text-primary, #0F172A); background: var(--color-surface-sunken, #F1F5F9); }
 @keyframes aviso-linha { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes aviso-entrar { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes aviso-chamar { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
