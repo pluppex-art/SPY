@@ -4,7 +4,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Nome e cor de uma empresa, pra vestir os e-mails com a cor dela (Empresa → Tema =
- * tenants.primary_color). A logo do e-mail é sempre a do S.P.Y. Nunca lança — sem marca, o e-mail sai no padrão do S.P.Y.
+ * tenants.primary_color). A logo do e-mail é sempre a do SPY. Nunca lança — sem marca, o e-mail sai no padrão do SPY.
  * Roda com service role; quem chama TEM que ter resolvido o tenant do destinatário.
  */
 export async function getTenantBrand(db: any, tenantId: string | null | undefined): Promise<EmailBrand | undefined> {

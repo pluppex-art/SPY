@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap");
 
-/* Landing pública do S.P.Y.
+/* Landing pública do SPY.
    Tokens e classes próprios (prefixo sp-) para não depender do tema claro/escuro do app.
    O app define 1rem = 14px; aqui todo tamanho de texto é em px de propósito. */
 

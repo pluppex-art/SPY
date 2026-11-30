@@ -34,7 +34,7 @@ export interface ExternalIntegrationInput {
  * has_tenant_access dentro da própria view) direto pelo client do tenant; escreve via rotas do
  * backend (/api/integrations/external/*) porque a tabela base nega tudo pro cliente — o
  * segredo só passa pelo backend, nunca é lido de volta. FASE 5.4 do mandato
- * "Aurora + S.P.Y. + Integração com Sistemas Externos" (2026-09-19).
+ * "Aurora + SPY + Integração com Sistemas Externos" (2026-09-19).
  */
 export function useExternalIntegrations() {
   const { activeTenantId } = useAuth();

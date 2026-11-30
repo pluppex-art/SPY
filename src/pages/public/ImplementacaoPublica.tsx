@@ -34,7 +34,7 @@ export default function ImplementacaoPublica() {
   const [active, setActive] = useState("");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   // Tema claro/escuro: lembra a escolha do cliente; sem escolha, segue o sistema dele. Aplica a MESMA
-  // classe `dark` em <html> que o resto do S.P.Y. usa (as variáveis --color-* acompanham) e devolve
+  // classe `dark` em <html> que o resto do SPY usa (as variáveis --color-* acompanham) e devolve
   // o estado anterior ao sair da página.
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {

@@ -20,7 +20,7 @@ export interface TenantDynamicLink {
  * `tenant_ai_config`) — não são segredos, são links públicos que o próprio tenant já possui em
  * outro lugar (pagamento, agendamento, checkout, contrato), centralizados aqui pra
  * Aurora/Júlia lerem ao vivo em vez de hardcoded no prompt. FASE 5.6 do mandato
- * "Aurora + S.P.Y. + Integração com Sistemas Externos" (2026-09-19).
+ * "Aurora + SPY + Integração com Sistemas Externos" (2026-09-19).
  */
 export function useTenantDynamicLinks() {
   const { activeTenantId } = useAuth();

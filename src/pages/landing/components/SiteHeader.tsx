@@ -90,8 +90,8 @@ export function SiteHeader() {
     <header className="sp-header" ref={headerRef} data-scrolled={scrolled}>
       <div className="sp-wrap">
         <div className="sp-header__bar">
-          <Link to="/landing" className="sp-brand" aria-label="S.P.Y. — página inicial">
-            <img className="sp-brand__img" src="/logo-topbar.webp" alt="S.P.Y., Plataforma de Inteligência e Gestão Empresarial" width={720} height={320} decoding="async" fetchPriority="high" />
+          <Link to="/landing" className="sp-brand" aria-label="SPY — página inicial">
+            <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} decoding="async" fetchPriority="high" />
           </Link>
 
           <nav className="sp-nav" aria-label="Principal">

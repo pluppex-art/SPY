@@ -22,7 +22,7 @@ export const requestNotificationPermission = async (): Promise<NotificationPermi
 export const sendPushNotification = async (title: string, body: string, icon?: string) => {
   if (isPushSupported() && Notification.permission === "granted") {
     try {
-      // Sem ícone informado: o logo do S.P.Y. na cor da empresa (cai no ícone padrão se não der para gerar).
+      // Sem ícone informado: o logo do SPY na cor da empresa (cai no ícone padrão se não der para gerar).
       const cor = corDaEmpresaAtual();
       const marca = icon ?? (cor ? await gerarIconeMarca(cor, 192, false) : null) ?? "/pwa-192.png";
       new Notification(title, {

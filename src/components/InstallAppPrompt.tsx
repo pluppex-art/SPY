@@ -23,7 +23,7 @@ function wasDismissedRecently(): boolean {
   }
 }
 
-/** Convite para instalar o S.P.Y. na tela inicial. Só aparece no celular, fora do app já instalado. */
+/** Convite para instalar o SPY na tela inicial. Só aparece no celular, fora do app já instalado. */
 export function InstallAppPrompt() {
   const [evt, setEvt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
@@ -70,8 +70,8 @@ export function InstallAppPrompt() {
       <AvisoCard
         className="aviso--embutido"
         estado="parceiro"
-        marca="S.P.Y. · aplicativo"
-        titulo="Instale o S.P.Y. no celular"
+        marca="SPY · aplicativo"
+        titulo="Instale o SPY no celular"
         descricao={evt ? "Abre em tela cheia, direto da tela inicial, como um aplicativo." : (
           <>
             Toque em <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[var(--color-primary-blue)]" /> <b>Compartilhar</b> e depois em{" "}

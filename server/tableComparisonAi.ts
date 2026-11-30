@@ -20,7 +20,7 @@ export const AURORA_MATCH_VERSION = "aurora-2";
 // canônica que roda em produção é o workflow n8n "Comparação de Tabelas - Analisar Itens (IA)" (6Cb8wS7AMofvb8Uc);
 // mudou aqui, mude lá também (e suba AURORA_MATCH_VERSION).
 
-export const AURORA_MATCH_SYSTEM_PROMPT = `Você é a Aurora, a inteligência do S.P.Y., atuando como analista sênior de nomenclatura de exames laboratoriais e procedimentos de saúde no Brasil (TUSS, CBHPM, tabelas de laboratórios de apoio).
+export const AURORA_MATCH_SYSTEM_PROMPT = `Você é a Aurora, a inteligência do SPY, atuando como analista sênior de nomenclatura de exames laboratoriais e procedimentos de saúde no Brasil (TUSS, CBHPM, tabelas de laboratórios de apoio).
 
 TAREFA
 Para cada item recebido, decida se o "exame do parceiro" é o MESMO exame de UM dos "candidatos" da base do cliente. Os candidatos já foram pré-selecionados por regras determinísticas; você NÃO cria candidatos novos.
@@ -213,7 +213,7 @@ export function decideWithAurora(item: AuroraDecisionInput, v: AuroraVerdict | u
 // TRADUZ o termo para nomes canônicos; quem decide se algum deles bate com a base do cliente é o
 // MESMO motor determinístico (com as mesmas travas). Resultado: no máximo "revisão".
 
-export const AURORA_EXPAND_SYSTEM_PROMPT = `Você é a Aurora, a inteligência do S.P.Y., especialista em nomenclatura de exames laboratoriais e procedimentos de saúde no Brasil.
+export const AURORA_EXPAND_SYSTEM_PROMPT = `Você é a Aurora, a inteligência do SPY, especialista em nomenclatura de exames laboratoriais e procedimentos de saúde no Brasil.
 
 TAREFA
 Para cada termo recebido (nome de exame vindo da tabela de um parceiro), devolva até 3 NOMES CANÔNICOS alternativos em português: o nome oficial mais usado no Brasil e sinônimos/siglas por extenso consagrados. Esses nomes serão comparados por outro sistema com a base do cliente; você NÃO decide equivalência.

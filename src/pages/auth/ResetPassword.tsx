@@ -18,8 +18,8 @@ export default function ResetPassword() {
   // para a prévia de link do WhatsApp não gastar o acesso antes do clique.
   const [codigo] = useState(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("token_hash") : null));
   const codigoUsado = useRef(false);
-  // Mesmo layout do login (AuthLayout). Padrão S.P.Y.: laranja (igual aos e-mails). Se a empresa tem cor própria, ela substitui o laranja.
-  // A logo é sempre a do S.P.Y.; o link do e-mail abre direto aqui, sem host da empresa, então a cor vem da
+  // Mesmo layout do login (AuthLayout). Padrão SPY: laranja (igual aos e-mails). Se a empresa tem cor própria, ela substitui o laranja.
+  // A logo é sempre a do SPY; o link do e-mail abre direto aqui, sem host da empresa, então a cor vem da
   // sessão de recuperação que o próprio link estabelece.
   const [brand, setBrand] = useState<{ color: string }>({ color: "" });
   // Link expirado/inválido: o Supabase manda error_code=otp_expired no hash (#error=...&error_code=otp_expired) ou nenhuma sessão de recuperação.
@@ -37,7 +37,7 @@ export default function ResetPassword() {
         const { data: t } = await supabase!.from("tenants").select("name, primary_color").eq("id", u.tenant_id).maybeSingle();
         if (cancelled || !t) return;
         setBrand({ color: isValidBrandHex(t.primary_color || "") ? t.primary_color : "" });
-      } catch { /* sem marca: fica no padrão do S.P.Y. */ }
+      } catch { /* sem marca: fica no padrão do SPY */ }
     };
     // O cliente do Supabase troca o hash do link por sessão de forma assíncrona: dá um instante antes de concluir "sem sessão".
     let timer: ReturnType<typeof setTimeout> | undefined;

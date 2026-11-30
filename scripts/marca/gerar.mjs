@@ -3,8 +3,8 @@
  * com quatro marcas, chapéu, olhos alegres e sorriso. Os arquivos de fontes/ são os do manual, sem redesenhar.
  *   node scripts/marca/gerar.mjs
  * Como o manual é aplicado aqui:
- *   - "Inteligência Comercial" vai nas peças grandes (banner de compartilhamento e logo-full.png); onde o espaço é
- *     pequeno (sistema, topo das páginas e vídeos) vai a versão sem assinatura;
+ *   - o nome é "SPY · Inteligência Comercial": a assinatura vai no menu lateral, no login, no banner de
+ *     compartilhamento e em logo-full.png; onde o espaço é pequeno (topo das páginas, ícones e vídeos) vai sem ela;
  *   - dentro do sistema a mira e o chapéu usam a cor de cada empresa. O laranja fica só na página de recuperação,
  *     que tem tema âmbar.
  */
@@ -74,6 +74,10 @@ const artes = {
   "logo-icon-color.webp": quadrado(256, 0.94, { fundo: null, ...mascara }),
   "logo-icon-white.webp": quadrado(256, 0.94, { fundo: null, ...escuro }),
   "logo-icon-dark.webp": quadrado(256, 0.94, { fundo: null, ...claro }),
+  // as mesmas camadas com "Inteligência Comercial" (<Logo assinatura>)
+  "logo-assinatura-color.webp": cheia({ assinatura: true, ...mascara, texto: null }),
+  "logo-assinatura-white.webp": cheia({ assinatura: true, ...escuro, texto: "#fff" }),
+  "logo-assinatura-dark.webp": cheia({ assinatura: true, ...claro, texto: AMEIXA }),
   // páginas públicas
   "logo-topbar.webp": cheia({}),
   "logo-topbar-laranja.webp": cheia({}, LARANJA),
@@ -90,9 +94,15 @@ const artes = {
   "pwa-maskable-512.png": app(512, 0.58), // dentro da área segura do Android
 };
 
+// a marca embutida nos e-mails (server/emailAssets.ts): branca sobre a cor da empresa, ameixa no claro
+const doEmail = {
+  "mark-white": quadrado(144, 1.04, { fundo: null, cor: "#fff", olhos: "#fff" }),
+  "mark-dark": quadrado(144, 1.04, { fundo: null, cor: AMEIXA, olhos: AMEIXA }),
+};
+
 const navegador = await chromium.launch();
 const pagina = await navegador.newPage();
-for (const [nome, desenho] of Object.entries(artes)) {
+const desenhar = async (nome, desenho) => {
   const url = await pagina.evaluate(async ({ desenho, tipo }) => {
     const img = new Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(desenho)}`;
@@ -101,8 +111,18 @@ for (const [nome, desenho] of Object.entries(artes)) {
     c.getContext("2d").drawImage(img, 0, 0);
     return c.toDataURL(tipo, 1); // qualidade 1 em WebP = sem perda
   }, { desenho, tipo: nome.endsWith(".webp") ? "image/webp" : "image/png" });
-  fs.writeFileSync(path.join(PUBLIC, nome), Buffer.from(url.split(",")[1], "base64"));
+  return url.split(",")[1];
+};
+for (const [nome, desenho] of Object.entries(artes)) fs.writeFileSync(path.join(PUBLIC, nome), Buffer.from(await desenhar(nome, desenho), "base64"));
+const EMAIL = path.join(AQUI, "..", "..", "server", "emailAssets.ts");
+let modulo = fs.readFileSync(EMAIL, "utf8");
+for (const [chave, desenho] of Object.entries(doEmail)) {
+  const alvo = new RegExp(`("${chave}":\\s*")[A-Za-z0-9+/=]+(")`);
+  if (!alvo.test(modulo)) throw new Error(`não achei "${chave}" em emailAssets.ts`);
+  const png = await desenhar(`${chave}.png`, desenho);
+  modulo = modulo.replace(alvo, (_, antes, depois) => antes + png + depois);
 }
+fs.writeFileSync(EMAIL, modulo);
 await navegador.close();
 
 fs.writeFileSync(path.join(PUBLIC, "spy-favicon.svg"), quadrado(256, 0.8, { raio: 58 }));

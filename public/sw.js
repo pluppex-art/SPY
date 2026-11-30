@@ -1,4 +1,4 @@
-/* S.P.Y. — service worker.
+/* SPY — service worker.
  *
  * Regras (multi-tenant, dados de clientes):
  *  - NUNCA guarda /api nem qualquer resposta autenticada: só o "casco" do app (HTML, JS, CSS, ícones).
@@ -71,7 +71,7 @@ const DA_APPLE = /iphone|ipad|ipod/i.test(self.navigator.userAgent);
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
-  const title = data.title || "S.P.Y.";
+  const title = data.title || "SPY";
   const sinal = (SINAIS.find(([r]) => r.test(title)) || [null, "🕵️"])[1];
   event.waitUntil(
     // No computador e no Android, com o app aberto e visível, o pop-up interno já mostrou o aviso: não duplica.

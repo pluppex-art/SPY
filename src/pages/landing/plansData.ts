@@ -1,5 +1,5 @@
 /**
- * Planos comerciais do S.P.Y. — FALLBACK OFFLINE das landings (/lp e /landing).
+ * Planos comerciais do SPY — FALLBACK OFFLINE das landings (/lp e /landing).
  * A fonte da verdade são as tabelas `subscription_plans` e `credit_tiers`, gerenciadas em Admin → Assinaturas
  * e servidas por GET /api/billing/public-plans (ver src/lib/usePublicPlans.ts). Estes valores só aparecem
  * enquanto a API carrega ou se ela falhar/vier vazia. Mantenha-os próximos dos valores reais.
@@ -73,7 +73,7 @@ export const TOKEN_TIERS = [
 
 export const CREDITS_COPY = {
   title: "Créditos de Inteligência",
-  description: "Unidade de consumo de IA sob demanda utilizada pelos agentes do S.P.Y.",
+  description: "Unidade de consumo de IA sob demanda utilizada pelos agentes do SPY.",
   extraUsage: "Consumo adicional conforme utilização.",
   disclaimer: "Os créditos representam a unidade de processamento. O fluxo real pode utilizar múltiplos modelos.",
   controlTitle: "Você tem controle total",

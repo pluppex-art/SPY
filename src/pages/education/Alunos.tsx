@@ -105,7 +105,7 @@ export default function Alunos() {
 
   return (
     <PageContainer
-      title="Gestão de Alunos S.P.Y."
+      title="Gestão de Alunos SPY"
       description="Base única de matrículas, desempenho acadêmico e engajamento dos alunos."
       actions={
         <div className="flex items-center gap-2 flex-wrap">

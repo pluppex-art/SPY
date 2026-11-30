@@ -73,7 +73,7 @@ export function ConfigIntegracoesSMTP() {
       const data = await res.json();
       if (!data.ok) toast.error(data.error || "Falha ao enviar o e-mail de teste.");
       else if (data.via === "tenant") toast.success(`E-mail de teste enviado para ${data.to} pelo servidor de ${data.empresa}. Confira a caixa de entrada (e o spam).`);
-      else toast.warning(`Enviado para ${data.to} pelo servidor do S.P.Y., não pelo de ${data.empresa}: falta salvar servidor, usuário, senha e remetente.`, { duration: 12000 });
+      else toast.warning(`Enviado para ${data.to} pelo servidor do SPY, não pelo de ${data.empresa}: falta salvar servidor, usuário, senha e remetente.`, { duration: 12000 });
     } catch {
       toast.error("Falha ao contatar o servidor para enviar o teste.");
     } finally {
@@ -94,7 +94,7 @@ export function ConfigIntegracoesSMTP() {
           <Server className="w-5 h-5 text-[var(--color-primary-blue)]" />
         </h1>
         <p className="text-sm text-[var(--color-text-muted)] mt-1">
-          Configure seu servidor SMTP e valide a conexão com "Testar Conexão TLS" (handshake e autenticação reais). Opcional: se você já tem e-mail próprio, cadastre aqui e os envios saem do seu domínio; sem isso, o S.P.Y. envia pelo servidor da plataforma. Use "Enviar e-mail de teste" para receber uma mensagem real. Funciona com qualquer servidor SMTP (Postal, Amazon SES, Brevo, Postfix…).
+          Configure seu servidor SMTP e valide a conexão com "Testar Conexão TLS" (handshake e autenticação reais). Opcional: se você já tem e-mail próprio, cadastre aqui e os envios saem do seu domínio; sem isso, o SPY envia pelo servidor da plataforma. Use "Enviar e-mail de teste" para receber uma mensagem real. Funciona com qualquer servidor SMTP (Postal, Amazon SES, Brevo, Postfix…).
         </p>
       </div>
 

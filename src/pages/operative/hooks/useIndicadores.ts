@@ -97,7 +97,7 @@ export function useIndicadores() {
     return [
        { label: "Ticket Médio", value: closedLeads.length > 0 ? formatCurrency(ticketMedio) : "—", trend: ticketTrend, icon: Target, color: "text-[#06B6D4]" },
        // Ciclo de Vendas, LTV Projetado (sem série histórica de MRR pra comparar) e Retention Rate
-       // ainda não têm tendência real medida em nenhum lugar do S.P.Y. — mostrar "—" em vez de um
+       // ainda não têm tendência real medida em nenhum lugar do SPY — mostrar "—" em vez de um
        // número de exemplo até existir uma fonte real (ex.: datas de estágio do funil, snapshots de MRR).
        { label: "Ciclo de Vendas", value: "—", trend: "—", icon: Activity, color: "text-[#06B6D4]" },
        { label: "LTV Projetado", value: ltv > 0 ? formatCurrency(ltv) : "—", trend: "—", icon: Zap, color: "text-[#06B6D4]" },

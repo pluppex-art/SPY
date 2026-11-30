@@ -184,7 +184,7 @@ export function NovoClienteModal({ isOpen, onClose, onAction, cliente, permitirE
           <div>
             <div className="text-base font-black text-white">{isEditMode ? "Editar Cliente" : "Novo Cliente"}</div>
             <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-0.5">
-              {isEditMode ? "Atualize os dados desta conta no S.P.Y." : "Cadastro de conta no S.P.Y."}
+              {isEditMode ? "Atualize os dados desta conta no SPY" : "Cadastro de conta no SPY"}
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 /**
- * Sincronização completa da Max Data → S.P.Y. (SOMENTE LEITURA na Max Data:
+ * Sincronização completa da Max Data → SPY (SOMENTE LEITURA na Max Data:
  * só GET). Cada chamada processa um pedaço (até `budgetMs`) e grava o cursor em
  * integracao_sync_state, então dá para retomar de onde parou — a função
  * serverless tem teto de 60 s e a base tem centenas de milhares de registros.

@@ -386,7 +386,7 @@ export default function ConfigEmpresaDados() {
         <h3 className="text-sm font-black text-[var(--color-text-primary)]">Prova social nas páginas públicas</h3>
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
           Mostra no seu catálogo público e nas propostas um aviso com a sua marca, como "38 clientes já compraram [produto]". Usa só vendas
-          reais fechadas aqui no S.P.Y., e só para produtos com 3 vendas ou mais. Não mostra nome de cliente nem valores. Fica desligado até você ativar.
+          reais fechadas aqui no SPY, e só para produtos com 3 vendas ou mais. Não mostra nome de cliente nem valores. Fica desligado até você ativar.
         </p>
         <Switch
           checked={appSettings?.social_proof_publico?.enabled === true}

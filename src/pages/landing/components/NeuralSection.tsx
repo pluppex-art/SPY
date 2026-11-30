@@ -33,7 +33,7 @@ export function NeuralSection() {
         </div>
 
         <div className="sp-aurora__visual">
-          <ProductShot slot="aurora" alt="Tela da Aurora, assistente de IA do S.P.Y., respondendo perguntas sobre a operação" />
+          <ProductShot slot="aurora" alt="Tela da Aurora, assistente de IA do SPY, respondendo perguntas sobre a operação" />
           <figure style={{ margin: 0 }} {...rv(1)}>
             <AuroraChat />
             <figcaption className="sp-caption">Exemplo ilustrativo de conversa. Agenda e tarefas aparecem quando o Google está conectado.</figcaption>

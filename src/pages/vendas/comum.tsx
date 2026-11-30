@@ -25,9 +25,9 @@ export function PaginaDeVenda({ tema, titulo, descricao, cta, children }: { tema
       {/* Página de venda não tem menu: logo, um caminho para quem já é cliente e o botão. */}
       <header className="sp-header sv-topo">
         <div className="sp-wrap sv-topo__barra">
-          <Link to="/landing" className="sp-brand" aria-label="S.P.Y. — conhecer a plataforma">
+          <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
             {/* a página de recuperação tem tema âmbar e usa a versão laranja da logo */}
-            <img className="sp-brand__img" src={tema === "sv-recupera" ? "/logo-topbar-laranja.webp" : "/logo-topbar.webp"} alt="S.P.Y." width={720} height={320} decoding="async" />
+            <img className="sp-brand__img" src={tema === "sv-recupera" ? "/logo-topbar-laranja.webp" : "/logo-topbar.webp"} alt="SPY" width={720} height={320} decoding="async" />
           </Link>
           <a href="#planos" className="sp-btn sp-btn--primary sp-btn--sm">{cta}</a>
         </div>
@@ -42,7 +42,7 @@ export function PaginaDeVenda({ tema, titulo, descricao, cta, children }: { tema
             <Link to="/privacidade">Privacidade</Link>
             <Link to="/login">Já sou cliente</Link>
           </nav>
-          <p>© {new Date().getFullYear()} S.P.Y. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} SPY. Todos os direitos reservados.</p>
         </div>
       </footer>
     </div>

@@ -71,7 +71,7 @@ export function AuroraChat() {
         <img src="/avatar-ia.webp" alt="" width={40} height={40} loading="lazy" decoding="async" />
         <div>
           <strong>Aurora</strong>
-          <small>Assistente de IA do S.P.Y.</small>
+          <small>Assistente de IA do SPY</small>
         </div>
       </div>
       <div className="sp-bubble sp-bubble--user" data-hidden={!at("q1")} aria-hidden="true">

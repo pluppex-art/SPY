@@ -3,7 +3,7 @@
  *  - Landing pages: script de rastreio servido por este mesmo sistema (/api/lp/tracker.js) que conta visitas, cliques e
  *    conversões da LP e cria o lead quando a pessoa preenche um formulário da página.
  *  - Formulários: POST /api/public/forms/:formId/submit — o lead cai na empresa dona do formulário (antes só existia o
- *    endpoint do site do próprio S.P.Y.).
+ *    endpoint do site do próprio SPY).
  * Proteções: limite por IP, campo-isca (honeypot), validação de nome/e-mail/telefone, tamanhos máximos e nada de dado
  * de outra pessoa na resposta.
  */

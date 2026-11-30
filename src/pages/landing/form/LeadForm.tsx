@@ -189,7 +189,7 @@ export function LeadForm({ nicheKey = "spy", compact = false }: { nicheKey?: str
           <Check size={28} strokeWidth={2.25} />
         </span>
         <h2>Recebemos o seu contato, {d.nome.trim().split(" ")[0]}.</h2>
-        <p>A equipe do S.P.Y. vai analisar as suas respostas e entrar em contato pelo WhatsApp ou e-mail informados para combinar os próximos passos.</p>
+        <p>A equipe do SPY vai analisar as suas respostas e entrar em contato pelo WhatsApp ou e-mail informados para combinar os próximos passos.</p>
         <ol>
           <li>Analisamos o seu cenário e o segmento da empresa.</li>
           <li>Entramos em contato para conversar sobre a implantação.</li>
@@ -325,7 +325,7 @@ export function LeadForm({ nicheKey = "spy", compact = false }: { nicheKey?: str
                   <label className="sp-consent" htmlFor={`${p}f-lgpd`}>
                     <input id={`${p}f-lgpd`} type="checkbox" checked={d.lgpd} onChange={(e) => set("lgpd", e.target.checked)} {...inv("lgpd")} />
                     <span>
-                      Concordo em ser contatado pelo S.P.Y. com os dados informados, conforme a{" "}
+                      Concordo em ser contatado pelo SPY com os dados informados, conforme a{" "}
                       <Link to="/privacidade" target="_blank" rel="noopener">política de privacidade</Link>.
                     </span>
                   </label>

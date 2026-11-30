@@ -312,7 +312,7 @@ export default function Clientes() {
 
   return (
     <PageContainer
-      title="Base de Clientes S.P.Y."
+      title="Base de Clientes SPY"
       description="Gerencie sua carteira de clientes, os ativos e os que estão em implantação."
       actions={
         <div className="flex items-center gap-2 flex-wrap">

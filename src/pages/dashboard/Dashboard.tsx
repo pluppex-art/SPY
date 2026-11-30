@@ -40,7 +40,7 @@ export default function Dashboard() {
   return (
 
     <PageContainer
-      title="Inteligência S.P.Y."
+      title="Inteligência SPY"
       description="O painel estratégico da empresa, para decidir com base em dados."
       actions={
         <div className="flex flex-wrap items-center gap-2">

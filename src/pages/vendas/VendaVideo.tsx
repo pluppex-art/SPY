@@ -15,8 +15,8 @@ const VERSOES: Record<Publico, {
 }> = {
   consultiva: {
     video: "/videos/vsl-consultiva-v8.mp4",
-    titulo: "S.P.Y. — Assista antes de escolher o plano",
-    descricao: "Veja como o S.P.Y. acompanha a venda consultiva em quatro pilares: captura, análise, repescagem e relatórios.",
+    titulo: "SPY — Assista antes de escolher o plano",
+    descricao: "Veja como o SPY acompanha a venda consultiva em quatro pilares: captura, análise, repescagem e relatórios.",
     antes: "Veja as vendas que hoje passam ", destaque: "despercebidas",
     pilares: [
       ["Captura", "O Agente Secreto de Vendas leva a conversa do WhatsApp conectado para o funil."],
@@ -27,8 +27,8 @@ const VERSOES: Record<Publico, {
   },
   varejo: {
     video: "/videos/vsl-varejo-v9.mp4",
-    titulo: "S.P.Y. para o varejo — Venda sem perder conversa",
-    descricao: "Para quem vende no balcão e no WhatsApp: captura, análise, repescagem e relatórios no S.P.Y.",
+    titulo: "SPY para o varejo — Venda sem perder conversa",
+    descricao: "Para quem vende no balcão e no WhatsApp: captura, análise, repescagem e relatórios no SPY",
     antes: "Atenda no balcão sem perder a venda do ", destaque: "WhatsApp",
     pilares: [
       ["Captura", "O cliente chamou no WhatsApp conectado? O Agente Secreto de Vendas anota no funil."],
@@ -49,7 +49,7 @@ export default function VendaVideo({ publico = "consultiva" }: { publico?: Publi
           <p className="sv-carimbo">Assista antes de escolher o plano</p>
           <h1 id="sv-h1" className="sv-h1">{v.antes}<span className="sp-grad">{v.destaque}</span></h1>
           <div className="sv-tela">
-            {video?.tipo === "quadro" && <iframe src={video.url} title="Apresentação do S.P.Y." allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
+            {video?.tipo === "quadro" && <iframe src={video.url} title="Apresentação do SPY" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
             {video?.tipo === "arquivo" && (
               // os vídeos do site têm a imagem de capa ao lado, com o mesmo nome
               <video src={video.url} poster={video.url.startsWith("/videos/") ? video.url.replace(/\.\w+$/, ".jpg") : undefined} controls playsInline preload="metadata" />
@@ -76,7 +76,7 @@ export default function VendaVideo({ publico = "consultiva" }: { publico?: Publi
         </div>
       </section>
 
-      <PlanosDeVenda titulo="Escolha o tamanho do time." texto="O mesmo S.P.Y. nos três planos. Muda o número de pessoas." botao={(n) => `Escolher ${n}`} />
+      <PlanosDeVenda titulo="Escolha o tamanho do time." texto="O mesmo SPY nos três planos. Muda o número de pessoas." botao={(n) => `Escolher ${n}`} />
       <Perguntas />
       <Chamada titulo="Decidiu? O próximo passo leva poucos minutos." texto="Preencha os dados, escolha o plano e pague por Pix." botao={BOTAO} />
     </PaginaDeVenda>

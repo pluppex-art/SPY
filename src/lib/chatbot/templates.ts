@@ -144,7 +144,7 @@ function implantacao(): ChatbotFlow {
   // ── Abertura: se apresenta, diz por que está chamando e espera um "pode ser" ──
   add({
     id: "boas_vindas", type: "menu", conversa: true, prioridade: true,
-    text: "Oi, tudo bem? 😊 Aqui é {{bot_nome}}, da implementação do S.P.Y.\n\n{{motivo_contato}}\n\nPodemos começar?",
+    text: "Oi, tudo bem? 😊 Aqui é {{bot_nome}}, da implementação do SPY.\n\n{{motivo_contato}}\n\nPodemos começar?",
     options: [
       { id: "abertura_depois", label: "Agora não", next: "depois", palavras: ["agora nao", "agora nao posso", "depois", "mais tarde", "ocupado", "ocupada", "amanha", "outra hora", "nao posso", "nao consigo"] },
       { id: "abertura_sim", label: "Pode ser", next: "comecar" },

@@ -158,7 +158,7 @@ export function SequenciasEmail({ open, onClose, api, marca, enviarImagem }: {
                   <span className={cn("grid place-items-center w-6 h-6 shrink-0 rounded-full text-[11px] font-black", estaAberto ? "bg-[var(--color-primary-blue)] !text-white" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)]")}>{i + 1}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold text-[var(--color-text-primary)]">{p.subject.trim() || `E-mail ${i + 1}`}</span>
-                    <span className="block text-[11px] text-[var(--color-text-muted)]">Dia +{p.dias} · {p.conteudo.formato === "html" ? "HTML" : p.conteudo.formato === "modelo" ? "modelo S.P.Y." : "texto"}{!p.subject.trim() || !corpoDe(p) ? " · falta preencher" : ""}</span>
+                    <span className="block text-[11px] text-[var(--color-text-muted)]">Dia +{p.dias} · {p.conteudo.formato === "html" ? "HTML" : p.conteudo.formato === "modelo" ? "modelo SPY" : "texto"}{!p.subject.trim() || !corpoDe(p) ? " · falta preencher" : ""}</span>
                   </span>
                   {!estaAberto && <ChevronDown className="w-4 h-4 ml-auto shrink-0 text-[var(--color-text-faint)]" />}
                 </button>

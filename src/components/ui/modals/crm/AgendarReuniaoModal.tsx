@@ -242,7 +242,7 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
             const calEvent = await createCalendarEvent(activeTenantId, {
               title: `Reunião — ${lead.company || lead.name}`,
               description: [
-                "🖥️ Sala de vídeo S.P.Y. (Jitsi)",
+                "🖥️ Sala de vídeo SPY (Jitsi)",
                 `🔗 Acesse: ${jitsiLink}`,
                 "Nenhum app necessário — funciona direto no navegador.",
                 closerName ? `👤 Responsável: ${closerName}` : "",
@@ -264,8 +264,8 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
         (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: jitsiLink, googleEventId });
         setCreatedMeeting({ id: reuniaoId, meetLink: jitsiLink, calendarLink });
         toast.success(calendarLink
-          ? "Sala S.P.Y. criada! Convite enviado pelo Google Calendar."
-          : "Sala S.P.Y. criada! O vídeo abre direto no sistema."
+          ? "Sala SPY criada! Convite enviado pelo Google Calendar."
+          : "Sala SPY criada! O vídeo abre direto no sistema."
         );
       } catch (err: any) {
         toast.error("Erro ao criar sala: " + friendlyError(err));
@@ -425,7 +425,7 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
                   : "bg-white/[0.03] border-white/[0.08] text-slate-400 hover:border-white/20"
               )}
             >
-              <span className="text-xs font-black">🖥️ Sala S.P.Y.</span>
+              <span className="text-xs font-black">🖥️ Sala SPY</span>
               <span className="text-[10px] leading-tight opacity-70">Vídeo em Vendas</span>
             </button>
             <button

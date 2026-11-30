@@ -162,7 +162,7 @@ export function Topbar({
   // Nome/avatar do usuário e da empresa vêm do Supabase (public.users via
   // AuthContext, app_settings via DataContext) — reativos automaticamente,
   // sem localStorage nem eventos customizados.
-  // Achado de UX 2026-09-21: fallback usava um nome de pessoa real e "S.P.Y.
+  // Achado de UX 2026-09-21: fallback usava um nome de pessoa real e "SPY.
   // Corp" — se os dados ainda não carregaram, qualquer cliente via o nome de
   // outra pessoa (aparentemente do desenvolvedor) como se fosse o dele.
   const liveProfile = { name: user?.name || "Usuário", avatar: user?.avatarUrl || null };
@@ -203,7 +203,7 @@ export function Topbar({
             quebra de linha/reticências na barra. */}
         <div className="flex sm:hidden items-center h-10 pl-1 min-w-0">
           <Logo variant="icon" size={26} color={tenantPrimaryColor} />
-          <span className="sr-only">{activeTenantName || user?.tenantName || "S.P.Y."}</span>
+          <span className="sr-only">{activeTenantName || user?.tenantName || "SPY"}</span>
         </div>
 
         {/* Master / parceiro: troca de empresa no celular (lista em tela cheia). */}
@@ -232,8 +232,8 @@ export function Topbar({
           type="button"
           onClick={() => navigate("/app/sobre")}
           className="p-1.5 bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent"
-          title="Conheça o S.P.Y."
-          aria-label="Conheça o S.P.Y."
+          title="Conheça o SPY"
+          aria-label="Conheça o SPY"
         >
           <Logo variant="icon" size={22} color={tenantPrimaryColor} />
         </button>

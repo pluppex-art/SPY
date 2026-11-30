@@ -1,4 +1,4 @@
-# Vídeos de venda (VSL) do S.P.Y.
+# Vídeos de venda (VSL) do SPY
 
 Dois vídeos 1920x1080, animados em código, com narração, trilha própria e legendas.
 

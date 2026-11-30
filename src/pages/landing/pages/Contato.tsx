@@ -6,18 +6,18 @@ import { SEGMENT_OPTIONS } from "../form/formConfig";
 import { useDocumentMeta } from "../useDocumentMeta";
 
 const AFTER = [
-  "A equipe do S.P.Y. lê as suas respostas e entende o seu segmento.",
+  "A equipe do SPY lê as suas respostas e entende o seu segmento.",
   "Entramos em contato pelo WhatsApp ou e-mail informados para conversar sobre a sua operação.",
   "Se fizer sentido, combinamos a implantação e os módulos do seu segmento.",
 ];
 
 export default function Contato() {
-  useDocumentMeta("Contato — S.P.Y.", "Fale com a equipe do S.P.Y.: conte como a sua empresa vende hoje e combine a implantação, com os módulos do seu segmento.");
+  useDocumentMeta("Contato — SPY", "Fale com a equipe do SPY: conte como a sua empresa vende hoje e combine a implantação, com os módulos do seu segmento.");
   return (
     <InstitutionalShell>
       <div className="sp-wrap sp-contactpage">
         <div>
-          <h1 className="sp-h2" style={{ maxWidth: "16ch" }}>Fale com a equipe do S.P.Y.</h1>
+          <h1 className="sp-h2" style={{ maxWidth: "16ch" }}>Fale com a equipe do SPY</h1>
           <p className="sp-lede">Conte em poucos passos como a sua empresa vende hoje. Leva poucos minutos e não tem compromisso.</p>
 
           <div className="sp-after sp-other">

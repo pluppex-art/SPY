@@ -475,7 +475,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     syncSetting('globalWebhooks', newVal);
   };
 
-  // Tema de cor por tenant: uma das 4 cores de marca do S.P.Y. (ou hex custom),
+  // Tema de cor por tenant: uma das 4 cores de marca do SPY (ou hex custom),
   // escolhida em Configurações → Empresa → Tema e persistida em tenants.primary_color.
   // Só o token de destaque principal muda por tenant — o resto da paleta (fundo,
   // accent cyan) é identidade fixa do produto, não do cliente.
@@ -1397,7 +1397,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 }
               });
               // Lê a chave nova; se o tenant ainda não tem nada salvo nela (rename
-              // Axis → S.P.Y.), cai pra chave antiga em vez de perder a preferência
+              // Axis → SPY), cai pra chave antiga em vez de perder a preferência
               // de sidebar já salva.
               const sidebarModules = settingsMap['spy_sidebar_modules'] ?? settingsMap['axis_sidebar_modules'];
               if (sidebarModules !== undefined) setSidebarModulesState(sidebarModules);
@@ -1641,7 +1641,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
           if (diffMins >= 28 && diffMins <= 32 && !notifiedRemindersRef.current[apt.id]) {
             notifiedRemindersRef.current[apt.id] = true;
-            const message = `Olá ${apt.patient}, aqui é da S.P.Y. Telemedicina. Lembramos que sua teleconsulta com ${apt.drName} inicia em 30 minutos. Prepare sua conexão!`;
+            const message = `Olá ${apt.patient}, aqui é da SPY Telemedicina. Lembramos que sua teleconsulta com ${apt.drName} inicia em 30 minutos. Prepare sua conexão!`;
             console.log(`[WHATSAPP AUTOMÁTICO] Enviando para ${apt.phone || 'N/A'}: ${message}`);
 
             toast.info(`Lembrete WhatsApp enviado para ${apt.patient}`, {

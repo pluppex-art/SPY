@@ -179,7 +179,7 @@ export function gerarFaturaPdf(d: DadosFatura, modelo: ModeloRecibo = MODELO_PAD
     doc.setFontSize(9); doc.setTextColor(90);
     doc.text(d.emitente.nome, larg / 2, ya + 5, { align: "center" });
   }
-  if (modelo.id === "padrao") { doc.setFontSize(8); doc.setTextColor(120); doc.text("Documento gerado pelo S.P.Y. Não substitui nota fiscal.", 14, alt - 10); }
+  if (modelo.id === "padrao") { doc.setFontSize(8); doc.setTextColor(120); doc.text("Documento gerado pelo SPY. Não substitui nota fiscal.", 14, alt - 10); }
   return Buffer.from(doc.output("arraybuffer"));
 }
 

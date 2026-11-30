@@ -32,7 +32,7 @@ type MaxDataConfig = typeof DEFAULT_MAXDATA_CONFIG;
 const SYNC_LABELS: Record<string, string> = { clientes: "Clientes", produtos: "Produtos e estoque", vendas: "Vendas (cabeçalho)", itens_vendas: "Itens das vendas (lento: a Max Data limita as consultas)" };
 type SyncRow = { entidade: string; status: string; total: number | null; sincronizados: number; erro: string | null };
 
-/** Traz tudo da Max Data para o S.P.Y. (só leitura na Max Data). Roda em lotes e retoma de onde parou. */
+/** Traz tudo da Max Data para o SPY (só leitura na Max Data). Roda em lotes e retoma de onde parou. */
 function MaxDataSyncPanel({ which, tenantId }: { which: "notas" | "estoque"; tenantId: string | null }) {
   const [rows, setRows] = useState<Record<string, SyncRow>>({});
   const [running, setRunning] = useState(false);
@@ -111,7 +111,7 @@ function MaxDataSyncPanel({ which, tenantId }: { which: "notas" | "estoque"; ten
 
   return (
     <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--color-border-default)] p-3">
-      <p className="text-xs font-bold text-[var(--color-text-primary)]">Sincronizar dados para o S.P.Y.</p>
+      <p className="text-xs font-bold text-[var(--color-text-primary)]">Sincronizar dados para o SPY</p>
       <p className="text-[11px] text-[var(--color-text-muted)]">Traz tudo da Max Data (só leitura lá). Os itens das vendas são a etapa mais lenta (a Max Data limita as consultas por segundo e pode levar horas): mantenha esta janela aberta ou clique de novo depois — retoma de onde parou.</p>
       {["clientes", "produtos", "vendas", "itens_vendas"].map((e) => {
         const r = rows[e];
@@ -262,7 +262,7 @@ function MaxDataConnectionModal({
             <option value="sandbox">Sandbox / testes</option>
           </select>
         </FormField>
-        <FormField label="Gravar na Max Data" hint="Não = só leitura. Sim = administradores podem cadastrar/alterar clientes e produtos pelo S.P.Y. A chave precisa ter permissão de escrita.">
+        <FormField label="Gravar na Max Data" hint="Não = só leitura. Sim = administradores podem cadastrar/alterar clientes e produtos pelo SPY. A chave precisa ter permissão de escrita.">
           <select
             value={config.escritaHabilitada || "Não"}
             onChange={(e) => setConfig((p) => ({ ...p, escritaHabilitada: e.target.value }))}
@@ -963,7 +963,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
         icon: Wallet,
         iconBg: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
         description:
-          "Recebimento de pagamentos via PIX instantâneo, Cartão de Crédito e Boleto Bancário com baixa automática no fluxo financeiro do S.P.Y..",
+          "Recebimento de pagamentos via PIX instantâneo, Cartão de Crédito e Boleto Bancário com baixa automática no fluxo financeiro do SPY.",
         connected: paymentConfig.mercadoPago.connected,
         statusText: paymentConfig.mercadoPago.connected ? "Conectado" : "Não Conectado",
         statusVariant: (paymentConfig.mercadoPago.connected ? "success" : "neutral") as any,
@@ -1176,7 +1176,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
             <span className="w-2 h-2 rounded-full bg-[var(--color-primary-blue)] animate-pulse hidden sm:inline-block"></span>
           </h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            {scope?.subtitle ?? "Conecte canais de anúncios, chat, gateways de pagamento, APIs e webhooks para potencializar o S.P.Y.."}
+            {scope?.subtitle ?? "Conecte canais de anúncios, chat, gateways de pagamento, APIs e webhooks para potencializar o SPY."}
           </p>
         </div>
         {!scope && <div className="flex items-center gap-2.5">
@@ -1974,7 +1974,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
 }
 
 
-/** Conversões do CRM -> Meta: quando o lead chega numa etapa qualificada ou fecha, o S.P.Y. avisa a Meta (dados com hash)
+/** Conversões do CRM -> Meta: quando o lead chega numa etapa qualificada ou fecha, o SPY avisa a Meta (dados com hash)
  *  para ela otimizar as campanhas por lead qualificado e por venda. Desligado até a empresa ligar aqui. */
 function MetaCrmSyncTab({ metaConfig, setMetaConfig, tenantId }: { metaConfig: any; setMetaConfig: (fn: (p: any) => any) => void; tenantId: string | null }) {
   const crm = { ...DEFAULT_META_CONFIG.crmSync, ...(metaConfig.crmSync || {}) };

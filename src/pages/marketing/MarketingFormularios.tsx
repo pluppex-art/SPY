@@ -56,7 +56,7 @@ export default function MarketingFormularios() {
     );
 
     // M1 (auditoria 2026-09-21): E-EMPREENDA+ é um produto/funil específico
-    // da Pluppex, não uma feature nativa do S.P.Y. — antes era injetado pra
+    // da Pluppex, não uma feature nativa do SPY — antes era injetado pra
     // TODO tenant com o módulo Marketing habilitado, mesmo mostrando 0 leads
     // (RLS bloqueia os dados reais de outro tenant_id) e falhando ao salvar.
     if (!hasEmpreenda && activeTenantId === PLUPPEX_TENANT_ID) {

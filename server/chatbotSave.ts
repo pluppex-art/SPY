@@ -62,7 +62,7 @@ export async function findImplementation(sb: Sb, tenantId: string, phone: string
 
 export interface PedidoDoCheckout { plan_id?: string | null; itens?: unknown; nome?: string; email?: string; empresa?: string; documento?: string; tenant_id?: string | null; fulfilled_at?: string | null; kind?: string | null; created_user_id?: string | null }
 
-/** Pedido mais recente do checkout feito com esse WhatsApp. O checkout é a venda do próprio S.P.Y.: só a empresa que implanta enxerga. */
+/** Pedido mais recente do checkout feito com esse WhatsApp. O checkout é a venda do próprio SPY: só a empresa que implanta enxerga. */
 export async function pedidoDoCheckout(sb: Sb, tenantId: string, phone: string): Promise<PedidoDoCheckout | null> {
   const key = phoneKey(phone);
   if (!empresaImplanta(tenantId) || key.length < 8) return null;
@@ -96,7 +96,7 @@ export async function buildContextVars(sb: Sb, tenantId: string, botName: string
     const doPedido = { resp_nome: pedido.nome, resp_email: pedido.email, nome_fantasia: pedido.empresa, cnpj: isValidCnpj(cnpj) ? formatCnpjMask(cnpj) : "" };
     for (const [k, v] of Object.entries(doPedido)) if (v && !vars[k]) vars[k] = String(v).slice(0, 500);
   }
-  if (empresaImplanta(tenantId)) { // frases da implantação do S.P.Y.: chatbot de cliente não recebe
+  if (empresaImplanta(tenantId)) { // frases da implantação do SPY: chatbot de cliente não recebe
     // Quantidade de usuários: vem do que foi contratado (checkout ou negócio ganho); só pergunta se não der para saber.
     if (!vars.qtd_usuarios) {
       const n = await usuariosContratados(sb, { tenantId, phone, pedido, leadId });
@@ -288,7 +288,7 @@ export function registerChatbotSaveRoutes(app: Express, { limiter, supabaseServi
             provisioned, { tenantId: inst.tenant_id, implementationId: result.implementationId!, phone: contato });
         } catch (e: any) { console.error("[chatbot/save-data] aviso de acesso:", e?.message); acesso = "falhou"; }
       }
-      // Fim da implantação do S.P.Y.: o que poderia ser vendido fica no histórico do cliente (só para a equipe).
+      // Fim da implantação do SPY: o que poderia ser vendido fica no histórico do cliente (só para a equipe).
       if (querAmbiente && empresaImplanta(inst.tenant_id)) {
         try { await anotarOportunidade(supabaseService, { tenantId: inst.tenant_id, implementationId: result.implementationId!, phone: contato }); }
         catch (e: any) { console.error("[chatbot/save-data] oportunidade:", e?.message); }

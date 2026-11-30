@@ -144,9 +144,8 @@ export function Sidebar({
                 <Logo variant="icon" size={34} color={tenantPrimaryColor} />
               </div>
             ) : (
-              <div className="relative w-full h-full flex flex-col items-center justify-center overflow-hidden px-2 gap-0.5">
-                <Logo variant="full" size={26} color={tenantPrimaryColor} />
-                <span className="text-[8px] font-black uppercase tracking-[0.18em] text-[var(--color-text-muted)] text-center leading-tight whitespace-nowrap">Sistema Operacional Autônomo</span>
+              <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+                <Logo variant="full" assinatura size={48} color={tenantPrimaryColor} />
               </div>
             )}
           </Link>
@@ -158,7 +157,7 @@ export function Sidebar({
             {canSwitchTenant ? null : (
               <div className="text-xs text-[var(--color-text-muted)] font-bold truncate flex items-center gap-2.5 px-3 py-2">
                 <Building2 className="w-4 h-4 shrink-0 text-[var(--color-text-faint)]" />
-                {activeTenantName || user?.tenantName || "S.P.Y. Gestão Corporativa"}
+                {activeTenantName || user?.tenantName || "SPY Inteligência Comercial"}
               </div>
             )}
 

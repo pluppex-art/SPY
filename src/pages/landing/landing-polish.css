@@ -1,5 +1,5 @@
 /* =====================================================================
-   S.P.Y. — camada visual da landing ("dossiê de espião")
+   SPY — camada visual da landing ("dossiê de espião")
    Carrega depois de landing.css. Não muda estrutura nem conteúdo: só
    aparência e interação. Seções escuras (hero, Aurora, rodapé) usam o mesmo
    truque do resto da landing: redefinir os tokens --sp-* no escopo.

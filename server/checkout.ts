@@ -113,7 +113,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const avisoDoCartao = (r: Awaited<ReturnType<typeof recorrencia.atualizarValor>>) =>
     !r ? "" : r.ok ? ` A cobrança automática passou para ${brl(r.valorCents)} por mês.` : ` ATENÇÃO: não foi possível mudar a cobrança automática; ajuste no Asaas para ${brl(r.valorCents)} por mês.`;
 
-  /** Avisos internos no mesmo modelo dos avisos do S.P.Y. (financeiro/comercial). Nunca lança; espera no máximo 8s. */
+  /** Avisos internos no mesmo modelo dos avisos do SPY (financeiro/comercial). Nunca lança; espera no máximo 8s. */
   async function avisarEquipe(copyKey: string, kind: NotificationKind, title: string, description: string, details: { label: string; value: string }[], phone?: string, link = `${publicAppUrl}/app/admin?tab=plans&sub=checkout`) {
     try {
       const cfg = await config();
@@ -147,7 +147,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (error) { console.error("[checkout] catálogo:", error.message); return []; }
     const ordem = Object.keys(ITENS_SPY);
     return (data || []).filter((p: any) => !p.deleted_at && Number(p.price) > 0)
-      .map((p: any) => ({ sku: String(p.sku), nome: String(p.name).replace(/^S\.P\.Y\. \| /, ""), descricao: String(p.description || ""), mensalCents: Math.round(Number(p.price) * 100), implCents: Math.max(0, Math.round(Number(p.implementation_fee || 0) * 100)) }))
+      .map((p: any) => ({ sku: String(p.sku), nome: String(p.name).replace(/^(S\.P\.Y\.|SPY) \| /, ""), descricao: String(p.description || ""), mensalCents: Math.round(Number(p.price) * 100), implCents: Math.max(0, Math.round(Number(p.implementation_fee || 0) * 100)) }))
       .sort((a: ItemVenda, b: ItemVenda) => ordem.indexOf(a.sku) - ordem.indexOf(b.sku));
   }
 
@@ -407,7 +407,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
             const url = link.data?.properties?.action_link;
             if (!url) return false;
             mail = notificationEmail({
-              kind: "success", copyKey: "checkout_acesso", title: "Pagamento confirmado — seu acesso ao S.P.Y.",
+              kind: "success", copyKey: "checkout_acesso", title: "Pagamento confirmado — seu acesso ao SPY",
               description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}). Defina sua senha para entrar.${asaas && cicloValido(o.ciclo) === "monthly" ? " Para pagar as próximas mensalidades no cartão, de forma automática, entre e abra Liberar módulos." : ""}`,
               details: [{ label: "Empresa", value: o.empresa }, { label: "Plano", value: o.plan_name }, { label: "Valor", value: brl(o.total_cents) }, { label: "Validade do link", value: "limitada (cerca de 1 hora). Se expirar, use “Esqueci a senha” em " + publicAppUrl.replace(/^https?:\/\//, "") + "/login" }],
               primaryButton: { label: "Definir minha senha e entrar", url }, name: o.nome,
@@ -417,7 +417,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
               kind: "success", copyKey: "checkout_renovacao", title: "Pagamento confirmado — assinatura em dia",
               description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}).`,
               details: [{ label: "Empresa", value: o.empresa }, { label: "Plano", value: o.plan_name }, { label: "Valor", value: brl(o.total_cents) }],
-              primaryButton: { label: "Entrar no S.P.Y.", url: `${publicAppUrl}/login` }, name: o.nome,
+              primaryButton: { label: "Entrar no SPY", url: `${publicAppUrl}/login` }, name: o.nome,
             });
           }
           await sendPlatformEmail({ to: o.email, ...mail });
@@ -504,7 +504,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
           kind: "success", copyKey: "checkout_renovacao", title: "Pagamento confirmado — adicionais liberados",
           description: `Recebemos o pagamento de ${brl(o.total_cents)}.`,
           details: [{ label: "Empresa", value: o.empresa }, { label: "Itens", value: resumoDoPedido(o) }, { label: "Valor", value: brl(o.total_cents) }],
-          primaryButton: { label: "Entrar no S.P.Y.", url: `${publicAppUrl}/login` }, name: o.nome,
+          primaryButton: { label: "Entrar no SPY", url: `${publicAppUrl}/login` }, name: o.nome,
         }) });
         emailEnviado = true;
       } catch (e: any) { console.error("[checkout] e-mail dos adicionais:", e?.message); }
@@ -726,7 +726,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     res.json({ ...r.pedido, planName: plan.name, empresa: tenant?.name ?? null, ciclo, itens });
   });
 
-  /** Compra de adicionais por uma empresa que já usa o S.P.Y.: só o administrador, com o preço calculado aqui. */
+  /** Compra de adicionais por uma empresa que já usa o SPY: só o administrador, com o preço calculado aqui. */
   async function cotarAdicionais(userId: string, pedidoItens: unknown) {
     const falha = (status: number, error: string) => ({ erro: { status, error } });
     const { data: me } = await db!.from("users").select("name,email,tenant_id,is_master,is_tenant_admin,active").eq("id", userId).maybeSingle();
@@ -944,7 +944,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
         const plano = Array.isArray(c.s.plan) ? c.s.plan[0] : c.s.plan;
         const venc = new Date(c.due).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
         const copy = c.kind === "d-5" ? "cobranca_vence_em_breve" : c.kind === "d0" ? "cobranca_vence_hoje" : "cobranca_em_atraso";
-        const titulo = c.kind === "d-5" ? `Sua assinatura do S.P.Y. vence em ${venc}` : c.kind === "d0" ? "Sua assinatura do S.P.Y. vence hoje" : "Pagamento da assinatura do S.P.Y. em atraso";
+        const titulo = c.kind === "d-5" ? `Sua assinatura do SPY vence em ${venc}` : c.kind === "d0" ? "Sua assinatura do SPY vence hoje" : "Pagamento da assinatura do SPY em atraso";
         try {
           const mail = notificationEmail({
             kind: c.kind === "d+3" ? "warning" : "info", copyKey: copy, title: titulo, description: titulo,

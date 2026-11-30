@@ -181,7 +181,7 @@ export function registerTableComparisonExportRoutes(app: Express, { requireUser,
       const sum = summarize(l);
 
       const wb = new ExcelJS.Workbook();
-      wb.creator = "S.P.Y.";
+      wb.creator = "SPY";
       wb.created = new Date();
 
       const ws = wb.addWorksheet("Comparação", { views: [{ state: "frozen", ySplit: 1 }] });

@@ -167,7 +167,7 @@ export default function MarketingAutomacoes() {
 
   return (
     <PageContainer
-      title="Central de Automações S.P.Y."
+      title="Central de Automações SPY"
       description={aba === "julia"
         ? "Descreva quem você quer contatar em texto livre — a IA entende, monta a lista e a mensagem, e só envia depois que você aprovar."
         : "Conecte etapas do funil comercial (ou categorias de produto vendidas) a departamentos da Operação — monte como você quiser, sem precisar de ninguém mexer em configuração."}

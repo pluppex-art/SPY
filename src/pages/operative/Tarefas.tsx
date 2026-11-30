@@ -90,7 +90,7 @@ export default function Tarefas() {
 
   return (
     <PageContainer
-      title="Tarefas S.P.Y."
+      title="Tarefas SPY"
       description="Tarefas de clientes e internas de todos os departamentos: comercial, marketing, dev, tráfego, conteúdo e mais."
       actions={
         <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">

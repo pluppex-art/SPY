@@ -65,7 +65,7 @@ export function AvisosDoCelular() {
     if (permissao !== "granted") {
       setAtivando(false);
       depois();
-      toast.warning("Os avisos ficaram bloqueados.", { description: "Libere em Ajustes do celular › Notificações › S.P.Y." });
+      toast.warning("Os avisos ficaram bloqueados.", { description: "Libere em Ajustes do celular › Notificações › SPY." });
       return;
     }
     const inscricao = await ensurePushSubscription();
@@ -85,7 +85,7 @@ export function AvisosDoCelular() {
       <AvisoCard
         className="aviso--embutido"
         estado="alerta"
-        marca="S.P.Y. · avisos"
+        marca="SPY · avisos"
         titulo="Ligue os avisos neste aparelho"
         descricao="Sem isso, nada aparece com a tela desligada: cliente esperando, prazo estourado e venda."
         rotuloAcao={ativando ? "Ligando…" : "Ligar avisos"}

@@ -1,4 +1,4 @@
-/** Conteúdo do e-mail: cartões no visual do S.P.Y., HTML próprio (com caixinhas de edição) ou texto simples. */
+/** Conteúdo do e-mail: cartões no visual do SPY, HTML próprio (com caixinhas de edição) ou texto simples. */
 import { useRef, useState } from "react";
 import { Code2, Download, FileCode2, LayoutTemplate, Trash2, Type, Upload, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -123,13 +123,13 @@ export function EditorConteudoEmail({ formato, onFormato, texto, onTexto, html, 
     const pronto = semMarcaDeCartoes(renderModelo(cartoes, marca));
     if (!pronto) { toast.error("Preencha pelo menos um cartão antes."); return; }
     if (html.trim() && !(await confirmDialog({ title: "Substituir o HTML atual?", description: "A aba “Meu HTML” já tem um conteúdo, que será trocado por este modelo.", confirmLabel: "Substituir" }))) return;
-    onHtml(pronto); setArquivo("Modelo S.P.Y. personalizado"); setVerCodigo(false); onFormato("html");
+    onHtml(pronto); setArquivo("Modelo SPY personalizado"); setVerCodigo(false); onFormato("html");
   };
 
   return (
     <div className="space-y-3">
       <div role="tablist" aria-label="Formato do e-mail" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)]">
-        {([["modelo", "Modelo S.P.Y.", LayoutTemplate], ["html", "Meu HTML", Code2], ["texto", "Só texto", Type]] as const).map(([v, rotulo, Icone]) => (
+        {([["modelo", "Modelo SPY", LayoutTemplate], ["html", "Meu HTML", Code2], ["texto", "Só texto", Type]] as const).map(([v, rotulo, Icone]) => (
           <button key={v} type="button" role="tab" aria-selected={formato === v} onClick={() => onFormato(v)}
             className={cn("flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold border-0 cursor-pointer transition-colors",
               formato === v ? "bg-[var(--color-surface-elevated)] text-[var(--color-primary-blue)] shadow-sm" : "bg-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]")}>

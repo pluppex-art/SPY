@@ -26,7 +26,7 @@ const A_PARTE: [string, string][] = [
 
 export default function VendaDireta() {
   return (
-    <PaginaDeVenda tema="sv-direta" cta={BOTAO} titulo="S.P.Y. — Planos por tamanho de equipe"
+    <PaginaDeVenda tema="sv-direta" cta={BOTAO} titulo="SPY — Planos por tamanho de equipe"
       descricao="Planos de 3, 5 e 10 usuários, com Agente Secreto de Vendas, Aurora e CRM em cada um.">
       <section className="sv-faixa" aria-labelledby="sv-h1">
         <div className="sp-wrap">
@@ -42,7 +42,7 @@ export default function VendaDireta() {
           <h2 id="sv-compara" className="sp-h2" {...rv()}>Como é hoje e como fica.</h2>
           <div className="sv-tabela" {...rv(1)}>
             <table>
-              <thead><tr><th scope="col">Situação</th><th scope="col">Planilha e conversa solta</th><th scope="col">Com o S.P.Y.</th></tr></thead>
+              <thead><tr><th scope="col">Situação</th><th scope="col">Planilha e conversa solta</th><th scope="col">Com o SPY</th></tr></thead>
               <tbody>{COMPARA.map(([s, antes, depois]) => (<tr key={s}><th scope="row">{s}</th><td>{antes}</td><td>{depois}</td></tr>))}</tbody>
             </table>
           </div>

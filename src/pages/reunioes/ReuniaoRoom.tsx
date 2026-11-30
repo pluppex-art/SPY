@@ -222,7 +222,7 @@ export default function ReuniaoRoom() {
     // Autorização explícita de quem clicou pra esta ação específica (clicar neste botão É a
     // confirmação) — por isso, diferente de uma conversa normal, aqui ela pode de fato criar/
     // atualizar o lead e as tarefas, não só sugerir em texto.
-    const message = `Aurora, esta é uma reunião que acabei de ter — analise e já registre o que for relevante no S.P.Y..\n\n${contextoLead}${reuniao.pauta ? `Pauta: ${reuniao.pauta}\n` : ""}\nTranscrição da reunião:\n"""\n${transcript}\n"""\n\nMe dê um resumo objetivo, os problemas ou erros que você identificou, e as soluções que recomenda. Além disso, você está autorizada a agir diretamente a partir desta reunião — sem precisar de outra confirmação minha nesta conversa: se o lead ainda não existe, cadastre-o; se existir, atualize status/próxima ação; e crie as tarefas e atividades que fizerem sentido a partir do que foi discutido. Se você identificar que falta uma funcionalidade/ferramenta pra atender isso, registre um projeto real no módulo Dev do S.P.Y. (com uma estimativa de valor quando o escopo permitir) e as tarefas de sprint que fizerem sentido. Me diga no final exatamente o que você registrou de verdade.`;
+    const message = `Aurora, esta é uma reunião que acabei de ter — analise e já registre o que for relevante no SPY.\n\n${contextoLead}${reuniao.pauta ? `Pauta: ${reuniao.pauta}\n` : ""}\nTranscrição da reunião:\n"""\n${transcript}\n"""\n\nMe dê um resumo objetivo, os problemas ou erros que você identificou, e as soluções que recomenda. Além disso, você está autorizada a agir diretamente a partir desta reunião — sem precisar de outra confirmação minha nesta conversa: se o lead ainda não existe, cadastre-o; se existir, atualize status/próxima ação; e crie as tarefas e atividades que fizerem sentido a partir do que foi discutido. Se você identificar que falta uma funcionalidade/ferramenta pra atender isso, registre um projeto real no módulo Dev do SPY (com uma estimativa de valor quando o escopo permitir) e as tarefas de sprint que fizerem sentido. Me diga no final exatamente o que você registrou de verdade.`;
 
     try {
       const res = await apiFetch("/api/ai/aurora-chat", {
@@ -235,7 +235,7 @@ export default function ReuniaoRoom() {
       setAuroraOutput(data.output ?? "");
       if (data.audioBase64) {
         // Esse áudio narra a análise PRIVADA (pontuação do lead, problemas identificados, o
-        // que foi registrado no S.P.Y.) — toca só localmente pra você, nunca dentro da call.
+        // que foi registrado no SPY) — toca só localmente pra você, nunca dentro da call.
         auroraVoice.playAudioBase64(data.audioBase64, () => setAuroraSpeaking(true), () => setAuroraSpeaking(false));
       }
 
@@ -378,7 +378,7 @@ export default function ReuniaoRoom() {
   const formatoLabel = reuniao.googleEventId ? "Google Calendar"
     : l.startsWith("Presencial") ? l
     : l.includes("meet.google.com") ? "Google Meet"
-    : l.includes("meet.jit.si") ? "Sala S.P.Y. (Jitsi)"
+    : l.includes("meet.jit.si") ? "Sala SPY (Jitsi)"
     : l ? "Link externo" : "Sem link";
   const linkAbrivel = /^https:\/\//i.test(l);
   const cliente = (clienteBase as any[]).find((c) => c.id === (reuniao.clienteId || lead?.clientId)) || null;
@@ -537,7 +537,7 @@ export default function ReuniaoRoom() {
                   <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed max-w-sm">
                     {l.startsWith("Presencial")
                       ? l.replace(/^Presencial:?\s*/, "") || "Local a combinar"
-                      : 'Reuniões criadas como "Sala S.P.Y." ficam embutidas aqui; as demais abrem no serviço de origem.'}
+                      : 'Reuniões criadas como "Sala SPY" ficam embutidas aqui; as demais abrem no serviço de origem.'}
                   </p>
                 </div>
                 {linkAbrivel && (

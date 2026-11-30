@@ -94,7 +94,7 @@ export function renderVars(text: string, v: { name?: string | null; company?: st
     .replace(/\{\{\s*empresa\s*\}\}/gi, () => empresa);
 }
 
-/** Roxo padrão do S.P.Y.; a empresa com cor própria (tenants.primary_color) usa a dela. */
+/** Roxo padrão do SPY; a empresa com cor própria (tenants.primary_color) usa a dela. */
 const DEFAULT_LINK_COLOR = "#7C3AED";
 const safeColor = (c?: string | null) => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : DEFAULT_LINK_COLOR);
 

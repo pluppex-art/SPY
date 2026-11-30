@@ -17,7 +17,7 @@ export default function Indicadores() {
 
   return (
     <PageContainer
-      title="BI & Analytics S.P.Y."
+      title="BI & Analytics SPY"
       description="Aprofunde-se nos indicadores da empresa, na projeção de faturamento e na governança dos dados."
       actions={
         <div className="flex flex-wrap items-center gap-2">

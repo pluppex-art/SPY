@@ -27,7 +27,7 @@ export function ProblemSection() {
             </ol>
           </div>
           <div className="sp-prob__col sp-prob__col--good" {...rv(3)}>
-            <h3>Com o S.P.Y.</h3>
+            <h3>Com o SPY</h3>
             <ol>
               {PROBLEM_WITH.map((t, i) => (
                 <li key={t}>

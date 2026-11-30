@@ -1,4 +1,4 @@
-/** E-mail em cartões, no visual do S.P.Y.: cada cartão é um pedaço do e-mail (título, texto, botão…). */
+/** E-mail em cartões, no visual do SPY: cada cartão é um pedaço do e-mail (título, texto, botão…). */
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";

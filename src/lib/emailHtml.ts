@@ -188,7 +188,7 @@ export function inserirNoHtml(html: string, trecho: string, posicao?: number | n
 }
 
 // ── Conteúdo enquanto está sendo escrito ──
-/** "modelo" = cartões no visual do S.P.Y.; "html" = HTML do cliente; "texto" = só texto. */
+/** "modelo" = cartões no visual do SPY; "html" = HTML do cliente; "texto" = só texto. */
 export type FormatoEmail = "modelo" | "texto" | "html";
 export interface ConteudoEmail { formato: FormatoEmail; texto: string; html: string; cartoes: Cartao[]; logo: Record<FormatoEmail, boolean> }
 

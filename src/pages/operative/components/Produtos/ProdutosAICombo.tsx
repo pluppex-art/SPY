@@ -42,7 +42,7 @@ export function ProdutosAICombo() {
         cliente: "A definir",
         valor: combo.comboPrice,
         status: "Aberta",
-        vendedor: user?.name || "Sistema S.P.Y.",
+        vendedor: user?.name || "Sistema SPY",
         itens: combo.products.map(p => ({
           productId: p.id,
           descricao: p.name,

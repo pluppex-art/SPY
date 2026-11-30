@@ -121,7 +121,7 @@ export function ConfigPreferenciasSistema() {
           {t("Preferências do Sistema")} <Sliders className="w-5 h-5 text-[var(--color-primary-blue)]" />
         </h1>
         <p className="text-sm text-[var(--color-text-muted)]">
-          {t("Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do S.P.Y..")}
+          {t("Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do SPY.")}
         </p>
       </div>
 
@@ -169,7 +169,7 @@ export function ConfigPreferenciasSistema() {
           <Palette className="w-4 h-4 text-[var(--color-primary-blue)]" /> {t("Cor de marca")}
         </h3>
         <p className="text-xs text-[var(--color-text-muted)] -mt-2">
-          {t("Cor de destaque do S.P.Y. para a sua empresa. Vale para todos os usuários deste tenant.")}
+          {t("Cor de destaque do SPY para a sua empresa. Vale para todos os usuários deste tenant.")}
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
@@ -275,7 +275,7 @@ export function ConfigPreferenciasSistema() {
         )}
 
         <div className="flex items-center gap-4 p-5 rounded-xl bg-[#0B1120] shadow-[0_0_28px_-8px_var(--color-primary-blue)]">
-          <Logo variant="full" color={tenantPrimaryColor} size={40} />
+          <Logo variant="full" assinatura color={tenantPrimaryColor} size={42} />
         </div>
         <p className="text-[11px] text-[var(--color-text-faint)] -mt-2">
           {t("É assim que sua marca aparece no modo escuro — o brilho acompanha a cor escolhida.")}

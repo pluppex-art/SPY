@@ -103,7 +103,7 @@ export default function Conteudo() {
 
   return (
     <PageContainer
-      title="Repositório de Conteúdo S.P.Y."
+      title="Repositório de Conteúdo SPY"
       description="Gerencie os materiais educacionais e as trilhas de aprendizagem."
       actions={
         <div className="flex items-center gap-3">

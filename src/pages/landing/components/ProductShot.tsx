@@ -18,7 +18,7 @@ export function ProductShot({
   fallback,
   className = "",
   eager,
-  caption = "Tela do S.P.Y. com dados fictícios",
+  caption = "Tela do SPY com dados fictícios",
 }: {
   slot: string;
   alt: string;

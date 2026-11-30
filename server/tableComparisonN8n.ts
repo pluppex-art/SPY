@@ -3,7 +3,7 @@
  *
  * O workflow "[PLUPPEX AI OS] Comparação de Tabelas - Analisar Itens (IA)" (n8n) é o dono dos
  * prompts, do schema de resposta, da chamada ao modelo (com fallback), do limitador de tokens por
- * empresa e do registro de consumo (ai_usage_log). O S.P.Y. só manda os DADOS e aplica as travas
+ * empresa e do registro de consumo (ai_usage_log). O SPY só manda os DADOS e aplica as travas
  * determinísticas (server/tableComparisonAi.ts: decideWithAurora / decideFromExpansion) — nenhuma
  * chave de IA vive neste servidor para esta funcionalidade.
  *

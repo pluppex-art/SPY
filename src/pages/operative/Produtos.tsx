@@ -94,7 +94,7 @@ function Catalog() {
       valor: parseFloat(data.valor) || 0,
       validade: data.dataValidade || null,
       status: "Enviada",
-      vendedor: user?.name || "Sistema S.P.Y.",
+      vendedor: user?.name || "Sistema SPY",
       itens: data.itens?.filter((i: any) => i.descricao?.trim()) || [],
     });
     toast.success("✨ Proposta criada com sucesso a partir do produto!");
@@ -196,7 +196,7 @@ function Catalog() {
 
   return (
     <PageContainer
-      title="Produtos & SKUs S.P.Y."
+      title="Produtos & SKUs SPY"
       description="Central de gestão de preços, margem de lucro, SKU e comissionamento comercial dos seus produtos."
       actions={
         <div className="flex items-center gap-2 flex-wrap">

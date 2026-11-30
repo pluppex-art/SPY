@@ -101,7 +101,7 @@ export default function PainelGeralEducation() {
 
   return (
     <PageContainer 
-      title="Painel Educacional S.P.Y." 
+      title="Painel Educacional SPY" 
       description="Visão geral da operação pedagógica: turmas ativas, base de alunos e controle das mensalidades."
       actions={
         <div className="flex flex-wrap items-center gap-3">

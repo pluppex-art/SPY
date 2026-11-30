@@ -633,7 +633,7 @@ registerChatbotSaveRoutes(app, {
     provisionPlan: (tenantId, planId, by) => saas.provisionPlan(tenantId, planId, by),
     publicAppUrl: () => PUBLIC_APP_URL,
     buildAccessMail: ({ name, company, url, appHost }) => notificationEmail({
-      kind: "success", title: "Seu acesso ao S.P.Y. está pronto",
+      kind: "success", title: "Seu acesso ao SPY está pronto",
       description: `O ambiente de ${company} foi criado. Defina sua senha para entrar.`,
       details: [{ label: "Empresa", value: company }, { label: "Validade do link", value: `limitada (cerca de 1 hora). Se expirar, use “Esqueci a senha” em ${appHost}/login` }],
       primaryButton: { label: "Definir minha senha e entrar", url }, name,
@@ -3272,7 +3272,7 @@ app.get("/api/v1/products", requireApiKey, async (req, res) => {
 //
 // Antes disso, o formulário só fazia `console.log('Lead Capturado', ...)` e
 // mostrava "Nossa equipe já recebeu seus dados" — mentira: ninguém recebia
-// nada. Isso é o site de marketing do próprio S.P.Y. (não um formulário
+// nada. Isso é o site de marketing do próprio SPY (não um formulário
 // embutido no site de um tenant cliente), então o lead vai para o tenant
 // configurado em SPY_FORM_TENANT_ID — variável que já existia documentada em
 // .env.example (ao lado de SPY_FORM_CLIENT_ID) mas nunca tinha sido lida em
@@ -3551,7 +3551,7 @@ app.post("/api/integrations/maxdata/test", requireUser, async (req: any, res) =>
 });
 
 // Sincronização completa (clientes, produtos, vendas+itens+pagamentos) da Max Data para o
-// S.P.Y. Só lê da Max Data. Cada chamada processa um pedaço e devolve o progresso; o
+// SPY. Só lê da Max Data. Cada chamada processa um pedaço e devolve o progresso; o
 // navegador chama de novo até "concluida". A escrita usa o service client, mas só depois
 // de resolveRequestedTenantId validar o tenant do usuário.
 app.post("/api/integrations/maxdata/sync", requireUser, async (req: any, res) => {
@@ -4276,7 +4276,7 @@ app.post("/api/ai/performance-audit", requireUser, async (req, res) => {
   const { mrr, cac, ltv, leadsCount, dealsCount } = req.body;
   if (!hasAnyAI()) return res.status(503).json({ error: AI_UNAVAILABLE_MSG });
   try {
-    const raw = await generateAI(`Você é o Master IA do S.P.Y. Analise estes indicadores reais (não invente números além dos fornecidos):
+    const raw = await generateAI(`Você é o Master IA do SPY. Analise estes indicadores reais (não invente números além dos fornecidos):
 MRR: ${mrr}, CAC: ${cac}, LTV: ${ltv}, Leads: ${leadsCount}, Fechamentos: ${dealsCount}.
 Gere 3 recomendações estratégicas, em português, baseadas nesses dados. No campo "impact" use um rótulo qualitativo curto (ex.: "Alto impacto"), sem prometer percentuais.
 Responda SOMENTE com um array JSON, sem markdown: [{"title": string, "desc": string, "impact": string, "color": "text-blue-400" | "text-emerald-400" | "text-purple-400"}].`, { maxTokens: 1200 });
@@ -4342,7 +4342,7 @@ app.post("/api/ai/settings-audit", requireUser, async (req, res) => {
   const { type, config } = req.body;
   if (!hasAnyAI()) return res.status(503).json({ error: AI_UNAVAILABLE_MSG });
   try {
-    const raw = await generateAI(`Você é o Auditor Master do S.P.Y. Analise esta configuração de ${type}:
+    const raw = await generateAI(`Você é o Auditor Master do SPY. Analise esta configuração de ${type}:
 ${JSON.stringify(config)}
 Identifique possíveis gargalos, regras redundantes ou melhorias na lógica, em português.
 Retorne estritamente um JSON: {"audit": string, "suggestions": string[]}.`, { maxTokens: 900 });
@@ -4448,7 +4448,7 @@ app.post("/api/ai/suggest-new-config", requireUser, async (req, res) => {
   const { type } = req.body;
   if (!hasAnyAI()) return res.json({ suggestion: null });
   try {
-    const raw = await generateAI(`Você é um consultor comercial do S.P.Y. Sugira um exemplo para "${type}".
+    const raw = await generateAI(`Você é um consultor comercial do SPY. Sugira um exemplo para "${type}".
       NÃO inclua campos como 'target'. Use os campos exatos abaixo.
       Responda APENAS com JSON:
       - Se for "Campo Personalizado": {"name": "Data de Aniversário", "type": "Data", "required": false}
@@ -4467,7 +4467,7 @@ app.post("/api/ai/generic-insight", requireUser, async (req, res) => {
     return res.json({ insight: "A Master IA está em modo offline no momento. Conecte sua API Key para obter insights estratégicos." });
   }
   try {
-    const insight = await generateAI(`Você é o cérebro analítico do S.P.Y.
+    const insight = await generateAI(`Você é o cérebro analítico do SPY.
       Contexto da solicitação: ${context}.
       Dados brutos para análise: ${JSON.stringify(data)}.
       Sua tarefa: Forneça um insight estratégico curto, direto e acionável em português (máximo 3 frases).
@@ -4484,7 +4484,7 @@ app.post("/api/ai/generic-insight", requireUser, async (req, res) => {
 // foi removido: a própria Aurora agora cobre esse papel dentro da sala, ver
 // useAuroraMeetingPresence.ts + AuroraJitsiVoice.tsx.)
 
-// ── Aurora (chat com o G-TECH AI OS, embutido no S.P.Y.) ─────────────────────
+// ── Aurora (chat com o G-TECH AI OS, embutido no SPY) ─────────────────────
 // Proxy autenticado para o webhook do Chat Trigger da Aurora no n8n (workflow AURORA CORE).
 // A URL do webhook nunca chega ao navegador — só este backend a conhece (AURORA_WEBHOOK_URL).
 // Geração de JSON por IA (análise de ligação, backlog de projetos). Antes o navegador chamava Gemini/Groq direto com chaves VITE_ embutidas
@@ -5079,7 +5079,7 @@ async function runAuroraAutoReply(tenantId: string, instanceId: string, contactI
       msgs.push({ role: "user", text: incomingText });
     }
 
-    const systemInstruction = "Você é a Aurora, atendente virtual do S.P.Y. conversando por WhatsApp com um cliente/lead da empresa. Responda de forma curta, natural e cordial, como uma conversa real de WhatsApp — não como um relatório. Use as ferramentas disponíveis SOMENTE se precisar consultar dado real da empresa (pipeline, financeiro, tarefas) pra responder; nunca invente números, nomes ou datas. Responda em português do Brasil.";
+    const systemInstruction = "Você é a Aurora, atendente virtual do SPY conversando por WhatsApp com um cliente/lead da empresa. Responda de forma curta, natural e cordial, como uma conversa real de WhatsApp — não como um relatório. Use as ferramentas disponíveis SOMENTE se precisar consultar dado real da empresa (pipeline, financeiro, tarefas) pra responder; nunca invente números, nomes ou datas. Responda em português do Brasil.";
 
     const { text: replyText } = await aiChatWithTools({
       system: systemInstruction,
@@ -5137,7 +5137,7 @@ app.post("/api/ai/aurora-tenant-chat", requireUser, async (req: any, res: any) =
     console.error("[Aurora Tenant Chat] agent gate check failed:", err?.message);
   }
 
-  const systemInstruction = "Você é a Aurora, assistente operacional do S.P.Y. Responda SOMENTE com base no resultado real das ferramentas disponíveis — nunca invente números, nomes ou datas. Se a pergunta não puder ser respondida com as ferramentas disponíveis, diga isso claramente em vez de adivinhar. Responda em português do Brasil, de forma direta e objetiva." + agentGateNotice;
+  const systemInstruction = "Você é a Aurora, assistente operacional do SPY. Responda SOMENTE com base no resultado real das ferramentas disponíveis — nunca invente números, nomes ou datas. Se a pergunta não puder ser respondida com as ferramentas disponíveis, diga isso claramente em vez de adivinhar. Responda em português do Brasil, de forma direta e objetiva." + agentGateNotice;
 
   try {
     const r = await aiChatWithTools({
@@ -5179,7 +5179,7 @@ app.post("/api/ai/lead-copilot", requireUser, async (req: any, res: any) => {
   if (!leadContext) return res.status(400).json({ error: "Contexto do lead ausente." });
 
   try {
-    const prompt = `Você é o Copilot comercial do S.P.Y. Analise o perfil do lead e retorne SOMENTE o JSON, sem markdown, sem texto extra.
+    const prompt = `Você é o Copilot comercial do SPY. Analise o perfil do lead e retorne SOMENTE o JSON, sem markdown, sem texto extra.
 
 PERFIL DO LEAD:
 Nome: ${leadContext.name ?? "Não informado"}
@@ -5219,7 +5219,7 @@ app.post("/api/ai/reuniao-relatorio", requireUser, async (req: any, res: any) =>
   if (!hasAI) return res.json({ relatorio: "Relatório não disponível — configure uma chave de IA." });
 
   try {
-    const relatorio = await generateAI(`Você é o analista de vendas do S.P.Y. Gere um relatório completo desta reunião.
+    const relatorio = await generateAI(`Você é o analista de vendas do SPY. Gere um relatório completo desta reunião.
 
 LEAD: ${leadContext?.name ?? "N/A"} | ${leadContext?.company ?? "N/A"}
 Score IA: ${leadContext?.scoreIA ?? "N/A"} | Temperatura: ${leadContext?.temperature ?? "N/A"}
@@ -5285,7 +5285,7 @@ app.post("/api/ai/reuniao-insights", requireUser, async (req: any, res: any) => 
     ].filter(Boolean).join("\n\n");
     if (!conteudo) return res.status(400).json({ error: "A reunião ainda não tem relatório, transcrição ou notas para analisar." });
 
-    const raw = await generateAI(`Você é o analista de vendas do S.P.Y. Com base APENAS no conteúdo abaixo (não invente fatos), responda SOMENTE com um JSON válido, sem markdown, neste formato exato:
+    const raw = await generateAI(`Você é o analista de vendas do SPY. Com base APENAS no conteúdo abaixo (não invente fatos), responda SOMENTE com um JSON válido, sem markdown, neste formato exato:
 {"resumo": "2 a 3 frases", "pontos_chave": [{"texto": "...", "tom": "positivo|atencao|neutro"}], "proximos_passos": [{"titulo": "...", "prazo_dias": 3}], "observacoes": "1 a 3 frases com a leitura da IA sobre o cliente e a recomendação", "sentimento": {"rotulo": "Positivo|Neutro|Negativo", "pontuacao": 0}}
 Regras: no máximo 5 pontos_chave e 4 proximos_passos; prazo_dias é inteiro entre 1 e 30; pontuacao é inteiro de 0 a 100 (quão positivo foi o cliente na conversa).
 
@@ -5519,7 +5519,7 @@ app.post("/api/admin/tenant-user/:userId/credentials", requireUser, requireMaste
  * empresa se auto-cadastrando). Por isso usamos a Admin API com
  * email_confirm: true — a conta já nasce confirmada, sem depender de e-mail
  * de confirmação (que além de desnecessário aqui, saía com o link apontando
- * para a Site URL configurada no Supabase, não para o domínio do S.P.Y.).
+ * para a Site URL configurada no Supabase, não para o domínio do SPY).
  */
 app.post("/api/admin/tenant/:tenantId/agentes", requireUser, requireMaster, async (req: any, res) => {
   const tenantId = String(req.params.tenantId || "");
@@ -6880,12 +6880,12 @@ app.post("/api/whatsapp/copilot/analyze", requireUser, async (req: any, res) => 
   ]);
   if (!chatHistory || chatHistory.length === 0) {
     return res.json({
-      suggestion: "Ainda não há mensagens registradas com este contato para analisar. Tente fazer uma saudação cortês, introduzindo o S.P.Y. e perguntando como pode auxiliá-lo.",
+      suggestion: "Ainda não há mensagens registradas com este contato para analisar. Tente fazer uma saudação cortês, introduzindo o SPY e perguntando como pode auxiliá-lo.",
       sentiment: "Neutro"
     });
   }
   const conversationText = chatHistory.map((m: any) => `${m.sender === "contact" ? "Cliente" : "Vendedor/Atendente"}: ${m.text}`).join("\n");
-  const promptContext = `Você é o S.P.Y. Copilot, um assistente especializado em Vendas e Atendimento via WhatsApp.
+  const promptContext = `Você é o SPY Copilot, um assistente especializado em Vendas e Atendimento via WhatsApp.
   O cliente se chama: ${contact ? contact.name : "Cliente"}.
   O histórico de mensagens é este:
   ${conversationText}
@@ -7178,7 +7178,7 @@ app.post("/api/integrations/smtp-send-test", requireUser, requireTenantAdmin, as
 });
 
 // "Esqueci a senha": gera o link de recuperação pela Admin API do Supabase e envia um e-mail do
-// S.P.Y. (layout próprio, em português) pelo SMTP da plataforma — em vez do e-mail padrão do
+// SPY (layout próprio, em português) pelo SMTP da plataforma — em vez do e-mail padrão do
 // Supabase. Resposta é sempre a mesma (existindo a conta ou não) pra não revelar quem tem cadastro.
 const forgotPasswordLimiter = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
 const forgotPasswordRecent = new Map<string, number>();
@@ -7370,7 +7370,7 @@ app.post("/api/integrations/meta-pixel-test", requireUser, async (req: any, res)
           event_name: event || "Lead",
           event_time: Math.floor(Date.now() / 1000),
           action_source: "system_generated",
-          user_data: { client_user_agent: "S.P.Y. CRM Integration Test" },
+          user_data: { client_user_agent: "SPY CRM Integration Test" },
         }],
         access_token: accessToken,
       },
@@ -7449,7 +7449,7 @@ app.use("/api/integrations/google", createGoogleIntegrationsRouter({ requireUser
 // devolve err.message pro cliente (pode conter detalhe de tabela/coluna/constraint
 // do Postgres) — detalhe completo só no log do servidor.
 app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error("[S.P.Y.] Unhandled error:", err?.message || err);
+  console.error("[SPY] Unhandled error:", err?.message || err);
   void registrarErro(supabaseService, { origem: "servidor", mensagem: err?.message || String(err), stack: err?.stack, url: `${req.method} ${urlSegura(req.originalUrl)}` });
   if (!res.headersSent) {
     res.status(500).json({ error: "Erro interno do servidor." });

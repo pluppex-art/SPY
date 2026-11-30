@@ -1,5 +1,5 @@
 /**
- * A empresa que implanta o S.P.Y. nos clientes (a dona do sistema). Só o chatbot DELA pode abrir implementação
+ * A empresa que implanta o SPY nos clientes (a dona do sistema). Só o chatbot DELA pode abrir implementação
  * e criar empresa nova: o chatbot é vendido a qualquer cliente, e o fluxo dele é editado pelo próprio cliente.
  * Sem imports: o navegador e o servidor usam o mesmo arquivo.
  */

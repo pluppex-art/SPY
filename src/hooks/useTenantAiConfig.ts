@@ -14,7 +14,7 @@ export interface TenantAiConfig {
 
 /**
  * Le/escreve `public.tenant_ai_config` — config de IA/Aurora por tenant (Fase 5.1 do mandato
- * "Aurora + S.P.Y. + Integracao com Sistemas Externos", 2026-09-18). RLS-escopado via
+ * "Aurora + SPY + Integracao com Sistemas Externos", 2026-09-18). RLS-escopado via
  * has_tenant_access(tenant_id), mesmo padrao dos outros hooks de config por tenant.
  *
  * Nesta fase, so `auroraEnabled` e `allowedExecuteModules` sao de fato enforcados do lado do n8n

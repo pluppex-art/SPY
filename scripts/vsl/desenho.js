@@ -174,7 +174,7 @@
     cauda: 0.5,
     html: `<div class="centro">
       <div data-em="0.15" data-fx="pop">${logo()}</div>
-      <p class="sub" data-em="f0+0.9">Inteligência e gestão empresarial</p>
+      <p class="sub" data-em="f0+0.9">Inteligência comercial</p>
       <div class="quatro">${["Captura", "Análise", "Repescagem", "Relatórios"].map((n, i) => `<div data-em="${(1.5 + i * 0.28).toFixed(2)}"><b>0${i + 1}</b><span>${n}</span></div>`).join("")}</div>
     </div>`,
   });

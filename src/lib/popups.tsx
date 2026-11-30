@@ -6,7 +6,7 @@ import { acaoDoAviso, destinoDoAviso } from "./linksDoAviso";
 import { estadoDoAviso, estadoDoLeadNovo, temperaturaDoLead } from "./estadoDoAviso";
 import { isSaleSoundEnabled, playSaleSound } from "./notifications";
 
-// Pop-ups do S.P.Y. (modelo do manual da marca): cartão escuro com o Agente Secreto na expressão do aviso (piscando,
+// Pop-ups do SPY (modelo do manual da marca): cartão escuro com o Agente Secreto na expressão do aviso (piscando,
 // alerta de repescagem, lead frio, mão levantada, venda), texto e uma ação principal. Renderizados pela <PilhaDeAvisos />
 // do Layout via toast.custom (dentro do Router, então useNavigate funciona).
 

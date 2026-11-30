@@ -137,7 +137,7 @@ export default function RHColaboradores() {
           toast.info(`${colab.nome} já tinha uma sessão do Agente Secreto.`, { description: "Nenhuma sessão nova foi criada." });
           window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
         } else {
-          toast.success(`Sessão criada para ${colab.nome}.`, { description: "Quando ele entrar no S.P.Y., o aviso Reconectar mostra o QR code para conectar o WhatsApp." });
+          toast.success(`Sessão criada para ${colab.nome}.`, { description: "Quando ele entrar no SPY, o aviso Reconectar mostra o QR code para conectar o WhatsApp." });
           window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
         }
       } else {

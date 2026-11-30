@@ -34,7 +34,7 @@ export default function VendaRecuperacao() {
   const parado = valorParado(Number(orcamentos), Number(ticket), Number(semRetorno));
 
   return (
-    <PaginaDeVenda tema="sv-recupera" cta="Retomar vendas" titulo="S.P.Y. — Quanto está parado nos seus orçamentos?"
+    <PaginaDeVenda tema="sv-recupera" cta="Retomar vendas" titulo="SPY — Quanto está parado nos seus orçamentos?"
       descricao="Faça a conta com os seus números e veja como retomar orçamentos e negociações paradas.">
       <section className="sp-section sv-abre" aria-labelledby="sv-h1">
         <div className="sp-wrap sv-duas">
@@ -66,7 +66,7 @@ export default function VendaRecuperacao() {
               <h2 className="sp-h2">{titulo}</h2>
               <p className="sp-lede">{texto}</p>
             </div>
-            <div {...rv(1)}><ProductShot slot={tela} alt={`Tela do S.P.Y.: ${titulo}`} /></div>
+            <div {...rv(1)}><ProductShot slot={tela} alt={`Tela do SPY: ${titulo}`} /></div>
           </div>
         </section>
       ))}

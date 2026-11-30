@@ -52,7 +52,7 @@ export function JitsiEmbed({ roomName, displayName, email, onLeave, className }:
           parentNode: containerRef.current,
           lang: "ptBR",
           userInfo: {
-            displayName: displayName ?? "Usuário S.P.Y.",
+            displayName: displayName ?? "Usuário SPY",
             email: email ?? "",
           },
           configOverwrite: {
@@ -78,8 +78,8 @@ export function JitsiEmbed({ roomName, displayName, email, onLeave, className }:
             BRAND_WATERMARK_LINK: "",
             HIDE_INVITE_MORE_HEADER: false,
             NATIVE_APP_SCHEME: "",
-            APP_NAME: "S.P.Y. — Sala de Reunião",
-            PROVIDER_NAME: "S.P.Y.",
+            APP_NAME: "SPY — Sala de Reunião",
+            PROVIDER_NAME: "SPY",
           },
         });
 

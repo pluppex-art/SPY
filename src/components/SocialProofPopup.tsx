@@ -60,7 +60,7 @@ export function SocialProofPopup() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center justify-between gap-2 text-[11px] leading-none text-[var(--color-text-faint,#5f6f86)]">
-          <span className="font-bold tracking-wide uppercase">S.P.Y.</span>
+          <span className="font-bold tracking-wide uppercase">SPY</span>
           {ago && <span>{ago}</span>}
         </p>
         <p className="mt-1 text-[15px] font-extrabold text-[var(--color-text-primary,#0f172a)] leading-tight">Nova assinatura!</p>

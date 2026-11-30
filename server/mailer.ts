@@ -14,12 +14,12 @@ export interface OutgoingEmail {
   deParte?: string;
   html?: string;
   text?: string;
-  /** Imagens embutidas (CID) — ex.: a logo do S.P.Y. nos e-mails com layout. */
+  /** Imagens embutidas (CID) — ex.: a logo do SPY nos e-mails com layout. */
   attachments?: { filename: string; content: Buffer; cid: string; contentType: string; contentDisposition: "inline" }[];
 }
 
 /**
- * Envia um e-mail do S.P.Y. Se o tenant cadastrou o próprio SMTP em
+ * Envia um e-mail do SPY. Se o tenant cadastrou o próprio SMTP em
  * Configurações → Integrações → SMTP (app_settings.integracoes_smtp), usa ele
  * (o e-mail sai do domínio do cliente). Senão cai no SMTP da plataforma,
  * definido por variáveis de ambiente (SPY_SMTP_HOST/PORT/USER/PASS/FROM/ENCRYPTION).
@@ -103,7 +103,7 @@ export async function sendTenantEmail(db: any, tenantId: string, mail: OutgoingE
 
 /**
  * Envia pelo SMTP da plataforma (variáveis SPY_SMTP_*), sem olhar tenant nenhum.
- * Para tudo que é do S.P.Y. (não da empresa cliente): redefinir senha, aviso de senha alterada, cobrança e os
+ * Para tudo que é do SPY (não da empresa cliente): redefinir senha, aviso de senha alterada, cobrança e os
  * avisos automáticos do sistema (tarefa, reunião, agente secreto, pagamento...). Só o disparo de marketing
  * (campanhas e sequências) usa o SMTP próprio do cliente, via sendTenantEmail.
  */

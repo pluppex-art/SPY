@@ -19,13 +19,13 @@ export function ModuleExplorer() {
           Uma plataforma. Quatro pilares.
         </h2>
         <p className="sp-lede" {...rv(1)}>
-          É o centro do S.P.Y. Escolha um pilar e veja o que ele entrega. As telas são do sistema, com dados fictícios.
+          É o centro do SPY. Escolha um pilar e veja o que ele entrega. As telas são do sistema, com dados fictícios.
         </p>
 
         <div {...rv(2)}>
           <TabsBar
             prefix="mod"
-            label="Pilares do S.P.Y."
+            label="Pilares do SPY"
             className="sp-tabs--pilares"
             active={tabId}
             onChange={(id) => {
@@ -51,7 +51,7 @@ export function ModuleExplorer() {
           </div>
           {hasImg && (
             <div className="sp-mod__shot" key={slot} data-anim="fade">
-              <ProductShot slot={slot} alt={`Tela do S.P.Y.: ${item.title}`} />
+              <ProductShot slot={slot} alt={`Tela do SPY: ${item.title}`} />
             </div>
           )}
         </div>

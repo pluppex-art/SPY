@@ -385,7 +385,7 @@ export default function MarketingEmail() {
             <div className="text-[var(--color-text-muted)]">
               {options.sender.kind === "tenant"
                 ? <>Os e-mails saem do seu SMTP (<b className="text-[var(--color-text-primary)]">{options.sender.from}</b>).</>
-                : <>Você ainda não configurou o seu SMTP: os e-mails sairiam pelo remetente da <b className="text-[var(--color-text-primary)]">plataforma S.P.Y.</b>. Para listas grandes, o ideal é enviar do domínio da sua empresa — configure em <Link to="/app/configuracoes/integracoes/smtp" className="font-bold text-[var(--color-primary-blue)]">Integrações › SMTP</Link>.</>}
+                : <>Você ainda não configurou o seu SMTP: os e-mails sairiam pelo remetente da <b className="text-[var(--color-text-primary)]">plataforma SPY</b>. Para listas grandes, o ideal é enviar do domínio da sua empresa — configure em <Link to="/app/configuracoes/integracoes/smtp" className="font-bold text-[var(--color-primary-blue)]">Integrações › SMTP</Link>.</>}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button variant="outline" onClick={() => void verifySender()} disabled={checking} className="h-7 px-2.5 text-[11px] gap-1.5">{checking && <Loader2 className="w-3 h-3 animate-spin" />} Verificar conexão do remetente</Button>
                 {check && (check.verified
@@ -465,7 +465,7 @@ export default function MarketingEmail() {
               <span>Modelos salvos</span>
               <select aria-label="Modelo salvo" value={modeloId} onChange={(e) => usarModelo(e.target.value)} className="h-8 flex-1 min-w-[160px] px-2 rounded-lg text-xs font-medium border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]">
                 <option value="">{modelos.length ? "Escolher um modelo salvo…" : "Nenhum modelo salvo ainda"}</option>
-                {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}{lerModelo(m.corpo) ? " · modelo S.P.Y." : ehHtml(m.corpo) ? " · HTML" : " · texto"}</option>)}
+                {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}{lerModelo(m.corpo) ? " · modelo SPY" : ehHtml(m.corpo) ? " · HTML" : " · texto"}</option>)}
               </select>
               {modeloAberto && <Button type="button" variant="outline" onClick={() => void atualizarModelo()} disabled={!subject.trim() || !corpo.trim()} className="h-8 px-3 text-xs">Atualizar este</Button>}
               <Button type="button" variant="outline" onClick={abrirNomeDoModelo} disabled={!subject.trim() || !corpo.trim()} title="Guarda o assunto e o conteúdo para reaproveitar" className="h-8 px-3 text-xs">Salvar como novo</Button>

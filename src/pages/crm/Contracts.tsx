@@ -100,7 +100,7 @@ export default function Contracts() {
         created_at: undefined,
         validade: undefined,
         status: contract.status === "Ativo" ? "Aceita" : "Enviada",
-        vendedor: activeTenantName || "S.P.Y.",
+        vendedor: activeTenantName || "SPY",
       } as any,
       [],
       { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName }

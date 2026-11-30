@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import type { Express } from "express";
 
-// Web Push do S.P.Y.: notificação do sistema (celular/computador) com o app fechado.
+// Web Push do SPY: notificação do sistema (celular/computador) com o app fechado.
 // Genérico para todos os tenants. Só liga se as chaves VAPID existirem no ambiente
 // (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); sem elas tudo é desligado sem erro.
 
@@ -143,7 +143,7 @@ export function registerPushRoutes(app: Express, { requireUser, resolveRequested
     if (error) return res.status(503).json({ error: "A tabela de inscrições ainda não foi criada no banco." });
     if (!mine?.length) return res.status(409).json({ error: "Nenhum aparelho seu está inscrito. Ative as notificações neste aparelho primeiro." });
     const r = await sendWebPushToUsers(supabaseService, null, [req.user.id], {
-      title: "S.P.Y. — teste de notificação",
+      title: "SPY — teste de notificação",
       body: "Se você está vendo isto, as notificações do sistema estão funcionando neste aparelho.",
       url: "/app/configuracoes/usuario/notificacoes",
       test: true,

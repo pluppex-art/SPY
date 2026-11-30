@@ -23,7 +23,7 @@ const DOSSIE: [string, string][] = [
 
 export default function VendaEspiao() {
   return (
-    <PaginaDeVenda tema="sv-espiao" cta="Quero o espião" titulo="S.P.Y. — Quem está anotando as suas vendas?"
+    <PaginaDeVenda tema="sv-espiao" cta="Quero o espião" titulo="SPY — Quem está anotando as suas vendas?"
       descricao="O Agente Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor e leva a conversa para o funil.">
       <section className="sp-hero" aria-labelledby="sv-h1">
         <div className="sp-wrap sv-duas">

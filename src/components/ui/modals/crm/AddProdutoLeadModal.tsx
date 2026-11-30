@@ -659,7 +659,7 @@ export function AddProdutoLeadModal({
           valor: totalValor,
           validade: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
           status: "Enviada",
-          vendedor: seller || "Consultor S.P.Y.",
+          vendedor: seller || "Consultor SPY",
           leadId: leadId || null,
           tipo: "itens",
           conteudoTexto: null,

@@ -1,5 +1,5 @@
 /**
- * E-mail montado em cartões, no visual dos e-mails do S.P.Y. (faixa colorida, título grande, destaque e botão), com a
+ * E-mail montado em cartões, no visual dos e-mails do SPY (faixa colorida, título grande, destaque e botão), com a
  * logo e a cor da empresa. O corpo gravado é o HTML pronto; os cartões vão junto, num comentário, para voltar a editar.
  */
 export type TipoDeCartao = "etiqueta" | "titulo" | "subtitulo" | "texto" | "destaque" | "botao" | "imagem";

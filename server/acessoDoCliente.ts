@@ -21,9 +21,9 @@ const comoEntrar = (baseUrl: string) => `${baseUrl}/login`;
 const PRIMEIROS_PASSOS = "Lá dentro, na tela inicial, o quadro *Primeiros passos* mostra o que fazer: cadastrar a equipe, conectar o Agente Secreto e começar a vender.";
 
 export const mensagemComLink = (baseUrl: string, link: string, email: string) =>
-  `🔑 *Seu acesso ao S.P.Y. está pronto!*\n\nToque no link para criar a sua senha e entrar:\n${link}\n\nSeu login é o e-mail ${email}.\n\n${PRIMEIROS_PASSOS}\n\n⏳ O link vale por pouco tempo. Se expirar, abra ${comoEntrar(baseUrl)} e toque em *Esqueci a senha*.`;
+  `🔑 *Seu acesso ao SPY está pronto!*\n\nToque no link para criar a sua senha e entrar:\n${link}\n\nSeu login é o e-mail ${email}.\n\n${PRIMEIROS_PASSOS}\n\n⏳ O link vale por pouco tempo. Se expirar, abra ${comoEntrar(baseUrl)} e toque em *Esqueci a senha*.`;
 
 export const mensagemSemLink = (baseUrl: string) =>
-  `🔑 *Como entrar no S.P.Y.*\n\nAbra ${comoEntrar(baseUrl)} e use o e-mail do seu acesso. Se não lembrar a senha, toque em *Esqueci a senha*.\n\n${PRIMEIROS_PASSOS}`;
+  `🔑 *Como entrar no SPY*\n\nAbra ${comoEntrar(baseUrl)} e use o e-mail do seu acesso. Se não lembrar a senha, toque em *Esqueci a senha*.\n\n${PRIMEIROS_PASSOS}`;
 
 export const MENSAGEM_EQUIPE_VAI_LIBERAR = "Recebi todos os seus dados ✅ Não consegui liberar o acesso automaticamente agora, então a nossa equipe vai concluir e te chamar por aqui. 🙂";

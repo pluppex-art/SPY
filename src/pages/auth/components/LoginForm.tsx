@@ -192,9 +192,9 @@ export function LoginForm({ primaryColor = LOGIN_DEFAULT_COLOR, onEmailChange }:
           </div>
         </div>
         <ul className="space-y-3 text-xs leading-relaxed" style={{ color: "#94A3B8" }}>
-          <li>• Procure na sua caixa de entrada (e no spam) por mensagens do <strong style={{ color: "#F8FAFC" }}>S.P.Y.</strong> — o e-mail que as recebeu é o do seu acesso.</li>
+          <li>• Procure na sua caixa de entrada (e no spam) por mensagens do <strong style={{ color: "#F8FAFC" }}>SPY</strong> — o e-mail que as recebeu é o do seu acesso.</li>
           <li>• Peça ao <strong style={{ color: "#F8FAFC" }}>administrador da sua empresa</strong> para abrir <em>Configurações → Equipe &amp; convites</em>: lá aparece o e-mail cadastrado para você.</li>
-          <li>• Se você é o administrador, fale com o suporte do S.P.Y. informando o nome da empresa.</li>
+          <li>• Se você é o administrador, fale com o suporte do SPY informando o nome da empresa.</li>
         </ul>
         <button
           type="button"

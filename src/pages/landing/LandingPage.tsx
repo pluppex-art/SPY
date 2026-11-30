@@ -30,7 +30,7 @@ export default function LandingPage() {
   useRevealOnScroll(rootRef);
   useLandingFx(rootRef);
   useDocumentMeta(
-    "S.P.Y. — Plataforma de Inteligência e Gestão Empresarial",
+    "SPY — Inteligência Comercial",
     "Uma plataforma, quatro pilares: inteligência, recuperação, dados e gestão. Capte oportunidades, retome negociações, centralize as informações e acompanhe os indicadores.",
   );
   const { hash } = useLocation();

@@ -251,7 +251,7 @@ export default function Propostas() {
         created_at: undefined,
         validade: undefined,
         status: contract.status === "Ativo" ? "Aceita" : "Enviada",
-        vendedor: activeTenantName || "S.P.Y.",
+        vendedor: activeTenantName || "SPY",
       } as any,
       [],
       { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName }
@@ -383,7 +383,7 @@ export default function Propostas() {
         isOpen={isPropostaModalOpen}
         onClose={() => setIsPropostaModalOpen(false)}
         availableProducts={products || []}
-        seller={user?.name || "Consultor S.P.Y."}
+        seller={user?.name || "Consultor SPY"}
         onDone={() => refetchPropostas()}
       />
 

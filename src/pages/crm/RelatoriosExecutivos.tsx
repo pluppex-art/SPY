@@ -172,7 +172,7 @@ export default function RelatoriosExecutivos() {
 
   return (
     <PageContainer
-      title="Relatórios Executivos S.P.Y."
+      title="Relatórios Executivos SPY"
       description="Resumo estratégico dos três pilares do negócio (Comercial, Financeiro e Operacional) para quem toma as decisões."
       actions={
         <div className="flex flex-wrap items-center gap-3">

@@ -101,7 +101,7 @@ export default function Checkout() {
   const [info, setInfo] = useState<Info | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const renovar = params.get("renovar") === "1";
-  /** Empresa que já usa o S.P.Y. comprando adicionais (precisa estar logada). */
+  /** Empresa que já usa o SPY comprando adicionais (precisa estar logada). */
   const avulso = !renovar && params.has("adicionar");
   const [ciclo, setCiclo] = useState<Ciclo>(params.get("ciclo") === "anual" ? "yearly" : "monthly");
   const [escolhidos, setEscolhidos] = useState<Escolhidos>(() => marcadosNaUrl(params));
@@ -116,7 +116,7 @@ export default function Checkout() {
   const tentativasAcesso = useRef(0);
   const topo = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { document.title = "Assinar o S.P.Y."; }, []);
+  useEffect(() => { document.title = "Assinar o SPY"; }, []);
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
   useEffect(() => {
@@ -321,8 +321,8 @@ export default function Checkout() {
     <div className="sp-root sv ck">
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
-          <Link to="/landing" className="sp-brand" aria-label="S.P.Y. — conhecer a plataforma">
-            <img className="sp-brand__img" src="/logo-topbar.webp" alt="S.P.Y." width={720} height={320} decoding="async" />
+          <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
+            <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY" width={720} height={320} decoding="async" />
           </Link>
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> Pagamento por Pix</span>
         </div>
@@ -331,7 +331,7 @@ export default function Checkout() {
       <main ref={topo}>
         <div className="ck-abertura">
           <div className="sp-wrap">
-            <h1>{obrigado ? (pago ? "Pagamento confirmado!" : "Pedido recebido!") : renovar ? "Renovar a assinatura" : avulso ? "Libere mais no seu S.P.Y." : "Coloque o S.P.Y. no seu time"}</h1>
+            <h1>{obrigado ? (pago ? "Pagamento confirmado!" : "Pedido recebido!") : renovar ? "Renovar a assinatura" : avulso ? "Libere mais no seu SPY" : "Coloque o SPY no seu time"}</h1>
             <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? "Escolha o que falta e pague por Pix." : "Escolha o plano, informe seus dados e pague por Pix."}</p>
             <ol className="ck-passos" aria-label="Etapas">
               {PASSOS.map((nome, i) => {
@@ -372,7 +372,7 @@ export default function Checkout() {
                 </>
               ) : (
                 <>
-                  <h2>Bem-vindo ao S.P.Y.!</h2>
+                  <h2>Bem-vindo ao SPY!</h2>
                   <p>
                     {(info?.emailEnviado ?? null) === null
                       ? <>Estamos finalizando seu acesso… Esta tela atualiza sozinha e, em instantes, você recebe o link para definir sua senha em <strong>{info?.email || dados.email}</strong>.</>
@@ -458,7 +458,7 @@ export default function Checkout() {
 
                 {avulso && !pedido && (
                   semSessao ? (
-                    <div className="ck-centro"><p>Entre na sua conta do S.P.Y. como administrador para contratar adicionais.</p><Link to="/login" className="sp-btn sp-btn--primary ck-largo">Entrar</Link></div>
+                    <div className="ck-centro"><p>Entre na sua conta do SPY como administrador para contratar adicionais.</p><Link to="/login" className="sp-btn sp-btn--primary ck-largo">Entrar</Link></div>
                   ) : erroExtra ? <div className="ck-centro"><p className="ck-erro">{erroExtra}</p><Link to="/contato" className="sp-link">Falar com a gente</Link></div>
                   : !extra ? <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Carregando os adicionais…</p> : (
                     <>
@@ -498,7 +498,7 @@ export default function Checkout() {
 
                 {renovar && !pedido && (
                   semSessao ? (
-                    <div className="ck-centro"><p>Entre na sua conta do S.P.Y. para renovar a assinatura.</p><Link to="/login" className="sp-btn sp-btn--primary ck-largo">Entrar</Link></div>
+                    <div className="ck-centro"><p>Entre na sua conta do SPY para renovar a assinatura.</p><Link to="/login" className="sp-btn sp-btn--primary ck-largo">Entrar</Link></div>
                   ) : erro ? alerta : <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Gerando o Pix da renovação…</p>
                 )}
 
@@ -543,7 +543,7 @@ export default function Checkout() {
               <aside className="ck-cartao ck-resumo" aria-label="Seu pedido">
                 <div className="ck-resumo__topo">
                   <span className="ck-selo"><img src="/spy-icon.png" alt="" width={56} height={56} /></span>
-                  <div><span>Seu pedido</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "S.P.Y."}</h2></div>
+                  <div><span>Seu pedido</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
                 </div>
                 {detalhe?.plan.features.length ? (
                   <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>
@@ -601,7 +601,7 @@ export default function Checkout() {
             <Link to="/privacidade">Privacidade</Link>
             <Link to="/login">Já sou cliente</Link>
           </nav>
-          <p>© {new Date().getFullYear()} S.P.Y. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} SPY. Todos os direitos reservados.</p>
         </div>
       </footer>
       <SocialProofPopup />

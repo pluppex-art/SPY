@@ -221,7 +221,7 @@ export function registerMaxdataWriteRoutes(app: Express, d: Deps) {
     try {
       const resp = await maxdataSend<any>(conn, "POST", "/adjustmentstock", {
         clienteId: conn.empId, usuarioId: conn.idUser, status: "pendente", itens: limpos,
-        obs: str(req.body?.obs, 200) || "Ajuste criado pelo S.P.Y.",
+        obs: str(req.body?.obs, 200) || "Ajuste criado pelo SPY",
       });
       log("ajuste_estoque_criado", tenantId, { itens: limpos.length, user: req.user.id });
       return res.status(201).json({ ok: true, ajuste: um(resp) ?? null, aviso: "Ajuste criado como PENDENTE. Conclua-o na Max Data para atualizar o saldo." });

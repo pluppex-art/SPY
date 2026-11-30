@@ -1,5 +1,5 @@
-// Cobrança recorrente no cartão pelo Asaas (mensalidade do S.P.Y.).
-//  - O cartão é digitado SÓ na página do Asaas (checkout hospedado); o S.P.Y. nunca recebe os dados.
+// Cobrança recorrente no cartão pelo Asaas (mensalidade do SPY).
+//  - O cartão é digitado SÓ na página do Asaas (checkout hospedado); o SPY nunca recebe os dados.
 //  - A implantação e o primeiro mês continuam no Pix do checkout; a primeira cobrança no cartão é no fim do período pago.
 //  - Sem fidelidade: o cliente cancela quando quiser e usa até o fim do que já pagou.
 //  - Sem ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN no servidor, nada disso aparece.
@@ -80,7 +80,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     return { ...base, podeAtivar: true, valorCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
   }
 
-  /** Abre a página do Asaas para o cliente digitar o cartão. `voltar` é um caminho do próprio S.P.Y. */
+  /** Abre a página do Asaas para o cliente digitar o cartão. `voltar` é um caminho do próprio SPY. */
   async function iniciar(tenantId: string, voltar: string): Promise<{ url: string }> {
     const e = await estado(tenantId);
     if (!asaas) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
@@ -93,7 +93,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
       criado = await asaas.criarCheckout({
         billingTypes: ["CREDIT_CARD"], chargeTypes: ["RECURRENT"], minutesToExpire: 60, externalReference: tenantId,
         callback: { successUrl: `${url}${voltar.includes("?") ? "&" : "?"}cartao=ok`, cancelUrl: url, expiredUrl: url },
-        items: [{ name: "Assinatura S.P.Y.", description: `Mensalidade do plano de ${plan.name}`.slice(0, 150), quantity: 1, value: e.valorCents / 100, imageBase64: LOGO }],
+        items: [{ name: "Assinatura SPY", description: `Mensalidade do plano de ${plan.name}`.slice(0, 150), quantity: 1, value: e.valorCents / 100, imageBase64: LOGO }],
         subscription: { cycle: "MONTHLY", nextDueDate: e.primeiraCobranca },
       });
     } catch (err: any) {
@@ -139,7 +139,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
 }
 
 /**
- * Aviso do Asaas sobre uma assinatura que o S.P.Y. ainda não conhece: se ela nasceu de um checkout nosso, liga à empresa.
+ * Aviso do Asaas sobre uma assinatura que o SPY ainda não conhece: se ela nasceu de um checkout nosso, liga à empresa.
  * Uma segunda assinatura para quem já tem uma é cancelada, para não cobrar em dobro. Erro de rede sobe (o Asaas reenvia).
  */
 export async function vincularAssinaturaAsaas(db: SupabaseClient, asaas: AsaasApi, subId: string): Promise<boolean> {

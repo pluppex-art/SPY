@@ -13,7 +13,7 @@ export default function FormPage() {
   const { niche } = useParams();
   const cfg = NICHES[niche || ""] ?? NICHES.spy;
   const Icon = cfg.icon;
-  useDocumentMeta(`${cfg.title} — S.P.Y.`, cfg.intro);
+  useDocumentMeta(`${cfg.title} — SPY`, cfg.intro);
 
   return (
     <div className="sp-root sp-formpage">

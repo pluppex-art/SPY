@@ -1,5 +1,5 @@
 /**
- * Gera os vídeos de venda (VSL) do S.P.Y.
+ * Gera os vídeos de venda (VSL) do SPY.
  *   node scripts/vsl/gerar.mjs varejo                  -> vídeo completo em scripts/vsl/saida/
  *   node scripts/vsl/gerar.mjs varejo --quadros 3,12   -> só imagens desses segundos, para conferir
  * Requer: macOS (comando say), ffmpeg e o playwright do projeto.

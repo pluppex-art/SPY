@@ -11,7 +11,7 @@ export function ContactSection() {
           <h2 id="sp-cta-title" className="sp-h2">
             Vamos conversar sobre a sua operação?
           </h2>
-          <p className="sp-lede">Conte em poucos passos como a sua empresa vende hoje. A equipe do S.P.Y. retorna para combinar a implantação.</p>
+          <p className="sp-lede">Conte em poucos passos como a sua empresa vende hoje. A equipe do SPY retorna para combinar a implantação.</p>
           <ul className="sp-contact__points">
             {["Sem compromisso: você decide o próximo passo", "Módulos do seu segmento", "Acompanhamento humano na implantação"].map((t) => (
               <li key={t}>

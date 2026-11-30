@@ -51,7 +51,7 @@ const tokenCache = new Map<string, { token: string; expiresAt: number }>();
 const cacheKey = (c: MaxDataConn) => `${c.baseUrl}|${c.applicationName}|${c.empId}|${c.idUser}|${c.terminal}|${c.applicationKey.length}:${c.applicationKey.slice(-4)}`;
 
 /**
- * A Max Data só aceita IPs liberados e o S.P.Y. roda em nuvem sem IP fixo. Com
+ * A Max Data só aceita IPs liberados e o SPY roda em nuvem sem IP fixo. Com
  * MAXDATA_RELAY_URL + MAXDATA_RELAY_SECRET definidos, as chamadas passam por um
  * repasse (VPS de IP fixo) que só aceita leitura (GET) e o login (POST /v2/auth).
  */

@@ -261,7 +261,7 @@ function handleApi(route, req, url, log) {
   if (p.startsWith('/api/public-proposal/')) {
     const pr = proposals[0];
     return json(route, { id: pr.id, titulo: 'Plano Scale — Suite completa', cliente: 'Imobiliária Casa Azul', valor: 88000, status: 'Enviada', validade: ymd(10), tipo: 'comercial',
-      conteudoTexto: 'Proposta comercial para implantação da suíte S.P.Y. com CRM, Financeiro e Aurora IA.', criadaEm: iso(-3), vendedor: 'Marina Alves', tenantId: TENANT_ID,
+      conteudoTexto: 'Proposta comercial para implantação da suíte SPY com CRM, Financeiro e Aurora IA.', criadaEm: iso(-3), vendedor: 'Marina Alves', tenantId: TENANT_ID,
       tenantName: 'Studio Aurora Demo', tenantPrimaryColor: '#F97316', tenantNiche: 'Tecnologia', empresaDados: null,
       itens: [{ productName: 'Plano Scale — Suite completa (assinatura)', quantidade: 12, precoUnitario: 6500 }, { productName: 'Implantação Guiada', quantidade: 1, precoUnitario: 10000 }] });
   }

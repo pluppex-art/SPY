@@ -15,7 +15,7 @@ const en: Dictionary = {
   // Sidebar — seções
   "Visão Geral": "Overview",
   "Vendas": "Sales",
-  "Conheça o S.P.Y.": "Meet S.P.Y.",
+  "Conheça o SPY": "Meet SPY",
   "Agenda & Reuniões": "Calendar & Meetings",
   "Gestão Financeira": "Financial Management",
   "Comunicação & Mkt": "Communication & Mkt",
@@ -200,7 +200,7 @@ const en: Dictionary = {
 
   // Preferências do Sistema
   "Preferências do Sistema": "System Preferences",
-  "Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do S.P.Y..": "Customize the interface, view modes, language, currency and visual alerts of S.P.Y..",
+  "Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do SPY.": "Customize the interface, view modes, language, currency and visual alerts of SPY.",
   "Aparência & Tema": "Appearance & Theme",
   "Modo Escuro (Dark)": "Dark Mode",
   "Modo Claro (Light)": "Light Mode",
@@ -219,8 +219,8 @@ const en: Dictionary = {
   "Alertas Sonoros": "Sound Alerts",
   "Emitir som sutil ao receber novo lead ou notificação urgente.": "Play a subtle sound when a new lead or urgent notification arrives.",
   "Salvar Preferências": "Save Preferences",
-  "Cor de destaque do S.P.Y. para a sua empresa. Vale para todos os usuários deste tenant.":
-    "S.P.Y.'s accent color for your company. Applies to every user in this tenant.",
+  "Cor de destaque do SPY para a sua empresa. Vale para todos os usuários deste tenant.":
+    "SPY's accent color for your company. Applies to every user in this tenant.",
   "Só administradores da empresa podem alterar a cor de marca.": "Only company admins can change the brand color.",
   "É assim que sua marca aparece no modo escuro — o brilho acompanha a cor escolhida.":
     "This is how your brand looks in dark mode — the glow follows the chosen color.",
@@ -272,7 +272,7 @@ const en: Dictionary = {
 const es: Dictionary = {
   "Visão Geral": "Resumen General",
   "Vendas": "Ventas",
-  "Conheça o S.P.Y.": "Conozca S.P.Y.",
+  "Conheça o SPY": "Conozca SPY",
   "Agenda & Reuniões": "Agenda y Reuniones",
   "Gestão Financeira": "Gestión Financiera",
   "Comunicação & Mkt": "Comunicación y Mkt",
@@ -453,7 +453,7 @@ const es: Dictionary = {
   "Configurações do Sistema": "Configuración del Sistema",
 
   "Preferências do Sistema": "Preferencias del Sistema",
-  "Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do S.P.Y..": "Personaliza la interfaz, los modos de visualización, el idioma, la moneda y las alertas visuales de S.P.Y..",
+  "Personalize a interface, modos de visualização, idioma, moeda e alertas visuais do SPY.": "Personaliza la interfaz, los modos de visualización, el idioma, la moneda y las alertas visuales de SPY.",
   "Aparência & Tema": "Apariencia y Tema",
   "Modo Escuro (Dark)": "Modo Oscuro",
   "Modo Claro (Light)": "Modo Claro",
@@ -472,8 +472,8 @@ const es: Dictionary = {
   "Alertas Sonoros": "Alertas Sonoras",
   "Emitir som sutil ao receber novo lead ou notificação urgente.": "Emitir un sonido sutil al recibir un nuevo lead o notificación urgente.",
   "Salvar Preferências": "Guardar Preferencias",
-  "Cor de destaque do S.P.Y. para a sua empresa. Vale para todos os usuários deste tenant.":
-    "Color de acento de S.P.Y. para tu empresa. Aplica a todos los usuarios de este tenant.",
+  "Cor de destaque do SPY para a sua empresa. Vale para todos os usuários deste tenant.":
+    "Color de acento de SPY para tu empresa. Aplica a todos los usuarios de este tenant.",
   "Só administradores da empresa podem alterar a cor de marca.": "Solo los administradores de la empresa pueden cambiar el color de marca.",
   "É assim que sua marca aparece no modo escuro — o brilho acompanha a cor escolhida.":
     "Así se ve tu marca en modo oscuro — el brillo sigue el color elegido.",

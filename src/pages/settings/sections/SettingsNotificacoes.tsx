@@ -242,7 +242,7 @@ export function ConfigNotificacoesPreferencias() {
     const perm = await requestNotificationPermission();
     setPushPermission(perm);
     if (perm === "granted") {
-      sendPushNotification("S.P.Y. Notificações", "Alertas nativos do navegador ativados com sucesso! 🚀");
+      sendPushNotification("SPY Notificações", "Alertas nativos do navegador ativados com sucesso! 🚀");
       const reg = await ensurePushSubscription();
       if (reg === "subscribed") toast.success("Notificações ativadas neste aparelho — chegam mesmo com o app fechado.");
       else if (reg === "not-configured") toast.success("Notificações ativadas com o app aberto. Com o app fechado ficam disponíveis assim que o servidor receber as chaves de envio.");
@@ -268,7 +268,7 @@ export function ConfigNotificacoesPreferencias() {
     if (soundEnabled) {
       playNotificationSound();
     }
-    sendPushNotification("S.P.Y. Alerta Comercial", "Nova oportunidade qualificada identificada pelo S.P.Y.!");
+    sendPushNotification("SPY Alerta Comercial", "Nova oportunidade qualificada identificada pelo SPY!");
     addNotification({
       title: "Oportunidade Comercial",
       description: "Lead qualificado interagiu com a proposta via WhatsApp.",

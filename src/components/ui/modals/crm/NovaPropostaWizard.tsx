@@ -195,7 +195,7 @@ export function NovaPropostaWizard({
       setSelectedEntity(null);
     }
     setClienteSearch("");
-    setTituloProposta(companyName ? `Implementação S.P.Y. — ${companyName}` : "");
+    setTituloProposta(companyName ? `Implementação SPY — ${companyName}` : "");
     setValorEstimado(String(lead?.value ? parseCurrencyValue(lead.value) : 0));
     setProbabilidade(lead?.scoreIA ?? 50);
     setOrigem(lead?.source || "Indicação");
@@ -415,7 +415,7 @@ export function NovaPropostaWizard({
       valor: valorProposta,
       validade: new Date(Date.now() + validadeDias * 86400000).toISOString().slice(0, 10),
       status,
-      vendedor: seller || "Consultor S.P.Y.",
+      vendedor: seller || "Consultor SPY",
       leadId: leadId || null,
       tipo: "itens" as const,
       conteudoTexto: null,
@@ -833,7 +833,7 @@ function StepContexto(props: any) {
         <SectionCard icon={Target} title="Dados da oportunidade" desc="Defina o contexto comercial desta proposta.">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Título da proposta">
-              <input value={tituloProposta} onChange={(e) => setTituloProposta(e.target.value)} className={inputCls} placeholder="Ex.: Implementação S.P.Y. + Aurora" />
+              <input value={tituloProposta} onChange={(e) => setTituloProposta(e.target.value)} className={inputCls} placeholder="Ex.: Implementação SPY + Aurora" />
             </Field>
             <Field label="Valor estimado">
               <input inputMode="decimal" value={valorEstimado} onChange={(e) => setValorEstimado(e.target.value)} className={inputCls} />
@@ -858,7 +858,7 @@ function StepContexto(props: any) {
           <textarea
             value={objetivo} onChange={(e) => setObjetivo(e.target.value.slice(0, 500))} rows={3} maxLength={500}
             className={cn(inputCls, "resize-none")}
-            placeholder="Ex.: Implementar o S.P.Y. para organizar o processo comercial e gerar mais oportunidades qualificadas."
+            placeholder="Ex.: Implementar o SPY para organizar o processo comercial e gerar mais oportunidades qualificadas."
           />
           <p className="text-[9px] text-[var(--color-text-faint)] text-right mt-1">{objetivo.length}/500</p>
         </SectionCard>

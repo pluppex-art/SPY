@@ -156,7 +156,7 @@
   .agente * { animation: none !important; transition: none !important; }
 }
 
-/* ---------- Pop-up do S.P.Y. (manual da marca, "Interface"): personagem, texto e uma ação principal.
+/* ---------- Pop-up do SPY (manual da marca, "Interface"): personagem, texto e uma ação principal.
    As cores são as do tema do sistema (tokens de index.css): claro no modo claro, escuro no modo escuro. ---------- */
 .aviso { --aviso-cor: var(--color-primary-blue, #7C3AED); position: relative; box-sizing: border-box; width: calc(100vw - 1.5rem); max-width: 400px; padding: 18px; border-radius: 16px; background: var(--color-surface-elevated, #FFFFFF); border: 1px solid var(--color-border-default, #E2E8F0); box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .24); overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left; animation: aviso-entrar .42s cubic-bezier(.2,.8,.2,1) both; }
 html.dark .aviso { box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }

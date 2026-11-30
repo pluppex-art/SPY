@@ -64,7 +64,7 @@ function renderBody(doc) {
     .map((s) => `<section id="${esc(s.id)}"><h2>${esc(s.title)}</h2>${s.html.filter(Boolean).join("")}</section>`)
     .join("\n");
   return `${STYLE}<div class="spy-static">
-<header><a href="/landing">S.P.Y.</a> <span class="upd">— spycrm.com.br</span></header>
+<header><a href="/landing">SPY</a> <span class="upd">— spycrm.com.br</span></header>
 <main id="conteudo">
 <h1>${esc(doc.title)}</h1>
 <p>${esc(doc.intro)}</p>
@@ -72,7 +72,7 @@ function renderBody(doc) {
 <nav aria-label="Sumário"><h2>Nesta página</h2><ol>${toc}</ol></nav>
 ${sections}
 </main>
-<footer><a href="/privacidade">Política de privacidade</a><a href="/termos">Termos de uso</a><a href="/contato">Contato</a><a href="/landing">S.P.Y.</a></footer>
+<footer><a href="/privacidade">Política de privacidade</a><a href="/termos">Termos de uso</a><a href="/contato">Contato</a><a href="/landing">SPY</a></footer>
 </div>`;
 }
 

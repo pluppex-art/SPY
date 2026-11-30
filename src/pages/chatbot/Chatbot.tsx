@@ -20,7 +20,7 @@ import { ChatbotEditor } from "./ChatbotEditor";
  */
 export default function Chatbot() {
   const { user, isModuleEnabled, activeTenantId } = useAuth();
-  // O modelo de implantação do S.P.Y. é só da equipe que implanta; os clientes veem os modelos de atendimento.
+  // O modelo de implantação do SPY é só da equipe que implanta; os clientes veem os modelos de atendimento.
   const modelos = CHATBOT_TEMPLATES.filter((t) => t.id !== "implantacao" || empresaImplanta(activeTenantId));
   const { bots, loading, error, create, update, remove, refresh } = useChatbots();
   const [openId, setOpenId] = useState<string | null>(null);

@@ -16,7 +16,7 @@ export const LIFECYCLE: LifecycleStep[] = [
     id: "lead",
     label: "Lead",
     title: "O contato entra e já cai no pipeline",
-    text: "Formulário público, API pública ou importação de planilha CSV. O S.P.Y. evita duplicidade na base de clientes e distribui os leads entre os vendedores em rodízio.",
+    text: "Formulário público, API pública ou importação de planilha CSV. O SPY evita duplicidade na base de clientes e distribui os leads entre os vendedores em rodízio.",
     points: ["Pipeline em kanban ou lista, com funis e etapas que você configura", "Score de lead com IA e temperatura (quente, morno, frio)", "Rodízio de leads entre a equipe"],
   },
   {
@@ -189,15 +189,15 @@ export const EXAMPLE_ANALYSIS: [string, string][] = [
 
 export const START_STEPS: [string, string][] = [
   ["Conversa inicial", "Você conta como vende hoje pelo formulário e a equipe entende o seu segmento."],
-  ["Ambiente e módulos", "Criamos a empresa no S.P.Y. e ligamos os módulos que fazem sentido para o seu negócio."],
+  ["Ambiente e módulos", "Criamos a empresa no SPY e ligamos os módulos que fazem sentido para o seu negócio."],
   ["Conexão da operação", "Conectamos o que você já usa (Google, WhatsApp, formulários) e importamos leads e clientes por CSV."],
   ["Equipe em operação", "Usuários e permissões definidos, rodízio e automações configurados, e o time passa a vender dentro do sistema."],
   ["Aurora e indicadores", "A Aurora passa a consultar os dados e o gestor acompanha pipeline, financeiro e relatórios."],
 ];
 
 export const FAQ_EXTRA: [string, string][] = [
-  ["O S.P.Y. substitui os meus sistemas e as planilhas?", "Ele centraliza no mesmo ambiente o pipeline de vendas, a base de clientes, a agenda sincronizada com o Google, propostas e contratos e o financeiro com DRE. Na prática, dispensa os sistemas isolados e as planilhas soltas."],
+  ["O SPY substitui os meus sistemas e as planilhas?", "Ele centraliza no mesmo ambiente o pipeline de vendas, a base de clientes, a agenda sincronizada com o Google, propostas e contratos e o financeiro com DRE. Na prática, dispensa os sistemas isolados e as planilhas soltas."],
   ["Posso importar meus contatos de uma planilha?", "Sim. Leads e clientes podem ser importados por arquivo CSV, e o cadastro evita duplicidade na base de clientes."],
-  ["O S.P.Y. gera propostas e contratos?", "Sim. A proposta é multi-produto, com recorrência, parcelamento, desconto e implantação. O contrato tem editor de cláusulas e PDF, e o cliente aceita a proposta online por um link público."],
+  ["O SPY gera propostas e contratos?", "Sim. A proposta é multi-produto, com recorrência, parcelamento, desconto e implantação. O contrato tem editor de cláusulas e PDF, e o cliente aceita a proposta online por um link público."],
   ["Como funciona o rodízio de leads?", "Os leads que entram pelo formulário ou pela API são distribuídos entre os vendedores em rodízio, para que ninguém fique sem atendimento."],
 ];

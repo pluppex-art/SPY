@@ -9,8 +9,8 @@ export function SiteFooter() {
       <div className="sp-wrap">
         <div className="sp-footer__grid">
           <div className="sp-footer__brand">
-            <img src="/logo-topbar.webp" alt="S.P.Y., Plataforma de Inteligência e Gestão Empresarial" width={720} height={320} loading="lazy" decoding="async" style={{ height: 52, width: "auto", display: "block" }} />
-            <p>Plataforma de Inteligência e Gestão Empresarial, com a Aurora, assistente de IA.</p>
+            <img src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} loading="lazy" decoding="async" style={{ height: 52, width: "auto", display: "block" }} />
+            <p>Inteligência Comercial, com a Aurora, assistente de IA.</p>
           </div>
           <nav aria-label="Navegação do rodapé">
             <h2>Produto</h2>
@@ -41,14 +41,14 @@ export function SiteFooter() {
             <h2>Acesso</h2>
             <ul>
               <li><Link to="/login">Acessar o sistema</Link></li>
-              <li><Link to="/f/spy">Implantar o S.P.Y.</Link></li>
+              <li><Link to="/f/spy">Implantar o SPY</Link></li>
               <li><Link to="/contato">Contato</Link></li>
               <li><Link to="/privacidade">Política de privacidade</Link></li>
               <li><Link to="/termos">Termos de uso</Link></li>
             </ul>
           </nav>
         </div>
-        <p className="sp-footer__legal">© {new Date().getFullYear()} S.P.Y. Todos os direitos reservados.</p>
+        <p className="sp-footer__legal">© {new Date().getFullYear()} SPY. Todos os direitos reservados.</p>
       </div>
     </footer>
   );

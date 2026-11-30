@@ -37,7 +37,7 @@ const ESCOPO_OPTIONS: { id: Escopo; desc: string; icon: typeof Video }[] = [
 
 type Formato = "axis" | "meet" | "presencial" | "externo";
 const FORMATO_OPTIONS: { id: Formato; label: string }[] = [
-  { id: "axis",       label: "Sala S.P.Y. (Jitsi)" },
+  { id: "axis",       label: "Sala SPY (Jitsi)" },
   { id: "meet",       label: "Google Meet" },
   { id: "externo",    label: "Link externo (Meet, Zoom...)" },
   { id: "presencial", label: "Presencial" },
@@ -262,7 +262,7 @@ export function NovaReuniaoModal({ isOpen, onClose, reuniao }: NovaReuniaoModalP
         return createCalendarEvent(activeTenantId!, {
           title: isPresencial ? `Reunião Presencial — ${displayTitle}` : displayTitle,
           description: [
-            isPresencial ? "📍 Reunião Presencial" : formato === "axis" ? "🖥️ Sala de vídeo S.P.Y. (Jitsi)" : "🔗 Reunião online",
+            isPresencial ? "📍 Reunião Presencial" : formato === "axis" ? "🖥️ Sala de vídeo SPY (Jitsi)" : "🔗 Reunião online",
             isPresencial ? `🏢 Local: ${localEndereco.trim()}` : link ? `🔗 Acesse: ${link}` : "",
             formato === "axis" ? "Nenhum app necessário — funciona direto no navegador." : "",
             closerName ? `👤 Responsável: ${closerName}` : "",
@@ -790,7 +790,7 @@ export function NovaReuniaoModal({ isOpen, onClose, reuniao }: NovaReuniaoModalP
             <div className="flex items-center gap-3 p-3 bg-[var(--color-primary-blue)]/[0.06] border border-[var(--color-primary-blue)]/15 rounded-xl">
               <Video className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0" />
               <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-                Será criada uma <strong className="text-[var(--color-primary-blue)]">Sala S.P.Y. (Jitsi)</strong> exclusiva. Compartilhe o link com os participantes — nenhum app necessário.
+                Será criada uma <strong className="text-[var(--color-primary-blue)]">Sala SPY (Jitsi)</strong> exclusiva. Compartilhe o link com os participantes — nenhum app necessário.
               </p>
             </div>
           )}

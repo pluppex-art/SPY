@@ -186,7 +186,7 @@ export function ProfileSection({
       icon: Phone,
       color: "text-[var(--color-primary-blue)]",
       action: () => {
-        addActivityCtx(lead.id, "Ligação", "Ligação VoIP", "Discagem virtual executada pelo sistema S.P.Y..", seller || "Sistema");
+        addActivityCtx(lead.id, "Ligação", "Ligação VoIP", "Discagem virtual executada pelo sistema SPY.", seller || "Sistema");
         toast.success("Ligação VoIP registrada no histórico!");
       },
     },
@@ -282,7 +282,7 @@ export function ProfileSection({
               <Brain className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />
             </div>
             <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-primary)]">
-              Recomendação S.P.Y. Copilot
+              Recomendação SPY Copilot
             </span>
           </div>
           <Badge variant="default" dot dotPulse>IA</Badge>

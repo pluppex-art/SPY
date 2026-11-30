@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { mailDeTeste, marcaDaEmpresa } from "../../server/emailCampaigns.js";
 import { montarRemetente } from "../../server/mailer.js";
 
-test("o teste do servidor próprio sai com a marca da empresa, sem a do S.P.Y.", () => {
+test("o teste do servidor próprio sai com a marca da empresa, sem a do SPY", () => {
   const m = mailDeTeste({ nome: "Negocio <Fora>", cor: "#F97316", logo: null });
   assert.equal(m.subject, "Teste de envio — Negocio <Fora>");
   assert.match(m.html, /Negocio &lt;Fora&gt;/);
-  assert.doesNotMatch(m.html + m.text, /S\.P\.Y/);
+  assert.doesNotMatch(m.html + m.text, /S\.P\.Y|\bSPY\b/);
 });
 
 test("marca vem da empresa pedida; remetente sem nome ganha o nome dela", async () => {

@@ -389,7 +389,7 @@ export default function MarketingLandingPages() {
         </div>
 
         {/* ── LP OFICIAL E-EMPREENDA+ (achado M1, auditoria 2026-09-21: é um
-            funil específico da Pluppex, não uma feature nativa do S.P.Y. —
+            funil específico da Pluppex, não uma feature nativa do SPY —
             antes aparecia fixo pra todo tenant, mostrando 0 dados/quebrando
             ao editar pra quem não é a própria Pluppex) ── */}
         {activeTenantId === PLUPPEX_TENANT_ID && (

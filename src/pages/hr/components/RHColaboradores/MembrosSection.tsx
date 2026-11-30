@@ -37,7 +37,7 @@ interface MembrosSectionProps {
   onAlternarAgente?: (colab: any, agente: "interno" | "vendas", ligar: boolean) => Promise<void>;
 }
 
-// Ícone próprio do Agente Secreto (símbolo do S.P.Y.: chapéu de espião + mira), separado do status Ativo do
+// Ícone próprio do Agente Secreto (símbolo do SPY: chapéu de espião + mira), separado do status Ativo do
 // colaborador: verde = conectado, vermelho = desconectado, âmbar = pausado (férias/afastado), cinza = sem sessão.
 const AGENTE_COR = { ativo: "#10B981", caiu: "#F43F5E", pausado: "#F59E0B", semSessao: "#94A3B8" } as const;
 

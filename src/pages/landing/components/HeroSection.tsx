@@ -25,15 +25,15 @@ export function HeroSection() {
       <div className="sp-wrap sp-hero__grid">
         <div>
           <motion.h1 id="sp-hero-title" {...item(0)}>
-            <span className="sp-hero__linha">Plataforma de Inteligência</span> <span className="sp-hero__linha sp-grad">e Gestão Empresarial.</span>
+            <span className="sp-hero__linha">Inteligência</span> <span className="sp-hero__linha sp-grad">Comercial.</span>
           </motion.h1>
           <motion.p className="sp-hero__sub" {...item(1)}>
-            <strong>Uma plataforma. Quatro pilares:</strong> inteligência, recuperação, dados e gestão. O S.P.Y. capta as informações de venda, retoma o que parou, centraliza tudo e mostra
+            <strong>Uma plataforma. Quatro pilares:</strong> inteligência, recuperação, dados e gestão. O SPY capta as informações de venda, retoma o que parou, centraliza tudo e mostra
             os números para decidir.
           </motion.p>
           <motion.div className="sp-hero__actions" {...item(2)}>
             <Link to="/f/spy" className="sp-btn sp-btn--primary">
-              Implantar o S.P.Y.
+              Implantar o SPY
               <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </Link>
             <Link to="/login" className="sp-link">
@@ -60,7 +60,7 @@ export function HeroSection() {
             <ProductShot
               slot="pipeline"
               eager
-              alt="Tela de Leads e Pipeline do S.P.Y. em kanban, com leads por etapa, score e valor"
+              alt="Tela de Leads e Pipeline do SPY em kanban, com leads por etapa, score e valor"
               fallback={<PipelineDemo />}
             />
           </div>

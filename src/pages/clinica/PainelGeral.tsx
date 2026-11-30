@@ -106,7 +106,7 @@ export default function ClinicasDashboard() {
 
   return (
     <PageContainer
-      title="Gestão de Clínicas S.P.Y."
+      title="Gestão de Clínicas SPY"
       description="Acompanhe em tempo real a operação da clínica: eficiência do atendimento e a jornada do paciente."
       actions={
         <div className="flex flex-wrap items-center gap-4">

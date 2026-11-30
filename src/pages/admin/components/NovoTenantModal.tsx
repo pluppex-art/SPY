@@ -286,7 +286,7 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
 
   if (created) {
     const loginUrl = `${window.location.origin}/login`;
-    const texto = `Acesso ao S.P.Y.\nEndereço: ${loginUrl}\nE-mail: ${created.email}\nSenha: ${created.password}`;
+    const texto = `Acesso ao SPY\nEndereço: ${loginUrl}\nE-mail: ${created.email}\nSenha: ${created.password}`;
     return (
       <Modal isOpen={isOpen} onClose={handleClose} maxWidth="max-w-md" title="Ambiente criado — acesso do cliente" closeOnBackdrop={false}
         footer={<div className="flex justify-end w-full"><Button type="button" onClick={handleClose}>Concluir</Button></div>}>

@@ -1,8 +1,8 @@
 {
   "id": "/app/dashboard",
-  "name": "S.P.Y.",
-  "short_name": "S.P.Y.",
-  "description": "Plataforma de Inteligência e Gestão Empresarial: pipeline, tarefas, reuniões, financeiro e mensageria.",
+  "name": "SPY",
+  "short_name": "SPY",
+  "description": "Inteligência Comercial: pipeline, tarefas, reuniões, financeiro e mensageria.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/app/dashboard?source=pwa",

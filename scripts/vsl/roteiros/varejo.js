@@ -46,7 +46,7 @@
           <div data-em="0.4" data-fx="dir" class="abs" style="left:1200px;top:200px;width:640px">${D.janela("Sistema da loja", `<div class="colunas"><div class="coluna"><h4>Clientes hoje</h4><div class="cartao cartao--fantasma"><b>—</b><small>nada anotado</small></div><div class="cartao cartao--fantasma"><b>—</b><small>nada anotado</small></div></div></div>`, "").replace('class="janela "', 'class="janela" style="position:relative"')}</div>
           <div class="abs carimbo" style="left:1250px;top:760px;background:var(--fundo)" data-em="f1+0.9" data-fx="carimbo">Ficou só no celular</div>`,
       },
-      D.cenaMarca({ texto: "É aí que entra o S.P.Y., com o Agente Secreto.", dito: "É aí que entra o Spai, com o Agente Secreto." }),
+      D.cenaMarca({ texto: "É aí que entra o SPY, com o Agente Secreto.", dito: "É aí que entra o Spai, com o Agente Secreto." }),
       {
         id: "captura",
         falas: [
@@ -64,7 +64,7 @@
             ${D.bolha("c", "Pode separar! Passo aí sexta 👍", "f2+3.3", "10:07")}` }).replace('class="celular "', 'class="celular" style="left:80px;top:150px;transform:scale(.88);transform-origin:top left" data-em="0.3" data-fx="esq"')}
           <div class="abs" style="left:600px;top:330px;width:340px" data-em="f0+1.6" data-fx="pop">${D.espiao()}</div>
           <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+1.9"><span class="etiqueta">Agente Secreto</span></div>
-          <div class="abs" style="left:1050px;top:200px;width:800px" data-em="0.5" data-fx="dir">${D.janela("S.P.Y. · Funil de vendas", `<div class="colunas">
+          <div class="abs" style="left:1050px;top:200px;width:800px" data-em="0.5" data-fx="dir">${D.janela("SPY · Funil de vendas", `<div class="colunas">
               <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Marcos", "Furadeira de impacto<br>via Agente Secreto", "0:40", { atributos: 'data-em="f1+1.2" data-ate="f2+1.1" data-fx="pop"' })}</div>
               <div class="coluna"><h4>Orçamento</h4>${D.cartaoCalor("Marcos", "Furadeira de impacto<br>R$ 389,00", "0:40|f2+2:65|f2+3.8:80", { atributos: 'data-em="f2+1.2" data-fx="pop"', extra: '<span class="etiqueta etiqueta--ver">preço enviado</span>' })}</div>
               <div class="coluna"><h4>Ganho</h4></div></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>
@@ -96,7 +96,7 @@
         id: "repescagem",
         falas: [
           "Pilar três: repescagem. Você define quanto tempo o cliente pode esperar.",
-          "Passou do tempo? Salta um aviso na tela do S.P.Y.",
+          "Passou do tempo? Salta um aviso na tela do SPY",
           "A Aurora chama o cliente, ele levanta a mão, e o vendedor é avisado para fazer a repescagem.",
         ],
         sons: [["carimbo", 0.2], ["tecla", "f0+1.6"], ["alerta", "f1+0.4"], ["ding", "f2+0.3"], ["pop", "f2+2"], ["ding", "f2+3.7"]],
@@ -108,8 +108,8 @@
             <p style="font:800 90px/1.1 var(--titulo)" class="vm"><span data-conta="10" data-de="f0+1.8" data-depois=" min">0</span></p>
             <span class="etiqueta" data-em="f0+1.4">Tempo definido pela loja: 10 min</span>
           </div>
-          <div class="abs" style="left:690px;top:230px;width:640px" data-em="0.45">${D.janela("S.P.Y.", `<div style="height:520px"><div class="colunas"><div class="coluna"><h4>Orçamento</h4>${D.cartaoCalor("Marcos", "Furadeira · R$ 389,00", "0:80", { extra: '<span class="etiqueta etiqueta--vm etiqueta--passo" data-em="f1" data-ate="f2+2.2">sem resposta</span> <span class="etiqueta etiqueta--ver etiqueta--passo" data-em="f2+2.5" data-fx="pop">levantou a mão</span>' })}</div></div></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>
-          <div class="popup" style="left:730px;top:635px;width:580px" data-em="f1+0.4" data-ate="f2+3.5" data-fx="pop"><span class="etiqueta etiqueta--vm">⏰ Aviso do S.P.Y.</span><h4>Cliente esperando resposta</h4><p>Fale com Marcos: sem resposta há 10 min.</p></div>
+          <div class="abs" style="left:690px;top:230px;width:640px" data-em="0.45">${D.janela("SPY", `<div style="height:520px"><div class="colunas"><div class="coluna"><h4>Orçamento</h4>${D.cartaoCalor("Marcos", "Furadeira · R$ 389,00", "0:80", { extra: '<span class="etiqueta etiqueta--vm etiqueta--passo" data-em="f1" data-ate="f2+2.2">sem resposta</span> <span class="etiqueta etiqueta--ver etiqueta--passo" data-em="f2+2.5" data-fx="pop">levantou a mão</span>' })}</div></div></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>
+          <div class="popup" style="left:730px;top:635px;width:580px" data-em="f1+0.4" data-ate="f2+3.5" data-fx="pop"><span class="etiqueta etiqueta--vm">⏰ Aviso do SPY</span><h4>Cliente esperando resposta</h4><p>Fale com Marcos: sem resposta há 10 min.</p></div>
           <div class="popup popup--mao" style="left:730px;top:635px;width:580px" data-em="f2+3.7" data-fx="pop"><span class="etiqueta etiqueta--ver">🙋 Marcos levantou a mão</span><h4>Hora da repescagem</h4><p>Bruno, fale com ele agora.</p></div>
           ${D.celular({ nome: "Marcos", foto: "👷", corpo: `
             ${D.bolha("ar", "Oi, Marcos! Aqui é a <b>Aurora</b>, da loja. Ainda posso ajudar com a furadeira?", "f2+0.3", "10:15")}
@@ -123,7 +123,7 @@
         sons: [["vuush", 0], ["pop", "f0+0.8"], ["pop", "f0+1.2"], ["pop", "f0+1.6"]],
         cauda: 0.9,
         html: `${D.exemplo}${D.pilar(3, "Repescagem")}
-          <div class="abs" style="left:310px;top:220px;width:1300px" data-em="0.2">${D.janela("S.P.Y. · Ruptura › Tempo sem comprar", `
+          <div class="abs" style="left:310px;top:220px;width:1300px" data-em="0.2">${D.janela("SPY · Ruptura › Tempo sem comprar", `
             <div class="campo" data-em="f0+0.8" data-fx="dir"><strong style="text-align:left">Dona Célia</strong><em>última compra há 74 dias</em><span class="etiqueta">sem comprar</span></div>
             <div class="campo" data-em="f0+1.2" data-fx="dir"><strong style="text-align:left">Obra Alfa</strong><em>última compra há 92 dias</em><span class="etiqueta">sem comprar</span></div>
             <div class="campo" data-em="f0+1.6" data-fx="dir"><strong style="text-align:left">Seu Joaquim</strong><em>última compra há 118 dias</em><span class="etiqueta etiqueta--vm">sem comprar</span></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>`,
@@ -156,7 +156,7 @@
         sons: [["vuush", 0], ["ding", "f0+1.8"]],
         cauda: 0.8,
         html: `${D.exemplo}${D.pilar(4, "Relatórios")}
-          <div class="abs" style="left:360px;top:180px;width:1200px" data-em="0.15">${D.janela("S.P.Y. · Relatório de vendas", `
+          <div class="abs" style="left:360px;top:180px;width:1200px" data-em="0.15">${D.janela("SPY · Relatório de vendas", `
             ${D.indicadores([["Vendas", 48, "f0"], ["Orçamentos", 112, "f0"], ["Perdidos", 17, "f0", "vm"]])}
             ${D.barras([["WhatsApp", 86, "31"], ["Balcão", 42, "12"], ["Instagram", 18, "5"]], "f0+0.4")}
             <div class="botoes" data-em="f0+1.8" data-fx="pop"><span>Baixar em Excel</span><span>Imprimir / PDF</span></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>`,

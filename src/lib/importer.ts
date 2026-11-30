@@ -1,4 +1,4 @@
-// Núcleo do importador de planilhas do S.P.Y. (genérico, para qualquer tela/nicho): tipos, leitura de
+// Núcleo do importador de planilhas do SPY (genérico, para qualquer tela/nicho): tipos, leitura de
 // valores (telefone, dinheiro, data, documento), sugestão de mapeamento e montagem das linhas.
 // Funções puras, sem rede — a tela (ImportadorPlanilha) cuida de arquivo, duplicados e gravação.
 import { parseMoney } from "./tableMatch";

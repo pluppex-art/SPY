@@ -28,7 +28,7 @@ export function MfaCard() {
       // fator pendente de tentativas anteriores atrapalha o enroll: remove antes
       const { data: list } = await supabase.auth.mfa.listFactors();
       for (const f of (list?.all ?? []).filter((x) => x.factor_type === "totp" && x.status !== "verified")) await supabase.auth.mfa.unenroll({ factorId: f.id });
-      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `S.P.Y. ${new Date().toLocaleDateString("pt-BR")}` });
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `SPY ${new Date().toLocaleDateString("pt-BR")}` });
       if (error || !data) throw error ?? new Error("Falha ao iniciar.");
       setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
     } catch (e: any) { toast.error(e?.message || "Não foi possível iniciar a verificação em duas etapas."); }

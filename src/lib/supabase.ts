@@ -241,7 +241,7 @@ export async function verifyMfaAndFinish(factorId: string, code: string): Promis
 }
 
 /**
- * Pede o e-mail de recuperação de senha. O servidor do S.P.Y. gera o link de recuperação e envia
+ * Pede o e-mail de recuperação de senha. O servidor do SPY gera o link de recuperação e envia
  * um e-mail com o layout do sistema (não o e-mail padrão do Supabase). O link leva o usuário de
  * volta pra /redefinir-senha, onde updatePassword() é chamado.
  */
@@ -472,7 +472,7 @@ export async function fetchTenantIdMap(): Promise<Record<string, string>> {
   }
 }
 
-/** Tenant Pluppex (dona comercial do S.P.Y.) — mesmo id fixo já usado em
+/** Tenant Pluppex (dona comercial do SPY) — mesmo id fixo já usado em
  * src/pages/marketing/EEmpreendaEditor.tsx para acesso cross-tenant, e
  * exportado (achado M1, auditoria 2026-09-21) pra gatear a exibição do
  * conteúdo "E-EMPREENDA+" nas telas genéricas de Marketing (Formulários,
@@ -491,7 +491,7 @@ export interface SpyLicenseProduct {
 }
 
 /**
- * Busca os planos de licença do S.P.Y. a partir do catálogo de produtos real
+ * Busca os planos de licença do SPY a partir do catálogo de produtos real
  * da Pluppex (tabela `products`, módulo Catálogo de Produtos & SKUs) — em vez
  * de uma lista fixa no front, os planos oferecidos no provisionamento de
  * tenant vêm do que a Pluppex de fato cadastrou como produto de licença.
@@ -532,7 +532,7 @@ export async function fetchSpyLicenseProducts(): Promise<SpyLicenseProduct[]> {
  * confirmada via Admin API, o que exige a service role key (nunca exposta
  * no client). Isso também evita depender do e-mail de confirmação do
  * Supabase, que saía apontando para a Site URL configurada lá, não para o
- * domínio do S.P.Y..
+ * domínio do SPY.
  */
 export async function createTenantAdmin(
   tenantName: string,
@@ -641,7 +641,7 @@ export async function fetchTenantPrimaryColor(tenantId: string): Promise<string 
 }
 
 /**
- * Atualiza a cor de marca (tema) de um tenant — uma das 4 cores do S.P.Y.
+ * Atualiza a cor de marca (tema) de um tenant — uma das 4 cores do SPY.
  * (ver src/lib/theme.ts) ou qualquer hex customizado.
  */
 export async function updateTenantTheme(

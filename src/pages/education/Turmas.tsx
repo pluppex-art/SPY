@@ -88,7 +88,7 @@ export default function Turmas() {
 
   return (
     <PageContainer
-      title="Gestão de Turmas S.P.Y."
+      title="Gestão de Turmas SPY"
       description="Gerencie as turmas, a alocação de instrutores e as vagas disponíveis em tempo real."
       actions={
         <div className="flex items-center gap-2">

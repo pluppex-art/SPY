@@ -254,7 +254,7 @@ function AppContent() {
   const location = useLocation();
   const isAppRoute = location.pathname.startsWith('/app') || location.pathname.startsWith('/login');
   // /app/* já renderiza <Layout>, que monta sua própria <PilhaDeAvisos> com o estilo
-  // certo do S.P.Y. — montar outro aqui também duplicaria toda notificação.
+  // certo do SPY — montar outro aqui também duplicaria toda notificação.
   // /login não passa pelo Layout, então precisa do seu próprio.
   const isLoginRoute = location.pathname.startsWith('/login');
   const { theme } = useData();
@@ -287,7 +287,7 @@ function AppContent() {
         <Route path="/fale-conosco" element={<Navigate to="/contato" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
-        {/* Auto-cadastro público desativado: S.P.Y. não é mais um SaaS de self-signup —
+        {/* Auto-cadastro público desativado: SPY não é mais um SaaS de self-signup —
             novos tenants passam a ser criados por quem já está autenticado (G-Tech/parceiros).
             Rota removida em vez de deixá-la quebrar silenciosamente contra o RLS da Fase 1. */}
         <Route path="/register" element={<Navigate to="/login" replace />} />
@@ -316,7 +316,7 @@ function AppContent() {
             <Route index element={<ConhecimentoSurfSense />} />
           </Route>
 
-          {/* Módulo Vendas (Núcleo Central do S.P.Y.) */}
+          {/* Módulo Vendas (Núcleo Central do SPY) */}
           <Route path="crm">
             <Route index element={<Navigate to="pipeline" replace />} />
             <Route path="pipeline" element={<Pipeline />} />

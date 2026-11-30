@@ -1,27 +1,27 @@
 /**
- * Layout dos e-mails do S.P.Y. (HTML com tabelas e estilos inline — é o que Gmail/Outlook renderizam de
+ * Layout dos e-mails do SPY (HTML com tabelas e estilos inline — é o que Gmail/Outlook renderizam de
  * forma confiável — mais uma versão em texto puro, que melhora a entrega e serve de fallback).
  *
- * Identidade: cabeçalho e rodapé na cor da marca com a logo do S.P.Y. (sempre a do S.P.Y.), título em duas
+ * Identidade: cabeçalho e rodapé na cor da marca com a logo do SPY (sempre a do SPY), título em duas
  * linhas (a 2ª na cor da marca), cartão de dados, botão com seta, painel com a ilustração do pipeline e
- * cartão informativo. O padrão é o roxo do S.P.Y.; se a empresa dona do destinatário tem cor
+ * cartão informativo. O padrão é o roxo do SPY; se a empresa dona do destinatário tem cor
  * própria (tenants.primary_color), tudo que é "cor da marca" passa a usar a dela. Imagens vão embutidas (CID).
  */
 import { EMAIL_IMAGES_B64 } from "./emailAssets.js";
 
-const BRAND = "S.P.Y.";
+const BRAND = "SPY";
 const TAGLINE = "Seu espião comercial";
-/** Roxo padrão do S.P.Y. (mesmo DEFAULT_BRAND_COLOR do app): vale quando a empresa não definiu cor. */
+/** Roxo padrão do SPY (mesmo DEFAULT_BRAND_COLOR do app): vale quando a empresa não definiu cor. */
 const COLOR_PRIMARY = "#7c3aed";
 const COLOR_TEXT = "#0f172a";
 const COLOR_BODY = "#475569";
 const COLOR_MUTED = "#64748b";
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-/** Cor (e nome) da empresa dona do destinatário. Tudo opcional: sem marca, vale o padrão do S.P.Y. */
+/** Cor (e nome) da empresa dona do destinatário. Tudo opcional: sem marca, vale o padrão do SPY. */
 export interface EmailBrand {
   name?: string | null;
-  /** "#RRGGBB" (tenants.primary_color). A logo do e-mail é SEMPRE a do S.P.Y.; da empresa vem só a cor. */
+  /** "#RRGGBB" (tenants.primary_color). A logo do e-mail é SEMPRE a do SPY; da empresa vem só a cor. */
   color?: string | null;
 }
 
@@ -76,7 +76,7 @@ interface Spec {
   /** Dados em destaque (ex.: nome do lead, empresa). */
   details?: { label: string; value: string }[];
   button?: { label: string; url: string };
-  /** Link discreto abaixo do botão (ex.: "ou abrir o lead no S.P.Y."). */
+  /** Link discreto abaixo do botão (ex.: "ou abrir o lead no SPY"). */
   secondaryLink?: { label: string; url: string };
   /** Ícone da pílula e do cartão de dados (padrão: icon-user). */
   icon?: "icon-user" | "icon-bell" | "icon-users" | "icon-chart";
@@ -272,13 +272,13 @@ function render(spec: Spec): RenderedEmail {
 
 const firstName = (name?: string | null) => (name || "").trim().split(/\s+/)[0] || "";
 const greeting = (name?: string | null) => (firstName(name) ? `Olá, ${firstName(name)}!` : "Olá!");
-const ACCOUNT_HEADER = { line1: "Segurança da conta", line2: "Aviso automático do S.P.Y." };
+const ACCOUNT_HEADER = { line1: "Segurança da conta", line2: "Aviso automático do SPY" };
 
 export function testEmail(brand?: EmailBrand): RenderedEmail {
   return render({
-    subject: "Teste de envio — S.P.Y.",
+    subject: "Teste de envio — SPY",
     preheader: "Seu servidor de e-mail está funcionando.",
-    headerRight: { line1: "Teste de envio", line2: "E-mail do S.P.Y." },
+    headerRight: { line1: "Teste de envio", line2: "E-mail do SPY" },
     pill: { label: "Teste", color: "#16a34a" },
     title1: "Tudo certo",
     title2: "com o envio de e-mails",
@@ -290,7 +290,7 @@ export function testEmail(brand?: EmailBrand): RenderedEmail {
 
 export function passwordResetEmail(link: string, name?: string | null, brand?: EmailBrand): RenderedEmail {
   return render({
-    subject: "Redefinir sua senha do S.P.Y.",
+    subject: "Redefinir sua senha do SPY",
     preheader: "Use o link para criar uma nova senha.",
     headerRight: ACCOUNT_HEADER,
     pill: { label: "Segurança da conta", color: "brand" },
@@ -307,7 +307,7 @@ export function passwordResetEmail(link: string, name?: string | null, brand?: E
 export function passwordChangedEmail(name: string | null | undefined, whenIso: string, brand?: EmailBrand): RenderedEmail {
   const when = new Date(whenIso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long", timeStyle: "short" });
   return render({
-    subject: "Sua senha do S.P.Y. foi alterada",
+    subject: "Sua senha do SPY foi alterada",
     preheader: "A senha da sua conta acabou de ser alterada.",
     headerRight: ACCOUNT_HEADER,
     pill: { label: "Segurança da conta", color: "brand" },
@@ -339,9 +339,9 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
   agente_secreto_desconectado: {
     crm: true,
     pill: "Agente Secreto desconectado", title1: "Agente Secreto", title2: "desconectou do WhatsApp", icon: "icon-bell",
-    intro: "A sessão do Agente Secreto no WhatsApp caiu e ele parou de acompanhar suas conversas. Reconecte lendo o QR code no S.P.Y. — leva menos de um minuto.",
+    intro: "A sessão do Agente Secreto no WhatsApp caiu e ele parou de acompanhar suas conversas. Reconecte lendo o QR code no SPY — leva menos de um minuto.",
     headerLine2: "Agente Secreto desconectado",
-    info: { title: "Como reconectar", text: "Abra o S.P.Y., clique em Reconectar no aviso vermelho e leia o QR code em WhatsApp › Aparelhos conectados." },
+    info: { title: "Como reconectar", text: "Abra o SPY, clique em Reconectar no aviso vermelho e leia o QR code em WhatsApp › Aparelhos conectados." },
   },
   // Mesmo aviso, escrito para o gestor (quem administra a equipe, não quem usa o WhatsApp).
   agente_secreto_desconectado_gestor: {
@@ -353,10 +353,10 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
   },
   novo_lead: {
     crm: true,
-    pill: "Novo lead recebido", title1: "Novo Lead", title2: "adicionado no S.P.Y.", icon: "icon-user",
+    pill: "Novo lead recebido", title1: "Novo Lead", title2: "adicionado no SPY", icon: "icon-user",
     intro: "Um novo lead foi capturado e adicionado automaticamente no seu sistema. Chame agora, enquanto ele ainda está pensando em você.",
     headerLine2: "Novo lead no seu sistema",
-    info: { title: "Leads chegam automaticamente", text: "O S.P.Y. monitora seus canais e adiciona oportunidades no sistema em tempo real, para você não perder nenhum potencial cliente." },
+    info: { title: "Leads chegam automaticamente", text: "O SPY monitora seus canais e adiciona oportunidades no sistema em tempo real, para você não perder nenhum potencial cliente." },
   },
   lead_distribuido: {
     crm: true,
@@ -370,49 +370,49 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
     pill: "Oportunidade quente", title1: "Oportunidade", title2: "quente no seu sistema", icon: "icon-chart",
     intro: "Este lead está com alta chance de fechamento. É a hora de priorizar o contato.",
     headerLine2: "Oportunidade quente",
-    info: { title: "Foco no que mais converte", text: "O S.P.Y. avalia cada lead e avisa quando uma oportunidade esquenta, para você agir no momento certo." },
+    info: { title: "Foco no que mais converte", text: "O SPY avalia cada lead e avisa quando uma oportunidade esquenta, para você agir no momento certo." },
   },
   tarefa_proxima: {
     pill: "Lembrete de tarefa", title1: "Sua tarefa", title2: "vence em breve", icon: "icon-bell",
     intro: "Uma tarefa sua está chegando ao prazo. Separe alguns minutos para resolver antes que atrase.",
     headerLine2: "Tarefa perto do prazo",
-    info: { title: "Prazo em dia, venda em dia", text: "Follow-ups no horário são o que mantém o funil andando. Concluiu? Marque como feita no S.P.Y." },
+    info: { title: "Prazo em dia, venda em dia", text: "Follow-ups no horário são o que mantém o funil andando. Concluiu? Marque como feita no SPY." },
   },
   tarefa_vencida: {
     pill: "Tarefa vencida", title1: "Tarefa", title2: "vencida", icon: "icon-bell",
     intro: "Uma tarefa sua passou do prazo e ainda não foi concluída. Resolva agora ou reagende para não perder o ritmo.",
     headerLine2: "Tarefa em atraso",
-    info: { title: "Reagende em um clique", text: "Se a data não faz mais sentido, ajuste o prazo no S.P.Y. para manter sua agenda realista." },
+    info: { title: "Reagende em um clique", text: "Se a data não faz mais sentido, ajuste o prazo no SPY para manter sua agenda realista." },
   },
   reuniao_proxima: {
     pill: "Reunião começando", title1: "Sua reunião", title2: "começa em breve", icon: "icon-users",
     intro: "Você tem um compromisso chegando. Confira os detalhes abaixo e entre com antecedência.",
     headerLine2: "Reunião ou ligação em breve",
-    info: { title: "Chegue preparado", text: "Revise o histórico do lead e a pauta no S.P.Y. antes de começar. O Agente Secreto já tem o contexto da conversa." },
+    info: { title: "Chegue preparado", text: "Revise o histórico do lead e a pauta no SPY antes de começar. O Agente Secreto já tem o contexto da conversa." },
   },
   reuniao_confirmada: {
     pill: "Reunião agendada", title1: "Reunião", title2: "agendada na sua agenda", icon: "icon-users",
     intro: "Um novo compromisso entrou na sua agenda. Os detalhes estão logo abaixo.",
     headerLine2: "Agenda atualizada",
-    info: { title: "Agenda sempre sincronizada", text: "Compromissos do Google Agenda e do S.P.Y. ficam juntos, e você recebe um lembrete antes de começar." },
+    info: { title: "Agenda sempre sincronizada", text: "Compromissos do Google Agenda e do SPY ficam juntos, e você recebe um lembrete antes de começar." },
   },
   proposta_aberta: {
     crm: true,
     pill: "Proposta visualizada", title1: "Seu cliente", title2: "abriu a proposta", icon: "icon-chart",
     intro: "O cliente acabou de abrir a proposta que você enviou. É um ótimo momento para fazer contato.",
     headerLine2: "Proposta visualizada",
-    info: { title: "Contato no momento certo", text: "Quem liga logo depois da visualização tem muito mais chance de fechar. Acompanhe o histórico da proposta no S.P.Y." },
+    info: { title: "Contato no momento certo", text: "Quem liga logo depois da visualização tem muito mais chance de fechar. Acompanhe o histórico da proposta no SPY." },
   },
   proposta_aceita: {
     crm: true,
     pill: "Proposta aceita", title1: "Proposta", title2: "aceita pelo cliente", icon: "icon-chart",
     intro: "O cliente aceitou a proposta. Hora de dar sequência e formalizar a venda.",
     headerLine2: "Proposta aceita",
-    info: { title: "Próximo passo: formalizar", text: "O aceite foi registrado com nome, documento e horário. Acompanhe o contrato e a cobrança no S.P.Y." },
+    info: { title: "Próximo passo: formalizar", text: "O aceite foi registrado com nome, documento e horário. Acompanhe o contrato e a cobrança no SPY." },
   },
   venda_fechada: {
     crm: true,
-    pill: "Venda fechada", title1: "Venda", title2: "fechada no S.P.Y.", icon: "icon-chart",
+    pill: "Venda fechada", title1: "Venda", title2: "fechada no SPY", icon: "icon-chart",
     intro: "Mais uma venda registrada no seu sistema. Parabéns ao time!",
     headerLine2: "Venda fechada",
     info: { title: "Onboarding sem atraso", text: "Com a venda fechada, siga para o financeiro e a entrega para o cliente começar bem." },
@@ -436,40 +436,40 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
     info: { title: "Nada se perde", text: "O pedido continua salvo. Você pode confirmar de novo ou orientar o cliente a usar “Esqueci a senha” na tela de login." },
   },
   checkout_acesso: {
-    pill: "Pagamento confirmado", title1: "Seu acesso ao", title2: "S.P.Y. está liberado", icon: "icon-user",
+    pill: "Pagamento confirmado", title1: "Seu acesso ao", title2: "SPY está liberado", icon: "icon-user",
     intro: "Recebemos o seu pagamento e a sua empresa já está criada. Defina sua senha para entrar (o link tem validade limitada; se expirar, use “Esqueci a senha” na tela de login). Em breve nosso time chama você no WhatsApp para a implantação.",
     headerLine2: "Pagamento confirmado",
-    info: { title: "Próximo passo: implantação", text: "Nosso time vai configurar o S.P.Y. com você: funil, agentes e integrações. É só aguardar o contato no WhatsApp." },
+    info: { title: "Próximo passo: implantação", text: "Nosso time vai configurar o SPY com você: funil, agentes e integrações. É só aguardar o contato no WhatsApp." },
   },
   checkout_renovacao: {
     pill: "Assinatura renovada", title1: "Pagamento confirmado,", title2: "assinatura em dia", icon: "icon-chart",
-    intro: "Recebemos o seu pagamento e a sua assinatura do S.P.Y. está em dia. É só entrar normalmente com o seu e-mail e a sua senha (se esqueceu, use “Esqueci a senha” na tela de login).",
+    intro: "Recebemos o seu pagamento e a sua assinatura do SPY está em dia. É só entrar normalmente com o seu e-mail e a sua senha (se esqueceu, use “Esqueci a senha” na tela de login).",
     headerLine2: "Assinatura renovada",
     info: { title: "Sem interrupção", text: "O acesso da sua equipe e todos os seus dados continuam como estavam." },
   },
   cobranca_vence_em_breve: {
     pill: "Assinatura vence em breve", title1: "Sua assinatura", title2: "vence em breve", icon: "icon-bell",
-    intro: "A sua assinatura do S.P.Y. está chegando ao vencimento. Renove pelo Pix em poucos minutos para não perder o acesso.",
+    intro: "A sua assinatura do SPY está chegando ao vencimento. Renove pelo Pix em poucos minutos para não perder o acesso.",
     headerLine2: "Renovação da assinatura",
     info: { title: "Renovar é rápido", text: "Clique no botão, gere o Pix do seu plano, pague e envie o comprovante. O acesso é mantido assim que o pagamento for conferido." },
   },
   cobranca_vence_hoje: {
     pill: "Assinatura vence hoje", title1: "Sua assinatura", title2: "vence hoje", icon: "icon-bell",
-    intro: "A sua assinatura do S.P.Y. vence hoje. Renove agora pelo Pix para evitar a suspensão do acesso.",
+    intro: "A sua assinatura do SPY vence hoje. Renove agora pelo Pix para evitar a suspensão do acesso.",
     headerLine2: "Vencimento hoje",
     info: { title: "Renovar é rápido", text: "Clique no botão, gere o Pix do seu plano, pague e envie o comprovante." },
   },
   cobranca_em_atraso: {
     pill: "Pagamento em atraso", title1: "Pagamento", title2: "em atraso", icon: "icon-bell",
-    intro: "Não identificamos o pagamento da renovação da sua assinatura do S.P.Y. Regularize agora para evitar a suspensão do acesso. Seus dados continuam guardados.",
+    intro: "Não identificamos o pagamento da renovação da sua assinatura do SPY. Regularize agora para evitar a suspensão do acesso. Seus dados continuam guardados.",
     headerLine2: "Pagamento em atraso",
     info: { title: "Regularize em minutos", text: "Gere o Pix do seu plano pelo botão, pague e envie o comprovante. Se já pagou, desconsidere este aviso." },
   },
   pagamento_recebido: {
     pill: "Pagamento recebido", title1: "Pagamento", title2: "recebido", icon: "icon-chart",
-    intro: "Um pagamento foi confirmado e já aparece no financeiro do seu S.P.Y.",
+    intro: "Um pagamento foi confirmado e já aparece no financeiro do seu SPY",
     headerLine2: "Pagamento confirmado",
-    info: { title: "Financeiro em tempo real", text: "Acompanhe receitas, vencimentos e conciliação sem sair do S.P.Y." },
+    info: { title: "Financeiro em tempo real", text: "Acompanhe receitas, vencimentos e conciliação sem sair do SPY." },
   },
 };
 
@@ -502,9 +502,9 @@ export function notificationEmail(n: {
     paragraphs: [copy?.intro || n.description],
     details: n.details,
     icon: copy?.icon,
-    button: n.primaryButton || (n.linkUrl ? { label: "Abrir no S.P.Y.", url: n.linkUrl } : undefined),
-    secondaryLink: n.primaryButton && n.linkUrl ? { label: "abrir no S.P.Y.", url: n.linkUrl } : undefined,
-    info: copy?.info || { title: "Fique por dentro", text: "O S.P.Y. avisa você sobre o que importa no seu sistema, em tempo real, para você agir no momento certo." },
+    button: n.primaryButton || (n.linkUrl ? { label: "Abrir no SPY", url: n.linkUrl } : undefined),
+    secondaryLink: n.primaryButton && n.linkUrl ? { label: "abrir no SPY", url: n.linkUrl } : undefined,
+    info: copy?.info || { title: "Fique por dentro", text: "O SPY avisa você sobre o que importa no seu sistema, em tempo real, para você agir no momento certo." },
     illustration: copy ? !!copy.crm : true,
     footerLink: n.settingsUrl ? { label: "Ajustar quais avisos você recebe por e-mail", url: n.settingsUrl } : undefined,
     brand: n.brand,

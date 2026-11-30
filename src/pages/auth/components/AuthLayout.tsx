@@ -75,7 +75,7 @@ export function AuthLayout({ primaryColor, title, subtitle, children }: { primar
         <div className="relative z-10 flex flex-col h-full px-14 py-12">
 
           {/* Logo topo */}
-          <Logo variant="full" size={40} color={primaryColor} tone="dark" className="transition-all duration-700" />
+          <Logo variant="full" assinatura size={42} color={primaryColor} tone="dark" className="transition-all duration-700" />
 
           {/* Headline */}
           <div className="mt-auto mb-10">
@@ -92,7 +92,7 @@ export function AuthLayout({ primaryColor, title, subtitle, children }: { primar
                 className="w-1.5 h-1.5 rounded-full animate-pulse inline-block"
                 style={{ background: primaryColor }}
               />
-              Plataforma Operacional Inteligente
+              Inteligência Comercial
             </div>
 
             <h1 className="text-5xl font-black leading-tight mb-4" style={{ color: "#F8FAFC" }}>
@@ -143,7 +143,7 @@ export function AuthLayout({ primaryColor, title, subtitle, children }: { primar
           </div>
 
           <p className="text-[11px]" style={{ color: "#334155" }}>
-            © 2026 S.P.Y. Platform · Todos os direitos reservados
+            © 2026 SPY · Todos os direitos reservados
           </p>
         </div>
       </div>
@@ -169,7 +169,7 @@ export function AuthLayout({ primaryColor, title, subtitle, children }: { primar
 
           {/* Logo mobile */}
           <div className="flex lg:hidden items-center mb-10">
-            <Logo variant="full" size={30} color={primaryColor} tone="dark" />
+            <Logo variant="full" assinatura size={36} color={primaryColor} tone="dark" />
           </div>
 
           {/* Cabeçalho do form */}
@@ -195,7 +195,7 @@ export function AuthLayout({ primaryColor, title, subtitle, children }: { primar
           </div>
 
           <p className="text-[11px] text-center mt-8" style={{ color: "#334155" }}>
-            © 2026 S.P.Y. Platform
+            © 2026 SPY · Inteligência Comercial
           </p>
         </div>
       </div>
