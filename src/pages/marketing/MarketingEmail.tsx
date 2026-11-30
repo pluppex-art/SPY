@@ -24,9 +24,9 @@ import { HelpTip } from "../../components/ui/help-tip";
 import { useData } from "../../contexts/DataContext";
 import { apiFetch } from "../../lib/apiClient";
 import { useAuth } from "../../contexts/AuthContext";
-import { readTableFile } from "../../lib/tableFile";
-import { EMAIL_IN_TEXT, parseManualText } from "../../lib/importer";
-import { FileSpreadsheet } from "lucide-react";
+import { lerContatosDoArquivo } from "../../lib/arquivoDeContatos";
+import { parseManualText } from "../../lib/importer";
+import { Paperclip } from "lucide-react";
 
 // Disparo de e-mail em massa: monta o público a partir dos leads da empresa (por origem/status), cria a campanha
 // e envia em lotes com progresso. Sai pelo SMTP da empresa (Integrações → SMTP) ou, sem ele, pelo da plataforma.
@@ -126,27 +126,25 @@ export default function MarketingEmail() {
   const [fileName, setFileName] = useState("");
   const [excluir, setExcluir] = useState<string[]>([]);
   const [showList, setShowList] = useState(false);
-  // Empresas puxadas do Radar ficam à parte: digitar ou carregar planilha não apaga.
+  // Empresas puxadas do Radar ficam à parte: digitar ou carregar arquivo não apaga.
   const [doRadar, setDoRadar] = useState<ContatoDoRadar[]>([]);
   const audience = { leads: inclLeads, clientes: inclClientes, contatos: inclContatos, equipe: inclEquipe, sources, statuses, canais, campanhas, manual: [...manual, ...doRadar], excluir };
   const temCadastros = inclLeads || inclClientes || inclContatos || inclEquipe;
 
   const onManualText = (t: string) => { setManualText(t); setFileName(""); setManual(parseManualText(t)); };
-  const onSheet = async (file?: File | null) => {
-    if (!file) return;
+  const [lendoArquivo, setLendoArquivo] = useState(false);
+  const onArquivo = async (file?: File | null) => {
+    if (!file || lendoArquivo) return;
+    const empresa = activeTenantId;
+    setLendoArquivo(true);
     try {
-      const t = await readTableFile(file, { maxBytes: 20 * 1024 * 1024, maxRows: 50_000 });
-      const nameCol = t.headers.findIndex((h) => /nome|name/i.test(h));
-      const people: { email: string; name: string }[] = [];
-      for (const r of t.rows) {
-        const idx = r.findIndex((c) => EMAIL_IN_TEXT.test(c));
-        if (idx < 0) continue;
-        const email = r[idx].match(EMAIL_IN_TEXT)![0].toLowerCase();
-        people.push({ email, name: nameCol >= 0 && nameCol !== idx ? r[nameCol] : "" });
-      }
-      if (!people.length) { toast.error("Não encontrei nenhum e-mail nessa planilha."); return; }
-      setManual(people); setManualText(""); setFileName(`${file.name} · ${people.length} e-mail(s)`);
-    } catch (e: any) { toast.error(e?.message || "Não consegui ler a planilha."); }
+      const { pessoas, porIA } = await lerContatosDoArquivo(file, async (arquivo) =>
+        (await apiFetchTenant("/api/email-campaigns/ler-contatos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(arquivo) }).then(json)).contatos || []);
+      if (tenantRef.current !== empresa) return; // trocou de empresa durante a leitura: a lista não passa para a outra
+      if (!pessoas.length) { toast.error("Não encontrei nenhum e-mail nesse arquivo."); return; }
+      setManual(pessoas); setManualText(""); setFileName(`${file.name} · ${pessoas.length} e-mail(s)${porIA ? " lidos por IA: confira em “Ver e retirar destinatários”" : ""}`);
+    } catch (e: any) { toast.error(e?.message || "Não consegui ler o arquivo."); }
+    finally { setLendoArquivo(false); }
   };
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -352,13 +350,13 @@ export default function MarketingEmail() {
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const canCreate = name.trim() && subject.trim() && corpo.trim() && (preview?.total ?? 0) > 0 && !(agendarPara && (!agendarHora || horarioPassou)) && !creating && !previewing;
+  const canCreate = name.trim() && subject.trim() && corpo.trim() && (preview?.total ?? 0) > 0 && !(agendarPara && (!agendarHora || horarioPassou)) && !creating && !previewing && !lendoArquivo;
   const falta = [!name.trim() && "nome", !subject.trim() && "assunto", !corpo.trim() && "conteúdo", !(preview?.total ?? 0) && "público", !!agendarPara && (!agendarHora || horarioPassou) && "um horário que ainda não passou"].filter(Boolean) as string[];
 
   return (
     <PageContainer
       title="E-mail em massa"
-      description="Envie um e-mail para leads, clientes, contatos, equipe ou uma lista própria (colada ou de planilha) — com ou sem cadastro no sistema — com descadastro automático."
+      description="Envie um e-mail para leads, clientes, contatos, equipe ou uma lista própria (colada ou de um arquivo) — com ou sem cadastro no sistema — com descadastro automático."
       actions={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => setSeqAberto(true)} className="h-9 px-3 text-xs">Sequências</Button><Button variant="outline" onClick={() => void abrirDescadastros()} className="h-9 px-3 text-xs">Descadastrados</Button><Button variant="outline" onClick={() => void load()} className="h-9 px-3 text-xs gap-1.5"><RefreshCw className="w-3.5 h-3.5" /></Button><Button onClick={novaCampanha} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Nova campanha</Button></div>}
     >
       <div className="space-y-4 max-w-[1500px]">
@@ -477,11 +475,13 @@ export default function MarketingEmail() {
             <div className="space-y-1.5 p-3 rounded-xl border border-dashed border-[var(--color-border-default)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-[var(--color-text-muted)]">Lista própria (não precisa estar no sistema)</span>
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-primary-blue)] cursor-pointer"><FileSpreadsheet className="w-3.5 h-3.5" /> Carregar planilha
-                  <input type="file" accept=".xlsx,.xls,.csv,.txt" className="hidden" onChange={(e) => { void onSheet(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-primary-blue)] cursor-pointer aria-disabled:opacity-60 aria-disabled:cursor-wait" aria-disabled={lendoArquivo}>
+                  {lendoArquivo ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo o arquivo…</> : <><Paperclip className="w-3.5 h-3.5" /> Carregar arquivo</>}
+                  <input type="file" className="hidden" disabled={lendoArquivo} onChange={(e) => { void onArquivo(e.target.files?.[0]); e.target.value = ""; }} /></label>
               </div>
               <textarea value={manualText} onChange={(e) => onManualText(e.target.value)} rows={3} placeholder={"Cole e-mails, um por linha. Pode ser:\nana@email.com\nBruno Alves, bruno@email.com"} className="w-full px-2 py-1.5 rounded-lg text-xs border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)] resize-y" />
-              {(fileName || manual.length > 0) && <p className="text-[11px] text-[var(--color-text-muted)]">{fileName || `${manual.length} e-mail(s) colado(s)`} — a planilha só precisa ter uma coluna com e-mail (e, se quiser, uma "Nome").</p>}
+              {(fileName || manual.length > 0) && <p className="text-[11px] text-[var(--color-text-muted)]">{fileName || `${manual.length} e-mail(s) colado(s)`}</p>}
+              <p className="text-[11px] text-[var(--color-text-muted)]">Vale planilha, PDF, documento, texto ou foto: entram os e-mails encontrados. Em planilha, a coluna "Nome" também é aproveitada.</p>
             </div>
             <PuxarDoRadar key={activeTenantId ?? ""} api={apiFetchTenant} jaNaLista={doRadar.map((c) => c.email)} onAdicionar={(novos) => { setDoRadar((antes) => [...antes, ...novos]); toast.success(`${novos.length} empresa(s) do Radar na lista.`); }} />
             {doRadar.length > 0 && (

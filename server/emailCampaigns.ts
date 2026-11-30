@@ -6,6 +6,7 @@ import { conferirCorpo, ehHtml, htmlParaTexto, lerOpcaoDeLogo, sanitizarHtml, tr
 import type { Express } from "express";
 import { sendTenantEmail, checkTenantSender } from "./mailer.js";
 import { lerPorHora, novaTentativa, somarNaHora } from "./emailRitmo.js";
+import { TIPOS_PARA_IA, MAX_BASE64, PEDIDO_A_IA, contatosDaResposta } from "./contatosDeArquivo.js";
 import { registrarSequencias, processarSequencias, inscreverAutomaticos } from "./emailSequences.js";
 
 // Disparo de e-mail em massa por empresa (genérico, qualquer tenant). Regras:
@@ -204,7 +205,11 @@ export async function marcaDaEmpresa(db: any, tenantId: string): Promise<{ nome:
   return { nome: String(data?.name || "sua empresa"), cor: data?.primary_color ?? null, logo: logoSegura(emp?.value?.logoUrl) };
 }
 
-interface Deps { requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any }
+interface Deps {
+  requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any;
+  /** Leitura por IA de foto/PDF digitalizado: devolve o texto JSON da IA; null = IA indisponível; "sem_saldo" = teto da empresa. */
+  lerArquivoComIA?: (tenantId: string, mimeType: string, base64: string, pedido: string) => Promise<string | null | "sem_saldo">;
+}
 
 async function pagedLeads(db: any, tenantId: string) {
   const out: any[] = [];
@@ -417,7 +422,7 @@ export function parseAudience(raw: any): Audience {
 
 const baseUrl = (req: any) => (process.env.PUBLIC_APP_URL || `https://${req.get("host")}`).replace(/\/+$/, "");
 
-export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService }: Deps) {
+export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService, lerArquivoComIA }: Deps) {
   const noDb = (res: any) => res.status(503).json({ error: "Servidor sem acesso ao banco." });
 
   /** Só quem tem o módulo Marketing (na empresa e no cargo) cria e dispara campanhas: o menu já escondia isso, agora o servidor também confere. */
@@ -473,6 +478,25 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
     if (!supabaseService) return noDb(res);
     const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
     res.json(await checkTenantSender(supabaseService, tenantId));
+  });
+
+  // Contatos de uma foto ou PDF digitalizado (o resto é lido no próprio navegador). Nada é gravado: só devolve a lista.
+  app.post("/api/email-campaigns/ler-contatos", requireUser, limiter, async (req: any, res: any) => {
+    if (!supabaseService) return noDb(res);
+    const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
+    if (!(await liberarMarketing(req, res, tenantId))) return;
+    const { mimeType, base64 } = req.body || {};
+    if (typeof base64 !== "string" || !base64 || !TIPOS_PARA_IA.has(mimeType)) return res.status(400).json({ error: "Envie uma foto (JPG, PNG, WebP, HEIC) ou um PDF." });
+    if (base64.length > MAX_BASE64) return res.status(413).json({ error: "Arquivo grande demais para a leitura por IA (máximo de 3 MB)." });
+    try {
+      const texto = lerArquivoComIA ? await lerArquivoComIA(tenantId, mimeType, base64, PEDIDO_A_IA) : null;
+      if (texto === "sem_saldo") return res.status(402).json({ error: "Sem saldo de IA nesta empresa para ler a imagem." });
+      if (texto === null) return res.status(503).json({ error: "A leitura de foto e PDF digitalizado precisa da IA, que não está disponível agora." });
+      res.json({ contatos: contatosDaResposta(texto) });
+    } catch (e: any) {
+      console.error("[email-campaigns/ler-contatos]", e?.message);
+      res.status(502).json({ error: "Não consegui ler esse arquivo agora. Tente de novo." });
+    }
   });
 
   app.post("/api/email-campaigns/audience-preview", requireUser, limiter, async (req: any, res: any) => {

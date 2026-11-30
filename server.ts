@@ -7320,7 +7320,20 @@ registerPushRoutes(app, { requireUser, resolveRequestedTenantId, limiter: pushLi
 const emailCampaignLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
 // A pré-visualização se atualiza enquanto a pessoa escreve: tem limite próprio para não gastar o das outras ações.
 const emailPreviewLimiter = rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: true, legacyHeaders: false });
-registerEmailCampaignRoutes(app, { requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter, previewLimiter: emailPreviewLimiter, supabaseService });
+registerEmailCampaignRoutes(app, {
+  requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter, previewLimiter: emailPreviewLimiter, supabaseService,
+  // Foto ou PDF digitalizado com a lista de contatos: a IA transcreve (consome o saldo de IA da empresa).
+  lerArquivoComIA: async (tenantId, mimeType, base64, pedido) => {
+    if (!process.env.GEMINI_API_KEY) return null;
+    if (!(await saas.isAiAllowed(tenantId))) return "sem_saldo";
+    const resposta = await aiContext.run({ tenantId }, () => ai.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: base64 } }, { text: pedido }] }],
+      config: { responseMimeType: "application/json" },
+    }));
+    return String((resposta as any).text ?? "");
+  },
+});
 
 // Métricas de aquisição (CPL, MQL, CPLQ, CAC, ROAS) por empresa.
 registerAcquisitionRoutes(app, { requireUserOrInternalService, resolveRequestedTenantId, limiter: emailCampaignLimiter });
