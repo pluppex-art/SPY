@@ -1,4 +1,5 @@
 import { modulosDoCargo } from "../src/lib/cargosUsuario.js";
+import { cronAutorizado } from "./cronAuth.js";
 import crypto from "node:crypto";
 import { canalDoLead } from "../src/lib/canalAquisicao.js";
 import { conferirCorpo, ehHtml, htmlParaTexto, lerOpcaoDeLogo, sanitizarHtml, trocarLinks, MARCA_DESCADASTRO } from "../src/lib/emailHtml.js";
@@ -203,9 +204,7 @@ export async function marcaDaEmpresa(db: any, tenantId: string): Promise<{ nome:
   return { nome: String(data?.name || "sua empresa"), cor: data?.primary_color ?? null, logo: logoSegura(emp?.value?.logoUrl) };
 }
 
-interface Deps { requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any;
-  /** Tarefa leve que pega carona na rotina de 5 minutos do banco. Nunca pode derrubar o envio de campanhas. */
-  aCadaRodada?: () => Promise<unknown> }
+interface Deps { requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any }
 
 async function pagedLeads(db: any, tenantId: string) {
   const out: any[] = [];
@@ -418,7 +417,7 @@ export function parseAudience(raw: any): Audience {
 
 const baseUrl = (req: any) => (process.env.PUBLIC_APP_URL || `https://${req.get("host")}`).replace(/\/+$/, "");
 
-export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService, aCadaRodada }: Deps) {
+export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService }: Deps) {
   const noDb = (res: any) => res.status(503).json({ error: "Servidor sem acesso ao banco." });
 
   /** Só quem tem o módulo Marketing (na empresa e no cargo) cria e dispara campanhas: o menu já escondia isso, agora o servidor também confere. */
@@ -679,23 +678,13 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
   });
 
   /** Aceita o CRON_SECRET (Vercel Cron) ou o segredo que o próprio banco gerou para o agendamento dele (cron_segredos). */
-  const cronAutorizado = async (req: any): Promise<boolean> => {
-    const auth = String(req.headers.authorization || "");
-    const confere = (segredo: string) => { const a = Buffer.from(auth), b = Buffer.from(`Bearer ${segredo}`); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-    if (process.env.CRON_SECRET && confere(process.env.CRON_SECRET)) return true;
-    if (!/^Bearer [0-9a-f]{64}$/.test(auth)) return false; // formato do segredo do banco: nem consulta se for outra coisa
-    const { data } = await supabaseService.from("cron_segredos").select("segredo").eq("nome", "email_continuar").maybeSingle();
-    return !!data?.segredo && confere(String(data.segredo));
-  };
-
   /**
    * Rotina automática (agendamento do banco a cada 5 minutos e Vercel Cron diário): continua sozinha as campanhas que
    * ficaram "enviando" — aba fechada, nova tentativa, ritmo por hora ou cota liberada — e envia as agendadas e sequências.
    */
   app.get("/api/email-campaigns/cron/continuar", async (req: any, res: any) => {
-    if (!supabaseService || !(await cronAutorizado(req))) return res.status(401).json({ error: "Não autorizado." });
+    if (!supabaseService || !(await cronAutorizado(req, supabaseService))) return res.status(401).json({ error: "Não autorizado." });
     const inicio = Date.now();
-    try { await aCadaRodada?.(); } catch (e: any) { console.warn("[rotina de 5 min]", e?.message); }
     const { data: emAndamento } = await supabaseService.from("email_campaigns").select("*").eq("status", "sending").order("started_at", { ascending: true }).limit(100);
     // Agendadas cuja data chegou também saem aqui.
     const { data: agendadas } = await supabaseService.from("email_campaigns").select("*").eq("status", "ready").not("agendada_para", "is", null).lte("agendada_para", new Date().toISOString()).order("agendada_para", { ascending: true }).limit(20);
