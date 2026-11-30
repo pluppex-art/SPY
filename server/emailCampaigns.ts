@@ -203,7 +203,9 @@ export async function marcaDaEmpresa(db: any, tenantId: string): Promise<{ nome:
   return { nome: String(data?.name || "sua empresa"), cor: data?.primary_color ?? null, logo: logoSegura(emp?.value?.logoUrl) };
 }
 
-interface Deps { requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any }
+interface Deps { requireUser: any; resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>; limiter: any; previewLimiter?: any; supabaseService: any;
+  /** Tarefa leve que pega carona na rotina de 5 minutos do banco. Nunca pode derrubar o envio de campanhas. */
+  aCadaRodada?: () => Promise<unknown> }
 
 async function pagedLeads(db: any, tenantId: string) {
   const out: any[] = [];
@@ -416,7 +418,7 @@ export function parseAudience(raw: any): Audience {
 
 const baseUrl = (req: any) => (process.env.PUBLIC_APP_URL || `https://${req.get("host")}`).replace(/\/+$/, "");
 
-export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService }: Deps) {
+export function registerEmailCampaignRoutes(app: Express, { requireUser, resolveRequestedTenantId, limiter, previewLimiter, supabaseService, aCadaRodada }: Deps) {
   const noDb = (res: any) => res.status(503).json({ error: "Servidor sem acesso ao banco." });
 
   /** Só quem tem o módulo Marketing (na empresa e no cargo) cria e dispara campanhas: o menu já escondia isso, agora o servidor também confere. */
@@ -693,6 +695,7 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
   app.get("/api/email-campaigns/cron/continuar", async (req: any, res: any) => {
     if (!supabaseService || !(await cronAutorizado(req))) return res.status(401).json({ error: "Não autorizado." });
     const inicio = Date.now();
+    try { await aCadaRodada?.(); } catch (e: any) { console.warn("[rotina de 5 min]", e?.message); }
     const { data: emAndamento } = await supabaseService.from("email_campaigns").select("*").eq("status", "sending").order("started_at", { ascending: true }).limit(100);
     // Agendadas cuja data chegou também saem aqui.
     const { data: agendadas } = await supabaseService.from("email_campaigns").select("*").eq("status", "ready").not("agendada_para", "is", null).lte("agendada_para", new Date().toISOString()).order("agendada_para", { ascending: true }).limit(20);

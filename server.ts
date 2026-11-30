@@ -34,6 +34,7 @@ import { assertSafeHttpUrl, assertSafeSmtpTarget, ssrfSafeAgents } from "./serve
 import { sendTenantEmail, sendPlatformEmail } from "./server/mailer.js";
 import { emailNotifyTenant } from "./server/emailNotify.js";
 import { registerPushRoutes } from "./server/webPush.js";
+import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerAdsConversionRoutes } from "./server/adsConversions.js";
@@ -7231,11 +7232,20 @@ app.get("/api/notifications/cron", async (req: any, res) => {
   if (!secret || !safeEqualStr(String(req.headers.authorization || ""), `Bearer ${secret}`)) return res.status(401).json({ error: "unauthorized" });
   if (!supabaseService) return res.status(503).json({ error: "not_configured" });
   try {
-    res.json({ ok: true, ...(await runNotificationReminders(supabaseService, PUBLIC_APP_URL)) });
+    const push = await enviarPushDosAvisos(supabaseService);
+    res.json({ ok: true, push, ...(await runNotificationReminders(supabaseService, PUBLIC_APP_URL)) });
   } catch (err: any) {
     console.error("[notifications/cron]", err?.message);
     res.status(500).json({ ok: false });
   }
+});
+
+// Só o envio ao celular dos avisos que nascem no banco (leve, para rodar a cada minuto). Mesma senha do agendador.
+app.get("/api/push/cron", async (req: any, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !safeEqualStr(String(req.headers.authorization || ""), `Bearer ${secret}`)) return res.status(401).json({ error: "unauthorized" });
+  if (!supabaseService) return res.status(503).json({ error: "not_configured" });
+  res.json({ ok: true, ...(await enviarPushDosAvisos(supabaseService)) });
 });
 
 // Rotina diária do Radar: grava o retrato do dia (negócios esfriando e esquentando) de cada empresa, para o
@@ -7306,7 +7316,9 @@ registerPushRoutes(app, { requireUser, resolveRequestedTenantId, limiter: pushLi
 const emailCampaignLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
 // A pré-visualização se atualiza enquanto a pessoa escreve: tem limite próprio para não gastar o das outras ações.
 const emailPreviewLimiter = rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: true, legacyHeaders: false });
-registerEmailCampaignRoutes(app, { requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter, previewLimiter: emailPreviewLimiter, supabaseService });
+registerEmailCampaignRoutes(app, { requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter, previewLimiter: emailPreviewLimiter, supabaseService,
+  // o agendador do banco chama essa rotina a cada 5 min: os avisos de SLA e de cliente esperando saem para o celular junto
+  aCadaRodada: () => enviarPushDosAvisos(supabaseService) });
 
 // Métricas de aquisição (CPL, MQL, CPLQ, CAC, ROAS) por empresa.
 registerAcquisitionRoutes(app, { requireUserOrInternalService, resolveRequestedTenantId, limiter: emailCampaignLimiter });

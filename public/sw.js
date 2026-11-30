@@ -60,20 +60,32 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
+// Um sinal por tipo de aviso: é o que dá para "animar" na tela bloqueada (o desenho da notificação é do aparelho).
+const SINAIS = [
+  [/levantou a m[aã]o/i, "🙋"], [/pediu para n[aã]o/i, "🕵️"], [/aurora chamou|repescagem/i, "🔔"], [/esperando resposta|\bsla\b/i, "⏰"],
+  [/venda|proposta aceita|pagamento/i, "🎉"], [/lead.*frio/i, "❄️"], [/lead.*quente/i, "🔥"], [/desconectad/i, "⚠️"],
+];
+// A Apple cancela a inscrição de quem recebe push e não mostra notificação: no iPhone sempre mostramos.
+const DA_APPLE = /iphone|ipad|ipod/i.test(self.navigator.userAgent);
+
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   const title = data.title || "S.P.Y.";
+  const sinal = (SINAIS.find(([r]) => r.test(title)) || [null, "🕵️"])[1];
   event.waitUntil(
-    // Com o app aberto e visível o pop-up interno já mostrou o aviso: não duplica na bandeja do sistema.
+    // No computador e no Android, com o app aberto e visível, o pop-up interno já mostrou o aviso: não duplica.
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      if (!data.test && list.some((c) => c.visibilityState === "visible")) return;
-      return self.registration.showNotification(title, {
+      if (!data.test && !DA_APPLE && list.some((c) => c.visibilityState === "visible")) return;
+      return self.registration.showNotification(`${sinal} ${title}`, {
         body: data.body || "",
         icon: "/pwa-192.png",
         badge: "/pwa-192.png",
         tag: data.tag,
-        data: { url: data.url || "/app/dashboard" },
+        renotify: !!data.tag,
+        vibrate: [120, 60, 120],
+        actions: [{ action: "abrir", title: "Abrir" }, { action: "depois", title: "Depois" }],
+        data: { url: data.url || "/app/dashboard", aviso: { titulo: title, descricao: data.body || "" } },
       });
     }),
   );
@@ -81,13 +93,21 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || "/app/dashboard", self.location.origin);
+  if (event.action === "depois") return;
+  const dados = event.notification.data || {};
+  const target = new URL(dados.url || "/app/dashboard", self.location.origin);
   if (target.origin !== self.location.origin) return;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        if ("focus" in c) { c.navigate(target.href); return c.focus(); }
+      // App aberto: ele mesmo troca de tela e mostra o pop-up animado, sem recarregar.
+      const noApp = list.find((c) => "focus" in c && new URL(c.url).pathname.startsWith("/app"));
+      if (noApp && dados.aviso) {
+        noApp.postMessage({ tipo: "spy-abrir", url: target.pathname + target.search, ...dados.aviso });
+        return noApp.focus();
       }
+      if (dados.aviso) target.searchParams.set("aviso", JSON.stringify(dados.aviso));
+      const aberta = list.find((c) => "focus" in c);
+      if (aberta) return aberta.navigate(target.href).then(() => aberta.focus());
       return self.clients.openWindow(target.href);
     }),
   );

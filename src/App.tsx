@@ -260,9 +260,11 @@ function AppContent() {
   const { theme } = useData();
 
   useEffect(() => {
-    if (isAppRoute) {
-      requestNotificationPermission().then((perm) => { if (perm === "granted") void ensurePushSubscription(); });
-    }
+    if (!isAppRoute) return;
+    // Quem já liberou: garante a inscrição deste aparelho. No iPhone o pedido só vale a partir de um toque
+    // (convite em <AvisosDoCelular />); no computador o navegador aceita pedir na entrada.
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) void ensurePushSubscription();
+    else requestNotificationPermission().then((perm) => { if (perm === "granted") void ensurePushSubscription(); });
   }, [isAppRoute]);
 
   return (

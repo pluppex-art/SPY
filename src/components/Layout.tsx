@@ -17,6 +17,7 @@ import { SDRWebhookModal } from "./ui/modals/crm/SDRWebhookModal";
 import { useData } from "../contexts/DataContextTypes";
 import { BillingBanner, SuspendedScreen, useIsBlocked } from "./BillingGate";
 import { InstallAppPrompt } from "./InstallAppPrompt";
+import { AvisosDoCelular } from "./AvisosDoCelular";
 import { TelaCarregando } from "./ui/TelaCarregando";
 import { PilhaDeAvisos } from "../lib/avisos";
 
@@ -90,6 +91,7 @@ export default function Layout() {
 
         <BillingBanner />
         <InstallAppPrompt />
+        <AvisosDoCelular />
 
         <div className={`flex-1 min-h-0 relative ${location.pathname.includes("/messaging") || location.pathname.includes("/mensageria") ? "overflow-clip p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-2 md:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-2.5" : "overflow-y-auto overscroll-contain p-4 md:px-8 md:pt-4 md:pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"}`}>
           <ErrorBoundary resetKey={location.pathname}>
