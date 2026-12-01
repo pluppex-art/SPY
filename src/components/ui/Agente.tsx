@@ -43,20 +43,20 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
 };
 
 /** Coisas que ele faz sozinho de vez em quando, para não ficar parado. */
-export type Gesto = "cumprimento" | "espiar" | "mirar" | "disfarce" | "olhar" | "piscar" | "chapeu-ao-ar" | "escorregar";
+export type Gesto = "cumprimento" | "espiar" | "mirar" | "disfarce" | "olhar" | "piscar" | "chapeu-ao-ar" | "escorregar" | "giro" | "radar" | "salto" | "tremer" | "dancar" | "espreguicar";
 
 export const GESTOS_DO_AGENTE: Record<EstadoAgente, Gesto[]> = {
-  parceiro: ["cumprimento", "espiar", "mirar", "disfarce", "olhar", "piscar"],
-  piscadinha: ["cumprimento", "mirar", "olhar"],
-  venda: ["chapeu-ao-ar", "mirar", "disfarce"],
-  pensando: ["espiar", "mirar", "olhar"],
+  parceiro: ["cumprimento", "espiar", "mirar", "disfarce", "olhar", "piscar", "giro", "radar", "salto", "dancar", "espreguicar"],
+  piscadinha: ["cumprimento", "mirar", "olhar", "dancar"],
+  venda: ["chapeu-ao-ar", "mirar", "disfarce", "salto", "dancar"],
+  pensando: ["espiar", "mirar", "olhar", "radar"],
   repescagem: ["mirar", "olhar", "cumprimento"],
-  alerta: ["olhar", "mirar"],
-  frio: ["espiar", "piscar"],
-  levantou: ["cumprimento", "olhar", "chapeu-ao-ar"],
-  quente: ["chapeu-ao-ar", "mirar", "disfarce"],
-  capturando: ["espiar", "disfarce", "mirar"],
-  dormindo: ["escorregar"],
+  alerta: ["olhar", "mirar", "tremer", "radar"],
+  frio: ["espiar", "piscar", "tremer"],
+  levantou: ["cumprimento", "olhar", "chapeu-ao-ar", "salto"],
+  quente: ["chapeu-ao-ar", "mirar", "disfarce", "giro", "dancar"],
+  capturando: ["espiar", "disfarce", "mirar", "radar", "giro"],
+  dormindo: ["escorregar", "espreguicar"],
   erro: ["olhar", "escorregar"],
 };
 const DURACAO_DO_GESTO = 1800;
@@ -273,6 +273,7 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       {e.pulso && [0, 1].map((i) => (
         <circle key={i} className="ag-pulso" cx="100" cy="100" r="74" fill="none" strokeWidth="5" style={{ stroke: e.pulso, animationDelay: `${i * 0.8}s` }} />
       ))}
+      <circle className="ag-pulso-gesto" cx="100" cy="100" r="72" fill="none" strokeWidth="4" style={{ stroke: claro }} />
       <g className="ag-corpo">
         {atual === "capturando" && (
           <path className="ag-radar" d="M100 100 L100 42 A58 58 0 0 1 150 71 Z" style={{ fill: claro }} />
