@@ -64,12 +64,6 @@ export const GRUPOS_DE_TEXTO = [
     ["tituloConfirmado", "Título com o pagamento confirmado", "Pagamento confirmado!"],
     ["boasVindas", "Boas-vindas", "Bem-vindo ao SPY!"],
   ]) },
-  { titulo: "Quando o pagamento é na HeroSpark", campos: campos([
-    ["seloHeroSpark", "Selo no canto", "Pagamento seguro"],
-    ["subtituloHeroSpark", "Frase abaixo do título", "Escolha o plano e finalize o pagamento."],
-    ["botaoHeroSpark", "Botão que abre a HeroSpark", "Continuar para o pagamento"],
-    ["notaHeroSpark", "Aviso abaixo do botão", "O pagamento é feito na HeroSpark, em ambiente seguro."],
-  ]) },
   { titulo: "Títulos do fim da página", campos: campos([
     ["tituloDepois", "Acima das três etapas", "Depois do pagamento."],
     ["tituloPerguntas", "Acima das perguntas", "Antes de decidir."],
@@ -96,22 +90,6 @@ export const PERGUNTAS_PADRAO: [pergunta: string, resposta: string][] = [
 /** Primeira etapa quando o Pix é conferido sozinho (Asaas) e o texto não foi personalizado. */
 export const DEPOIS_AUTOMATICO: [string, string] = ["Pagamento confirmado", "O Pix é conferido automaticamente, em poucos instantes."];
 
-/** Primeira etapa quando o pagamento é na HeroSpark e o texto não foi personalizado. */
-export const DEPOIS_HEROSPARK: [string, string] = ["Pagamento confirmado", "A confirmação chega sozinha assim que o pagamento é aprovado."];
-
-/** Botão de comprar abrindo o checkout da HeroSpark: um link por plano (e, se houver, outro para o anual). */
-export interface CheckoutHeroSpark { ativo: boolean; mostrarPrecos: boolean; links: Record<string, { mensal: string; anual: string }> }
-
-/** Só endereço https da própria HeroSpark: o botão de comprar nunca pode levar para outro lugar. */
-export function linkDaHeroSpark(v: unknown): string {
-  const s = typeof v === "string" ? v.trim().slice(0, 400) : "";
-  if (!s) return "";
-  try {
-    const u = new URL(s);
-    return u.protocol === "https:" && !u.username && (u.hostname === "herospark.com" || u.hostname.endsWith(".herospark.com")) ? u.toString() : "";
-  } catch { return ""; }
-}
-
 /** Partes da página que podem ser desligadas. */
 export const PARTES = [
   ["anual", "Opção de plano anual"],
@@ -130,7 +108,6 @@ export interface PaginaCheckout {
   mostrar: Record<Parte, boolean>;
   /** Onde cada adicional aparece para cliente novo. */
   lugares: Record<string, LugarDoItem>;
-  herospark: CheckoutHeroSpark;
 }
 
 export const MAX_PERGUNTAS = 20;
@@ -145,7 +122,6 @@ export function lerPagina(v: unknown): PaginaCheckout {
   const mostrar = objeto(o.mostrar);
   const lugares = objeto(o.lugares);
   const depois = Array.isArray(o.depois) ? o.depois : [];
-  const hs = objeto(o.herospark);
   return {
     textos: Object.fromEntries(CAMPOS.map((c) => [c.chave, frase(textos[c.chave], 300) || c.padrao])) as PaginaCheckout["textos"],
     depois: DEPOIS_PADRAO.map(([titulo, texto], i) => {
@@ -165,14 +141,6 @@ export function lerPagina(v: unknown): PaginaCheckout {
       const l = lugares[sku] as LugarDoItem;
       return [sku, LUGARES.includes(l) ? l : LUGARES_PADRAO[sku] ?? "oculto"];
     })),
-    herospark: {
-      ativo: hs.ativo === true, mostrarPrecos: hs.mostrarPrecos === true,
-      links: Object.fromEntries(Object.entries(objeto(hs.links)).slice(0, 40).flatMap(([plano, l]) => {
-        const mensal = linkDaHeroSpark(objeto(l).mensal);
-        const anual = linkDaHeroSpark(objeto(l).anual);
-        return /^[a-z0-9_-]{1,40}$/.test(plano) && (mensal || anual) ? [[plano, { mensal, anual }]] : [];
-      })),
-    },
   };
 }
 
@@ -191,28 +159,7 @@ export function diferencasDaPagina(p: PaginaCheckout): Record<string, unknown> {
   if (!igual(p.perguntas, PAGINA_PADRAO.perguntas)) out.perguntas = p.perguntas;
   if (Object.keys(mostrar).length) out.mostrar = mostrar;
   if (Object.keys(lugares).length) out.lugares = lugares;
-  if (!igual(p.herospark, PAGINA_PADRAO.herospark)) out.herospark = p.herospark;
   return out;
-}
-
-/**
- * O checkout só vai para a HeroSpark se estiver ligado e TODOS os planos à venda tiverem link mensal
- * (senão uns botões iriam para lá e outros ficariam no Pix). O anual só aparece se todos tiverem o link anual.
- */
-export function modoHeroSpark(h: CheckoutHeroSpark, planos: string[]): { ligado: boolean; anual: boolean } {
-  const ligado = h.ativo && planos.length > 0 && planos.every((p) => !!h.links[p]?.mensal);
-  return { ligado, anual: ligado && planos.every((p) => !!h.links[p]?.anual) };
-}
-
-/** Link do plano levando junto a campanha (utm_*) e o cupom que vieram no endereço do SPY. */
-export function linkDeCompra(h: CheckoutHeroSpark, plano: string, anual: boolean, params: URLSearchParams): string {
-  const base = h.links[plano]?.[anual ? "anual" : "mensal"] || "";
-  if (!base) return "";
-  const u = new URL(base);
-  for (const [k, v] of params) if (/^utm_/.test(k) && v) u.searchParams.set(k, v);
-  const cupom = params.get("cupom");
-  if (cupom) u.searchParams.set("coupon", cupom);
-  return u.toString();
 }
 
 /** Salva só um pedaço (a aba de textos não mexe nos adicionais, e vice-versa). */
@@ -221,6 +168,6 @@ export function juntarPagina(atual: PaginaCheckout, parte: unknown): PaginaCheck
   const junta = (chave: "textos" | "mostrar" | "lugares") => ({ ...atual[chave], ...objeto(n[chave]) });
   return lerPagina({
     textos: junta("textos"), mostrar: junta("mostrar"), lugares: junta("lugares"),
-    depois: n.depois ?? atual.depois, perguntas: n.perguntas ?? atual.perguntas, herospark: n.herospark ?? atual.herospark,
+    depois: n.depois ?? atual.depois, perguntas: n.perguntas ?? atual.perguntas,
   });
 }

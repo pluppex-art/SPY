@@ -17,7 +17,6 @@ import { EditorDePlanos, type PlanoDoPainel } from "./checkout/EditorDePlanos";
 import { EditorDeAdicionais, type ItemDoPainel } from "./checkout/EditorDeAdicionais";
 import { SituacaoDoAsaas } from "./checkout/SituacaoDoAsaas";
 import { VendaPelaHeroSpark } from "./checkout/VendaPelaHeroSpark";
-import { BotaoNaHeroSpark } from "./checkout/BotaoNaHeroSpark";
 type Config = { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null };
 type Promo = { id: string; code: string | null; label: string; plan_code: string | null; percent_off: number; amount_off_cents: number; setup_waived: boolean; valid_until: string | null; max_uses: number | null; uses: number; active: boolean };
 type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; asaas?: boolean; herospark?: boolean; itens?: { sku: string; nome: string; qtd: number }[] };
@@ -159,12 +158,7 @@ export function AdminCheckoutTab() {
         </>
       )}
 
-      {aba === "herospark" && (
-        <div className="space-y-4">
-          {salva && <BotaoNaHeroSpark planos={planos} salvo={salva.herospark} ocupado={busy} salvar={(herospark) => salvarPagina({ herospark }, ["herospark"])} />}
-          <VendaPelaHeroSpark />
-        </div>
-      )}
+      {aba === "herospark" && <VendaPelaHeroSpark />}
 
       <div hidden={aba !== "pix"} className="space-y-4">
       <SituacaoDoAsaas />

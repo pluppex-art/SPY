@@ -127,14 +127,3 @@ test("senhas: a empresa gera a sua; a do SPY nasce ao salvar e só troca quando 
     assert.notEqual((await s.chamar("PUT", "/admin", { novaSenha: true })).corpo.token, SENHA_SPY);
   } finally { s.fechar(); }
 });
-
-test("botão na HeroSpark: só link dela, só liga com todos os planos, leva campanha e cupom", async () => {
-  const { lerPagina, modoHeroSpark, linkDeCompra, linkDaHeroSpark } = await import("../../src/lib/paginaDoCheckout.js");
-  for (const ruim of ["http://pay.herospark.com/x", "https://herospark.com.golpe.com/x", "https://x@pay.herospark.com/x", "javascript:alert(1)", "abc"]) assert.equal(linkDaHeroSpark(ruim), "", ruim);
-  const h = lerPagina({ herospark: { ativo: true, links: { start: { mensal: "https://pay.herospark.com/start-1" }, autopilot: { mensal: "https://golpe.com", anual: "https://pay.herospark.com/ano-2" } } } }).herospark;
-  assert.deepEqual(modoHeroSpark(h, ["start", "autopilot"]), { ligado: false, anual: false });
-  assert.deepEqual(modoHeroSpark(h, ["start"]), { ligado: true, anual: false });
-  assert.equal(modoHeroSpark({ ...h, ativo: false }, ["start"]).ligado, false);
-  assert.equal(linkDeCompra(h, "start", false, new URLSearchParams("utm_source=ig&cupom=LANCAMENTO&plano=start")), "https://pay.herospark.com/start-1?utm_source=ig&coupon=LANCAMENTO");
-  assert.equal(linkDeCompra(h, "start", true, new URLSearchParams()), "");
-});
