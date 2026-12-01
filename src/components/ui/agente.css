@@ -351,3 +351,30 @@ html.dark .aviso--lista { box-shadow: none; }
 .item-em-destaque { outline: 2px solid var(--color-primary-blue, #7C3AED); outline-offset: 1px; animation: item-chamar 1.2s ease-out 4; }
 @keyframes item-chamar { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary-blue, #7C3AED) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .item-em-destaque { animation: none; } }
+
+/* ---------- situações novas: proposta, reunião, meta, pagamento, áudio e bloqueio ---------- */
+.agente .ag-aviao, .agente .ag-visto, .agente .ag-raios, .agente .ag-moedas circle, .agente .ag-som { opacity: 0; pointer-events: none; }
+.agente .ag-aviao, .agente .ag-moedas circle { transform-box: fill-box; transform-origin: center; }
+.agente .ag-raios, .agente .ag-som { transform-box: view-box; transform-origin: 100px 100px; }
+.agente--animado .ag-aviao { animation: efeito-aviao 2.6s cubic-bezier(.4,0,.3,1) infinite; }
+.agente--animado .ag-visto { stroke-dasharray: 1; animation: efeito-visto 3s ease-in-out infinite; }
+.agente--animado .ag-raios { animation: efeito-raios 3.2s ease-in-out infinite; }
+.agente--animado .ag-moedas circle { animation: efeito-moeda 2.4s ease-out infinite; }
+.agente--animado .ag-som { animation: efeito-som 1.5s ease-in-out infinite; }
+.agente--animado.agente--bloqueado .ag-marcas { animation: efeito-trancar 2.4s ease-in-out infinite; }
+.agente.agente--tocado.agente--toque-proposta .ag-aviao { animation-duration: .8s; }
+.agente.agente--tocado.agente--toque-agendado .ag-visto { animation-duration: 1s; }
+.agente.agente--tocado.agente--toque-meta .ag-impulso { animation: ag-girar 1s cubic-bezier(.3,.7,.3,1.2); }
+.agente.agente--tocado.agente--toque-pagamento .ag-moedas circle { animation-duration: .9s; }
+.agente.agente--tocado.agente--toque-ouvindo .ag-som { animation-duration: .5s; }
+.agente.agente--tocado.agente--toque-bloqueado .ag-corpo { animation: ag-negar .8s ease-in-out 1.6; }
+@keyframes efeito-aviao { 0% { opacity: 0; transform: translate(-30px, 24px) scale(.5); } 20% { opacity: 1; transform: translate(-6px, 6px) scale(1); } 75% { opacity: 1; transform: translate(26px, -22px) scale(.9) rotate(8deg); } 100% { opacity: 0; transform: translate(48px, -40px) scale(.4) rotate(12deg); } }
+@keyframes efeito-visto { 0%, 15% { opacity: 0; stroke-dashoffset: 1; } 30% { opacity: 1; stroke-dashoffset: 1; } 55%, 85% { opacity: 1; stroke-dashoffset: 0; } 100% { opacity: 0; stroke-dashoffset: 0; } }
+@keyframes efeito-raios { 0% { opacity: 0; transform: rotate(0) scale(.85); } 25%, 70% { opacity: .9; transform: rotate(40deg) scale(1.03); } 100% { opacity: 0; transform: rotate(90deg) scale(1.1); } }
+@keyframes efeito-moeda { 0% { opacity: 0; transform: translateY(14px) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-62px) scale(1.15) rotateY(360deg); } }
+@keyframes efeito-som { 0%, 100% { opacity: .25; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes efeito-trancar { 0%, 55%, 100% { transform: scale(1); } 25% { transform: scale(.9); } 32% { transform: scale(.94); } }
+@media (prefers-reduced-motion: reduce) {
+  .agente .ag-aviao, .agente .ag-raios, .agente .ag-moedas circle { animation: none !important; opacity: 0; }
+  .agente .ag-visto, .agente .ag-som { animation: none !important; opacity: .9; stroke-dashoffset: 0; }
+}

@@ -65,14 +65,21 @@ export const ACAO_DO_ESTADO: Record<EstadoAgente, string> = {
   capturando: "Ver lead",
   dormindo: "Abrir",
   erro: "Ver agora",
+  proposta: "Ver proposta",
+  agendado: "Ver reunião",
+  meta: "Ver resultado",
+  pagamento: "Ver venda",
+  ouvindo: "Abrir",
+  bloqueado: "Ver motivo",
 };
 
 export function corDoEstado(estado: EstadoAgente): string {
   if (estado === "frio") return COR_DA_TEMPERATURA.frio;
   if (estado === "quente") return COR_DA_TEMPERATURA.quente;
   if (estado === "venda") return COR_DA_TEMPERATURA.ganho;
-  if (estado === "erro") return "var(--color-danger, #F43F5E)";
+  if (estado === "erro" || estado === "bloqueado") return "var(--color-danger, #F43F5E)";
   if (estado === "repescagem" || estado === "alerta") return "var(--color-warning, #F59E0B)";
-  if (estado === "levantou") return "var(--color-success, #10B981)";
+  if (estado === "meta") return "var(--color-warning, #F59E0B)";
+  if (estado === "levantou" || estado === "agendado" || estado === "pagamento") return "var(--color-success, #10B981)";
   return "var(--color-primary-blue, #7C3AED)";
 }

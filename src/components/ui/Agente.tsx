@@ -1,11 +1,12 @@
 import * as React from "react";
-import { BellRing, Clock, Flame, Hand, MessageCircle, Snowflake, X, type LucideIcon } from "lucide-react";
+import { BellRing, CalendarCheck, Clock, Coins, Flame, Hand, Lock, MessageCircle, Mic, Send, Snowflake, Trophy, X, type LucideIcon } from "lucide-react";
 import "./agente.css";
 
 export type EstadoAgente =
   | "parceiro" | "piscadinha" | "venda" | "pensando"   // as 4 expressões do manual da marca
   | "repescagem" | "alerta" | "frio" | "levantou"      // as mesmas expressões com um sinal animado por cima
-  | "quente" | "capturando" | "dormindo" | "erro";
+  | "quente" | "capturando" | "dormindo" | "erro"
+  | "proposta" | "agendado" | "meta" | "pagamento" | "ouvindo" | "bloqueado";
 
 type Rosto = "parceiro" | "piscadinha" | "venda" | "pensando" | "dormindo";
 
@@ -24,6 +25,12 @@ export const ESTADOS_DO_AGENTE: Record<EstadoAgente, Estado> = {
   capturando: { rosto: "parceiro", rotulo: "Captando informações", selo: MessageCircle, corSelo: "var(--color-primary-blue, #7C3AED)" },
   dormindo: { rosto: "dormindo", rotulo: "Nada por aqui ainda" },
   erro: { rosto: "pensando", rotulo: "Algo deu errado", selo: X, corSelo: "var(--color-danger, #F43F5E)" },
+  proposta: { rosto: "piscadinha", rotulo: "Proposta enviada", selo: Send, corSelo: "var(--color-primary-blue, #7C3AED)" },
+  agendado: { rosto: "parceiro", rotulo: "Reunião marcada", selo: CalendarCheck, corSelo: "var(--color-success, #10B981)", pulso: "var(--color-success, #10B981)" },
+  meta: { rosto: "venda", rotulo: "Meta batida", selo: Trophy, corSelo: "var(--color-warning, #F59E0B)" },
+  pagamento: { rosto: "venda", rotulo: "Pagamento recebido", selo: Coins, corSelo: "var(--color-success, #10B981)" },
+  ouvindo: { rosto: "parceiro", rotulo: "Ouvindo o áudio", selo: Mic, corSelo: "var(--color-primary-blue, #7C3AED)" },
+  bloqueado: { rosto: "pensando", rotulo: "Acesso bloqueado", selo: Lock, corSelo: "var(--color-danger, #F43F5E)", pulso: "var(--color-danger, #F43F5E)" },
 };
 
 /** Cara que ele faz ao ser tocado. O movimento de cada estado está em agente.css (.agente--toque-*): nenhum repete o outro. */
@@ -40,6 +47,12 @@ const AO_TOCAR: Record<EstadoAgente, Rosto> = {
   capturando: "parceiro",  // varre tudo com o radar
   dormindo: "parceiro",    // leva um susto e acorda
   erro: "dormindo",        // nega com a cabeça, de olhos fechados
+  proposta: "venda",       // o aviãozinho decola mais rápido
+  agendado: "piscadinha",  // o visto se desenha de novo
+  meta: "venda",           // gira com os raios abertos
+  pagamento: "venda",      // as moedas sobem em chuva
+  ouvindo: "piscadinha",   // as ondas do som crescem
+  bloqueado: "dormindo",   // balança a cabeça: não passa
 };
 
 /** Coisas que ele faz sozinho de vez em quando, para não ficar parado. */
@@ -58,6 +71,12 @@ export const GESTOS_DO_AGENTE: Record<EstadoAgente, Gesto[]> = {
   capturando: ["espiar", "disfarce", "mirar", "radar", "giro"],
   dormindo: ["escorregar", "espreguicar"],
   erro: ["olhar", "escorregar"],
+  proposta: ["cumprimento", "olhar", "piscar"],
+  agendado: ["piscar", "cumprimento", "olhar"],
+  meta: ["chapeu-ao-ar", "salto", "giro", "dancar"],
+  pagamento: ["salto", "dancar", "chapeu-ao-ar"],
+  ouvindo: ["olhar", "espiar", "piscar"],
+  bloqueado: ["tremer", "olhar"],
 };
 const DURACAO_DO_GESTO = 1800;
 /** Abaixo disso (selos e listas) o movimento fica só no básico. */
@@ -357,6 +376,31 @@ export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", 
       {comEfeitos && atual === "frio" && (
         <g className="ag-halito" style={{ fill: fundo === "escuro" ? "#FFFFFF" : claro }}>
           {[4, 5.5, 7].map((r, i) => <circle key={r} cx="116" cy="134" r={r} style={{ animationDelay: `${i * 0.22}s` }} />)}
+        </g>
+      )}
+      {comEfeitos && atual === "proposta" && (
+        <g className="ag-aviao" style={{ fill: e.corSelo }}>
+          <path d="M152 52l30-14-10 34-9-12-11-4z" />
+          <path d="M152 52l20 8" fill="none" strokeWidth="2.5" style={{ stroke: tintaDoFundo }} />
+        </g>
+      )}
+      {comEfeitos && atual === "agendado" && (
+        <path className="ag-visto" d="M30 40l12 12 22-26" fill="none" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" pathLength={1} style={{ stroke: e.corSelo }} />
+      )}
+      {comEfeitos && atual === "meta" && (
+        <g className="ag-raios" style={{ stroke: e.corSelo }} fill="none" strokeWidth="5" strokeLinecap="round">
+          {Array.from({ length: 8 }, (_, i) => <line key={i} x1="100" y1="8" x2="100" y2="22" transform={`rotate(${i * 45} 100 100)`} />)}
+        </g>
+      )}
+      {comEfeitos && atual === "pagamento" && (
+        <g className="ag-moedas" style={{ fill: "var(--color-warning, #F59E0B)" }}>
+          {[[40, 150], [92, 168], [150, 156]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="7" style={{ animationDelay: `${i * 0.5}s` }} />)}
+        </g>
+      )}
+      {comEfeitos && atual === "ouvindo" && (
+        <g className="ag-som" fill="none" strokeWidth="5" strokeLinecap="round" style={{ stroke: e.corSelo }}>
+          <path d="M20 84q-8 16 0 32M8 72q-16 28 0 56" />
+          <path d="M180 84q8 16 0 32M192 72q16 28 0 56" />
         </g>
       )}
       {comEfeitos && atual === "dormindo" && <circle className="ag-bolha" cx="119" cy="123" r="9" fill="none" strokeWidth="3" style={{ stroke: claro }} />}
