@@ -12,6 +12,7 @@ export function CheckoutBarraDoDono({ plano }: { plano: string }) {
     ["Adicionais", parte("adicionais")],
     ["Perguntas", parte("perguntas")],
     ["Pix e avisos", parte("pix")],
+    ["HeroSpark", parte("herospark")],
     ["Cupons", parte("cupons")],
     ["Pedidos", parte("pedidos")],
     ["Planos & Pacotes", `${ADMIN}&sub=catalogo`],

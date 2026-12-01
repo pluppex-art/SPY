@@ -77,7 +77,7 @@ async function subir(t: Record<string, any[]>, asaasPix: any = null) {
     return { status: r.status, corpo: (await r.json()) as any };
   };
   const get = async (caminho: string) => (await (await fetch(base + caminho)).json()) as any;
-  return { post, put, get, receberDoAsaas: router.receberDoAsaas, fechar: () => server.close() };
+  return { post, put, get, receberDoAsaas: router.receberDoAsaas, venderPorFora: router.venderPorFora, fechar: () => server.close() };
 }
 
 test("contas: anual com 20% de desconto, proporcional e soma sem remover nada", () => {
@@ -298,3 +298,16 @@ test("asaas: pedido pago não é cancelado; pedido aberto cancelado apaga a cobr
   } finally { s.fechar(); }
 });
 
+
+test("venda por fora (HeroSpark): libera uma vez só e assinatura não recebe cobrança por Pix", async () => {
+  const t = cenario(); const s = await subir(t);
+  try {
+    const venda = { referencia: "hs-1", planoCode: "autopilot", ciclo: "monthly" as const, assinatura: true, nome: "Ana", email: "ana@exemplo.com", telefone: "63999999999", documento: "", valorCents: 98500 };
+    assert.equal((await s.venderPorFora(venda)).status, "liberado");
+    assert.equal((await s.venderPorFora(venda)).status, "repetido");
+    assert.equal(t.checkout_orders.length, 1);
+    assert.deepEqual([t.checkout_orders[0].status, t.checkout_orders[0].txid, t.checkout_orders[0].kind], ["paid", "HEROSPARK:hs-1", "renewal"]);
+    assert.equal(t.tenant_subscriptions[0].gateway, "herospark");
+    assert.equal((await s.venderPorFora({ ...venda, referencia: "hs-2", planoCode: "nao-existe" })).status, "pendente");
+  } finally { s.fechar(); }
+});

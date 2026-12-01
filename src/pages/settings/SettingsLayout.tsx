@@ -39,6 +39,7 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/engajamento/automacoes": "A Central de Automações: gatilhos de mensagem criados por texto (a IA monta e você aprova) e conexões que levam uma etapa do funil ou um produto vendido para um departamento, gerando a ordem de serviço sozinha.",
   "/app/configuracoes/integracoes/conexoes": "Conecte as contas da sua empresa. O que for sincronizado fica disponível para a Aurora responder com informações reais, sempre apenas do seu usuário.",
   "/app/configuracoes/integracoes/apps": "A central para ligar o SPY aos seus aplicativos e anúncios, como Meta Ads e Google Ads, e acompanhar as conversões.",
+  "/app/configuracoes/integracoes/herospark": "Receba no funil as compras, os Pix e boletos gerados e os carrinhos abandonados da sua conta na HeroSpark.",
   "/app/configuracoes/integracoes/smtp": "Configure o servidor de e-mail da empresa para os e-mails do sistema saírem com o seu remetente.",
   "/app/configuracoes/integracoes/webhooks": "Cadastre endereços que recebem um aviso automático quando algo acontece no SPY, e acompanhe o registro dos envios.",
   "/app/configuracoes/integracoes/sdr-webhooks": "Cadastre os endereços de integração das automações de pré-vendas e teste a conexão com o botão Disparar Teste.",
@@ -165,6 +166,7 @@ export default function SettingsLayout() {
       items: [
         { title: "Conexões (Google e outras contas)", path: "/app/configuracoes/integracoes/conexoes" },
         { title: "Central de Aplicativos & Ads", path: "/app/configuracoes/integracoes/apps" },
+        { title: "HeroSpark (vendas e carrinhos)", path: "/app/configuracoes/integracoes/herospark" },
         { title: "Servidores SMTP (E-mail)", path: "/app/configuracoes/integracoes/smtp" },
         { title: "Integrações automáticas & Logs (Webhooks)", path: "/app/configuracoes/integracoes/webhooks" },
         { title: "Automações de Pré-Vendas (Webhooks de SDR)", path: "/app/configuracoes/integracoes/sdr-webhooks" },

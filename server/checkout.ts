@@ -43,6 +43,9 @@ type Deps = {
 
 /** O número da cobrança do Asaas fica no txid do pedido, com este prefixo. */
 const PREFIXO_ASAAS = "ASAAS:";
+/** Venda que veio paga da HeroSpark (ver server/herospark.ts): o código do pagamento fica no txid. */
+const PREFIXO_HEROSPARK = "HEROSPARK:";
+const daHeroSpark = (o: any) => String(o?.txid || "").startsWith(PREFIXO_HEROSPARK);
 const cobrancaDoPedido = (o: any): string => (String(o?.txid || "").startsWith(PREFIXO_ASAAS) ? String(o.txid).slice(PREFIXO_ASAAS.length) : "");
 
 // ── Pix (BR Code estatico com valor) ────────────────────────────────────────
@@ -424,7 +427,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
             if (!url) return false;
             mail = notificationEmail({
               kind: "success", copyKey: "checkout_acesso", title: "Pagamento confirmado — seu acesso ao SPY",
-              description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}). Defina sua senha para entrar.${asaas && cicloValido(o.ciclo) === "monthly" ? " Para pagar as próximas mensalidades no cartão, de forma automática, entre e abra Liberar módulos." : ""}`,
+              description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}). Defina sua senha para entrar.${asaas && !daHeroSpark(o) && cicloValido(o.ciclo) === "monthly" ? " Para pagar as próximas mensalidades no cartão, de forma automática, entre e abra Liberar módulos." : ""}`,
               details: [{ label: "Empresa", value: o.empresa }, { label: "Plano", value: o.plan_name }, { label: "Valor", value: brl(o.total_cents) }, { label: "Validade do link", value: "limitada (cerca de 1 hora). Se expirar, use “Esqueci a senha” em " + publicAppUrl.replace(/^https?:\/\//, "") + "/login" }],
               primaryButton: { label: "Definir minha senha e entrar", url }, name: o.nome,
             });
@@ -456,7 +459,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       if (problemas.length) {
         await avisarEquipe("checkout_atencao", "warning", `Atenção no checkout: ${o.empresa}`, `Venda confirmada, mas ${problemas.join(" ")}`, info, o.telefone);
       } else if (by === null) {
-        await avisarEquipe("checkout_venda", "success", `Venda no checkout: ${o.empresa} — ${brl(o.total_cents)}`, cobrancaDoPedido(o)
+        await avisarEquipe("checkout_venda", "success", `Venda no checkout: ${o.empresa} — ${brl(o.total_cents)}`, daHeroSpark(o)
+          ? `Pagamento de ${brl(o.total_cents)} confirmado pela HeroSpark (${o.nome}): o acesso foi liberado sozinho.`
+          : cobrancaDoPedido(o)
           ? `O Asaas confirmou o pagamento de ${brl(o.total_cents)} de ${o.nome} (${o.empresa}) e o acesso foi liberado sozinho.`
           : `${o.nome} (${o.empresa}) enviou o comprovante de ${brl(o.total_cents)} e a venda foi liberada automaticamente. Confira o Pix no banco.`, info, o.telefone);
       }
@@ -973,6 +978,42 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     return true;
   }
 
+  /**
+   * Venda do SPY já paga em outra plataforma: cria o pedido e libera pelo mesmo caminho do checkout.
+   * O mesmo código de pagamento nunca libera duas vezes. O que não der certo fica em Pedidos para a equipe.
+   */
+  async function venderPorFora(v: { referencia: string; planoCode: string; ciclo: Ciclo; assinatura: boolean; nome: string; email: string; telefone: string; documento: string; valorCents: number }): Promise<{ status: "liberado" | "repetido" | "pendente"; erro?: string }> {
+    if (!db) throw new Error("Indisponível.");
+    const txid = `${PREFIXO_HEROSPARK}${v.referencia}`;
+    const { data: ja } = await db.from("checkout_orders").select("id,status").eq("txid", txid).limit(1).maybeSingle();
+    if (ja) return { status: ja.status === "paid" ? "repetido" : "pendente" };
+    const quem = [{ label: "Cliente", value: v.nome }, { label: "E-mail", value: v.email }, { label: "Valor", value: brl(v.valorCents) }, { label: "Pagamento HeroSpark", value: v.referencia }];
+    const pendente = async (erro: string) => {
+      await avisarEquipe("checkout_atencao", "warning", `HeroSpark: venda paga sem acesso liberado (${v.nome})`, `${erro} Confira em Planos › Checkout › Pedidos.`, quem, v.telefone);
+      return { status: "pendente" as const, erro };
+    };
+    const { data: plano } = await db.from("subscription_plans").select("*").eq("code", v.planoCode).eq("active", true).maybeSingle();
+    if (!plano) return pendente(`O plano "${v.planoCode}" ligado ao produto não está ativo.`);
+    const { data: existente } = await db.from("users").select("*").ilike("email", likeEsc(v.email)).limit(1).maybeSingle();
+    if (usuarioInativo(existente) || (existente && (existente.is_master || !existente.tenant_id))) return pendente("O e-mail do comprador não pode receber acesso automático (desativado ou administrador).");
+    const agora = new Date().toISOString();
+    const pedido = {
+      token: randomBytes(18).toString("hex"), status: "awaiting_confirmation", kind: existente ? "renewal" : "new", tenant_id: existente?.tenant_id ?? null,
+      plan_id: plano.id, plan_code: plano.code, plan_name: plano.name, nome: v.nome, telefone: v.telefone, email: v.email, documento: v.documento, empresa: v.nome,
+      price_cents: v.valorCents, setup_cents: 0, discount_cents: 0, total_cents: v.valorCents, txid, pix_payload: "", expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+      informed_paid_at: agora, ciclo: v.ciclo, itens: [],
+    };
+    const { data: criado, error } = await db.from("checkout_orders").insert(pedido).select("*").maybeSingle();
+    if (error || !criado) throw new Error(error?.message || "Não foi possível registrar o pedido.");
+    const out: { body?: any } = {};
+    const cap: any = { status: () => cap, json: (b: any) => { out.body = b; return cap; } };
+    await fulfill(criado, null, cap);
+    if (out.body?.ok !== true) return pendente(`A liberação automática falhou (${String(out.body?.error || "erro")}).`);
+    // Assinatura cobrada pela HeroSpark: o SPY não manda cobrança por Pix para essa empresa.
+    if (v.assinatura) await db.from("tenant_subscriptions").update({ gateway: "herospark" }).eq("tenant_id", out.body.tenantId);
+    return { status: "liberado" };
+  }
+
   // ── Cron (protegido por CRON_SECRET; o dono mapeia em vercel.json — ver supabase/migrations/20261108_cron_billing.sql.example) ──
   const sha = (v: string) => createHash("sha256").update(v).digest();
   function cronAuth(req: any, res: Response, next: NextFunction) {
@@ -1079,7 +1120,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     ]);
     res.json({
       config: cfg, promos: promos.data || [], planos: planos.data || [],
-      orders: (orders.data || []).map(({ txid, ...o }: any) => ({ ...o, asaas: !!cobrancaDoPedido({ txid }) })),
+      orders: (orders.data || []).map(({ txid, ...o }: any) => ({ ...o, asaas: !!cobrancaDoPedido({ txid }), herospark: daHeroSpark({ txid }) })),
       itens: produtos.map((p) => ({ ...itemDeVenda(p), ativo: p.active === true, produtoId: p.id })), pagina: lerPagina(cfg?.pagina),
     });
   });
@@ -1257,5 +1298,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     return fulfill(o, req.user.id, res);
   });
 
-  return Object.assign(router, { receberDoAsaas });
+  /** Aviso para a equipe usado por quem vende por fora (HeroSpark). */
+  const chamarEquipe = (titulo: string, texto: string, detalhes: { label: string; value: string }[], telefone?: string) =>
+    avisarEquipe("checkout_atencao", "warning", titulo, texto, detalhes, telefone);
+
+  return Object.assign(router, { receberDoAsaas, venderPorFora, chamarEquipe });
 }

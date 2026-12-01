@@ -16,9 +16,10 @@ import { EditorDePerguntas, EditorDeTextos } from "./checkout/EditorDaPagina";
 import { EditorDePlanos, type PlanoDoPainel } from "./checkout/EditorDePlanos";
 import { EditorDeAdicionais, type ItemDoPainel } from "./checkout/EditorDeAdicionais";
 import { SituacaoDoAsaas } from "./checkout/SituacaoDoAsaas";
+import { VendaPelaHeroSpark } from "./checkout/VendaPelaHeroSpark";
 type Config = { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null };
 type Promo = { id: string; code: string | null; label: string; plan_code: string | null; percent_off: number; amount_off_cents: number; setup_waived: boolean; valid_until: string | null; max_uses: number | null; uses: number; active: boolean };
-type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; asaas?: boolean; itens?: { sku: string; nome: string; qtd: number }[] };
+type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; asaas?: boolean; herospark?: boolean; itens?: { sku: string; nome: string; qtd: number }[] };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Aguardando Pix", cls: "text-[var(--color-text-muted)]" },
@@ -31,7 +32,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const th = "py-1.5 text-left font-semibold text-[var(--color-text-muted)]";
 const row = "border-t border-[var(--color-border-default)]";
 
-const ABAS = [["textos", "Textos"], ["planos", "Planos"], ["adicionais", "Adicionais"], ["perguntas", "Perguntas"], ["pix", "Pix e avisos"], ["cupons", "Cupons"], ["pedidos", "Pedidos"]] as const;
+const ABAS = [["textos", "Textos"], ["planos", "Planos"], ["adicionais", "Adicionais"], ["perguntas", "Perguntas"], ["pix", "Pix e avisos"], ["herospark", "HeroSpark"], ["cupons", "Cupons"], ["pedidos", "Pedidos"]] as const;
 type Aba = (typeof ABAS)[number][0];
 const mesmos = (a: PaginaCheckout, b: PaginaCheckout, chaves: (keyof PaginaCheckout)[]) => chaves.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
@@ -157,6 +158,8 @@ export function AdminCheckoutTab() {
         </>
       )}
 
+      {aba === "herospark" && <VendaPelaHeroSpark />}
+
       <div hidden={aba !== "pix"} className="space-y-4">
       <SituacaoDoAsaas />
       <Card className="p-5 space-y-4">
@@ -260,7 +263,7 @@ export function AdminCheckoutTab() {
                         {o.status === "paid" && o.acesso_email_ok === false && <span className="block text-xs text-amber-500">E-mail de acesso não saiu: peça para usar “Esqueci a senha”.</span>}
                         {o.status === "paid" && o.agentes_ok === false && <span className="block text-xs text-amber-500">Agentes n8n não acionados{o.agentes_erro ? `: ${o.agentes_erro}` : ""}.</span>}
                         {o.status === "paid" && o.fulfilled_at === null && <span className="block text-xs text-rose-500">Pago, mas a liberação não terminou: clique em “Retomar”.</span>}</td>
-                      <td className="text-xs">{o.asaas ? <Badge className="mr-1">Asaas</Badge> : null}{o.plan_name}{o.ciclo === "yearly" ? " (anual)" : ""}{o.promo_code ? <Badge className="ml-1">{o.promo_code}</Badge> : null}{(o.itens || []).map((i) => <span key={i.sku} className="block text-[var(--color-text-muted)]">+ {i.qtd > 1 ? `${i.qtd}× ` : ""}{i.nome}</span>)}</td>
+                      <td className="text-xs">{o.asaas ? <Badge className="mr-1">Asaas</Badge> : null}{o.herospark ? <Badge className="mr-1">HeroSpark</Badge> : null}{o.plan_name}{o.ciclo === "yearly" ? " (anual)" : ""}{o.promo_code ? <Badge className="ml-1">{o.promo_code}</Badge> : null}{(o.itens || []).map((i) => <span key={i.sku} className="block text-[var(--color-text-muted)]">+ {i.qtd > 1 ? `${i.qtd}× ` : ""}{i.nome}</span>)}</td>
                       <td className="font-semibold">{brl(o.total_cents)}</td>
                       <td className={`text-xs font-semibold ${s.cls}`}>{s.label}</td>
                       <td className="text-xs">{new Date(o.created_at).toLocaleString("pt-BR")}</td>

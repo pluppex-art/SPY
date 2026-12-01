@@ -25,6 +25,7 @@ import { createGoogleCalendarRouter } from "./server/googleCalendar.js";
 import { createGoogleIntegrationsRouter, makeInitialSync } from "./server/googleIntegrations.js";
 import { createSaas, aiContext } from "./server/saas.js";
 import { createCheckoutRouter } from "./server/checkout.js";
+import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
 import { getWhatsAppProvider, getActiveProviderName, isWahaConfigured } from "./server/whatsappProvider.js";
@@ -676,6 +677,13 @@ const checkoutRouter = createCheckoutRouter({
   publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""),
 });
 app.use("/api/checkout", checkoutRouter);
+// HeroSpark: vendas e carrinhos entram no funil da empresa; vendas do SPY feitas lá liberam o acesso.
+app.use("/api/herospark", createHeroSparkRouter({
+  db: supabaseService, requireUser, requireMaster, requireTenantAdmin, empresaSelecionada: criarEmpresaSelecionada(resolveRequestedTenantId),
+  publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""),
+  empresaVendedora: process.env.SPY_FORM_TENANT_ID || process.env.AXIS_FORM_TENANT_ID || "27ef95ee-84dd-499e-9f25-cd9baecb5fe4",
+  venderPorFora: checkoutRouter.venderPorFora, avisarEquipe: checkoutRouter.chamarEquipe,
+}));
 app.use("/api/ai", aiLimiter);
 
 // Decisão de produto: a IA existe SOMENTE dentro da Aurora (chat, InteligenciaAurora, reuniões com a Aurora).
