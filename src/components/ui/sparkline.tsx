@@ -39,6 +39,8 @@ export function Sparkline({
       aria-hidden="true"
     >
       <polyline
+        className="traco-vivo"
+        pathLength={1}
         points={points}
         fill="none"
         stroke="currentColor"

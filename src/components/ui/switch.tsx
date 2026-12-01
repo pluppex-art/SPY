@@ -72,7 +72,7 @@ const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
           >
             <span
               className={cn(
-                "absolute top-1/2 -translate-y-1/2 bg-white rounded-full transition-transform duration-200 ease-in-out shadow-sm block",
+                "absolute top-1/2 -translate-y-1/2 bg-white rounded-full transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1.5)] shadow-sm block",
                 currentSize.thumb,
                 checked && currentSize.thumbChecked
               )}

@@ -53,11 +53,35 @@
   .esqueleto { position: relative; overflow: hidden; }
   .esqueleto::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text-primary, #0F172A) 7%, transparent), transparent); animation: brilho 1.4s ease-in-out infinite; }
 
+  /* ---------- trocar de tela: uma linha fina corre no topo ---------- */
+  .barra-de-rota { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60; pointer-events: none; transform-origin: left center; background: linear-gradient(90deg, transparent, var(--color-primary-blue)); animation: correr-no-topo .7s cubic-bezier(.3, .7, .2, 1) forwards; }
+
+  /* ---------- gráfico de tendência se desenha, tela vazia surge, selo da tela vazia pula ---------- */
+  .app-vivo .traco-vivo { stroke-dasharray: 1; animation: desenhar .9s cubic-bezier(.3, .7, .2, 1) .15s backwards; }
+  .app-vivo .estado-vazio { animation: surgir .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .app-vivo .estado-vazio-selo { animation: pular .5s cubic-bezier(.2, .8, .2, 1.6) .35s backwards; }
+
+  /* ---------- listas abertas (menus): os itens descem em sequência ---------- */
+  [role="menu"] > [role="menuitem"] { animation: entrar-de-cima .22s ease-out backwards; }
+  [role="menu"] > [role="menuitem"]:nth-child(2) { animation-delay: .02s; }
+  [role="menu"] > [role="menuitem"]:nth-child(3) { animation-delay: .04s; }
+  [role="menu"] > [role="menuitem"]:nth-child(4) { animation-delay: .06s; }
+  [role="menu"] > [role="menuitem"]:nth-child(5) { animation-delay: .08s; }
+  [role="menu"] > [role="menuitem"]:nth-child(n+6) { animation-delay: .1s; }
+
+  /* ---------- setas viram quando a lista abre; linhas e cartões respondem ao mouse ---------- */
+  :is(.app-vivo, [aria-modal="true"]) :is(button, [role="combobox"])[aria-expanded] > :is(.lucide-chevron-down, .lucide-chevron-up) { transition: rotate .25s cubic-bezier(.2, .8, .2, 1); }
+  :is(.app-vivo, [aria-modal="true"]) :is(button, [role="combobox"])[aria-expanded="true"] > .lucide-chevron-down { rotate: 180deg; }
+  .app-vivo tbody > tr { transition: background-color .15s ease; }
+  .app-vivo .cartao-lead { transition-property: translate, box-shadow, border-color, opacity, scale, rotate; }
+
   /* ---------- botões: afundam no toque e o ícone faz o gesto da ação ---------- */
   :is(.app-vivo, [aria-modal="true"]) button:not(:disabled):active { scale: .97; }
   :is(.app-vivo, [aria-modal="true"]) :is(button, a) > svg.lucide { transition: rotate .3s cubic-bezier(.2, .8, .2, 1.4), translate .22s ease, scale .22s ease; }
 
   @media (hover: hover) {
+    .app-vivo .cartao-lead:not(:active):hover { translate: 0 -2px; }
+    .app-vivo .cartao-ui:not([data-sem-movimento]).cursor-pointer:hover { translate: 0 -2px; box-shadow: 0 8px 20px -10px rgb(15 23 42 / .22); }
     .app-vivo .menu-item:hover > svg { translate: 2px 0; scale: 1.12; }
     :is(.app-vivo, [aria-modal="true"]) :is(button, a):not(:disabled):hover > .lucide-plus { rotate: 90deg; }
     :is(.app-vivo, [aria-modal="true"]) :is(button, a):not(:disabled):hover > :is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw):not(.animate-spin) { rotate: 180deg; }
@@ -82,12 +106,16 @@
 @keyframes pular { from { transform: scale(.2); } }
 @keyframes girar-entrando { from { opacity: 0; transform: rotate(-110deg) scale(.4); } }
 @keyframes brilho { to { transform: translateX(100%); } }
+@keyframes correr-no-topo { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(.9); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes desenhar { from { stroke-dashoffset: 1; } }
+@keyframes entrar-de-cima { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes sacudir { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 45% { transform: rotate(11deg); } 70% { transform: rotate(-6deg); } }
 
 /* Quem pede menos movimento no aparelho, e a impressão, veem tudo parado. */
 @media (prefers-reduced-motion: reduce), print {
   .app-vivo :is(.cartao-ui, .cartao-lead, tbody > tr, .h-full, .aba-conteudo, .menu-secao > *, .menu-item),
-  .sino--novo, .contagem-nova, .troca-de-tema, .esqueleto::after { animation: none !important; }
+  .sino--novo, .contagem-nova, .troca-de-tema, .esqueleto::after, .barra-de-rota, .traco-vivo, .estado-vazio, .estado-vazio-selo, [role="menu"] > [role="menuitem"] { animation: none !important; }
+  .barra-de-rota { display: none; }
   .marca-da-aba, .app-vivo .menu-item > svg, .app-vivo :is(button, a) > svg { transition: none !important; }
   :is(.app-vivo, [aria-modal="true"]) :is(button, a) > svg { animation: none !important; rotate: none !important; translate: none !important; scale: none !important; }
 }

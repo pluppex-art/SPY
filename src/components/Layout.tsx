@@ -20,7 +20,7 @@ import { InstallAppPrompt } from "./InstallAppPrompt";
 import { AvisosDoCelular } from "./AvisosDoCelular";
 import { TelaCarregando } from "./ui/TelaCarregando";
 import { PilhaDeAvisos } from "../lib/avisos";
-import { useEntradaDaTela } from "../hooks/useEntradaDaTela";
+import { useEntradaDaTela, telaDoCaminho } from "../hooks/useEntradaDaTela";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -70,6 +70,7 @@ export default function Layout() {
 
   return (
     <div className="app-vivo h-dvh overflow-hidden bg-[var(--color-surface)] text-[var(--color-text-primary)] font-sans flex transition-all">
+      <span key={telaDoCaminho(location.pathname)} className="barra-de-rota" aria-hidden="true" />
       {!modoPdv && (
         <Sidebar
           isSidebarCollapsed={isSidebarCollapsed}

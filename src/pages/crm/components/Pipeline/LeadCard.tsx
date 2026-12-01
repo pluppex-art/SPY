@@ -253,7 +253,7 @@ export function LeadCard({
         "hover:border-[var(--color-primary-blue)]/50 hover:shadow-md transition-all duration-150",
         calor.border,
         calor.nivel === 'ganho' && 'cartao-ganho',
-        isDragging && "opacity-40 scale-[0.97] ring-2 ring-[var(--color-primary-blue)]",
+        isDragging && "opacity-40 scale-[0.97] rotate-2 ring-2 ring-[var(--color-primary-blue)]",
       )}
     >
       {hasDelayedTask && (
