@@ -9,7 +9,7 @@ import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
 import { Perguntas } from "../vendas/comum";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
-import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
+import { DEPOIS_AUTOMATICO, DEPOIS_HEROSPARK, PAGINA_PADRAO, lerPagina, linkDeCompra, modoHeroSpark } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import { CheckoutBarraDoDono } from "./CheckoutBarraDoDono";
 import { useAuth } from "../../contexts/AuthContext";
@@ -167,12 +167,19 @@ export default function Checkout() {
       if (promoCode && /cupom/i.test(e.message)) { setCupom(""); await pedirCotacao(code, "", c, itens, e.message); }
     }
   }, []);
-  useEffect(() => { if (!single && !renovar && !avulso && planos?.some((p) => p.plan.code === planoCode)) void cotar(planoCode, cupom, ciclo, pedidoItens); }, [planos, planoCode, ciclo, pedidoItens]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!single && !renovar && !avulso && planos?.some((p) => p.plan.code === planoCode)) {
+    // Pagando na HeroSpark, o cupom do SPY não entra na conta: quem desconta é ela.
+    const naHeroSpark = modoHeroSpark(pagina.herospark, planos.map((p) => p.plan.code)).ligado;
+    void cotar(planoCode, naHeroSpark ? "" : cupom, ciclo, naHeroSpark ? [] : pedidoItens);
+  } }, [planos, planoCode, ciclo, pedidoItens]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [marcadosNoLink] = useState(() => Object.keys(marcadosNaUrl(params)));
   const { doPlano, adicionais, destaques } = useMemo(() => itensDosPassos(catalogo, marcadosNoLink, pagina.lugares), [catalogo, marcadosNoLink, pagina]);
-  const temAdicionais = adicionais.length > 0;
-  const etapas = renovar ? ["pagamento"] : avulso ? ["adicionais", "pagamento"] : single ? ["dados", "pagamento"] : temAdicionais ? ["plano", "adicionais", "dados", "pagamento"] : ["plano", "dados", "pagamento"];
+  /** Pagamento na HeroSpark: só para cliente novo; renovação e adicionais de quem já é cliente seguem aqui. */
+  const hs = !renovar && !avulso && !single ? modoHeroSpark(pagina.herospark, (planos || []).map((p) => p.plan.code)) : { ligado: false, anual: false };
+  const semPrecos = hs.ligado && !pagina.herospark.mostrarPrecos;
+  const temAdicionais = !hs.ligado && adicionais.length > 0;
+  const etapas = hs.ligado ? ["plano", "pagamento"] : renovar ? ["pagamento"] : avulso ? ["adicionais", "pagamento"] : single ? ["dados", "pagamento"] : temAdicionais ? ["plano", "adicionais", "dados", "pagamento"] : ["plano", "dados", "pagamento"];
   const NOMES: Record<string, string> = { plano: t.etapaPlano, adicionais: t.etapaAdicionais, dados: t.etapaDados, pagamento: t.etapaPagamento };
   const payIdx = etapas.length - 1;
   const passoDados = etapas.indexOf("dados");
@@ -353,7 +360,9 @@ export default function Checkout() {
 
   const alerta = erro && <p role="alert" className="ck-erro">{erro}</p>;
   const automatico = pedido ? !!pedido.automatico : pixAutomatico;
-  const depois = automatico && pagina.depois[0].join() === PAGINA_PADRAO.depois[0].join() ? [DEPOIS_AUTOMATICO, ...pagina.depois.slice(1)] : pagina.depois;
+  const linkHs = hs.ligado ? linkDeCompra(pagina.herospark, planoCode, hs.anual && ciclo === "yearly", params) : "";
+  const textoPadrao = pagina.depois[0].join() === PAGINA_PADRAO.depois[0].join();
+  const depois = textoPadrao && (hs.ligado || automatico) ? [hs.ligado ? DEPOIS_HEROSPARK : DEPOIS_AUTOMATICO, ...pagina.depois.slice(1)] : pagina.depois;
   // Depois do plano a lista do que vem nele fica recolhida, para o total e o botão ficarem à vista.
   const listaRecolhida = etapas[passo] !== "plano";
   const cupomNoPedido = !pedido ? detalhe?.promo?.code ?? null : null;
@@ -363,7 +372,8 @@ export default function Checkout() {
   // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
   const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />;
   const seta = <ArrowRight size={18} aria-hidden="true" />;
-  const acoes = renovar || pedido ? null
+  const acoes = hs.ligado && !pedido ? (linkHs ? <a className="sp-btn sp-btn--primary" href={linkHs}>{t.botaoHeroSpark} {seta}</a> : null)
+    : renovar || pedido ? null
     : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} {t.botaoPix}</button> : null)
     : passo === passoDados ? (
       <>
@@ -385,7 +395,7 @@ export default function Checkout() {
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
             <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY" width={720} height={320} decoding="async" />
           </Link>
-          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {t.seloPagamento}</span>
+          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {hs.ligado ? t.seloHeroSpark : t.seloPagamento}</span>
         </div>
       </header>
       {dono && <CheckoutBarraDoDono plano={planoCode} />}
@@ -395,7 +405,7 @@ export default function Checkout() {
           {/* escondido até a página carregar, para não piscar o texto padrão antes do editado */}
           <div className="sp-wrap" style={planos === null ? { visibility: "hidden" } : undefined}>
             <h1>{obrigado ? (pago ? t.tituloConfirmado : t.tituloRecebido) : renovar ? t.tituloRenovar : avulso ? t.tituloAdicionar : t.titulo}</h1>
-            <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? t.subtituloAdicionar : t.subtitulo}</p>
+            <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? t.subtituloAdicionar : hs.ligado ? t.subtituloHeroSpark : t.subtitulo}</p>
             <ol className="ck-passos" aria-label="Etapas">
               {etapas.map((etapa, i) => {
                 const feito = i < passo || obrigado;
@@ -470,13 +480,13 @@ export default function Checkout() {
                 {!renovar && !avulso && !single && passo === 0 && (
                   <>
                     <h2>1. {t.tituloPlano}</h2>
-                    {pagina.mostrar.anual && (
+                    {pagina.mostrar.anual && (!hs.ligado || hs.anual) && (
                       <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
                         <button type="button" role="radio" aria-checked={ciclo === "monthly"} onClick={() => setCiclo("monthly")}>{t.rotuloMensal}</button>
-                        <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual} <em>{DESCONTO_ANUAL}% de desconto</em></button>
+                        <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual}{!hs.ligado && <> <em>{DESCONTO_ANUAL}% de desconto</em></>}</button>
                       </div>
                     )}
-                    {temRecorrencia && ciclo === "monthly" && (
+                    {temRecorrencia && !hs.ligado && ciclo === "monthly" && (
                       <div className="ck-modos" role="radiogroup" aria-label="Como pagar os próximos meses">
                         <button type="button" role="radio" aria-checked={modo === "avulso"} onClick={() => setModo("avulso")}>
                           <strong>Um mês por vez</strong><span>Paga o Pix, usa 30 dias e renova quando quiser.</span>
@@ -490,19 +500,19 @@ export default function Checkout() {
                       {planos!.map((p) => (
                         <button key={p.plan.code} type="button" role="radio" aria-checked={planoCode === p.plan.code} onClick={() => setPlanoCode(p.plan.code)} className="ck-plano">
                           <span className="ck-plano__nome">{p.plan.name}{p.badge && <em><Star size={12} aria-hidden="true" /> {p.badge}</em>}</span>
-                          <span className="ck-plano__preco">
+                          {!semPrecos && <span className="ck-plano__preco">
                             {ciclo === "yearly"
                               ? <><s>{brl(p.priceCents * 12)}</s> <strong>{brl(precoDoCiclo(p.priceCents, "yearly"))}</strong>/ano<small>equivale a {brl(Math.round(precoDoCiclo(p.priceCents, "yearly") / 12))} por mês</small></>
                               : p.discountCents > 0 ? <><s>{brl(p.priceCents + p.setupCents)}</s> <strong>{brl(p.totalCents)}</strong></> : <><strong>{brl(p.priceCents)}</strong>/mês</>}
                             {(ciclo === "yearly" || p.discountCents === 0) && p.setupCents > 0 && <small>+ {brl(p.setupCents)} de implantação</small>}
-                          </span>
+                          </span>}
                           {p.plan.tagline && <span className="ck-plano__texto">{p.plan.tagline}</span>}
-                          {p.promo && ciclo === "monthly" && <span className="ck-promo"><Tag size={12} aria-hidden="true" /> {p.promo.label}</span>}
+                          {p.promo && !hs.ligado && ciclo === "monthly" && <span className="ck-promo"><Tag size={12} aria-hidden="true" /> {p.promo.label}</span>}
                         </button>
                       ))}
                       {planos!.length === 0 && <p>Nenhum plano disponível no momento.</p>}
                     </div>
-                    {doPlano.length > 0 && (
+                    {!hs.ligado && doPlano.length > 0 && (
                       <>
                         <h3 className="ck-grupo">{t.tituloMaisGente}</h3>
                         <Adicionais itens={doPlano} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
@@ -615,7 +625,7 @@ export default function Checkout() {
                     ? <details className="ck-incluido"><summary>{t.verIncluido} ({detalhe.plan.features.length})<ChevronDown size={16} aria-hidden="true" /></summary>{lista}</details>
                     : lista;
                 })() : null}
-                {!pedido && !single && !renovar && !avulso && (cupomNoPedido ? (
+                {!hs.ligado && !pedido && !single && !renovar && !avulso && (cupomNoPedido ? (
                   <div className="ck-aplicado" role="status">
                     <Tag size={18} aria-hidden="true" />
                     <span><strong>{cupomNoPedido.toUpperCase()}</strong>{t.cupomAplicado}</span>
@@ -627,7 +637,7 @@ export default function Checkout() {
                     <button type="submit" className="sp-btn sp-btn--outline">Aplicar</button>
                   </form>
                 ))}
-                <dl className="ck-contas">
+                <dl className="ck-contas" hidden={semPrecos}>
                   {detalhe && (
                     <>
                       <div><dt>{cicloDoResumo === "yearly" ? "Plano (1 ano)" : "Mensalidade"}</dt><dd>{brl(detalhe.priceCents)}</dd></div>
@@ -645,9 +655,10 @@ export default function Checkout() {
                   )}
                   {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
                 </dl>
-                {detalhe && detalhe.discountCents > 0 && <p className="ck-economia">Você economiza {brl(detalhe.discountCents)}{detalhe.promo?.label ? ` · ${detalhe.promo.label}` : ""}</p>}
+                {!hs.ligado && detalhe && detalhe.discountCents > 0 && <p className="ck-economia">Você economiza {brl(detalhe.discountCents)}{detalhe.promo?.label ? ` · ${detalhe.promo.label}` : ""}</p>}
                 {acoes && <div className="ck-acoes">{acoes}{alerta}</div>}
-                {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
+                {hs.ligado && <p className="ck-nota"><Lock size={14} aria-hidden="true" /> {t.notaHeroSpark}</p>}
+                {detalhe && !single && !hs.ligado && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
                   <p className="ck-nota">{extra.proporcional ? "Hoje você paga só os dias que faltam do período atual; na renovação entra o valor cheio." : `Hoje você paga o primeiro ${extra.ciclo === "yearly" ? "ano" : "mês"}.`}</p>
                 )}

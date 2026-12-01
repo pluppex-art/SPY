@@ -47,6 +47,8 @@
 .ck-plano__preco strong { font: 700 22px/1.2 var(--sp-display); color: var(--sp-text); font-variant-numeric: tabular-nums; }
 .ck-plano__preco small { display: block; font-size: 12px; }
 .ck-plano__texto { font-size: 14px; color: var(--sp-muted); }
+/* sem preço (pagamento na HeroSpark): a frase fica embaixo do nome, não ao lado */
+.ck-plano:not(:has(.ck-plano__preco)) { grid-template-columns: minmax(0, 1fr); }
 .ck-promo { display: inline-flex; align-items: center; gap: 4px; color: #4ade80; font-size: 13px; font-weight: 700; }
 
 .ck-campos { display: grid; gap: 14px; }
@@ -93,6 +95,8 @@
 @media (min-width: 920px) and (min-height: 760px) { .ck-resumo { position: sticky; top: 96px; } }
 .ck-acoes { display: grid; gap: 10px; margin-top: 18px; }
 .ck-acoes .sp-btn { width: 100%; justify-content: center; }
+.sp-root.ck .ck-acoes a.sp-btn--primary { color: #0b1120; }
+.ck-contas[hidden] { display: none; }
 .ck-acoes .ck-erro { margin-top: 4px; text-align: center; }
 .ck-resumo__topo { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--sp-line); }
 .ck-selo { display: block; flex: none; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sp-brand), 0 0 24px var(--sp-glow); }
