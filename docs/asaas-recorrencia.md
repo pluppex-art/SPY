@@ -1,4 +1,15 @@
-# Cobrança recorrente no cartão (Asaas)
+# Asaas no checkout: Pix com baixa automática e cobrança no cartão
+
+## Pix do checkout
+
+Com as variáveis abaixo no servidor, o Pix do checkout (compra, renovação e adicionais) é uma cobrança do Asaas:
+o QR Code é o do Asaas e, quando o pagamento cai, o pedido é liberado sozinho. O aviso chega no mesmo webhook
+(`PAYMENT_RECEIVED` ou `PAYMENT_CONFIRMED`); o servidor consulta a cobrança antes de liberar e confere o valor.
+Se o Asaas falhar ao gerar a cobrança, o checkout usa o Pix direto com comprovante e a equipe é avisada.
+Em **Pedidos** há o botão **Verificar no Asaas**, e em **Pix e avisos** a tela mostra se está conectado.
+Cadastre uma chave Pix na conta do Asaas.
+
+## Cobrança recorrente no cartão
 
 O checkout tem dois modos para o plano mensal:
 

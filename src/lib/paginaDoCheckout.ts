@@ -35,9 +35,12 @@ export const GRUPOS_DE_TEXTO = [
   ]) },
   { titulo: "Passo dos dados", campos: campos([
     ["tituloDados", "Título", "Seus dados"],
+    ["dicaEmail", "Dica abaixo do e-mail", "O seu acesso chega neste e-mail."],
   ]) },
   { titulo: "Resumo do pedido e botões", campos: campos([
     ["seuPedido", "Acima do nome do plano", "Seu pedido"],
+    ["verIncluido", "Abrir a lista do plano", "O que está incluído"],
+    ["cupomAplicado", "Cupom aceito", "Cupom aplicado"],
     ["campoCupom", "Dentro do campo de cupom", "Tem um cupom?"],
     ["totalHoje", "Nome do total", "Total hoje"],
     ["botaoContinuar", "Botão continuar", "Continuar"],
@@ -52,6 +55,8 @@ export const GRUPOS_DE_TEXTO = [
     ["tituloComprovante", "Pedido do comprovante", "Depois de pagar, anexe o comprovante"],
     ["botaoPaguei", "Botão depois de anexar", "Já fiz o pagamento"],
     ["notaPix", "Aviso no fim", "O Pix vai direto para a conta da empresa. Validade: 24 horas."],
+    ["notaAutomatico", "Pix automático (Asaas): o que acontece", "Assim que o Pix cair, o acesso é liberado sozinho e esta tela atualiza."],
+    ["botaoConferir", "Pix automático (Asaas): botão", "Já paguei, conferir agora"],
   ]) },
   { titulo: "Depois do envio", campos: campos([
     ["tituloRecebido", "Título com o comprovante enviado", "Pedido recebido!"],
@@ -81,6 +86,9 @@ export const PERGUNTAS_PADRAO: [pergunta: string, resposta: string][] = [
   ["O que está na implantação?", "Configuração do ambiente e do funil, integrações, importação de dados, ajuste da Aurora e dos agentes, conexão do WhatsApp de cada usuário, treinamento e acompanhamento por 30 dias."],
   ["O que o Agente Secreto consegue ler?", "As conversas dos números de WhatsApp que a empresa conecta. A empresa deve avisar a equipe e tratar os dados conforme a LGPD."],
 ];
+
+/** Primeira etapa quando o Pix é conferido sozinho (Asaas) e o texto não foi personalizado. */
+export const DEPOIS_AUTOMATICO: [string, string] = ["Pagamento confirmado", "O Pix é conferido automaticamente, em poucos instantes."];
 
 /** Partes da página que podem ser desligadas. */
 export const PARTES = [

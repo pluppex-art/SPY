@@ -656,6 +656,8 @@ app.use("/api/leads", aiLimiter);
 // Módulo com agente ligado numa empresa que já existe: chama o agente de implementação (ver server/agentesImplementacao.ts).
 const acionarAgentes = (tenantId: string) => acionarAgentesDoCliente({ db: supabaseService, tenantRaiz: "27ef95ee-84dd-499e-9f25-cd9baecb5fe4" }, tenantId);
 const saas = createSaas({
+  // O Pix do checkout usa o mesmo webhook do Asaas; o checkout é criado logo abaixo.
+  pagamentoDoCheckout: (pagamento) => checkoutRouter.receberDoAsaas(pagamento),
   acionarAgentes,
   situacao: (tenantId: string) => situacaoEmpresa.daEmpresa(tenantId),
   requireUser, requireMaster, supabase, supabaseService, supabaseUrl, supabaseKey,
@@ -669,10 +671,11 @@ app.use("/api/billing/webhook", rateLimit({ windowMs: 60_000, limit: 120, standa
 app.use("/api/billing", saas.billingRouter);
 app.use("/api/lgpd", saas.lgpdRouter);
 app.use("/api/pluggy", createPluggyRouter({ requireUser, requireMaster, resolveRequestedTenantId, supabaseService }));
-app.use("/api/checkout", createCheckoutRouter({
+const checkoutRouter = createCheckoutRouter({
   requireUser, requireMaster, supabaseService, provisionPlan: saas.provisionPlan, acionarAgentes,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""),
-}));
+});
+app.use("/api/checkout", checkoutRouter);
 app.use("/api/ai", aiLimiter);
 
 // Decisão de produto: a IA existe SOMENTE dentro da Aurora (chat, InteligenciaAurora, reuniões com a Aurora).

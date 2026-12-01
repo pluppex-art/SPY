@@ -6,10 +6,10 @@ import QRCode from "qrcode";
 import { supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
 import { Perguntas } from "../vendas/comum";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
-import { PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
+import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import { CheckoutBarraDoDono } from "./CheckoutBarraDoDono";
 import { useAuth } from "../../contexts/AuthContext";
@@ -26,7 +26,7 @@ type LinhaItem = { sku: string; nome: string; qtd: number; valorCents: number };
 /** Cotação de quem já é cliente e está comprando só adicionais (calculada no servidor). */
 type CotacaoAdicional = { ciclo: Ciclo; fim: string | null; temAssinatura: boolean; proporcional: boolean; itens: LinhaItem[]; recorrenteCents: number; setupCents: number; totalCents: number; catalogo: ItemVenda[]; ativos: string[]; empresa: string };
 type Dados = { nome: string; telefone: string; email: string; documento: string; empresa: string };
-type Pedido = { token: string; totalCents: number; pixPayload: string; status: string };
+type Pedido = { token: string; totalCents: number; pixPayload: string; status: string; automatico?: boolean };
 type Info = { kind: "new" | "renewal" | "addon"; emailEnviado: boolean | null; email: string };
 
 const LS_TOKEN = "spy_checkout_token";
@@ -115,6 +115,7 @@ export default function Checkout() {
   const [extra, setExtra] = useState<CotacaoAdicional | null>(null);
   const [erroExtra, setErroExtra] = useState("");
   const [temRecorrencia, setTemRecorrencia] = useState(false);
+  const [pixAutomatico, setPixAutomatico] = useState(false);
   const [pagina, setPagina] = useState(PAGINA_PADRAO);
   const t = pagina.textos;
   const [modo, setModo] = useState<Modo>(params.get("pagamento") === "recorrente" ? "recorrente" : "avulso");
@@ -127,13 +128,14 @@ export default function Checkout() {
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
   const carregar = useCallback(() => (
-    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pagina?: unknown }>("/api/checkout/plans")
+    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pixAutomatico?: boolean; pagina?: unknown }>("/api/checkout/plans")
       .then((r) => {
         setCatalogo(r.itens || []);
         const lida = lerPagina(r.pagina);
         setPagina(lida);
         if (!lida.mostrar.anual) setCiclo("monthly");
         setTemRecorrencia(!!r.recorrente);
+        setPixAutomatico(!!r.pixAutomatico);
         setHabilitado(r.enabled);
         setPlanos(r.plans);
         if (r.single) { setSingle(r.single); setCotacao(r.single); setPlanoCode(r.single.plan.code); return; }
@@ -151,14 +153,19 @@ export default function Checkout() {
     return () => document.removeEventListener("visibilitychange", aoVoltar);
   }, [dono, pedido, carregar]);
 
-  const cotar = useCallback(async (code: string, promoCode: string, c: Ciclo, itens: { sku: string; qtd: number }[]) => {
+  const cotar = useCallback(async function pedirCotacao(code: string, promoCode: string, c: Ciclo, itens: { sku: string; qtd: number }[], aviso = ""): Promise<void> {
     if (!code) return;
     const minha = ++ordem.current; // resposta de uma escolha antiga é descartada
     try {
       const q = await api<Quote>("/api/checkout/quote", { planCode: code, promoCode, ciclo: c, itens });
       if (minha !== ordem.current) return;
-      setCotacao(q); setCotada(`${code}|${c}|${JSON.stringify(itens)}`); setErro("");
-    } catch (e: any) { if (minha === ordem.current) setErro(e.message); }
+      setCotacao(q); setCotada(`${code}|${c}|${JSON.stringify(itens)}`); setErro(aviso);
+    } catch (e: any) {
+      if (minha !== ordem.current) return;
+      setErro(e.message);
+      // Cupom recusado sai do pedido e o preço volta ao normal, com o motivo na tela: a compra não fica travada.
+      if (promoCode && /cupom/i.test(e.message)) { setCupom(""); await pedirCotacao(code, "", c, itens, e.message); }
+    }
   }, []);
   useEffect(() => { if (!single && !renovar && !avulso && planos?.some((p) => p.plan.code === planoCode)) void cotar(planoCode, cupom, ciclo, pedidoItens); }, [planos, planoCode, ciclo, pedidoItens]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -191,14 +198,14 @@ export default function Checkout() {
     restaurado.current = true;
     const token = lsGet();
     if (renovar || avulso || !token) return;
-    api<{ status: string; totalCents: number; planName?: string; pixPayload: string; nome: string; email: string; kind: "new" | "renewal"; emailEnviado: boolean | null; empresa?: string }>(`/api/checkout/order/${token}`)
+    api<{ status: string; totalCents: number; planName?: string; pixPayload: string; nome: string; email: string; kind: "new" | "renewal"; emailEnviado: boolean | null; empresa?: string; automatico?: boolean }>(`/api/checkout/order/${token}`)
       .then(async (r) => {
         // So restaura pedido novo e ainda em andamento; renovacao nunca (computador compartilhado).
         if (r.kind !== "new" || r.status === "expired" || r.status === "canceled" || r.status === "paid") { lsSet(""); return; }
         setDados((d) => ({ ...d, nome: r.nome, email: r.email, empresa: r.empresa || d.empresa }));
         setInfo({ kind: r.kind, emailEnviado: r.emailEnviado, email: r.email });
         setPedidoPlano(r.planName || "");
-        await mostrarPedido({ token, totalCents: r.totalCents, pixPayload: r.pixPayload, status: r.status });
+        await mostrarPedido({ token, totalCents: r.totalCents, pixPayload: r.pixPayload, status: r.status, automatico: r.automatico });
         setPasso(etapas.length - 1);
       })
       .catch(() => lsSet(""));
@@ -315,6 +322,14 @@ export default function Checkout() {
     setErro("");
   };
 
+  const conferirPagamento = async () => {
+    if (!pedido) return;
+    setOcupado(true); setErro("");
+    try { setStatus((await api<{ status: string }>(`/api/checkout/order/${pedido.token}/paid`, {})).status); topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    catch (e: any) { setErro(e.message); }
+    finally { setOcupado(false); }
+  };
+
   const cadastrarCartao = async () => {
     if (!pedido) return;
     setOcupado(true); setErro("");
@@ -337,6 +352,12 @@ export default function Checkout() {
   const cicloDoResumo: Ciclo = detalhe?.ciclo ?? (detalhe?.plan.interval === "yearly" ? "yearly" : "monthly");
 
   const alerta = erro && <p role="alert" className="ck-erro">{erro}</p>;
+  const automatico = pedido ? !!pedido.automatico : pixAutomatico;
+  const depois = automatico && pagina.depois[0].join() === PAGINA_PADRAO.depois[0].join() ? [DEPOIS_AUTOMATICO, ...pagina.depois.slice(1)] : pagina.depois;
+  // Depois do plano a lista do que vem nele fica recolhida, para o total e o botão ficarem à vista.
+  const listaRecolhida = etapas[passo] !== "plano";
+  const cupomNoPedido = !pedido ? detalhe?.promo?.code ?? null : null;
+  const implantacaoGratis = !!detalhe && detalhe.setupCents > 0 && detalhe.discountCents === detalhe.setupCents;
   const voltar = (n: number) => (<button type="button" className="sp-btn sp-btn--outline" onClick={() => irPara(n)}><ArrowLeft size={18} aria-hidden="true" /> {t.botaoVoltar}</button>);
 
   // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
@@ -428,7 +449,7 @@ export default function Checkout() {
                 {pedidoPlano && info?.kind !== "addon" && <span>Plano <strong>{pedidoPlano}</strong></span>}
                 <span>Valor do Pix <strong>{brl(pedido!.totalCents)}</strong></span>
               </div>
-              {info?.kind === "new" && <Depois etapas={pagina.depois} feitos={pago ? 2 : 0} />}
+              {info?.kind === "new" && <Depois etapas={depois} feitos={pago ? 2 : 0} />}
               {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página do Asaas. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
               <div className="ck-botoes">
                 {pago && noCartao && info?.kind !== "addon" && (
@@ -517,7 +538,7 @@ export default function Checkout() {
                     <div className="ck-campos">
                       <label className="ck-inteiro">Nome completo<input id="ck-nome" autoComplete="name" value={dados.nome} onChange={set("nome")} /></label>
                       <label>Telefone (WhatsApp)<input id="ck-fone" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" value={dados.telefone} onChange={set("telefone")} /></label>
-                      <label>E-mail<input id="ck-email" type="email" autoComplete="email" value={dados.email} onChange={set("email")} /></label>
+                      <label>E-mail<input id="ck-email" type="email" autoComplete="email" aria-describedby="ck-email-dica" value={dados.email} onChange={set("email")} /><small id="ck-email-dica">{t.dicaEmail}</small></label>
                       <label>CPF ou CNPJ<input id="ck-doc" inputMode="numeric" value={dados.documento} onChange={set("documento")} /></label>
                       <label>Nome da empresa<input id="ck-emp" autoComplete="organization" value={dados.empresa} onChange={set("empresa")} /></label>
                     </div>
@@ -554,16 +575,27 @@ export default function Checkout() {
                           <input readOnly aria-label="Pix copia e cola" value={pedido!.pixPayload} onFocus={(e) => e.target.select()} />
                           <button type="button" className="sp-btn sp-btn--outline" onClick={() => void copiar()}>{copiado ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {copiado ? "Copiado" : "Copiar"}</button>
                         </div>
-                        <label className="ck-envio" htmlFor="ck-comp">
-                          <Upload size={22} aria-hidden="true" />
-                          <strong>{t.tituloComprovante}</strong>
-                          <span>{arquivo ? arquivo.name : "Foto ou PDF, até 3 MB"}</span>
-                          <input id="ck-comp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-                            onChange={(e) => { const f = e.target.files?.[0] ?? null; setErro(f && f.size > 3 * 1024 * 1024 ? "O comprovante precisa ter até 3 MB." : ""); setArquivo(f && f.size <= 3 * 1024 * 1024 ? f : null); }} />
-                        </label>
-                        <button type="button" className="sp-btn sp-btn--primary ck-largo" disabled={ocupado || !arquivo} onClick={() => void avisarPagamento()}>
-                          {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />} {t.botaoPaguei}
-                        </button>
+                        {pedido!.automatico ? (
+                          <>
+                            <p className="ck-espera" role="status"><Loader2 className="ck-gira" size={18} aria-hidden="true" /> {t.notaAutomatico}</p>
+                            <button type="button" className="sp-btn sp-btn--outline ck-largo" disabled={ocupado} onClick={() => void conferirPagamento()}>
+                              {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />} {t.botaoConferir}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <label className="ck-envio" htmlFor="ck-comp">
+                              <Upload size={22} aria-hidden="true" />
+                              <strong>{t.tituloComprovante}</strong>
+                              <span>{arquivo ? arquivo.name : "Foto ou PDF, até 3 MB"}</span>
+                              <input id="ck-comp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+                                onChange={(e) => { const f = e.target.files?.[0] ?? null; setErro(f && f.size > 3 * 1024 * 1024 ? "O comprovante precisa ter até 3 MB." : ""); setArquivo(f && f.size <= 3 * 1024 * 1024 ? f : null); }} />
+                            </label>
+                            <button type="button" className="sp-btn sp-btn--primary ck-largo" disabled={ocupado || !arquivo} onClick={() => void avisarPagamento()}>
+                              {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />} {t.botaoPaguei}
+                            </button>
+                          </>
+                        )}
                       </>
                     )}
                     {alerta}
@@ -577,22 +609,31 @@ export default function Checkout() {
                   <span className="ck-selo"><img src="/spy-icon.png" alt="" width={56} height={56} /></span>
                   <div><span>{t.seuPedido}</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
                 </div>
-                {detalhe?.plan.features.length ? (
-                  <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>
-                ) : null}
-                {pagina.mostrar.cupom && !pedido && !single && !renovar && !avulso && (
-                  <div className="ck-cupom">
-                    <input id="ck-cupom" aria-label="Cupom" value={cupom} onChange={(e) => setCupom(e.target.value)} placeholder={t.campoCupom} />
-                    <button type="button" className="sp-btn sp-btn--outline" onClick={() => void cotar(planoCode, cupom, ciclo, pedidoItens)}>Aplicar</button>
+                {detalhe?.plan.features.length ? (() => {
+                  const lista = <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>;
+                  return listaRecolhida
+                    ? <details className="ck-incluido"><summary>{t.verIncluido} ({detalhe.plan.features.length})<ChevronDown size={16} aria-hidden="true" /></summary>{lista}</details>
+                    : lista;
+                })() : null}
+                {!pedido && !single && !renovar && !avulso && (cupomNoPedido ? (
+                  <div className="ck-aplicado" role="status">
+                    <Tag size={18} aria-hidden="true" />
+                    <span><strong>{cupomNoPedido.toUpperCase()}</strong>{t.cupomAplicado}</span>
+                    <button type="button" onClick={() => { setCupom(""); void cotar(planoCode, "", ciclo, pedidoItens); }}>Remover</button>
                   </div>
-                )}
+                ) : pagina.mostrar.cupom && (
+                  <form className="ck-cupom" onSubmit={(e) => { e.preventDefault(); void cotar(planoCode, cupom, ciclo, pedidoItens); }}>
+                    <input id="ck-cupom" aria-label="Cupom" value={cupom} onChange={(e) => { setCupom(e.target.value); setErro(""); }} placeholder={t.campoCupom} />
+                    <button type="submit" className="sp-btn sp-btn--outline">Aplicar</button>
+                  </form>
+                ))}
                 <dl className="ck-contas">
                   {detalhe && (
                     <>
                       <div><dt>{cicloDoResumo === "yearly" ? "Plano (1 ano)" : "Mensalidade"}</dt><dd>{brl(detalhe.priceCents)}</dd></div>
                       {(detalhe.itens || []).map((i) => (<div key={i.sku}><dt>{i.qtd > 1 ? `${i.qtd}× ` : ""}{i.nome}</dt><dd>{brl(i.valorCents)}</dd></div>))}
-                      {detalhe.setupCents > 0 && <div><dt>Implantação (uma vez)</dt><dd>{brl(detalhe.setupCents)}</dd></div>}
-                      {detalhe.discountCents > 0 && <div className="ck-desconto"><dt>{detalhe.promo?.label || "Desconto"}</dt><dd>− {brl(detalhe.discountCents)}</dd></div>}
+                      {detalhe.setupCents > 0 && <div><dt>Implantação (uma vez)</dt><dd>{implantacaoGratis ? <><s>{brl(detalhe.setupCents)}</s> <b className="ck-gratis">Grátis</b></> : brl(detalhe.setupCents)}</dd></div>}
+                      {detalhe.discountCents > 0 && !implantacaoGratis && <div className="ck-desconto"><dt>{detalhe.promo?.label || "Desconto"}</dt><dd>− {brl(detalhe.discountCents)}</dd></div>}
                     </>
                   )}
                   {avulso && extra && !pedido && (
@@ -604,6 +645,7 @@ export default function Checkout() {
                   )}
                   {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
                 </dl>
+                {detalhe && detalhe.discountCents > 0 && <p className="ck-economia">Você economiza {brl(detalhe.discountCents)}{detalhe.promo?.label ? ` · ${detalhe.promo.label}` : ""}</p>}
                 {acoes && <div className="ck-acoes">{acoes}{alerta}</div>}
                 {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
@@ -617,7 +659,7 @@ export default function Checkout() {
           {aberto && !obrigado && !renovar && !avulso && pagina.mostrar.depois && (
             <>
               <h2 className="sp-h2 ck-titulo">{t.tituloDepois}</h2>
-              <Depois etapas={pagina.depois} />
+              <Depois etapas={depois} />
             </>
           )}
         </div>

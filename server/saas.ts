@@ -38,6 +38,8 @@ type Deps = {
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
   /** Cobrança recorrente; sem informar, usa as variáveis do servidor (ver server/recorrencia.ts). */
   asaas?: AsaasApi | null;
+  /** Pix avulso do checkout pago no Asaas; true = o aviso era de um pedido do checkout. */
+  pagamentoDoCheckout?: (pagamento: any) => Promise<boolean>;
 };
 
 const BLOCKED_STATUSES = new Set(["suspended", "canceled"]);
@@ -550,6 +552,7 @@ export function createSaas(deps: Deps) {
       const evt = String(req.body?.event || "");
       const pay = req.body?.payment || {};
       const subId = pay.subscription || req.body?.subscription?.id;
+      if (!subId && /^PAYMENT_(CONFIRMED|RECEIVED)$/.test(evt) && deps.pagamentoDoCheckout && (await deps.pagamentoDoCheckout(pay))) return res.json({ ok: true, checkout: true });
       if (!subId) return res.json({ ok: true, ignored: "sem assinatura" });
       const procurar = () => supabaseService!.from("tenant_subscriptions").select("*, plan:subscription_plans(*)").eq("gateway_subscription_id", subId).maybeSingle();
       let { data: sub } = await procurar();

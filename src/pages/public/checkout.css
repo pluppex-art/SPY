@@ -30,7 +30,9 @@
 .ck-corpo { padding-block: 32px 24px; }
 .ck-grade { display: grid; gap: 24px; max-width: 1080px; margin-inline: auto; }
 .ck-grade > * { min-width: 0; }
-@media (min-width: 920px) { .ck-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* cada cartão com a altura do próprio conteúdo: nada de caixa esticada com um vazio embaixo */
+.ck-grade > .ck-cartao { align-self: start; }
+@media (min-width: 920px) { .ck-grade { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); } }
 .ck-cartao { background: var(--sp-panel); border: 1px solid var(--sp-line); border-radius: 20px; padding: clamp(18px, 3vw, 32px); box-shadow: 0 30px 60px -40px var(--sp-glow); }
 .ck-cartao h2 { font-size: 22px; line-height: 1.25; margin-bottom: 18px; }
 .ck-cartao form { display: block; }
@@ -52,10 +54,13 @@
 .ck-campos label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--sp-body); min-width: 0; }
 /* !important: o tema claro do app pinta os campos de branco */
 .sp-root.ck input:not([type="checkbox"]):not([type="file"]) { width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--sp-line-strong) !important; background: #0b1120 !important; color: #f8fafc !important; font: 500 16px/1.2 "Instrument Sans", system-ui, sans-serif; }
-.sp-root.ck input:not([type="checkbox"]):focus { outline: 2px solid var(--sp-brand); outline-offset: 1px; border-color: var(--sp-brand) !important; }
+/* um anel só no campo em foco (o da landing somava um segundo contorno) */
+.sp-root.ck input:not([type="checkbox"]):focus, .sp-root.ck input:not([type="checkbox"]):focus-visible { outline: none; border-color: var(--sp-brand) !important; box-shadow: 0 0 0 3px var(--sp-brand-tint); }
+.ck-campos small { font-weight: 500; font-size: 12px; color: var(--sp-muted); }
 .sp-root.ck input::placeholder { color: #7c8aa5; }
-.ck-aceite { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 13px; color: var(--sp-muted); }
-.ck-aceite input { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.ck-aceite { display: flex; gap: 12px; align-items: flex-start; margin-top: 20px; padding: 14px 16px; border: 1px solid var(--sp-line); border-radius: 12px; font-size: 13px; color: var(--sp-muted); cursor: pointer; }
+.ck-aceite:has(input:checked) { border-color: var(--sp-brand); background: var(--sp-brand-tint); }
+.ck-aceite input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--sp-brand); }
 .ck-aceite a { text-decoration: underline; color: var(--sp-brand-text); }
 .ck-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
 .ck-botoes .sp-btn--primary { flex: 1; max-width: 420px; }
@@ -85,7 +90,7 @@
 
 .ck-resumo { align-self: start; }
 /* só acompanha a rolagem em tela alta: em tela baixa o botão abaixo do total ficaria cortado */
-@media (min-width: 920px) and (min-height: 820px) { .ck-resumo { position: sticky; top: 96px; } }
+@media (min-width: 920px) and (min-height: 760px) { .ck-resumo { position: sticky; top: 96px; } }
 .ck-acoes { display: grid; gap: 10px; margin-top: 18px; }
 .ck-acoes .sp-btn { width: 100%; justify-content: center; }
 .ck-acoes .ck-erro { margin-top: 4px; text-align: center; }
@@ -97,6 +102,20 @@
 .ck-itens { display: grid; gap: 8px; padding-block: 18px; border-bottom: 1px solid var(--sp-line); }
 .ck-itens li { display: flex; gap: 10px; color: var(--sp-body); font-size: 15px; }
 .ck-itens svg { flex: none; margin-top: 4px; color: var(--sp-brand-text); }
+.ck-incluido { border-bottom: 1px solid var(--sp-line); }
+.ck-incluido summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; color: var(--sp-body); font-weight: 600; font-size: 14px; }
+.ck-incluido summary::-webkit-details-marker { display: none; }
+.ck-incluido[open] summary svg { transform: rotate(180deg); }
+.ck-incluido .ck-itens { border: 0; padding-top: 4px; }
+.ck-aplicado { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px dashed rgba(74,222,128,.55); border-radius: 12px; background: rgba(74,222,128,.08); color: #4ade80; }
+.ck-aplicado svg { flex: none; }
+.ck-aplicado span { display: grid; flex: 1; min-width: 0; font-size: 13px; color: var(--sp-body); }
+.ck-aplicado strong { font-size: 15px; color: #4ade80; letter-spacing: .04em; overflow-wrap: anywhere; }
+.ck-aplicado button { border: 0; background: transparent; color: var(--sp-muted); font: 600 13px/1 "Instrument Sans", system-ui, sans-serif; text-decoration: underline; cursor: pointer; min-height: 36px; }
+.ck-contas s { color: var(--sp-muted); margin-right: 6px; }
+.ck-gratis { color: #4ade80; }
+.ck-economia { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(74,222,128,.12); color: #4ade80; font-weight: 700; font-size: 13px; text-align: center; }
+.ck-espera { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; color: var(--sp-body); font-size: 14px; font-weight: 600; }
 .ck-contas { margin: 18px 0 0; display: grid; gap: 8px; }
 .ck-contas > div { display: flex; justify-content: space-between; gap: 16px; }
 .ck-contas dt { color: var(--sp-muted); }

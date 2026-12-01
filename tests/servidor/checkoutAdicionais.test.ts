@@ -57,14 +57,15 @@ function cenario() {
   return t;
 }
 
-async function subir(t: Record<string, any[]>) {
+async function subir(t: Record<string, any[]>, asaasPix: any = null) {
   const app = express();
   app.use(express.json());
-  app.use("/api/checkout", createCheckoutRouter({
+  const router = createCheckoutRouter({
     requireUser: (req: any, _res: any, next: any) => { req.user = { id: String(req.headers["x-usuario"] || "adm") }; next(); },
     requireMaster: (_r: any, _s: any, next: any) => next(),
-    supabaseService: banco(t), provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com",
-  }));
+    supabaseService: banco(t), provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaasPix,
+  });
+  app.use("/api/checkout", router);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api/checkout`;
   const post = async (caminho: string, corpo: any, usuario = "adm") => {
@@ -76,7 +77,7 @@ async function subir(t: Record<string, any[]>) {
     return { status: r.status, corpo: (await r.json()) as any };
   };
   const get = async (caminho: string) => (await (await fetch(base + caminho)).json()) as any;
-  return { post, put, get, fechar: () => server.close() };
+  return { post, put, get, receberDoAsaas: router.receberDoAsaas, fechar: () => server.close() };
 }
 
 test("contas: anual com 20% de desconto, proporcional e soma sem remover nada", () => {
@@ -225,3 +226,75 @@ test("cupom: a data de validade vale até o fim do dia em Brasília; data comple
     assert.equal(t.checkout_promos[1].valid_until, "2026-12-31T12:00:00.000Z");
   } finally { s.fechar(); }
 });
+
+/** Asaas de mentira: guarda o que foi criado e cancelado; o teste muda o estado do pagamento. */
+function asaasDeMentira(falha = false) {
+  const a = {
+    criadas: [] as any[], canceladas: [] as string[], pagamento: { status: "PENDING", value: 0 } as any,
+    async criar(c: any) { if (falha) throw new Error("fora do ar"); a.criadas.push(c); a.pagamento = { status: "PENDING", value: c.valorCents / 100, externalReference: c.referencia }; return { id: `pay_${a.criadas.length}`, copiaECola: "00020101-pix-do-asaas" }; },
+    async consultar(id: string) { return { id, ...a.pagamento }; },
+    async cancelar(id: string) { a.canceladas.push(id); },
+    async testar() {},
+  };
+  return a;
+}
+const compra = { planCode: "autopilot", nome: "Ana Cliente", empresa: "Cliente", email: "ana@exemplo.com", telefone: "63999999999", documento: "11144477735", consentimento: true };
+
+test("asaas: o Pix do pedido é o da cobrança, com o valor calculado no servidor", async () => {
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  try {
+    const r = await s.post("/order", { ...compra, totalCents: 1 });
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.corpo.automatico, r.corpo.pixPayload], [true, "00020101-pix-do-asaas"]);
+    const p = t.checkout_orders[0];
+    assert.deepEqual([p.txid, a.criadas[0].valorCents, a.criadas[0].referencia], ["ASAAS:pay_1", p.total_cents, `ck:${p.token}`]);
+    assert.equal((await s.get(`/order/${p.token}`)).automatico, true);
+  } finally { s.fechar(); }
+});
+
+test("asaas fora do ar: a venda segue com o Pix direto e comprovante", async () => {
+  const t = cenario(); const s = await subir(t, asaasDeMentira(true));
+  try {
+    const r = await s.post("/order", compra);
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.automatico, false);
+    assert.match(r.corpo.pixPayload, /br\.gov\.bcb\.pix/);
+    assert.equal((await s.post(`/order/${r.corpo.token}/paid`, {})).status, 400);
+  } finally { s.fechar(); }
+});
+
+test("asaas: só libera com o pagamento confirmado na consulta e no valor certo; repetido não libera duas vezes", async () => {
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  try {
+    const { corpo } = await s.post("/order", compra);
+    const aviso = { externalReference: `ck:${corpo.token}`, status: "RECEIVED" };
+    // o aviso diz "recebido", mas a consulta diz pendente
+    assert.equal(await s.receberDoAsaas(aviso), true);
+    assert.equal(t.checkout_orders[0].status, "pending");
+    assert.equal((await s.post(`/order/${corpo.token}/paid`, {})).status, 409);
+    a.pagamento = { ...a.pagamento, status: "RECEIVED", value: 1 };
+    await s.receberDoAsaas(aviso);
+    assert.equal(t.checkout_orders[0].status, "pending");
+    a.pagamento.value = corpo.totalCents / 100;
+    await s.receberDoAsaas(aviso);
+    await s.receberDoAsaas(aviso);
+    assert.equal(t.checkout_orders[0].status, "paid");
+    assert.ok(t.checkout_orders[0].fulfilled_at);
+    assert.equal(t.billing_events.filter((e) => e.type === "payment_confirmed").length, 1);
+    assert.equal(await s.receberDoAsaas({ externalReference: "outra-coisa" }), false);
+  } finally { s.fechar(); }
+});
+
+test("asaas: pedido pago não é cancelado; pedido aberto cancelado apaga a cobrança", async () => {
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  try {
+    await s.post("/order", compra);
+    const id = t.checkout_orders[0].id ?? (t.checkout_orders[0].id = "o1");
+    a.pagamento.status = "CONFIRMED";
+    assert.equal((await s.post(`/admin/orders/${id}/cancel`, {})).status, 409);
+    a.pagamento.status = "PENDING";
+    assert.equal((await s.post(`/admin/orders/${id}/cancel`, {})).status, 200);
+    assert.deepEqual(a.canceladas, ["pay_1"]);
+  } finally { s.fechar(); }
+});
+
