@@ -147,7 +147,7 @@
         id: "relatorios",
         falas: [
           "Pilar quatro: relatórios. O gestor pede para a Aurora, no WhatsApp.",
-          "Relatório de ruptura: contratos cancelados, negócios perdidos e os motivos.",
+          "Relatório comercial completo de vendas da equipe: oportunidades, ganhos, conversão e o resultado de cada vendedor.",
           "É a base para corrigir o processo, e não só cobrar o time.",
           "E o vendedor pede o resumo dele, vendo o que é dele.",
         ],
@@ -157,8 +157,8 @@
           <div class="abs" style="left:60px;top:470px;width:360px" data-em="0.3" data-fx="esq">${gestor("pessoa--digitando")}</div>
           <span class="nome-tag" style="left:155px;top:870px" data-em="0.5">Gestor</span>
           ${fone({ nome: "Aurora · SPY", foto: "✨", corpo: `
-            ${D.bolha("v", "Aurora, me manda o relatório de ruptura", "f0+1.4", "18:00")}
-            ${D.bolha("a", "<b>Relatório de ruptura</b><br>📉 Contratos cancelados: <b>2</b><br>❌ Negócios perdidos: <b>7</b><br><br><b>Motivos</b><br>• Preço: 3<br>• Sem retorno: 2<br>• Prazo: 1<br>• Concorrente: 1", "f1+0.2", "18:00")}` }, reduzido(430, 150), 'data-em="0.4"')}
+            ${D.bolha("v", "Aurora, me manda o relatório de vendas da equipe", "f0+1.4", "18:00")}
+            ${D.bolha("a", "<b>Vendas da equipe</b><br>👥 Oportunidades: <b>64</b><br>✅ Ganhos: <b>14</b> · R$ 118.500<br>🎯 Conversão: <b>22%</b><br>❌ Perdidos: <b>7</b><br>🏆 Ana 6 · Marcos 5 · Lia 3", "f1+0.2", "18:00")}` }, reduzido(430, 150), 'data-em="0.4"')}
           <div class="abs" style="left:900px;top:220px" data-em="0.7" data-fx="pop">${D.aurora()}</div>
           ${fone({ nome: "Aurora · SPY", foto: "✨", corpo: `
             ${D.bolha("v", "Meu resumo", "f3+0.3", "18:02")}
@@ -178,7 +178,7 @@
             <div class="botoes" data-em="f0+2.6" data-fx="pop"><span>Baixar em Excel</span><span>Imprimir / PDF</span></div>`))}</div>`,
       },
       D.cenaFinal([
-        "O espião anota, a Aurora avisa, e o seu time foca em fechar.",
+        "O agente secreto de vendas anota, a Aurora avisa, e o seu time foca em fechar.",
         { texto: "Escolha o seu plano aqui embaixo e coloque o SPY na sua operação.", dito: "Escolha o seu plano aqui embaixo, e coloque o Spai na sua operação." },
       ], "Nenhuma oportunidade no escuro"),
     ],

@@ -132,7 +132,7 @@
         id: "relatorios",
         falas: [
           "Pilar quatro: relatórios. O gestor pede para a Aurora, no WhatsApp.",
-          "Relatório de ruptura: estoque zerado, vendas perdidas e o motivo.",
+          "Relatório comercial completo de vendas da equipe: leads, ganhos, conversão e o resultado de cada vendedor.",
           "O vendedor pede o resumo dele, e vê o que é dele.",
         ],
         sons: [["carimbo", 0.2], ["tecla", "f0+1.4"], ["ding", "f1+0.2"], ["pop", "f2+0.4"], ["ding", "f2+1.6"]],
@@ -141,8 +141,8 @@
           <div class="abs" style="left:60px;top:470px;width:360px" data-em="0.3" data-fx="esq">${D.pessoa({ pele: "#c98a63", cabelo: "raspado", cor: "#20140f", roupa: "#1e3a8a", barba: true, oculos: true, classe: "pessoa--digitando" })}</div>
           <span class="nome-tag" style="left:155px;top:870px" data-em="0.5">Gestor</span>
           ${D.celular({ nome: "Aurora · SPY", foto: "✨", corpo: `
-            ${D.bolha("v", "Aurora, me manda o relatório de ruptura", "f0+1.4", "18:00")}
-            ${D.bolha("a", "<b>Ruptura de hoje</b><br>📦 Estoque zerado: <b>3 produtos</b><br>⚠️ Abaixo do mínimo: <b>5 produtos</b><br>❌ Vendas perdidas: <b>4</b><br>Motivos: preço (2), prazo (1), falta no estoque (1)", "f1+0.2", "18:00")}` }).replace('class="celular "', 'class="celular" style="left:430px;top:150px;transform:scale(.88);transform-origin:top left" data-em="0.4"')}
+            ${D.bolha("v", "Aurora, me manda o relatório de vendas da equipe", "f0+1.4", "18:00")}
+            ${D.bolha("a", "<b>Vendas da equipe</b><br>👥 Leads novos: <b>128</b><br>✅ Ganhos: <b>23</b> · R$ 86.400<br>🎯 Conversão: <b>18%</b><br>❌ Perdidos: <b>17</b><br>🏆 Bruno 9 · Carla 8 · Davi 6", "f1+0.2", "18:00")}` }).replace('class="celular "', 'class="celular" style="left:430px;top:150px;transform:scale(.88);transform-origin:top left" data-em="0.4"')}
           <div class="abs" style="left:900px;top:220px" data-em="0.7" data-fx="pop">${D.aurora()}</div>
           ${D.celular({ nome: "Aurora · SPY", foto: "✨", corpo: `
             ${D.bolha("v", "Meu resumo de vendas", "f2+0.4", "18:02")}
@@ -161,7 +161,7 @@
             ${D.barras([["WhatsApp", 86, "31"], ["Balcão", 42, "12"], ["Instagram", 18, "5"]], "f0+0.4")}
             <div class="botoes" data-em="f0+1.8" data-fx="pop"><span>Baixar em Excel</span><span>Imprimir / PDF</span></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>`,
       },
-      D.cenaFinal(["Você cuida do balcão. O espião anota, a Aurora avisa.", "Escolha o seu plano aqui embaixo."], `Venda mais sem perder conversa`),
+      D.cenaFinal(["Você cuida do balcão. O agente secreto de vendas anota, a Aurora avisa.", "Escolha o seu plano aqui embaixo."], `Venda mais sem perder conversa`),
     ],
   };
 })();

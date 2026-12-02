@@ -18,6 +18,20 @@ node scripts/vsl/gerar.mjs varejo --quadros 5,20   # só imagens, para conferir
 O resultado sai em `scripts/vsl/saida/spy-vsl-<nome>.mp4` (a pasta não vai para o git).
 Requer macOS (comando `say`), ffmpeg, o Playwright do projeto e internet (fontes do Google).
 
+## Falas novas esperando áudio (02/12/2026)
+
+Os roteiros já trazem o texto novo, mas a voz (Larissa, ElevenLabs) ainda é a antiga. Antes de gerar, grave estes quatro trechos
+e salve como `voz/<vídeo>/<cena>-<n>.mp3` (ou .wav):
+
+| Arquivo | Texto |
+|---|---|
+| `voz/varejo/relatorios-1` | Relatório comercial completo de vendas da equipe: leads, ganhos, conversão e o resultado de cada vendedor. |
+| `voz/varejo/final-0` | Você cuida do balcão. O agente secreto de vendas anota, a Aurora avisa. |
+| `voz/consultiva/relatorios-1` | Relatório comercial completo de vendas da equipe: oportunidades, ganhos, conversão e o resultado de cada vendedor. |
+| `voz/consultiva/final-0` | O agente secreto de vendas anota, a Aurora avisa, e o seu time foca em fechar. |
+
+Sem esses áudios, o vídeo sai com a fala antiga ("espião", "relatório de ruptura") por cima do texto novo. Não gerar antes.
+
 ## Trocar a voz
 
 - Um áudio só por vídeo, sem pausas marcadas (o que os modelos novos do ElevenLabs devolvem):
