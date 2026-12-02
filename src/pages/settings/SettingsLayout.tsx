@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { Building, Plug, Columns3, Briefcase, Zap, Wallet, HardDrive, UserRound, Users, Brain } from "lucide-react";
 import { MODULE_SETTINGS } from "./moduleSettings";
 import { MODULE_SETTINGS_REGISTRY, moduleSettingsPath } from "./moduleSettingsRegistry";
+import { GuiaDaIntegracao } from "../../components/integracoes/GuiaDaIntegracao";
 import { SectionSidebar, type SectionNavGroup } from "../../components/layout/SectionSidebar";
 
 
@@ -37,6 +38,7 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/financeiro/auditoria": "Todo lançamento criado, editado ou excluído fica registrado aqui, com quem fez, quando fez e o que mudou.",
   "/app/configuracoes/engajamento/modelos": "Textos prontos que a empresa usa nas comunicações automáticas. Edite aqui para manter o tom e as informações sempre certos.",
   "/app/configuracoes/engajamento/automacoes": "A Central de Automações: gatilhos de mensagem criados por texto (a IA monta e você aprova) e conexões que levam uma etapa do funil ou um produto vendido para um departamento, gerando a ordem de serviço sozinha.",
+  "/app/configuracoes/integracoes/visao-geral": "Veja tudo o que dá para ligar ao SPY, o que cada coisa faz em palavras simples, o que já está ligado e o que falta.",
   "/app/configuracoes/integracoes/conexoes": "Conecte as contas da sua empresa. O que for sincronizado fica disponível para a Aurora responder com informações reais, sempre apenas do seu usuário.",
   "/app/configuracoes/integracoes/apps": "A central para ligar o SPY aos seus aplicativos e anúncios, como Meta Ads e Google Ads, e acompanhar as conversões.",
   "/app/configuracoes/integracoes/herospark": "Receba no funil as compras, os Pix e boletos gerados e os carrinhos abandonados da sua conta na HeroSpark.",
@@ -164,6 +166,7 @@ export default function SettingsLayout() {
       title: "Integrações",
       icon: Plug,
       items: [
+        { title: "Visão geral (comece por aqui)", path: "/app/configuracoes/integracoes/visao-geral" },
         { title: "Conexões (Google e outras contas)", path: "/app/configuracoes/integracoes/conexoes" },
         { title: "Central de Aplicativos & Ads", path: "/app/configuracoes/integracoes/apps" },
         { title: "HeroSpark (vendas e carrinhos)", path: "/app/configuracoes/integracoes/herospark" },
@@ -187,6 +190,7 @@ export default function SettingsLayout() {
 
   return (
     <SectionSidebar heading="Configurações" subheading="Gerenciamento Geral" groups={groups}>
+      <GuiaDaIntegracao />
       <Outlet />
     </SectionSidebar>
   );

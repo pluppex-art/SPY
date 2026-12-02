@@ -197,7 +197,7 @@ export const navSections = [
     title: "Configurações",
     items: [
       { name: "Configurações Gerais", path: "/app/configuracoes", icon: Settings },
-      { name: "Central de Integrações", path: "/app/configuracoes/integracoes/apps", icon: Zap },
+      { name: "Central de Integrações", path: "/app/configuracoes/integracoes/visao-geral", icon: Zap },
       { name: "Webhooks SDR", action: "sdr-webhooks", icon: SlidersHorizontal, reqModule: "crm" },
     ],
   },

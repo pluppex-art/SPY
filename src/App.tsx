@@ -159,6 +159,7 @@ const ConfigFinanceiroAuditoria = lazy(() => import("./pages/settings/SettingsPa
 const ConfigRodizioLeads = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigRodizioLeads })));
 const ConfigKanbanBoards = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigKanbanBoards })));
 const ConfigIntegracoesWebhooks = lazy(() => import("./pages/settings/ConfigIntegracoesWebhooks").then(m => ({ default: m.ConfigIntegracoesWebhooks })));
+const CentralDeIntegracoes = lazy(() => import("./pages/settings/sections/integracoes/CentralDeIntegracoes").then(m => ({ default: m.CentralDeIntegracoes })));
 const ConfigConexoes = lazy(() => import("./pages/settings/sections/integracoes/ConfigConexoes").then(m => ({ default: m.ConfigConexoes })));
 const ConfigConectoresExternos = lazy(() => import("./pages/settings/ConfigConectoresExternos").then(m => ({ default: m.ConfigConectoresExternos })));
 const ConfigLinksDinamicos = lazy(() => import("./pages/settings/ConfigLinksDinamicos").then(m => ({ default: m.ConfigLinksDinamicos })));
@@ -627,6 +628,8 @@ function AppContent() {
             <Route path="varejo/compras" element={<ProtectedRoute requireModule="varejo"><ConfigVarejoCompras /></ProtectedRoute>} />
             <Route path="varejo/conexoes" element={<ProtectedRoute requireModule="varejo"><ConfigVarejoConexoes /></ProtectedRoute>} />
 
+            <Route path="integracoes" element={<Navigate to="/app/configuracoes/integracoes/visao-geral" replace />} />
+            <Route path="integracoes/visao-geral" element={<CentralDeIntegracoes />} />
             <Route path="integracoes/apps" element={<ConfigIntegracoesApps />} />
             <Route path="integracoes/herospark" element={<ConfigIntegracoesHeroSpark />} />
             <Route path="integracoes/smtp" element={<ConfigIntegracoesSMTP />} />
