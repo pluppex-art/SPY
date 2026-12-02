@@ -1,5 +1,5 @@
 /**
- * Grupos internos do Agente Secreto (módulo vendido à parte, fica em Equipe & RH): cada empresa cadastra os grupos de WhatsApp que o Agente Secreto interno
+ * Grupos internos do Assessor Secreto (módulo vendido à parte, fica em Equipe & RH): cada empresa cadastra os grupos de WhatsApp que o Assessor Secreto interno
  * (n8n) acompanha, com departamento e responsável. O n8n lê o mesmo cadastro em app_settings, chave "agente_interno_grupos"
  * ({ grupos: [{ group_chat_id, group_name, departamento, responsavel_*, notificar_*, ativo }] }), então a tela só escreve ali.
  * Só funciona para empresa com o módulo "agente_interno" ligado em Admin > Módulos.
@@ -81,7 +81,7 @@ export function registerAgenteInternoGruposRoutes(app: express.Express, { requir
     if (!supabaseService) { res.status(503).json({ error: "Servidor sem acesso ao banco." }); return null; }
     const tenantId = await resolveRequestedTenantId(req, res);
     if (!tenantId) return null;
-    if (!(await contratado(tenantId))) { res.status(403).json({ error: "Os grupos internos do Agente Secreto não estão contratados para esta empresa.", contratado: false }); return null; }
+    if (!(await contratado(tenantId))) { res.status(403).json({ error: "Os grupos internos do Assessor Secreto não estão contratados para esta empresa.", contratado: false }); return null; }
     return tenantId;
   }
 

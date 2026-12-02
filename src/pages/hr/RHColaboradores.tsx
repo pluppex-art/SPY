@@ -43,7 +43,7 @@ export default function RHColaboradores() {
   const { addColaborador, updateColaborador, deleteColaborador, empresaFiliais, cargos } = useData() as any;
   const filiaisOptions = empresaFiliais.map((f: any) => ({ id: f.id, nome: f.nome }));
   const { user, activeTenantId, activeTenantName, isModuleEnabled } = useAuth();
-  // "Grupos de WhatsApp" é o módulo Agente Secreto Interno, vendido à parte: a aba só existe para quem contratou.
+  // "Grupos de WhatsApp" é o módulo Assessor Secreto Interno, vendido à parte: a aba só existe para quem contratou.
   const temGrupos = isModuleEnabled("agente_interno");
 
   // A página é aberta a todos; a lista depende do nível (Estratégico: todos · Tático: departamento e squad · demais: o próprio perfil e o squad).
@@ -63,7 +63,7 @@ export default function RHColaboradores() {
   // Agentes ligados por colaborador (só quem tem sessão e cuja configuração foi lida).
   const [agentesEquipe, setAgentesEquipe] = useState<Record<string, { vendas: boolean; interno: boolean }>>({});
 
-  // Bolinha verde/vermelha do Agente Secreto de cada colaborador. Atualiza a cada 30s e quando alguém conecta.
+  // Bolinha verde/vermelha do Assessor Secreto de cada colaborador. Atualiza a cada 30s e quando alguém conecta.
   useEffect(() => {
     let cancelled = false;
     const carregar = async () => {
@@ -91,13 +91,13 @@ export default function RHColaboradores() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Só cria a sessão de WhatsApp (Agente Secreto) depois que o admin confirma; falha aqui não desfaz o cadastro.
+  // Só cria a sessão de WhatsApp (Assessor Secreto) depois que o admin confirma; falha aqui não desfaz o cadastro.
   const criandoSessaoRef = useRef(new Set<string>());
   const handleCriarSessaoAgenteSecreto = async (colab: { nome: string; id: string }) => {
     setMenuOpenId(null);
     // Já tem sessão: avisa e não cria outra (nem pergunta). O servidor também confere — este é só o caminho rápido.
     if (agenteStatus[colab.id] !== undefined) {
-      toast.info(`${colab.nome} já tem uma sessão do Agente Secreto.`, { description: "Não é preciso criar outra. Se estiver desconectada, ele reconecta pelo aviso no topo da tela." });
+      toast.info(`${colab.nome} já tem uma sessão do Assessor Secreto.`, { description: "Não é preciso criar outra. Se estiver desconectada, ele reconecta pelo aviso no topo da tela." });
       window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
       return;
     }
@@ -112,13 +112,13 @@ export default function RHColaboradores() {
 
   const criarSessaoAgenteSecreto = async (colab: { nome: string; id: string }) => {
     if (!(await confirmDialog({
-      title: "Criar sessão do Agente Secreto",
-      description: `Criar a sessão de WhatsApp do Agente Secreto para ${colab.nome}? Depois, ${colab.nome} lê o QR code para conectar o número dele.`,
+      title: "Criar sessão do Assessor Secreto",
+      description: `Criar a sessão de WhatsApp do Assessor Secreto para ${colab.nome}? Depois, ${colab.nome} lê o QR code para conectar o número dele.`,
       confirmText: "Criar sessão",
       cancelText: "Agora não",
       variant: "success",
     }))) {
-      toast.info(`A sessão do Agente Secreto de ${colab.nome} não foi criada.`, { description: "Você pode criar depois pelo menu do colaborador › Criar sessão do Agente Secreto." });
+      toast.info(`A sessão do Assessor Secreto de ${colab.nome} não foi criada.`, { description: "Você pode criar depois pelo menu do colaborador › Criar sessão do Assessor Secreto." });
       return;
     }
     const criar = () => apiFetch("/api/agente-secreto/sessoes", {
@@ -134,7 +134,7 @@ export default function RHColaboradores() {
       if (res.ok) {
         if (wa.created === false) {
           // O servidor achou uma sessão que a tela ainda não conhecia: nada foi criado, só atualiza o status.
-          toast.info(`${colab.nome} já tinha uma sessão do Agente Secreto.`, { description: "Nenhuma sessão nova foi criada." });
+          toast.info(`${colab.nome} já tinha uma sessão do Assessor Secreto.`, { description: "Nenhuma sessão nova foi criada." });
           window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
         } else {
           toast.success(`Sessão criada para ${colab.nome}.`, { description: "Quando ele entrar no SPY, o aviso Reconectar mostra o QR code para conectar o WhatsApp." });
@@ -155,7 +155,7 @@ export default function RHColaboradores() {
     return r.ok ? await r.json().catch(() => null) : null;
   };
 
-  // Administrador conecta/reconecta o Agente Secreto de um colaborador: o QR aparece na tela do admin e é lido no celular dele.
+  // Administrador conecta/reconecta o Assessor Secreto de um colaborador: o QR aparece na tela do admin e é lido no celular dele.
   const [qrColab, setQrColab] = useState<{ id: string; nome: string } | null>(null);
   const consultarSessaoColab = async (id: string) => {
     const r = await apiFetch(`/api/agente-secreto/sessoes/${encodeURIComponent(id)}/status`);
@@ -164,11 +164,11 @@ export default function RHColaboradores() {
   const handleConectarColaborador = async (colab: { id: string; nome: string }) => {
     try {
       const s = await consultarSessaoColab(colab.id);
-      if (!s?.session) toast.info(`${colab.nome} ainda não tem sessão do Agente Secreto.`, { description: "Crie a sessão primeiro (menu do colaborador › Criar sessão do Agente Secreto)." });
-      else if (s.status === "CONNECTED") toast.success(`O Agente Secreto de ${colab.nome} já está conectado.`, { description: s.phone ? `WhatsApp +${String(s.phone).replace(/\D/g, "")}` : undefined });
+      if (!s?.session) toast.info(`${colab.nome} ainda não tem sessão do Assessor Secreto.`, { description: "Crie a sessão primeiro (menu do colaborador › Criar sessão do Assessor Secreto)." });
+      else if (s.status === "CONNECTED") toast.success(`O Assessor Secreto de ${colab.nome} já está conectado.`, { description: s.phone ? `WhatsApp +${String(s.phone).replace(/\D/g, "")}` : undefined });
       else setQrColab({ id: colab.id, nome: colab.nome });
     } catch {
-      toast.error("Não foi possível consultar o Agente Secreto agora.");
+      toast.error("Não foi possível consultar o Assessor Secreto agora.");
     }
   };
 
@@ -176,20 +176,20 @@ export default function RHColaboradores() {
     try {
       const s = await consultarMinhaSessao();
       if (!s?.session) {
-        toast.info("Você ainda não tem uma sessão do Agente Secreto.", { description: "Peça ao administrador para criar a sua (menu do colaborador › Criar sessão do Agente Secreto)." });
+        toast.info("Você ainda não tem uma sessão do Assessor Secreto.", { description: "Peça ao administrador para criar a sua (menu do colaborador › Criar sessão do Assessor Secreto)." });
       } else if (s.ativo === false) {
-        toast.info("Seu Agente Secreto está pausado porque seu status não é Ativo.");
+        toast.info("Seu Assessor Secreto está pausado porque seu status não é Ativo.");
       } else if (s.status === "CONNECTED") {
-        toast.success("Seu Agente Secreto já está conectado.", { description: s.phone ? `WhatsApp +${String(s.phone).replace(/\D/g, "")}` : undefined });
+        toast.success("Seu Assessor Secreto já está conectado.", { description: s.phone ? `WhatsApp +${String(s.phone).replace(/\D/g, "")}` : undefined });
       } else {
         setQrAberto(true);
       }
     } catch {
-      toast.error("Não foi possível consultar o seu Agente Secreto agora.");
+      toast.error("Não foi possível consultar o seu Assessor Secreto agora.");
     }
   };
 
-  // Férias/afastado/inativo pausa a sessão do Agente Secreto do colaborador; voltar a Ativo religa.
+  // Férias/afastado/inativo pausa a sessão do Assessor Secreto do colaborador; voltar a Ativo religa.
   // Quem não tem sessão ignora (o servidor devolve session: null). Falha só avisa — o status já foi salvo.
   const sincronizarSessaoComStatus = async (colabId: string, nome: string, novoStatus: string) => {
     const pausado = novoStatus !== "Ativo";
@@ -201,12 +201,12 @@ export default function RHColaboradores() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.applied) {
-        toast.info(pausado ? `Agente Secreto de ${nome} pausado.` : `Agente Secreto de ${nome} religado.`, pausado ? undefined : { description: "Se a sessão pedir, ele lê o QR code de novo pelo aviso Reconectar." });
+        toast.info(pausado ? `Assessor Secreto de ${nome} pausado.` : `Assessor Secreto de ${nome} religado.`, pausado ? undefined : { description: "Se a sessão pedir, ele lê o QR code de novo pelo aviso Reconectar." });
       } else if (!res.ok) {
-        toast.warning(`Status salvo, mas não foi possível ${pausado ? "pausar" : "religar"} o Agente Secreto de ${nome}.`);
+        toast.warning(`Status salvo, mas não foi possível ${pausado ? "pausar" : "religar"} o Assessor Secreto de ${nome}.`);
       }
     } catch {
-      toast.warning(`Status salvo, mas não foi possível ${pausado ? "pausar" : "religar"} o Agente Secreto de ${nome}.`);
+      toast.warning(`Status salvo, mas não foi possível ${pausado ? "pausar" : "religar"} o Assessor Secreto de ${nome}.`);
     }
   };
 
@@ -436,7 +436,7 @@ export default function RHColaboradores() {
         canGrantTenantAccess={!!user?.isMaster} filiais={filiaisOptions}
       />
       <ColaboradorPerfilModal colab={perfilColab} onClose={() => setPerfilColab(null)} />
-      <Modal isOpen={!!agentesColab} onClose={() => { setAgentesColab(null); window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT)); }} maxWidth="max-w-lg" title={`Agentes Secretos${agentesColab ? ` de ${agentesColab.nome}` : ""}`} description="Os dois agentes usam a mesma conexão de WhatsApp.">
+      <Modal isOpen={!!agentesColab} onClose={() => { setAgentesColab(null); window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT)); }} maxWidth="max-w-lg" title={`Assessores Secretos${agentesColab ? ` de ${agentesColab.nome}` : ""}`} description="Os dois agentes usam a mesma conexão de WhatsApp.">
         {agentesColab && <AgentesSecretosPainel colaborador={agentesColab} propria={!!(user?.id && agentesColab.user_id === user.id)} podeGerenciar={!!(user?.isMaster || user?.isTenantAdmin)} podeLigarDesligar={!!(user?.isMaster || user?.isTenantAdmin)} />}
       </Modal>
       <AgenteSecretoQrModal
@@ -450,7 +450,7 @@ export default function RHColaboradores() {
           const nome = qrColab?.nome;
           setQrColab(null);
           window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
-          toast.success(`WhatsApp de ${nome ?? "o colaborador"} conectado! O Agente Secreto já está acompanhando as conversas dele.`);
+          toast.success(`WhatsApp de ${nome ?? "o colaborador"} conectado! O Assessor Secreto já está acompanhando as conversas dele.`);
         }}
       />
       <AgenteSecretoQrModal
@@ -461,7 +461,7 @@ export default function RHColaboradores() {
         onConnected={() => {
           setQrAberto(false);
           window.dispatchEvent(new Event(AGENTE_SECRETO_STATUS_EVENT));
-          toast.success("WhatsApp conectado! O Agente Secreto já está acompanhando suas conversas.");
+          toast.success("WhatsApp conectado! O Assessor Secreto já está acompanhando suas conversas.");
         }}
       />
     </PageContainer>

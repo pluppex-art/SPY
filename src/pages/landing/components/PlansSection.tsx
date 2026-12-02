@@ -14,7 +14,7 @@ export function PlansSection() {
         <h2 id="sp-planos-title" className="sp-h2" {...rv()}>
           Escolha o tamanho do seu time.
         </h2>
-        <p className="sp-lede" {...rv(1)}>Cada usuário tem o Agente Secreto de Vendas e a Aurora, com o CRM junto. Valores mensais, mais a implantação de cada plano.</p>
+        <p className="sp-lede" {...rv(1)}>Cada usuário tem o Assessor Secreto de Vendas e a Aurora, com o CRM junto. Valores mensais, mais a implantação de cada plano.</p>
 
         <div className="sp-plans">
           {PLANS.map((p, i) => (

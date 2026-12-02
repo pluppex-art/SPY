@@ -381,7 +381,7 @@ export function LeadCard({
           {ehContatoPessoal(item.customFields) && (
             <span
               className="inline-flex items-center gap-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
-              title="Contato pessoal: o Agente Secreto ignora este número"
+              title="Contato pessoal: o Assessor Secreto ignora este número"
             >
               Pessoal
             </span>

@@ -1,5 +1,5 @@
 /**
- * Uma sessão de WhatsApp por pessoa serve aos dois Agentes Secretos (produtos separados):
+ * Uma sessão de WhatsApp por pessoa serve aos dois Assessores Secretos (produtos separados):
  *  - Vendas: o webhook do n8n (copiado de uma sessão modelo da empresa) acompanha as conversas de venda;
  *  - Interno: um segundo webhook, do próprio SPY, recebe as mensagens de GRUPO e as repassa ao n8n (conversas privadas nunca entram no SPY).
  * Para o Interno ver grupos, a sessão não pode ignorá-los; o fluxo de vendas descarta mensagem de grupo sozinho.
@@ -27,7 +27,7 @@ export function comWebhookInterno(cfg: Cfg, url: string, instanceId: string): Re
 const ehDoSpy = (w: any) => String(w?.url || "").includes("/api/whatsapp/webhook/");
 const listaDeWebhooks = (cfg: Cfg): any[] => (Array.isArray(cfg?.webhooks) ? cfg!.webhooks : []);
 
-/** Webhooks do Agente Secreto de Vendas: todos os que não são do próprio SPY (o do n8n). */
+/** Webhooks do Assessor Secreto de Vendas: todos os que não são do próprio SPY (o do n8n). */
 export const webhooksVendas = (cfg: Cfg): any[] => listaDeWebhooks(cfg).filter((w) => !ehDoSpy(w) && typeof w?.url === "string" && w.url);
 
 /** Vendas desligado: a sessão deixa de entregar ao n8n; o webhook do SPY (Interno) e o resto ficam como estavam. */

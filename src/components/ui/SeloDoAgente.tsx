@@ -13,13 +13,13 @@ const ROSTO = {
 };
 
 /**
- * O Agente Secreto bem pequeno, na cor da temperatura do lead (a mesma da barra do cartão). É um desenho leve, sem
+ * O Assessor Secreto bem pequeno, na cor da temperatura do lead (a mesma da barra do cartão). É um desenho leve, sem
  * estado nem degradê, porque o funil mostra centenas de cartões. Passe o mouse: cada temperatura reage do seu jeito.
  */
 export function SeloDoAgente({ nota, status, size = 26 }: { nota: number; status?: string | null; size?: number }) {
   const t = temperaturaDoLead(nota, status) ?? temperaturaDoLead(0)!;
   return (
-    <svg viewBox="12 12 176 176" width={size} height={size} className={`selo-agente selo-agente--${t.nivel}`} style={{ color: t.cor }} role="img" aria-label={`Agente Secreto: lead ${t.rotulo.toLowerCase()}`}>
+    <svg viewBox="12 12 176 176" width={size} height={size} className={`selo-agente selo-agente--${t.nivel}`} style={{ color: t.cor }} role="img" aria-label={`Assessor Secreto: lead ${t.rotulo.toLowerCase()}`}>
       <title>{t.rotulo}</title>
       <g className="selo-corpo">
         <g className="selo-mira">

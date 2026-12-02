@@ -18,7 +18,7 @@ export async function linkDeAcesso(db: Db, baseUrl: string, email: string): Prom
 }
 
 const comoEntrar = (baseUrl: string) => `${baseUrl}/login`;
-const PRIMEIROS_PASSOS = "Lá dentro, na tela inicial, o quadro *Primeiros passos* mostra o que fazer: cadastrar a equipe, conectar o Agente Secreto e começar a vender.";
+const PRIMEIROS_PASSOS = "Lá dentro, na tela inicial, o quadro *Primeiros passos* mostra o que fazer: cadastrar a equipe, conectar o Assessor Secreto e começar a vender.";
 
 export const mensagemComLink = (baseUrl: string, link: string, email: string) =>
   `🔑 *Seu acesso ao SPY está pronto!*\n\nToque no link para criar a sua senha e entrar:\n${link}\n\nSeu login é o e-mail ${email}.\n\n${PRIMEIROS_PASSOS}\n\n⏳ O link vale por pouco tempo. Se expirar, abra ${comoEntrar(baseUrl)} e toque em *Esqueci a senha*.`;

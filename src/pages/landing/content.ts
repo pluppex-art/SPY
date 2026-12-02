@@ -59,10 +59,10 @@ export const EXPLORER: ExplorerTab[] = [
   {
     id: "inteligencia",
     label: "Inteligência",
-    intro: "Identificação e acompanhamento de oportunidades. É o espião que capta os dados.",
+    intro: "Identificação e acompanhamento de oportunidades. É o assessor secreto que capta os dados.",
     slot: "pipeline",
     items: [
-      { title: "Agente Secreto de Vendas", text: "Acompanha o WhatsApp conectado de cada vendedor e alimenta o funil de vendas.", slot: "pipeline" },
+      { title: "Assessor Secreto de Vendas", text: "Acompanha o WhatsApp conectado de cada vendedor e alimenta o funil de vendas.", slot: "pipeline" },
       { title: "Radar de busca e de grupos", text: "Busca empresas no Google Maps e acompanha os grupos cadastrados, avisando o vendedor quando acha uma oportunidade." },
       { title: "Rodízio e captação", text: "Formulário público, API pública com chave, importação CSV e rodízio de leads entre vendedores." },
     ],
@@ -108,9 +108,9 @@ export const EXPLORER: ExplorerTab[] = [
   },
 ];
 
-/** Agentes contratados à parte, além do Agente Secreto de Vendas e da Aurora que já vêm no plano. Textos do catálogo (src/lib/catalogoSpy.ts). */
+/** Agentes contratados à parte, além do Assessor Secreto de Vendas e da Aurora que já vêm no plano. Textos do catálogo (src/lib/catalogoSpy.ts). */
 export const OTHER_AGENTS: { id: "interno" | "julia" | "closer" | "cs"; name: string; text: string }[] = [
-  { id: "interno", name: "Agente Secreto Interno", text: "Acompanha os grupos da equipe por departamento e transforma as mensagens em tarefas, ordens de serviço e pedidos." },
+  { id: "interno", name: "Assessor Secreto Interno", text: "Acompanha os grupos da equipe por departamento e transforma as mensagens em tarefas, ordens de serviço e pedidos." },
   { id: "julia", name: "Júlia, vendedora de IA", text: "Atende e qualifica quem chega, e passa a conversa para o vendedor." },
   { id: "closer", name: "Agente Closer", text: "Conduz a negociação e o fechamento das propostas." },
   { id: "cs", name: "Sucesso do Cliente", text: "Acompanha os clientes depois da venda." },

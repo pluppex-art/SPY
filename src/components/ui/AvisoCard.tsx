@@ -29,7 +29,7 @@ export interface AvisoCardProps {
 
 const texto = (v: React.ReactNode) => (typeof v === "string" ? v : "");
 
-/** Pop-up do SPY: o Agente Secreto no estado do aviso, o texto e uma ação principal. Só apresentação. */
+/** Pop-up do SPY: o Assessor Secreto no estado do aviso, o texto e uma ação principal. Só apresentação. */
 export function AvisoCard({ estado, titulo, descricao, meta, destaque, temperatura, cor, marca = "SPY · agora", onAbrir, rotuloAcao, rotuloSecundario, onSecundario, onFechar, className, duracao }: AvisoCardProps) {
   const faixa = cor ?? corDoEstado(estado);
   const urgente = estado === "repescagem" || estado === "alerta" || estado === "levantou";

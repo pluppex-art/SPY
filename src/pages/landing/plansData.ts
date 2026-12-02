@@ -20,7 +20,7 @@ export interface PlanData {
 }
 
 const usuarios = (n: number) => [
-  `Agente Secreto de Vendas para ${n} pessoas`,
+  `Assessor Secreto de Vendas para ${n} pessoas`,
   `Aurora para ${n} pessoas`,
   "CRM, funil e clientes",
   "Agenda e tarefas",

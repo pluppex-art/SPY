@@ -17,7 +17,7 @@ const COMPARA: [string, string, string][] = [
 
 const A_PARTE: [string, string][] = [
   ["Radar", "Busca empresas e acompanha grupos cadastrados."],
-  ["Agente Secreto Interno", "Transforma as mensagens dos grupos da equipe em tarefas."],
+  ["Assessor Secreto Interno", "Transforma as mensagens dos grupos da equipe em tarefas."],
   ["Júlia", "Vendedora de IA que atende e qualifica quem chega."],
   ["Financeiro", "Contas, cobranças, fluxo de caixa e DRE."],
   ["Marketing", "Campanhas, conteúdo, landing pages e formulários."],
@@ -27,11 +27,11 @@ const A_PARTE: [string, string][] = [
 export default function VendaDireta() {
   return (
     <PaginaDeVenda tema="sv-direta" cta={BOTAO} titulo="SPY — Planos por tamanho de equipe"
-      descricao="Planos de 3, 5 e 10 usuários, com Agente Secreto de Vendas, Aurora e CRM em cada um.">
+      descricao="Planos de 3, 5 e 10 usuários, com Assessor Secreto de Vendas, Aurora e CRM em cada um.">
       <section className="sv-faixa" aria-labelledby="sv-h1">
         <div className="sp-wrap">
           <h1 id="sv-h1" className="sv-h1">Escolha o tamanho do time. Comece.</h1>
-          <p className="sp-lede">Agente Secreto de Vendas, Aurora e CRM para cada pessoa. Preço na tela, sem precisar pedir orçamento.</p>
+          <p className="sp-lede">Assessor Secreto de Vendas, Aurora e CRM para cada pessoa. Preço na tela, sem precisar pedir orçamento.</p>
         </div>
       </section>
 

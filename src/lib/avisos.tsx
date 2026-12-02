@@ -62,7 +62,7 @@ function mostrar(tipo: Tipo, mensagem: Conteudo, opcoes: ExternalToast = {}, est
   );
 }
 
-/** Aviso de sucesso com a expressão do Agente Secreto de um acontecimento (proposta enviada, reunião marcada, meta batida…). */
+/** Aviso de sucesso com a expressão do Assessor Secreto de um acontecimento (proposta enviada, reunião marcada, meta batida…). */
 export function avisar(estado: EstadoAgente, mensagem: Conteudo, opcoes?: ExternalToast) {
   return mostrar("success", mensagem, opcoes, estado);
 }

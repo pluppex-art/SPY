@@ -1,4 +1,4 @@
-/* Movimentos do Agente Secreto (components/ui/Agente.tsx). Parado, cada estado continua reconhecível pelo rosto e selo. */
+/* Movimentos do Assessor Secreto (components/ui/Agente.tsx). Parado, cada estado continua reconhecível pelo rosto e selo. */
 .agente { display: block; flex: none; overflow: visible; }
 .agente .ag-corpo, .agente .ag-olhos, .agente .ag-chapeu,
 .agente .ag-selo, .agente .ag-icone, .agente .ag-festa path, .agente .ag-neve circle { transform-box: fill-box; transform-origin: center; }

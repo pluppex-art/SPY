@@ -12,7 +12,7 @@ export function AgentsSection() {
         <h2 id="sp-outros-title" {...rv()}>
           Outros agentes para a sua operação
         </h2>
-        <p {...rv(1)}>O Agente Secreto de Vendas e a Aurora já vêm no plano. Estes você contrata à parte, quando precisar.</p>
+        <p {...rv(1)}>O Assessor Secreto de Vendas e a Aurora já vêm no plano. Estes você contrata à parte, quando precisar.</p>
         <ul>
           {OTHER_AGENTS.map((a, i) => {
             const Icon = ICONS[a.id];

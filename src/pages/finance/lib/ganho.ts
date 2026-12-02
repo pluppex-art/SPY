@@ -34,7 +34,7 @@ export function montarLancamentoDoGanho(lead: LeadGanho, valor: number, hojeISO:
     description: `Venda - ${lead.title || quem}`,
     value: valor,
     type: "Receber" as const,
-    // Negócio ganho = venda feita e recebida (o Agente Secreto só leva para Ganho depois de confirmar o pagamento).
+    // Negócio ganho = venda feita e recebida (o Assessor Secreto só leva para Ganho depois de confirmar o pagamento).
     status: "Pago" as const,
     date: hojeISO,
     competencia_date: hojeISO,
@@ -48,8 +48,8 @@ export function montarLancamentoDoGanho(lead: LeadGanho, valor: number, hojeISO:
 }
 
 /**
- * Ganho que veio do Agente Secreto (ou outra integração que move o card sem passar pela tela): o status não muda na tela,
- * então a conta a receber precisa ser lançada na reconciliação. Limitado ao Agente Secreto e aos últimos 90 dias de propósito:
+ * Ganho que veio do Assessor Secreto (ou outra integração que move o card sem passar pela tela): o status não muda na tela,
+ * então a conta a receber precisa ser lançada na reconciliação. Limitado ao Assessor Secreto e aos últimos 90 dias de propósito:
  * o histórico importado (milhares de ganhos antigos) e as reservas do agendamento (que já têm o próprio lançamento) ficam de fora.
  */
 export function ehGanhoDoAgente(lead: { source?: string | null; updated_at?: string | null; date?: string | null }, agora: number): boolean {

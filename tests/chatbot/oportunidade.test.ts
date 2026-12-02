@@ -55,7 +55,7 @@ test("histórico: anota no negócio do cliente o que pode ser vendido, uma vez s
   assert.equal(await anotarOportunidade(db, alvo, quando), "historico");
   const [a] = db.t.lead_activities;
   assert.deepEqual([a.lead_id, a.tenant_id, a.type, a.date], ["l1", "SPY", "Sistema", "28/11/2026"]);
-  assert.match(a.title, /^Pode ser vendido: Usuários adicionais, Agente Secreto Interno \(20 pessoas na empresa e 5 usuários/);
+  assert.match(a.title, /^Pode ser vendido: Usuários adicionais, Assessor Secreto Interno \(20 pessoas na empresa e 5 usuários/);
   assert.equal(db.t.implementations[0].internal_notes, "antes");
   assert.equal(db.t.implementations[0].data.qtd_usuarios, "5");
   assert.equal(await anotarOportunidade(db, alvo, quando), "nada");

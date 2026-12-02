@@ -8,14 +8,14 @@ import { isLeadWon } from "./leadStatus.js";
 export interface LeadVenda {
   id: string; status?: string | null; source?: string | null; value?: unknown; valor?: unknown;
   date?: string | null; closed_at?: string | null; created_at?: string | null; updated_at?: string | null;
-  /** O status "Fechado" veio da ETAPA (o Agente Secreto moveu o card e o status gravado ficou "Novo"): a data do ganho é a da última atualização. */
+  /** O status "Fechado" veio da ETAPA (o Assessor Secreto moveu o card e o status gravado ficou "Novo"): a data do ganho é a da última atualização. */
   ganhoPelaEtapa?: boolean;
   clientName?: string | null; name?: string | null; seller?: string | null;
 }
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
 /**
- * Dia em que o negócio FOI GANHO (AAAA-MM-DD): data do fechamento; se o Agente Secreto levou o card para Ganho sem marcar o fechamento,
+ * Dia em que o negócio FOI GANHO (AAAA-MM-DD): data do fechamento; se o Assessor Secreto levou o card para Ganho sem marcar o fechamento,
  * a data da última atualização; senão, a do cadastro. Os painéis por período usam este dia para negócio ganho (e o cadastro só para o resto):
  * negócio criado em outubro e ganho em novembro é venda de novembro.
  */

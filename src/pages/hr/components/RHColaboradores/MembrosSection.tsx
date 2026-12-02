@@ -26,22 +26,22 @@ interface MembrosSectionProps {
   /** Login do usuário atual: só o próprio colaborador conecta o WhatsApp dele (o QR é lido no celular dele). */
   currentUserId?: string | null;
   onConectarAgente?: () => void;
-  /** Administrador conecta/reconecta o WhatsApp do Agente Secreto de um colaborador (QR lido no celular dele). */
+  /** Administrador conecta/reconecta o WhatsApp do Assessor Secreto de um colaborador (QR lido no celular dele). */
   onConectarColaborador?: (colab: any) => void;
-  /** Status do Agente Secreto por colaborador (só quem tem sessão aparece). */
+  /** Status do Assessor Secreto por colaborador (só quem tem sessão aparece). */
   agenteStatus?: Record<string, string>;
-  /** Abre os dois Agentes Secretos (Interno e Vendas) da pessoa. */
+  /** Abre os dois Assessores Secretos (Interno e Vendas) da pessoa. */
   onAbrirAgentes?: (colab: any) => void;
   /** Agentes ligados por colaborador: alimenta a chave de liga/desliga do cartão. */
   agentesEquipe?: Record<string, { vendas: boolean; interno: boolean }>;
   onAlternarAgente?: (colab: any, agente: "interno" | "vendas", ligar: boolean) => Promise<void>;
 }
 
-// Ícone próprio do Agente Secreto (símbolo do SPY: chapéu de espião + mira), separado do status Ativo do
+// Ícone próprio do Assessor Secreto (símbolo do SPY: chapéu de espião + mira), separado do status Ativo do
 // colaborador: verde = conectado, vermelho = desconectado, âmbar = pausado (férias/afastado), cinza = sem sessão.
 const AGENTE_COR = { ativo: "#10B981", caiu: "#F43F5E", pausado: "#F59E0B", semSessao: "#94A3B8" } as const;
 
-function AgenteSecretoBadge({ colab, status, ligado, rotulo = "Agente Secreto" }: { colab: any; status?: string; ligado?: boolean; rotulo?: string }) {
+function AgenteSecretoBadge({ colab, status, ligado, rotulo = "Assessor Secreto" }: { colab: any; status?: string; ligado?: boolean; rotulo?: string }) {
   let hex: string = AGENTE_COR.semSessao, texto = `${rotulo}: sem sessão`;
   if (status && ligado === false) texto = `${rotulo} desligado`;
   else if (status) {
@@ -79,7 +79,7 @@ export function MembrosSection({
   menuOpenId, setMenuOpenId, onVerPerfil, onEditColab,
   onChangeStatus, onDesligar, canManageSessions, podeGerenciar = true, onCriarSessao, currentUserId, onConectarAgente, onConectarColaborador, agenteStatus, onAbrirAgentes, agentesEquipe, onAlternarAgente,
 }: MembrosSectionProps) {
-  // Cada Agente Secreto é um produto com a sua chave em Admin > Módulos: Interno (agente_interno) e Vendas (agente_secreto, só vendedor/closer).
+  // Cada Assessor Secreto é um produto com a sua chave em Admin > Módulos: Interno (agente_interno) e Vendas (agente_secreto, só vendedor/closer).
   const { isModuleEnabled } = useAuth();
   const temInterno = isModuleEnabled("agente_interno");
   const temVendas = isModuleEnabled("agente_secreto");
@@ -229,7 +229,7 @@ export function MembrosSection({
                       </>)}
                       {onAbrirAgentes && (temInterno || usaVendas(colab)) && (podeGerenciar || (currentUserId && colab.user_id === currentUserId)) && (
                         <button onClick={() => { setMenuOpenId(null); onAbrirAgentes(colab); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)] rounded-lg transition-colors text-left cursor-pointer">
-                          <Logo variant="icon" color={AGENTE_COR.ativo} size={14} className="inline-flex shrink-0" /> Agentes Secretos ({[temInterno && "Interno", usaVendas(colab) && "Vendas"].filter(Boolean).join(" e ")})
+                          <Logo variant="icon" color={AGENTE_COR.ativo} size={14} className="inline-flex shrink-0" /> Assessores Secretos ({[temInterno && "Interno", usaVendas(colab) && "Vendas"].filter(Boolean).join(" e ")})
                         </button>
                       )}
                       {podeGerenciar && (<>

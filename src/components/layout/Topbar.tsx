@@ -412,7 +412,7 @@ export function Topbar({
           )}
         </div>
 
-        {/* Aviso do Agente Secreto do próprio usuário: só aparece quando a sessão dele caiu. */}
+        {/* Aviso do Assessor Secreto do próprio usuário: só aparece quando a sessão dele caiu. */}
         <AgenteSecretoConexao />
 
         <div className="flex items-center gap-3 pl-4 sm:pl-6 border-l border-[var(--color-border-default)] max-md:border-none max-md:pl-0">

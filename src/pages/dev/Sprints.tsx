@@ -273,7 +273,7 @@ export default function Sprints() {
                         )}
                         {(task.source?.solicitante || task.attachments.length > 0 || task.checklist.length > 0 || (task.tags || []).includes('agente-secreto')) && (
                           <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-[var(--color-text-faint)]">
-                            {(task.source?.origem === 'agente-secreto' || (task.tags || []).includes('agente-secreto')) && <span className="inline-flex items-center gap-1 text-[var(--color-primary-blue)]" title="Pedido lido pelo Agente Secreto"><Bot className="w-3 h-3" /> Agente</span>}
+                            {(task.source?.origem === 'agente-secreto' || (task.tags || []).includes('agente-secreto')) && <span className="inline-flex items-center gap-1 text-[var(--color-primary-blue)]" title="Pedido lido pelo Assessor Secreto"><Bot className="w-3 h-3" /> Agente</span>}
                             {task.source?.solicitante && <span className="truncate max-w-[130px]" title={`Pedido por ${task.source.solicitante}`}>{task.source.solicitante}</span>}
                             {task.attachments.length > 0 && <span className="inline-flex items-center gap-1" title="Anexos"><Paperclip className="w-3 h-3" />{task.attachments.length}</span>}
                             {task.checklist.length > 0 && <span className="inline-flex items-center gap-1" title="Passos concluídos"><CheckSquare className="w-3 h-3" />{task.checklist.filter(p => p.feito).length}/{task.checklist.length}</span>}

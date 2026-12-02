@@ -10,7 +10,7 @@ export const LOGO_COLORS: Record<LogoColorId, string> = {
 };
 
 export interface LogoProps {
-  /** "icon" = só o símbolo (mira com o agente secreto). "full" = símbolo + "SPY" */
+  /** "icon" = só o símbolo (mira com o assessor secreto). "full" = símbolo + "SPY" */
   variant?: "icon" | "full";
   /** Uma das 4 cores de marca, ou qualquer hex customizado (ex.: tenant.primary_color). */
   color?: LogoColorId | (string & {});
@@ -31,7 +31,7 @@ function resolveColor(color: LogoProps["color"]): string {
 const MASK_BASE = { maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" } as const;
 
 /**
- * Logo oficial da SPY (o agente secreto na mira, e "SPY"), a mesma arte para todas as empresas. Está dividida em
+ * Logo oficial da SPY (o assessor secreto na mira, e "SPY"), a mesma arte para todas as empresas. Está dividida em
  * camadas: a parte colorida (mira e chapéu) é uma máscara pintada com a cor EXATA da empresa — a mesma dos
  * botões —, e a parte neutra (texto "SPY" e olhos) fica branca no tema escuro e grafite no claro; o CSS
  * (.spy-logo--*) escolhe pela classe `dark` do <html>. As artes saem de `node scripts/marca/gerar.mjs`.

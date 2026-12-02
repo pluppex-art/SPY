@@ -1,5 +1,5 @@
 // A coluna do Kanban manda: um negócio que está na etapa "Ganho" é ganho, mesmo que o campo status tenha ficado "Novo"
-// (acontece quando o Agente Secreto ou uma integração move o card de etapa e não atualiza o status).
+// (acontece quando o Assessor Secreto ou uma integração move o card de etapa e não atualiza o status).
 // Só corrige negócio AINDA EM ABERTO: quem já tem status final (Fechado, Perdido, Desqualificado) mantém o que está gravado.
 // Sem imports além de funilStages/leadStatus (puros), para a tela e o servidor usarem a mesma regra.
 import { etapaSistemaDe, getStageId } from "./funilStages.js";

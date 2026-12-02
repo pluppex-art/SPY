@@ -13,7 +13,7 @@ import { AGENTE_SECRETO_STATUS_EVENT } from "./AgenteSecretoConexao";
 
 const OCULTO = "primeiros_passos_oculto";
 
-/** Quadro da tela inicial para empresa nova: o que fazer depois de entrar, do cadastro da equipe à conexão do Agente Secreto. */
+/** Quadro da tela inicial para empresa nova: o que fazer depois de entrar, do cadastro da equipe à conexão do Assessor Secreto. */
 export function PrimeirosPassos() {
   const { user, activeTenantId, isModuleEnabled } = useAuth();
   const { appSettings, appSettingsLoaded, saveAppSetting, colaboradores, funis, products, leads } = useData() as any;

@@ -1,5 +1,5 @@
 /**
- * Comprovantes de pagamento que o Agente Secreto (n8n) grava em leads.customFields.comprovantes.
+ * Comprovantes de pagamento que o Assessor Secreto (n8n) grava em leads.customFields.comprovantes.
  * O arquivo, quando guardado, fica no bucket privado "finance" em <empresa>/comprovantes/...
  */
 export interface Comprovante {

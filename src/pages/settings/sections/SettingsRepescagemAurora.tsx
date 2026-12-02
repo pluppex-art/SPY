@@ -158,7 +158,7 @@ export function RepescagemAuroraCard() {
         )}
       </div>
 
-      <p className="text-xs text-[var(--color-text-muted)]">Valem só as conversas dos números conectados ao Agente Secreto, com lead em aberto, paradas há no máximo 15 dias e iniciadas depois de ligar.</p>
+      <p className="text-xs text-[var(--color-text-muted)]">Valem só as conversas dos números conectados ao Assessor Secreto, com lead em aberto, paradas há no máximo 15 dias e iniciadas depois de ligar.</p>
 
       <div className="flex justify-end">
         <Button onClick={salvar} disabled={salvando} className="h-9 px-4 text-xs font-bold w-full sm:w-auto">Salvar repescagem</Button>

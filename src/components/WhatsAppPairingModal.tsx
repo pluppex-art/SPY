@@ -12,7 +12,7 @@ const STATUS_POLL_MS = 3_000;
 type Instance = { id: string; name: string; status: string };
 
 // Primeiro login do colaborador: se ele tem uma sessão de WhatsApp (criada pelo RH) que ainda não
-// foi pareada, mostra o QR code pra ele adicionar o Agente Secreto no próprio telefone.
+// foi pareada, mostra o QR code pra ele adicionar o Assessor Secreto no próprio telefone.
 export function WhatsAppPairingModal() {
   const { user } = useAuth();
   const [instance, setInstance] = useState<Instance | null>(null);
@@ -61,7 +61,7 @@ export function WhatsAppPairingModal() {
         const r = await apiFetch(`/api/whatsapp/instances/${id}/connect`, { method: "POST" });
         const data = await r.json().catch(() => ({}));
         if (!closedRef.current && r.ok && data.status === "CONNECTED") {
-          toast.success("WhatsApp conectado! O Agente Secreto já está no seu telefone.");
+          toast.success("WhatsApp conectado! O Assessor Secreto já está no seu telefone.");
           setOpen(false);
         }
       } catch { /* tenta de novo no próximo ciclo */ }
@@ -89,7 +89,7 @@ export function WhatsAppPairingModal() {
       isOpen={open}
       onClose={handleLater}
       title="Conecte seu WhatsApp"
-      description="Adicione o Agente Secreto ao seu telefone."
+      description="Adicione o Assessor Secreto ao seu telefone."
       footer={<Button variant="ghost" onClick={handleLater}>Fazer depois</Button>}
     >
       {!accepted ? (

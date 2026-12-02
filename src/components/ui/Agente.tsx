@@ -13,8 +13,8 @@ type Rosto = "parceiro" | "piscadinha" | "venda" | "pensando" | "dormindo";
 interface Estado { rosto: Rosto; rotulo: string; selo?: LucideIcon; corSelo?: string; pulso?: string }
 
 export const ESTADOS_DO_AGENTE: Record<EstadoAgente, Estado> = {
-  parceiro: { rosto: "parceiro", rotulo: "Agente Secreto" },
-  piscadinha: { rosto: "piscadinha", rotulo: "Dica do Agente Secreto" },
+  parceiro: { rosto: "parceiro", rotulo: "Assessor Secreto" },
+  piscadinha: { rosto: "piscadinha", rotulo: "Dica do Assessor Secreto" },
   venda: { rosto: "venda", rotulo: "Venda fechada" },
   pensando: { rosto: "pensando", rotulo: "Analisando" },
   repescagem: { rosto: "piscadinha", rotulo: "Hora de retomar", selo: BellRing, corSelo: "var(--color-warning, #F59E0B)", pulso: "var(--color-warning, #F59E0B)" },
@@ -177,7 +177,7 @@ const limitar = (v: number) => Math.max(-1, Math.min(1, v));
 const MIRADA = { x: 7, y: 5 }; // quanto o rosto anda, em unidades do desenho
 const mirada = (x: number, y: number) => `translate(${(limitar(x) * MIRADA.x).toFixed(1)}px, ${(limitar(y) * MIRADA.y).toFixed(1)}px)`;
 
-/** O Agente Secreto: o personagem da marca, parceiro do vendedor. Cada estado tem um rosto e um movimento. */
+/** O Assessor Secreto: o personagem da marca, parceiro do vendedor. Cada estado tem um rosto e um movimento. */
 export function Agente({ estado = "parceiro", size = 64, cor, fundo = "escuro", animado = true, interativo, seguirCursor, olhar, tampado, entrada, gesto, className, rotulo }: AgenteProps) {
   const [sobre, setSobre] = React.useState(false);
   const [reagindo, setReagindo] = React.useState(false);

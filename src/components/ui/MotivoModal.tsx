@@ -8,7 +8,7 @@ interface MotivoModalProps {
   title: string;
   description?: string;
   opcoes: readonly string[];
-  /** Motivo já anotado (ex.: pelo Agente Secreto): vem marcado para a pessoa só conferir. */
+  /** Motivo já anotado (ex.: pelo Assessor Secreto): vem marcado para a pessoa só conferir. */
   inicial?: string | null;
   /** Recebe o motivo escolhido, ou null se a pessoa pular. */
   onConfirm: (motivo: string | null) => void;

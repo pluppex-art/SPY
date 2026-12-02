@@ -1,6 +1,6 @@
 /**
  * Produtos que poderiam ser vendidos a um cliente em implantação: compara quantas pessoas a empresa tem com quantas
- * vão usar o sistema e quais Agentes Secretos ficaram de fora. Só afirma o que os dados mostram. Vai para o
+ * vão usar o sistema e quais Assessores Secretos ficaram de fora. Só afirma o que os dados mostram. Vai para o
  * histórico do cliente (server/oportunidadeNoHistorico.ts); nada é oferecido ao cliente.
  */
 export interface SituacaoDaVenda {
@@ -26,11 +26,11 @@ export function oportunidadesDaImplantacao(s: SituacaoDaVenda): Oportunidade[] {
   }
   if (s.modulos) {
     if (s.modulos.agente_secreto !== true) {
-      lista.push({ id: "agente_vendas", titulo: "Agente Secreto de Vendas", porque: "Não está no ambiente: acompanha as conversas de venda no WhatsApp e alimenta o funil sozinho." });
+      lista.push({ id: "agente_vendas", titulo: "Assessor Secreto de Vendas", porque: "Não está no ambiente: acompanha as conversas de venda no WhatsApp e alimenta o funil sozinho." });
     }
     // Sozinho na empresa, não há grupo de equipe para acompanhar.
     if (s.modulos.agente_interno !== true && pessoas !== 1) {
-      lista.push({ id: "agente_interno", titulo: "Agente Secreto Interno", porque: `Não está no ambiente: acompanha os grupos da equipe${pessoas > 1 ? ` (são ${pessoas} pessoas)` : ""}.` });
+      lista.push({ id: "agente_interno", titulo: "Assessor Secreto Interno", porque: `Não está no ambiente: acompanha os grupos da equipe${pessoas > 1 ? ` (são ${pessoas} pessoas)` : ""}.` });
     }
   }
   return lista;

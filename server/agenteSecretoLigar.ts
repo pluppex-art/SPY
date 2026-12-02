@@ -1,5 +1,5 @@
 /**
- * Liga e desliga, separadamente, os dois Agentes Secretos de uma pessoa. Os dois usam a mesma sessão de WhatsApp:
+ * Liga e desliga, separadamente, os dois Assessores Secretos de uma pessoa. Os dois usam a mesma sessão de WhatsApp:
  * desligar tira só a entrega de mensagens daquele agente (o webhook dele), sem derrubar o login nem mexer no outro.
  * Ao desligar o de Vendas, o webhook retirado é guardado em app_settings para voltar igual; sem ele, copia de uma sessão modelo da empresa.
  */
@@ -38,8 +38,8 @@ export async function ligarOuDesligarAgente(p: Pedido): Promise<Resultado> {
   const { agente, ligado, instancia, provider } = p;
   if (ligado) {
     const modulo = agente === "interno" ? "agente_interno" : "agente_secreto";
-    if (p.tenant.modules?.[modulo] !== true) return { ok: false, status: 403, erro: `O Agente Secreto ${agente === "interno" ? "Interno" : "de Vendas"} não está contratado para esta empresa.` };
-    if (agente === "vendas" && !isVendedorColab(p.colab as any)) return { ok: false, status: 409, erro: "O Agente Secreto de Vendas vale só para quem é de vendas (vendedor, closer, SDR, comercial)." };
+    if (p.tenant.modules?.[modulo] !== true) return { ok: false, status: 403, erro: `O Assessor Secreto ${agente === "interno" ? "Interno" : "de Vendas"} não está contratado para esta empresa.` };
+    if (agente === "vendas" && !isVendedorColab(p.colab as any)) return { ok: false, status: 409, erro: "O Assessor Secreto de Vendas vale só para quem é de vendas (vendedor, closer, SDR, comercial)." };
   }
   const atual = await provider.getSessionConfig(instancia.name);
   if (!atual) return { ok: false, status: 502, erro: "Não consegui ler a configuração desta sessão. Nada foi alterado." };
@@ -51,7 +51,7 @@ export async function ligarOuDesligarAgente(p: Pedido): Promise<Resultado> {
     nova = ligado ? comWebhookInterno(atual, urlWebhookInterno(p.appUrl, instancia.id, instancia.webhook_secret), instancia.id) : semWebhookInterno(atual, instancia.id);
   } else if (ligado) {
     const doN8n = await webhooksParaLigar(p);
-    if (!doN8n.length) return { ok: false, status: 409, erro: "Não encontrei o webhook do Agente Secreto de Vendas desta empresa para religar." };
+    if (!doN8n.length) return { ok: false, status: 409, erro: "Não encontrei o webhook do Assessor Secreto de Vendas desta empresa para religar." };
     nova = comWebhookVendas(atual, doN8n);
   } else {
     // Guarda antes de tirar: se não der para guardar, não desliga (para nunca perder o webhook).
@@ -90,7 +90,7 @@ export function registrarRotasLigarAgentes(app: express.Express, d: Deps) {
     if (!/^[\w-]{1,64}$/.test(colaboradorId)) return res.status(400).json({ error: "colaboradorId inválido." });
     if ((agente !== "vendas" && agente !== "interno") || typeof ligado !== "boolean") return res.status(400).json({ error: "Pedido inválido." });
     try {
-      if (!(await d.ehAdmin(req))) return res.status(403).json({ error: "Apenas administradores podem ligar ou desligar os Agentes Secretos." });
+      if (!(await d.ehAdmin(req))) return res.status(403).json({ error: "Apenas administradores podem ligar ou desligar os Assessores Secretos." });
       const provider = d.provider();
       if (!d.configurado() || !provider.getSessionConfig || !provider.updateSessionConfig) return res.status(503).json({ error: "WhatsApp (WAHA) não está configurado neste ambiente." });
       if (!d.supabaseService) return res.status(503).json({ error: "Servidor sem acesso ao banco." });

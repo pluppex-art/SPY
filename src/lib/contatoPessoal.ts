@@ -1,6 +1,6 @@
 /**
  * Etiqueta "Pessoal": contato que não é de negócio (família, amigo, particular).
- * Fica em leads.customFields.contato_pessoal. O Agente Secreto (n8n) ignora o telefone
+ * Fica em leads.customFields.contato_pessoal. O Assessor Secreto (n8n) ignora o telefone
  * de todo card marcado, mesmo que o card seja apagado depois.
  */
 export const CHAVE_CONTATO_PESSOAL = "contato_pessoal";

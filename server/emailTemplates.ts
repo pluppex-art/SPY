@@ -10,7 +10,7 @@
 import { EMAIL_IMAGES_B64 } from "./emailAssets.js";
 
 const BRAND = "SPY";
-const TAGLINE = "Seu espião comercial";
+const TAGLINE = "Seu assessor secreto de vendas";
 /** Roxo padrão do SPY (mesmo DEFAULT_BRAND_COLOR do app): vale quando a empresa não definiu cor. */
 const COLOR_PRIMARY = "#7c3aed";
 const COLOR_TEXT = "#0f172a";
@@ -338,17 +338,17 @@ interface Copy { crm?: boolean; pill: string; title1: string; title2: string; in
 export const NOTIFICATION_COPY: Record<string, Copy> = {
   agente_secreto_desconectado: {
     crm: true,
-    pill: "Agente Secreto desconectado", title1: "Agente Secreto", title2: "desconectou do WhatsApp", icon: "icon-bell",
-    intro: "A sessão do Agente Secreto no WhatsApp caiu e ele parou de acompanhar suas conversas. Reconecte lendo o QR code no SPY — leva menos de um minuto.",
-    headerLine2: "Agente Secreto desconectado",
+    pill: "Assessor Secreto desconectado", title1: "Assessor Secreto", title2: "desconectou do WhatsApp", icon: "icon-bell",
+    intro: "A sessão do Assessor Secreto no WhatsApp caiu e ele parou de acompanhar suas conversas. Reconecte lendo o QR code no SPY — leva menos de um minuto.",
+    headerLine2: "Assessor Secreto desconectado",
     info: { title: "Como reconectar", text: "Abra o SPY, clique em Reconectar no aviso vermelho e leia o QR code em WhatsApp › Aparelhos conectados." },
   },
   // Mesmo aviso, escrito para o gestor (quem administra a equipe, não quem usa o WhatsApp).
   agente_secreto_desconectado_gestor: {
     crm: true,
-    pill: "Agente Secreto desconectado", title1: "Agente Secreto da equipe", title2: "desconectou do WhatsApp", icon: "icon-bell",
-    intro: "O Agente Secreto de um colaborador da sua equipe desconectou do WhatsApp e parou de registrar as conversas dele no sistema. Peça que ele reconecte, ou reconecte você mesmo pelo RH.",
-    headerLine2: "Agente Secreto desconectado",
+    pill: "Assessor Secreto desconectado", title1: "Assessor Secreto da equipe", title2: "desconectou do WhatsApp", icon: "icon-bell",
+    intro: "O Assessor Secreto de um colaborador da sua equipe desconectou do WhatsApp e parou de registrar as conversas dele no sistema. Peça que ele reconecte, ou reconecte você mesmo pelo RH.",
+    headerLine2: "Assessor Secreto desconectado",
     info: { title: "Como reconectar pelo RH", text: "Abra Colaboradores & RH, no menu do colaborador escolha “Conectar WhatsApp do colaborador” e leia o QR code no celular dele." },
   },
   novo_lead: {
@@ -363,7 +363,7 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
     pill: "Lead atribuído a você", title1: "Lead atribuído", title2: "para você", icon: "icon-user",
     intro: "Um lead acabou de ser colocado na sua carteira. Quanto mais rápido o primeiro contato, maiores as chances de fechar.",
     headerLine2: "Lead atribuído no seu sistema",
-    info: { title: "Quem responde primeiro, vende mais", text: "Falar com o lead nos primeiros minutos multiplica a chance de conversão. O Agente Secreto acompanha a conversa com você." },
+    info: { title: "Quem responde primeiro, vende mais", text: "Falar com o lead nos primeiros minutos multiplica a chance de conversão. O Assessor Secreto acompanha a conversa com você." },
   },
   lead_esquentou: {
     crm: true,
@@ -388,7 +388,7 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
     pill: "Reunião começando", title1: "Sua reunião", title2: "começa em breve", icon: "icon-users",
     intro: "Você tem um compromisso chegando. Confira os detalhes abaixo e entre com antecedência.",
     headerLine2: "Reunião ou ligação em breve",
-    info: { title: "Chegue preparado", text: "Revise o histórico do lead e a pauta no SPY antes de começar. O Agente Secreto já tem o contexto da conversa." },
+    info: { title: "Chegue preparado", text: "Revise o histórico do lead e a pauta no SPY antes de começar. O Assessor Secreto já tem o contexto da conversa." },
   },
   reuniao_confirmada: {
     pill: "Reunião agendada", title1: "Reunião", title2: "agendada na sua agenda", icon: "icon-users",

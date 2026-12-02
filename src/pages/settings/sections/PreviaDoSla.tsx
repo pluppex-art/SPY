@@ -32,7 +32,7 @@ export function PreviaDoSla({ regra }: { regra: RegraDeSla }) {
   return (
     <div className="p-4 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] space-y-3">
       <div className="flex items-center gap-4">
-        <Agente key={fase} estado={f.estado} cor={f.cor} size={84} fundo="auto" rotulo={`Agente Secreto: ${f.titulo}`} interativo entrada seguirCursor />
+        <Agente key={fase} estado={f.estado} cor={f.cor} size={84} fundo="auto" rotulo={`Assessor Secreto: ${f.titulo}`} interativo entrada seguirCursor />
         <div className="min-w-0 space-y-1.5">
           <p className="text-sm font-black text-[var(--color-text-primary)]">{f.titulo}</p>
           <SeloDoSla situacao={situacao} />

@@ -80,11 +80,11 @@ export const DEPOIS_PADRAO: [titulo: string, texto: string][] = [
 ];
 
 export const PERGUNTAS_PADRAO: [pergunta: string, resposta: string][] = [
-  ["O que vem em cada usuário?", "O Agente Secreto de Vendas e a Aurora, com CRM, agenda, tarefas, catálogo, propostas e contratos."],
+  ["O que vem em cada usuário?", "O Assessor Secreto de Vendas e a Aurora, com CRM, agenda, tarefas, catálogo, propostas e contratos."],
   ["Como funciona o pagamento?", "Por Pix, no checkout. A primeira cobrança soma a mensalidade e a implantação, que é paga uma vez. O acesso é liberado depois da confirmação do pagamento."],
   ["Existe plano anual?", `Sim. Pago de uma vez, o ano tem ${DESCONTO_ANUAL}% de desconto na mensalidade e nos adicionais. A implantação não muda.`],
   ["O que está na implantação?", "Configuração do ambiente e do funil, integrações, importação de dados, ajuste da Aurora e dos agentes, conexão do WhatsApp de cada usuário, treinamento e acompanhamento por 30 dias."],
-  ["O que o Agente Secreto consegue ler?", "As conversas dos números de WhatsApp que a empresa conecta. A empresa deve avisar a equipe e tratar os dados conforme a LGPD."],
+  ["O que o Assessor Secreto consegue ler?", "As conversas dos números de WhatsApp que a empresa conecta. A empresa deve avisar a equipe e tratar os dados conforme a LGPD."],
 ];
 
 /** Primeira etapa quando o Pix é conferido sozinho (Asaas) e o texto não foi personalizado. */

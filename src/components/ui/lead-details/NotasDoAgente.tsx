@@ -21,7 +21,7 @@ const horario = (iso: string) => {
   return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 };
 
-/** Notas do Agente Secreto recolhidas por dia: o cabeçalho mostra a prévia e abre as notas daquele dia. */
+/** Notas do Assessor Secreto recolhidas por dia: o cabeçalho mostra a prévia e abre as notas daquele dia. */
 export function NotasDoAgente({ notas, aoRemover, formatar }: Props) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
   if (!notas.length) return null;
@@ -30,7 +30,7 @@ export function NotasDoAgente({ notas, aoRemover, formatar }: Props) {
   return (
     <div className="space-y-2">
       <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
-        Notas do Agente Secreto ({notas.length})
+        Notas do Assessor Secreto ({notas.length})
       </p>
       {dias.map((d) => {
         const aberto = !!abertos[d.chave];

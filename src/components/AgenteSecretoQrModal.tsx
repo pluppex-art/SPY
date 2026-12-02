@@ -23,9 +23,9 @@ interface Props {
   description?: string;
 }
 
-// QR code do Agente Secreto do próprio usuário (sessão resolvida no servidor, nunca enviada pelo navegador).
+// QR code do Assessor Secreto do próprio usuário (sessão resolvida no servidor, nunca enviada pelo navegador).
 // Renova o QR sozinho, religa a sessão se ela caiu e fecha quando o WhatsApp conectar.
-export function AgenteSecretoQrModal({ open, onClose, onConnected, checkConnected, title = "Conectar o Agente Secreto", colaboradorId, colaboradorNome, qrUrl, description }: Props) {
+export function AgenteSecretoQrModal({ open, onClose, onConnected, checkConnected, title = "Conectar o Assessor Secreto", colaboradorId, colaboradorNome, qrUrl, description }: Props) {
   const [qr, setQr] = useState("");
   const [error, setError] = useState("");
   const closedRef = useRef(false);

@@ -37,7 +37,7 @@ const AGENTES = [
   },
   {
     key: "agente_secreto",
-    nome: "Agente Secreto",
+    nome: "Assessor Secreto",
     resumo: "Lê as conversas da equipe e cadastra sozinho lead, produto de interesse, etapa e tarefas em Vendas.",
   },
 ] as const;

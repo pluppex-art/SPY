@@ -42,7 +42,7 @@ export function SlaRespostaCard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-4">
         <h2 className="text-base font-black text-[var(--color-text-primary)] flex items-center gap-2">
           <Agente estado="alerta" size={44} fundo="auto" rotulo="" animado={c.ativo} interativo /> Cliente esperando resposta
-          <HelpTip label="Sobre Cliente esperando resposta">Quando o cliente manda mensagem no WhatsApp e o vendedor não responde no prazo, o próprio vendedor é avisado para falar com aquele cliente. Só valem as conversas dos números conectados ao Agente Secreto.</HelpTip>
+          <HelpTip label="Sobre Cliente esperando resposta">Quando o cliente manda mensagem no WhatsApp e o vendedor não responde no prazo, o próprio vendedor é avisado para falar com aquele cliente. Só valem as conversas dos números conectados ao Assessor Secreto.</HelpTip>
         </h2>
         <Switch checked={c.ativo} onCheckedChange={(v) => mudar({ ativo: v })} label={c.ativo ? "Ligado" : "Desligado"} />
       </div>

@@ -572,7 +572,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const leads = useMemo(() => {
     // "Ganho" e "Fechado" são a mesma coisa (ver leadStatus.ts): em memória todo sinônimo vira "Fechado", então
     // Pipeline, dashboards, totais e filtros tratam igual. Só clona o lead que de fato tem outro nome.
-    // O status também acompanha a COLUNA: card na etapa "Ganho" com status "Novo" (movido por integração/Agente Secreto) conta como ganho.
+    // O status também acompanha a COLUNA: card na etapa "Ganho" com status "Novo" (movido por integração/Assessor Secreto) conta como ganho.
     const papelPorEtapa = mapaPapelPorEtapa(funis);
     const statusDe = (l: any) => statusPelaEtapa(normalizarStatusLead(l.status), l.stageId, papelPorEtapa);
     const base = leadsRaw.some((l: any) => l.status !== statusDe(l))
@@ -2271,7 +2271,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (e: any) { console.warn('[ganho] financeiro:', e?.message); }
   };
 
-  // Reconciliação: ganho que o Agente Secreto (ou uma integração) levou para a etapa Ganho sem passar pela tela também cai
+  // Reconciliação: ganho que o Assessor Secreto (ou uma integração) levou para a etapa Ganho sem passar pela tela também cai
   // no financeiro. Espera propostas e leads carregarem (para não lançar quem já tem proposta) e só lança o que tem valor.
   const ganhosAgenteLancadosRef = React.useRef<Set<string>>(new Set());
   useEffect(() => {

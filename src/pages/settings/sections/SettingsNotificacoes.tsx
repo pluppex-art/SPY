@@ -60,8 +60,8 @@ const DEFAULT_NOTIFICATION_PREFS: NotificationTrigger[] = [
   {
     id: "agente_secreto_desconectado",
     category: "Produtividade & Agenda",
-    title: "Agente Secreto Desconectado",
-    description: "Avisar quando a sessão do Agente Secreto no WhatsApp cair e precisar de novo QR code",
+    title: "Assessor Secreto Desconectado",
+    description: "Avisar quando a sessão do Assessor Secreto no WhatsApp cair e precisar de novo QR code",
     inApp: true,
     email: true,
     whatsapp: false,

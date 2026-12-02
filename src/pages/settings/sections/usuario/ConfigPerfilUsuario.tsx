@@ -58,7 +58,7 @@ export function ConfigPerfilUsuario() {
   // em colaboradores (ex: conta só-admin de plataforma sem registro de equipe), então a seção
   // some quietamente quando não encontra, em vez de mostrar um toggle que não faz nada.
   // Nome, telefone e cargo são do cadastro do colaborador (Equipe › RH): aqui só visualização, para não
-  // existirem duas versões do telefone (users × colaboradores) divergindo entre Aurora e Agente Secreto.
+  // existirem duas versões do telefone (users × colaboradores) divergindo entre Aurora e Assessor Secreto.
   const navigate = useNavigate();
   const [colabIdentity, setColabIdentity] = useState<{ nome: string; phone: string; cargo: string } | null>(null);
   const [colabAgentes, setColabAgentes] = useState<any | null>(null);
@@ -520,11 +520,11 @@ export function ConfigPerfilUsuario() {
         </Card>
       )}
 
-      {/* Meus Agentes Secretos: o Interno (todos) e o de Vendas (só vendedor/closer), cada um com o seu WhatsApp */}
+      {/* Meus Assessores Secretos: o Interno (todos) e o de Vendas (só vendedor/closer), cada um com o seu WhatsApp */}
       {colabAgentes && (
         <Card className="p-6 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-sm space-y-4">
           <h3 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2 pb-3 border-b border-[var(--color-border-subtle)]">
-            <Sparkles className="w-4 h-4 text-[var(--color-primary-blue)]" /> Meus Agentes Secretos
+            <Sparkles className="w-4 h-4 text-[var(--color-primary-blue)]" /> Meus Assessores Secretos
           </h3>
           <AgentesSecretosPainel colaborador={colabAgentes} propria podeGerenciar={!!(user?.isMaster || user?.isTenantAdmin)} />
         </Card>

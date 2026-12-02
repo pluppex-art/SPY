@@ -1,5 +1,5 @@
 /**
- * Mensagens dos GRUPOS do WhatsApp (WAHA) para o Agente Secreto interno, que roda no n8n.
+ * Mensagens dos GRUPOS do WhatsApp (WAHA) para o Assessor Secreto interno, que roda no n8n.
  * O webhook do WAHA chega no SPY (POST /api/whatsapp/webhook/:instanceId); mensagem cujo chat termina em "@g.us" é
  * encaminhada, como está, para o webhook "agente-secreto-interno-grupos" do n8n, com o mesmo cabeçalho de autenticação do Radar.
  * Variáveis (servidor): AGENTE_SECRETO_GRUPOS_WEBHOOK_URL (padrão: <N8N_WEBHOOK_BASE>/agente-secreto-interno-grupos),
@@ -70,7 +70,7 @@ export function destinoRadarGrupos(urlBusca: string | null | undefined, env: Nod
 
 /**
  * Decide para qual agente vai a mensagem de grupo: grupo cadastrado e ativo no Radar desta empresa vai para o Radar dela;
- * qualquer outro vai para o Agente Secreto interno (que descarta o que não for de grupo cadastrado). Nunca lança.
+ * qualquer outro vai para o Assessor Secreto interno (que descarta o que não for de grupo cadastrado). Nunca lança.
  */
 export async function rotearMensagemDeGrupo(
   db: any, body: any, inst: { id: string; tenant_id: string },

@@ -4,7 +4,7 @@ import { apiFetch } from "../lib/apiClient";
 import { AGENTE_SECRETO_STATUS_EVENT } from "./AgenteSecretoConexao";
 
 export type AgenteSecretoId = "interno" | "vendas";
-export const NOME_AGENTE: Record<AgenteSecretoId, string> = { interno: "Agente Secreto Interno", vendas: "Agente Secreto de Vendas" };
+export const NOME_AGENTE: Record<AgenteSecretoId, string> = { interno: "Assessor Secreto Interno", vendas: "Assessor Secreto de Vendas" };
 
 /** Liga ou desliga um agente só (o WhatsApp continua conectado e o outro não muda). Desligar pede confirmação. */
 export async function alternarAgente(colaborador: { id: string; nome: string }, agente: AgenteSecretoId, ligar: boolean): Promise<void> {

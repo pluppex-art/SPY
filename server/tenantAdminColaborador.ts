@@ -1,7 +1,7 @@
 /**
  * O gestor de um ambiente novo (o admin criado junto com o tenant) também entra no RH da empresa dele
  * como colaborador "Administrador" — assim aparece em Equipe & Squads, recebe cargo/permissões e pode ter o
- * Agente Secreto. Idempotente: se esse login já tem colaborador no tenant, não cria outro.
+ * Assessor Secreto. Idempotente: se esse login já tem colaborador no tenant, não cria outro.
  *
  * Isolamento: o gestor é só admin DA PRÓPRIA empresa (users.is_master = false, sem partner_id). A regra
  * has_tenant_access só libera o próprio tenant, master ou parceiro vinculado — então ele não enxerga os outros

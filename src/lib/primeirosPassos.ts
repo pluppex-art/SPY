@@ -22,15 +22,15 @@ export const PRIMEIROS_PASSOS_DESDE = "2026-11-28";
 export function primeirosPassos(s: SituacaoDaEmpresa): PrimeiroPasso[] {
   const passos: PrimeiroPasso[] = [
     { id: "empresa", titulo: "Confira os dados da empresa", comoFazer: "Veja se razão social, CNPJ e endereço estão certos.", botao: "Abrir dados", destino: "/app/configuracoes/empresa/dados", feito: s.temDadosDaEmpresa },
-    { id: "equipe", titulo: "Cadastre a sua equipe", comoFazer: "Adicione cada pessoa. Quem vende precisa do cargo Vendedor para usar o Agente Secreto.", botao: "Abrir equipe", destino: "/app/equipe", feito: s.pessoas >= 2 },
+    { id: "equipe", titulo: "Cadastre a sua equipe", comoFazer: "Adicione cada pessoa. Quem vende precisa do cargo Vendedor para usar o Assessor Secreto.", botao: "Abrir equipe", destino: "/app/equipe", feito: s.pessoas >= 2 },
     { id: "funil", titulo: "Confira o funil de vendas", comoFazer: "O funil nasce pelo seu estilo de venda. Ajuste as etapas se precisar.", botao: "Abrir funil", destino: "/app/configuracoes/crm/funis", feito: s.funis > 0 },
     { id: "produtos", titulo: "Cadastre os seus produtos", comoFazer: "Com os produtos e preços, o sistema reconhece o que o cliente pediu.", botao: "Abrir produtos", destino: "/app/produtos", feito: s.produtos > 0 },
   ];
   if (!s.temAgenteDeVendas && !s.temAgenteInterno) {
-    passos.push({ id: "agente", titulo: "Adicione o Agente Secreto", comoFazer: "Ele acompanha as conversas de venda no WhatsApp, cadastra e move os clientes sozinho. É um módulo à parte.", botao: "Ver como adicionar", destino: "/app/modulos", feito: false });
+    passos.push({ id: "agente", titulo: "Adicione o Assessor Secreto", comoFazer: "Ele acompanha as conversas de venda no WhatsApp, cadastra e move os clientes sozinho. É um módulo à parte.", botao: "Ver como adicionar", destino: "/app/modulos", feito: false });
   } else {
     passos.push(
-      { id: "sessao", titulo: "Crie a sessão do Agente Secreto", comoFazer: `Em Equipe, abra a pessoa, vá em Agentes Secretos e toque em Criar sessão.${s.temAgenteInterno ? " A mesma sessão serve para o Agente Interno." : ""}`, botao: "Abrir equipe", destino: "/app/equipe", feito: s.sessoes.length > 0 },
+      { id: "sessao", titulo: "Crie a sessão do Assessor Secreto", comoFazer: `Em Equipe, abra a pessoa, vá em Assessores Secretos e toque em Criar sessão.${s.temAgenteInterno ? " A mesma sessão serve para o Agente Interno." : ""}`, botao: "Abrir equipe", destino: "/app/equipe", feito: s.sessoes.length > 0 },
       { id: "conectar", titulo: "Conecte o WhatsApp pelo QR code", comoFazer: "Na mesma tela, toque em Conectar WhatsApp e leia o QR code com o celular da pessoa.", botao: "Abrir equipe", destino: "/app/equipe", feito: s.sessoes.includes("CONNECTED") },
     );
   }

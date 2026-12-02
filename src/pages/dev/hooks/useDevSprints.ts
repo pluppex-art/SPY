@@ -28,7 +28,7 @@ export interface SprintTask {
   errorDetail: string;
   checklist: PassoTarefa[];
   attachments: Anexo[];
-  /** De onde veio o pedido (ex.: Agente Secreto Interno). */
+  /** De onde veio o pedido (ex.: Assessor Secreto Interno). */
   source: OrigemTarefa | null;
 }
 

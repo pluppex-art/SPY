@@ -2,7 +2,7 @@
  * Grupos do Radar de oportunidades: cada empresa cadastra os grupos de WhatsApp que o Radar (n8n) acompanha, só lendo
  * (ele nunca escreve no grupo) e avisando o vendedor responsável por mensagem privada quando acha uma oportunidade.
  * Cadastro na tabela radar_grupos_monitorados (a mesma que o workflow do Radar consulta). Só vale para empresa com o módulo "radar".
- * Um grupo pertence a um único agente: não pode estar ao mesmo tempo nos grupos do Radar e nos do Agente Secreto interno.
+ * Um grupo pertence a um único agente: não pode estar ao mesmo tempo nos grupos do Radar e nos do Assessor Secreto interno.
  */
 import type express from "express";
 
@@ -81,7 +81,7 @@ export function registerRadarGruposRoutes(app: express.Express, { requireUser, r
         const { data: interno } = await supabaseService.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", "agente_interno_grupos").maybeSingle();
         const dosInternos = new Set<string>((Array.isArray(interno?.value?.grupos) ? interno.value.grupos : []).map((x: any) => x?.group_chat_id));
         const dup = ids.find((i) => dosInternos.has(i));
-        if (dup) return res.status(409).json({ error: `O grupo ${dup} já é um grupo interno do Agente Secreto. Um grupo só pode ter um agente.` });
+        if (dup) return res.status(409).json({ error: `O grupo ${dup} já é um grupo interno do Assessor Secreto. Um grupo só pode ter um agente.` });
       }
 
       const { data: atuais } = await supabaseService.from("radar_grupos_monitorados").select("group_chat_id").eq("tenant_id", tenantId);

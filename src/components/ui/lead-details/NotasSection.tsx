@@ -310,7 +310,7 @@ export function NotasSection({
 
   const visiveis = !variasPessoas ? notes : notes.filter((n) => idValido(n.pessoaId) === pessoaFiltro);
 
-  // As notas do Agente Secreto ficam recolhidas por dia; as escritas por pessoas continuam abertas na lista.
+  // As notas do Assessor Secreto ficam recolhidas por dia; as escritas por pessoas continuam abertas na lista.
   const doAgente = visiveis.filter((n) => notaDoAgente(n.author));
   const daEquipe = visiveis.filter((n) => !notaDoAgente(n.author));
 
@@ -328,7 +328,7 @@ export function NotasSection({
 
   return (
     <div className="px-5 py-4 space-y-4">
-      {/* ── O que o Agente Secreto entendeu da conversa, com o motivo ── */}
+      {/* ── O que o Assessor Secreto entendeu da conversa, com o motivo ── */}
       <ResumoAtendimentoCard key={lead?.id} texto={lead?.iaSummary} inteiro />
 
       {/* ── CARD CENTRAL DE SCORE & TEMPERATURA INTEGRADO ÀS NOTAS ── */}

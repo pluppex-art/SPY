@@ -131,7 +131,7 @@ export async function runNotificationReminders(db: any, baseUrl: string): Promis
     out.pagamentos += r.sent;
   });
 
-  // ── Agente Secreto desconectado do WhatsApp (sessão WAHA fora de WORKING) ──
+  // ── Assessor Secreto desconectado do WhatsApp (sessão WAHA fora de WORKING) ──
   // Só colaborador Ativo (quem está de férias/afastado não deve ser cobrado). Avisa o próprio vendedor
   // (se tiver login) e os administradores, no máximo uma vez por dia por colaborador. Se o WAHA em si não
   // responder, não alarma ninguém: seria um falso positivo para todos de uma vez.
@@ -169,16 +169,16 @@ export async function runNotificationReminders(db: any, baseUrl: string): Promis
       const detalhes = [{ label: "Colaborador", value: c.nome }, { label: "Desconectou em", value: fmtWhen(desde) }];
       const base = {
         triggerId: "agente_secreto_desconectado",
-        title: "Agente Secreto desconectado",
+        title: "Assessor Secreto desconectado",
         kind: "error" as const,
         linkPath: "/app/equipe",
         details: detalhes,
       };
       if (c.user_id) {
-        const r = await emailNotifyTenant(db, c.tenant_id, baseUrl, { ...base, linkPath: "/app", description: `A sua sessão de WhatsApp caiu e o Agente Secreto parou de acompanhar suas conversas. Reconecte lendo o QR code no SPY.`, userIds: [c.user_id], dedupeKey: `agente_secreto_caiu:${c.id}:${desde}` });
+        const r = await emailNotifyTenant(db, c.tenant_id, baseUrl, { ...base, linkPath: "/app", description: `A sua sessão de WhatsApp caiu e o Assessor Secreto parou de acompanhar suas conversas. Reconecte lendo o QR code no SPY.`, userIds: [c.user_id], dedupeKey: `agente_secreto_caiu:${c.id}:${desde}` });
         out.sessoesCaidas += r.sent;
       }
-      const a = await emailNotifyTenant(db, c.tenant_id, baseUrl, { ...base, copyKey: "agente_secreto_desconectado_gestor", description: `O Agente Secreto de ${c.nome} desconectou do WhatsApp. Você pode reconectar pelo RH (menu do colaborador › Conectar WhatsApp do colaborador) ou pedir que ele leia o QR code.`, adminsOnly: true, dedupeKey: `agente_secreto_caiu_admin:${c.id}:${desde}` });
+      const a = await emailNotifyTenant(db, c.tenant_id, baseUrl, { ...base, copyKey: "agente_secreto_desconectado_gestor", description: `O Assessor Secreto de ${c.nome} desconectou do WhatsApp. Você pode reconectar pelo RH (menu do colaborador › Conectar WhatsApp do colaborador) ou pedir que ele leia o QR code.`, adminsOnly: true, dedupeKey: `agente_secreto_caiu_admin:${c.id}:${desde}` });
       out.sessoesCaidas += a.sent;
     });
   }

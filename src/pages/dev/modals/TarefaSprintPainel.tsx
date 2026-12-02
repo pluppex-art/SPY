@@ -206,7 +206,7 @@ export function TarefaSprintPainel({ task, colunas, projetos, onClose, onMover, 
                   <h3 className={rotulo}>Pedido original</h3>
                   <div className="rounded-xl border border-[var(--color-primary-blue)]/25 bg-[var(--color-primary-blue)]/5 p-3 space-y-2">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--color-text-muted)]">
-                      {doAgente && <span className="inline-flex items-center gap-1 font-black text-[var(--color-primary-blue)]"><Bot className="w-3.5 h-3.5" /> Agente Secreto</span>}
+                      {doAgente && <span className="inline-flex items-center gap-1 font-black text-[var(--color-primary-blue)]"><Bot className="w-3.5 h-3.5" /> Assessor Secreto</span>}
                       {origem?.solicitante && <span>pedido por <b className="text-[var(--color-text-primary)]">{origem.solicitante}</b></span>}
                       {origem?.grupo && <span>no grupo <b className="text-[var(--color-text-primary)]">{origem.grupo}</b></span>}
                       {origem?.recebido_em && <span>em {dataHora(origem.recebido_em)}</span>}

@@ -22,7 +22,7 @@ interface Props {
 }
 
 /**
- * Os Agentes Secretos de uma pessoa usam UMA só sessão de WhatsApp. Cada agente é um produto com a sua chave em Admin > Módulos:
+ * Os Assessores Secretos de uma pessoa usam UMA só sessão de WhatsApp. Cada agente é um produto com a sua chave em Admin > Módulos:
  * o Interno (acompanha os grupos da equipe) e o de Vendas (só vendedor/closer: acompanha as conversas de venda).
  */
 export function AgentesSecretosPainel({ colaborador, propria, podeGerenciar, podeLigarDesligar }: Props) {
@@ -75,7 +75,7 @@ export function AgentesSecretosPainel({ colaborador, propria, podeGerenciar, pod
     setOcupado(null);
   }
 
-  if (!algum) return <p className="text-xs text-[var(--color-text-faint)] py-4">Nenhum Agente Secreto contratado para esta pessoa. O Interno e o de Vendas são módulos à parte (Admin &gt; Módulos), e o de Vendas vale só para vendedor ou closer.</p>;
+  if (!algum) return <p className="text-xs text-[var(--color-text-faint)] py-4">Nenhum Assessor Secreto contratado para esta pessoa. O Interno e o de Vendas são módulos à parte (Admin &gt; Módulos), e o de Vendas vale só para vendedor ou closer.</p>;
   if (carregando) return <div className="grid place-items-center py-8"><Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-faint)]" /></div>;
 
   const temSessao = !!sessao && sessao !== "erro" && !!sessao.session;
@@ -86,9 +86,9 @@ export function AgentesSecretosPainel({ colaborador, propria, podeGerenciar, pod
   const caixa = "rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-4";
 
   const agentes = [
-    ...(temInterno ? [{ id: "interno", titulo: "Agente Secreto Interno", icon: Users, descricao: "Acompanha os grupos de WhatsApp da equipe e avisa o responsável de cada departamento. Conversa privada nunca entra no SPY e quem é da equipe não vira lead.", ligado: internoAtivo as boolean | undefined, podeLigar: true }] : []),
+    ...(temInterno ? [{ id: "interno", titulo: "Assessor Secreto Interno", icon: Users, descricao: "Acompanha os grupos de WhatsApp da equipe e avisa o responsável de cada departamento. Conversa privada nunca entra no SPY e quem é da equipe não vira lead.", ligado: internoAtivo as boolean | undefined, podeLigar: true }] : []),
     // Quem não é de vendas só vê este cartão se a sessão ainda estiver entregando conversas, para poder desligar.
-    ...(temVendas || vendasAtivo ? [{ id: "vendas", titulo: "Agente Secreto de Vendas", icon: ShoppingBag, descricao: "Acompanha as conversas de venda do vendedor/closer com os clientes e alimenta o funil.", ligado: vendasAtivo, podeLigar: temVendas }] : []),
+    ...(temVendas || vendasAtivo ? [{ id: "vendas", titulo: "Assessor Secreto de Vendas", icon: ShoppingBag, descricao: "Acompanha as conversas de venda do vendedor/closer com os clientes e alimenta o funil.", ligado: vendasAtivo, podeLigar: temVendas }] : []),
   ];
 
   return (
@@ -143,7 +143,7 @@ export function AgentesSecretosPainel({ colaborador, propria, podeGerenciar, pod
       ))}
 
       {!temVendas && isModuleEnabled("agente_secreto") && (
-        <p className="text-[11px] text-[var(--color-text-faint)]">O Agente Secreto de Vendas só existe para quem tem cargo ou departamento de vendas (vendedor, closer, SDR, comercial).</p>
+        <p className="text-[11px] text-[var(--color-text-faint)]">O Assessor Secreto de Vendas só existe para quem tem cargo ou departamento de vendas (vendedor, closer, SDR, comercial).</p>
       )}
 
       <AgenteSecretoQrModal

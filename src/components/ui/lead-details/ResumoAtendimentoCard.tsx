@@ -5,7 +5,7 @@ import { lerResumoAtendimento } from "../../../lib/resumoAtendimento";
 
 const LIMITE = 280;
 
-/** Mostra (somente leitura) o que o Agente Secreto entendeu da conversa. */
+/** Mostra (somente leitura) o que o Assessor Secreto entendeu da conversa. */
 export function ResumoAtendimentoCard({ texto, inteiro = false }: { texto: string | null | undefined; /** mostra o resumo todo, sem "Ver mais" */ inteiro?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const r = lerResumoAtendimento(texto);

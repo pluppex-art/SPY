@@ -22,7 +22,7 @@ function Campo({ id, rotulo, sufixo, valor, mudar }: { id: string; rotulo: strin
 }
 
 const PASSOS: [string, string, string, string][] = [
-  ["Capte", "A conversa entra no funil.", "O Agente Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor.", "pipeline"],
+  ["Capte", "A conversa entra no funil.", "O Assessor Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor.", "pipeline"],
   ["Enxergue", "Veja o que está esfriando.", "O CRM mostra os negócios parados e os que estão esquentando. A Aurora aponta quem ficou sem contato.", "dashboard"],
   ["Retome", "Cada retomada com dono.", "A retomada vira tarefa e compromisso na agenda. E você vê se o cliente abriu a proposta.", "tarefas"],
 ];
@@ -71,7 +71,7 @@ export default function VendaRecuperacao() {
         </section>
       ))}
 
-      <PlanosDeVenda titulo="Quem vai retomar com você?" texto="Escolha pelo número de pessoas que vendem. Cada uma recebe o Agente Secreto de Vendas e a Aurora." botao={(n) => `Retomar com ${n}`} />
+      <PlanosDeVenda titulo="Quem vai retomar com você?" texto="Escolha pelo número de pessoas que vendem. Cada uma recebe o Assessor Secreto de Vendas e a Aurora." botao={(n) => `Retomar com ${n}`} />
       <Perguntas />
       <Chamada titulo="O próximo orçamento não precisa sumir." texto="Comece pelo time que você tem hoje." botao={BOTAO} />
     </PaginaDeVenda>

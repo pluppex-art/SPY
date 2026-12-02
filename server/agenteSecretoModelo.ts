@@ -1,7 +1,7 @@
 /**
- * Sessões-modelo para copiar o webhook (n8n) ao criar a sessão do Agente Secreto de um colaborador.
+ * Sessões-modelo para copiar o webhook (n8n) ao criar a sessão do Assessor Secreto de um colaborador.
  * Preferência: sessões pessoais de colaboradores da empresa (padrão de sempre); na falta delas — empresa nova, ainda sem
- * nenhum colaborador com sessão — a sessão do Agente Secreto da própria empresa, criada pelo agente de implementação
+ * nenhum colaborador com sessão — a sessão do Assessor Secreto da própria empresa, criada pelo agente de implementação
  * (ex.: "agente_secreto-luminar"). Nunca de outra empresa: o webhook é o do workflow desta empresa.
  */
 export interface SessaoInstancia { name: string; webhook_url?: string | null; colaborador_id?: string | null }

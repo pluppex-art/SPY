@@ -27,7 +27,7 @@ const rotulo = "text-[10px] font-black uppercase tracking-wider text-[var(--colo
 const normalizar = (g: any): Grupo => ({ ...VAZIO, ...g, responsavel_user_id: g?.responsavel_user_id ?? null, responsavel_nome: g?.responsavel_nome ?? "", responsavel_phone: g?.responsavel_phone ?? "", responsavel_email: g?.responsavel_email ?? "" });
 
 /**
- * Grupos internos: cadastro dos grupos de WhatsApp que o Agente Secreto interno acompanha (departamento e responsável de cada um).
+ * Grupos internos: cadastro dos grupos de WhatsApp que o Assessor Secreto interno acompanha (departamento e responsável de cada um).
  * Só aparece para empresa que contratou o módulo; o servidor confere de novo a cada leitura e gravação.
  */
 export function GruposInternos() {
@@ -88,7 +88,7 @@ export function GruposInternos() {
 
   if (carregando) return <div className="grid place-items-center py-16"><Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-faint)]" /></div>;
   if (erro) return <Card className="p-5 text-sm text-rose-600">{erro}</Card>;
-  if (!contratado) return <EmptyState icon={Lock} title="Agente Secreto Interno não contratado" description="Este módulo é vendido à parte. Fale com o suporte para ativar na sua empresa." />;
+  if (!contratado) return <EmptyState icon={Lock} title="Assessor Secreto Interno não contratado" description="Este módulo é vendido à parte. Fale com o suporte para ativar na sua empresa." />;
 
   const g = edicao?.g;
   const idRepetido = !!g && grupos.some((x, i) => x.group_chat_id === g.group_chat_id.trim() && i !== edicao!.indice);
@@ -99,7 +99,7 @@ export function GruposInternos() {
       <Card className="p-4 flex items-start gap-3 bg-[var(--color-primary-blue)]/5 border-[var(--color-primary-blue)]/20">
         <Info className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0 mt-0.5" />
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-          Cadastre os grupos de WhatsApp que o Agente Secreto deve acompanhar. Quando alguém pedir algo no grupo (um post, uma compra, um ajuste), o agente cria o registro no departamento certo e avisa o responsável.
+          Cadastre os grupos de WhatsApp que o Assessor Secreto deve acompanhar. Quando alguém pedir algo no grupo (um post, uma compra, um ajuste), o agente cria o registro no departamento certo e avisa o responsável.
           O <strong>id do grupo</strong> termina em <code>@g.us</code>; peça à equipe técnica para listá-lo. Mensagens de grupos que não estão aqui são ignoradas.
         </p>
       </Card>
@@ -110,7 +110,7 @@ export function GruposInternos() {
       </div>
 
       {grupos.length === 0 ? (
-        <EmptyState icon={Users} title="Nenhum grupo cadastrado" description="Cadastre o primeiro grupo para o Agente Secreto começar a acompanhar." />
+        <EmptyState icon={Users} title="Nenhum grupo cadastrado" description="Cadastre o primeiro grupo para o Assessor Secreto começar a acompanhar." />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {grupos.map((x, i) => (

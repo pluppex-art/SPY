@@ -204,12 +204,12 @@ export function LeadDetailsModalHero({
             </div>
           </div>
 
-          {/* O Agente Secreto mostra o lead de relance: cor e cara pela nota; toque nele para a reação */}
+          {/* O Assessor Secreto mostra o lead de relance: cor e cara pela nota; toque nele para a reação */}
           <figure className="flex flex-col items-center gap-1 shrink-0 m-0">
             {/* o anel em volta enche até a nota do lead */}
             <span className="anel-da-nota" style={{ "--nota": calor.nivel === "ganho" ? 100 : Math.max(0, Math.min(100, score)), "--anel": calor.cor } as React.CSSProperties}>
               <svg viewBox="0 0 100 100" aria-hidden="true"><circle className="anel-da-nota__trilho" cx="50" cy="50" r="46" pathLength={100} /><circle className="anel-da-nota__valor" cx="50" cy="50" r="46" pathLength={100} /></svg>
-              <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={58} fundo="auto" rotulo={`Agente Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
+              <Agente key={estadoDoAgente} estado={estadoDoAgente} cor={calor.cor} size={58} fundo="auto" rotulo={`Assessor Secreto: lead ${calor.rotulo.toLowerCase()}`} interativo entrada seguirCursor />
             </span>
             <figcaption className="text-[10px] font-black uppercase tracking-wide whitespace-nowrap" style={{ color: `color-mix(in srgb, ${calor.cor} 62%, var(--color-text-primary))` }}>{calor.rotulo}</figcaption>
             {/* tempo parado: amarelo perto do prazo do SLA, vermelho quando estoura */}

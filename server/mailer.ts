@@ -104,7 +104,7 @@ export async function sendTenantEmail(db: any, tenantId: string, mail: OutgoingE
 /**
  * Envia pelo SMTP da plataforma (variáveis SPY_SMTP_*), sem olhar tenant nenhum.
  * Para tudo que é do SPY (não da empresa cliente): redefinir senha, aviso de senha alterada, cobrança e os
- * avisos automáticos do sistema (tarefa, reunião, agente secreto, pagamento...). Só o disparo de marketing
+ * avisos automáticos do sistema (tarefa, reunião, assessor secreto, pagamento...). Só o disparo de marketing
  * (campanhas e sequências) usa o SMTP próprio do cliente, via sendTenantEmail.
  */
 export async function sendPlatformEmail(mail: OutgoingEmail): Promise<{ messageId: string }> {

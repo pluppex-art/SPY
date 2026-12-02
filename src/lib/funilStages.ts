@@ -4,7 +4,7 @@
 // pra espelhar o mesmo funil de Implementação do Pipeline). Fonte única.
 
 // Etapas OBRIGATÓRIAS de todo funil comercial/SDR, de qualquer empresa: Ganho, Perdido e Desqualificado.
-// Desqualificado é onde o Agente Secreto joga as conversas que não são comerciais (venda de produto).
+// Desqualificado é onde o Assessor Secreto joga as conversas que não são comerciais (venda de produto).
 // O papel é reconhecido pelo NOME (então "Venda ganha"/"Venda perdida" do Kommo contam), e a mesma regra
 // é imposta no banco (trigger crm_funis_etapas_obrigatorias) — manter os dois em sincronia.
 export const ETAPAS_SISTEMA = [

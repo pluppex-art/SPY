@@ -1,4 +1,4 @@
-// Qual expressão o Agente Secreto usa em cada aviso (sem React, para poder testar).
+// Qual expressão o Assessor Secreto usa em cada aviso (sem React, para poder testar).
 import type { EstadoAgente } from "../components/ui/Agente";
 import { isLeadWon } from "./leadStatus.js";
 

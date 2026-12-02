@@ -4,7 +4,7 @@ import { SpyEmblem } from "../landing/components/SpyEmblem";
 import { rv } from "../landing/reveal";
 import { Chamada, PaginaDeVenda, PERGUNTAS, Perguntas, PlanosDeVenda } from "./comum";
 
-const BOTAO = "Quero o espião no meu time";
+const BOTAO = "Quero o assessor secreto no meu time";
 
 const DIA: [string, string, string][] = [
   ["09:12", "Um cliente pergunta o preço.", "Ele escreve no WhatsApp do vendedor. Só o vendedor vê."],
@@ -23,15 +23,15 @@ const DOSSIE: [string, string][] = [
 
 export default function VendaEspiao() {
   return (
-    <PaginaDeVenda tema="sv-espiao" cta="Quero o espião" titulo="SPY — Quem está anotando as suas vendas?"
-      descricao="O Agente Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor e leva a conversa para o funil.">
+    <PaginaDeVenda tema="sv-espiao" cta="Quero o assessor secreto" titulo="SPY — Quem está anotando as suas vendas?"
+      descricao="O Assessor Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor e leva a conversa para o funil.">
       <section className="sp-hero" aria-labelledby="sv-h1">
         <div className="sp-wrap sv-duas">
           <div>
             <p className="sv-carimbo">Dossiê da sua operação comercial</p>
             <h1 id="sv-h1" className="sv-h1">Sua equipe conversa o dia inteiro. <span className="sp-grad">Quem está anotando?</span></h1>
             <p className="sp-hero__sub sv-sub">
-              O Agente Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor e leva a conversa para o funil. O que o cliente disse deixa de morar só no celular de alguém.
+              O Assessor Secreto de Vendas acompanha o WhatsApp conectado de cada vendedor e leva a conversa para o funil. O que o cliente disse deixa de morar só no celular de alguém.
             </p>
             <a href="#planos" className="sp-btn sp-btn--primary">{BOTAO}<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></a>
           </div>
@@ -55,7 +55,7 @@ export default function VendaEspiao() {
       <section className="sp-section" aria-labelledby="sv-rel">
         <div className="sp-wrap sv-duas">
           <div {...rv()}>
-            <h2 id="sv-rel" className="sp-h2">A mesma conversa, com o espião na equipe.</h2>
+            <h2 id="sv-rel" className="sp-h2">A mesma conversa, com o assessor secreto na equipe.</h2>
             <p className="sp-lede">A mensagem chega, e o time passa a enxergar quem pediu, o que pediu e o que fazer agora. Depois é só perguntar à Aurora quem ficou sem contato.</p>
           </div>
           <div className="sv-dossie" {...rv(1)}>
@@ -82,7 +82,7 @@ export default function VendaEspiao() {
         </div>
       </section>
 
-      <PlanosDeVenda titulo="Quantas pessoas entram na operação?" texto="Cada pessoa recebe o Agente Secreto de Vendas e a Aurora, com o CRM junto." botao={(n) => `Recrutar para ${n}`} />
+      <PlanosDeVenda titulo="Quantas pessoas entram na operação?" texto="Cada pessoa recebe o Assessor Secreto de Vendas e a Aurora, com o CRM junto." botao={(n) => `Recrutar para ${n}`} />
       <Perguntas itens={[...PERGUNTAS.slice(-1), ...PERGUNTAS.slice(0, -1)]} />
       <Chamada titulo="A próxima conversa já pode ser anotada." texto="Escolha o tamanho do time e faça o pedido pelo checkout." botao={BOTAO} />
     </PaginaDeVenda>

@@ -74,7 +74,7 @@ export function RadarGrupos() {
         <Info className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0 mt-0.5" />
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
           Cadastre os grupos de WhatsApp que o Radar deve acompanhar. Ele <strong>só lê</strong> e nunca envia mensagem no grupo: quando alguém demonstra interesse de compra, o Radar cria a oportunidade e avisa o vendedor responsável por mensagem privada.
-          O <strong>id do grupo</strong> termina em <code>@g.us</code>; peça à equipe técnica para listá-lo. Mensagens de grupos que não estão aqui são ignoradas, e um grupo não pode ser do Radar e do Agente Secreto interno ao mesmo tempo.
+          O <strong>id do grupo</strong> termina em <code>@g.us</code>; peça à equipe técnica para listá-lo. Mensagens de grupos que não estão aqui são ignoradas, e um grupo não pode ser do Radar e do Assessor Secreto interno ao mesmo tempo.
         </p>
       </Card>
 

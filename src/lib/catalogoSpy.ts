@@ -139,10 +139,10 @@ export function skuDoModulo(modulo: string): string | null {
 
 /** Nome e resumo para a tela de bloqueio, mesmo quando o item ainda não está no catálogo. */
 export const SOBRE_O_MODULO: Record<string, [nome: string, texto: string]> = {
-  "SPY-ADD-USUARIO": ["Agente Secreto de Vendas", "Acompanha o WhatsApp conectado de cada vendedor e alimenta o funil."],
+  "SPY-ADD-USUARIO": ["Assessor Secreto de Vendas", "Acompanha o WhatsApp conectado de cada vendedor e alimenta o funil."],
   "SPY-ADD-AURORA": ["Aurora", "Assistente de inteligência artificial que responde sobre a operação."],
   "SPY-ADD-RADAR": ["Radar de busca e grupos", "Busca empresas no Google Maps e acompanha os grupos de WhatsApp cadastrados."],
-  "SPY-ADD-INTERNO": ["Agente Secreto Interno", "Transforma as mensagens dos grupos da equipe em tarefas, ordens de serviço e pedidos."],
+  "SPY-ADD-INTERNO": ["Assessor Secreto Interno", "Transforma as mensagens dos grupos da equipe em tarefas, ordens de serviço e pedidos."],
   "SPY-ADD-JULIA": ["Júlia, vendedora de IA", "Atende e qualifica quem chega."],
   "SPY-ADD-CLOSER": ["Agente Closer", "Conduz o fechamento das vendas."],
   "SPY-ADD-CS": ["Sucesso do Cliente", "Acompanha os clientes depois da venda."],
