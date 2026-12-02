@@ -24,6 +24,6 @@ test("o botão e a cara do agente acompanham o assunto", () => {
   assert.equal(acaoDoAviso("Venda realizada!"), undefined);
   assert.equal(estadoDoAviso("Reunião começando", "warning"), "alerta");
   assert.equal(estadoDoAviso("Tarefa vence em breve", "warning"), "alerta");
-  assert.equal(estadoDoAviso("Reunião agendada", "info"), "piscadinha");
+  assert.equal(estadoDoAviso("Reunião agendada", "info"), "agendado");
   assert.equal(estadoDoAviso("Nova Tarefa", "info"), "piscadinha");
 });

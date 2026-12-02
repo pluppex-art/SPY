@@ -2,6 +2,7 @@ import { AlertTriangle, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useBillingStatus } from "../hooks/useBillingStatus";
+import { Agente } from "./ui/Agente";
 
 /** "2026-12-10" → "10/12/2026" (sem conversão de fuso). */
 const diaBr = (dia?: string | null) => (dia ? dia.split("-").reverse().join("/") : "");
@@ -47,8 +48,8 @@ export function SuspendedScreen() {
   return (
     <div className="flex-1 flex items-center justify-center p-8">
       <div className="max-w-md text-center space-y-4">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-danger/10 border border-danger/25 flex items-center justify-center">
-          <Lock className="w-6 h-6 text-danger" />
+        <div className="mx-auto w-fit">
+          <Agente estado="bloqueado" size={96} fundo="auto" rotulo="" interativo entrada seguirCursor />
         </div>
         <h1 className="text-xl font-black text-[var(--color-text-primary)]">{manual ? "Empresa desabilitada" : "Acesso suspenso"}</h1>
         <p className="text-sm text-[var(--color-text-muted)]">

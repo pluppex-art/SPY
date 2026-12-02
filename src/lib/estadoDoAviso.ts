@@ -11,6 +11,12 @@ export function estadoDoAviso(titulo: string, tipo?: string | null): EstadoAgent
   if (t.includes("pediu para nao ser chamado")) return "parceiro";
   if (t.includes("repescagem") || t.includes("aurora chamou")) return "repescagem";
   if (t.includes("reuniao comecando") || t.includes("vence em breve") || t.includes("tarefa vencida")) return "alerta";
+  if (t.includes("pagamento recebido") || t.includes("pagamento confirmado") || t.includes("pix recebido")) return "pagamento";
+  if (t.includes("meta batida") || t.includes("meta atingida") || t.includes("meta proxima")) return "meta";
+  if (t.includes("proposta enviada") || t.includes("proposta visualizada") || t.includes("proposta aceita")) return "proposta";
+  if (t.includes("acesso bloqueado") || t.includes("empresa desabilitada") || t.includes("acesso suspenso")) return "bloqueado";
+  if (/\baudio\b/.test(t)) return "ouvindo";
+  if (t.includes("reuniao agendada") || t.includes("reuniao marcada") || t.includes("reuniao confirmada") || t.includes("reuniao criada")) return "agendado";
   if (t.includes("reuniao") || t.includes("nova tarefa")) return "piscadinha";
   if (t.includes("esperando resposta") || /\bsla\b/.test(t) || t.includes("lead parado")) return "alerta";
   if (/\bfrio\b/.test(t)) return "frio";

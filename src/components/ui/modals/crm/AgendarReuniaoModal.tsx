@@ -14,6 +14,7 @@ import { generateJitsiLink } from "../../JitsiEmbed";
 import { useData } from "../../../../contexts/DataContext";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { toast } from "sonner";
+import { avisar } from "../../../../lib/avisos";
 import { cn, dataLocalISO, dataHoraLocalISO } from "../../../../lib/utils";
 import { friendlyError } from "../../../../lib/friendlyError";
 
@@ -280,7 +281,7 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
       if (!link) { toast.error("Insira um link do Google Meet ou conecte sua conta Google."); return; }
       (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: link });
       setCreatedMeeting({ id: reuniaoId, meetLink: link });
-      toast.success("Reunião agendada com link manual!");
+      avisar("agendado", "Reunião agendada com link manual!");
       return;
     }
 
@@ -305,7 +306,7 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
 
       (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: meetSpace.meetingUri, googleEventId });
       setCreatedMeeting({ id: reuniaoId, meetLink: meetSpace.meetingUri });
-      toast.success("Reunião agendada! Convite enviado ao lead, closer e participantes.");
+      avisar("agendado", "Reunião agendada! Convite enviado ao lead, closer e participantes.");
     } catch (err: any) {
       if (err?.message === "google_calendar_not_connected" || err?.message === "google_calendar_reauth_required") {
         setGoogleEmail(null);

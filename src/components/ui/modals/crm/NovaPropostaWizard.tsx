@@ -12,6 +12,7 @@ import { useData } from "../../../../contexts/DataContext";
 import { useLocalization } from "../../../../contexts/LocalizationContext";
 import { cn, normalizeText } from "../../../../lib/utils";
 import { toast } from "sonner";
+import { avisar } from "../../../../lib/avisos";
 import { confirmDialog } from "../../confirm-dialog";
 import { friendlyError } from "../../../../lib/friendlyError";
 
@@ -499,7 +500,8 @@ export function NovaPropostaWizard({
         const merged = [...new Set([...(currentLead?.productIds || []), ...newProductIds])];
         await updateLead(leadId, { productIds: merged });
       }
-      toast.success(existingProposal ? "Proposta atualizada!" : (status === "Rascunho" ? "Proposta salva como rascunho!" : "Proposta enviada ao cliente!"));
+      const textoProposta = existingProposal ? "Proposta atualizada!" : (status === "Rascunho" ? "Proposta salva como rascunho!" : "Proposta enviada ao cliente!");
+      if (!existingProposal && status !== "Rascunho") avisar("proposta", textoProposta); else toast.success(textoProposta);
       onDone?.(`📄 ${payload.titulo} — ${formatCurrency(totalProposta)} (${existingProposal ? "editada" : status === "Rascunho" ? "rascunho" : "enviada"}).`);
       onClose();
     } catch (err: any) {

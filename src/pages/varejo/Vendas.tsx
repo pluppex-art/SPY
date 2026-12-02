@@ -2,6 +2,7 @@ import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { somar, formatBRL } from "../../lib/dinheiro";
 import { toast } from "sonner";
+import { avisar } from "../../lib/avisos";
 import { apiFetch } from "../../lib/apiClient";
 import { ShoppingCart, Plus, Minus, Trash2, Search, Package, Link2, Copy, History, ChevronDown, ChevronUp, TrendingUp, Receipt, QrCode, CreditCard, Banknote, ArrowDownRight, ArrowUpRight, Lock, CheckCircle2, Printer, Share2, RotateCcw, Sparkles, DollarSign, Wallet, Store, Barcode, PauseCircle, PlayCircle, UserCheck, HelpCircle, Volume2, VolumeX, Split, Calendar, Percent, LayoutGrid, List as ListIcon, Maximize2, Minimize2 } from "lucide-react";
 import { PageContainer } from "../../components/PageContainer";
@@ -2724,7 +2725,7 @@ export default function VarejoVendas() {
                       onClick={() => {
                         setPixConfirmado(true);
                         if (soundEnabled) playPosSound("success");
-                        toast.success("Recebimento do Pix marcado.");
+                        avisar("pagamento", "Recebimento do Pix marcado.");
                       }}
                       className={`w-full py-1.5 rounded-lg text-xs font-bold transition-all ${
                         pixConfirmado

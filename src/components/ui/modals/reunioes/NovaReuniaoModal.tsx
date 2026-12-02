@@ -12,6 +12,7 @@ import { createCalendarEvent } from "../../../../lib/google-calendar";
 import { useData } from "../../../../contexts/DataContext";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { toast } from "sonner";
+import { avisar } from "../../../../lib/avisos";
 import { cn } from "../../../../lib/utils";
 import { useNavigate } from "react-router-dom";
 import type { Reuniao } from "../../../../contexts/DataContextTypes";
@@ -336,7 +337,7 @@ export function NovaReuniaoModal({ isOpen, onClose, reuniao }: NovaReuniaoModalP
       }
 
       setCreated({ id: reuniaoId, meetLink, calendarLink });
-      toast.success(calendarLink ? "Reunião criada! Convite enviado pelo Google Calendar." : "Reunião criada com sucesso!");
+      avisar("agendado", calendarLink ? "Reunião criada! Convite enviado pelo Google Calendar." : "Reunião criada com sucesso!");
     } catch {
       toast.error("Erro ao criar reunião.");
     } finally {

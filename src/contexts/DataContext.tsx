@@ -2,6 +2,7 @@ import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
 import React, { useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { toast } from 'sonner';
+import { avisar } from '../lib/avisos';
 import { linkDoCompromisso } from "../lib/linksDoAviso";
 import { notaDoLead } from "../lib/notaDoLead";
 import { notaDaTela } from "../lib/inteligenciaDoLead";
@@ -1709,7 +1710,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           description: `O ${sq.nome} atingiu 90% da meta mensal! Faturamento atual: ${formatCurrency(sq.faturamentoAlcancado)}`,
           type: "success",
         }, true);
-        toast.success(`Alerta de Meta: ${sq.nome} atingiu 90%!`, {
+        avisar('meta', `Alerta de Meta: ${sq.nome} atingiu 90%!`, {
           description: "Excelente desempenho do time.",
           duration: 10000
         });

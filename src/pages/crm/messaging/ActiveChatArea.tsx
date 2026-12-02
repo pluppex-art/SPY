@@ -3,6 +3,7 @@ import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { ArrowLeft, Phone, MoreVertical, Sparkles, MessageCircle, CheckCheck, Send, Mic, Paperclip, Clock, Calendar, Info, Mail, CheckCircle2, Search } from "lucide-react";
 import { Contact, Message, RightPanelState } from "./useMessaging";
 import { toast } from "sonner";
+import { Agente } from "../../../components/ui/Agente";
 import { Trash2, X, FileText, Image as ImageIcon, Loader2 } from "lucide-react";
 import { prepararArquivo, formatarTamanho, formatarDuracao, formatoDeGravacao, gravacaoDisponivel, LIMITE_BYTES, type MidiaParaEnviar } from "../../../lib/chatMedia";
 
@@ -525,7 +526,7 @@ export function ActiveChatArea({
         {gravando ? (
           <div className="flex items-center gap-3 mx-auto w-full max-w-4xl">
             <div className="flex-1 flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/5 px-4 min-h-[50px]">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+              <Agente estado="ouvindo" size={40} fundo="auto" rotulo="" className="shrink-0 -my-1" />
               <span className="text-sm font-bold text-rose-600 tabular-nums">{formatarDuracao(segundos)}</span>
               <span className="text-xs text-[var(--color-text-muted)] truncate">Gravando áudio…</span>
             </div>

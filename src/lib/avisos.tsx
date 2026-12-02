@@ -28,9 +28,9 @@ function botao(b: unknown): { rotulo: React.ReactNode; clicar: (e: React.MouseEv
   return { rotulo: label, clicar: (e) => onClick?.(e) };
 }
 
-function mostrar(tipo: Tipo, mensagem: Conteudo, opcoes: ExternalToast = {}) {
+function mostrar(tipo: Tipo, mensagem: Conteudo, opcoes: ExternalToast = {}, estado?: EstadoAgente) {
   const { description, duration, action, cancel, id, ...resto } = opcoes;
-  const aviso = AVISO_POR_TIPO[tipo];
+  const aviso = estado ? { ...AVISO_POR_TIPO[tipo], estado } : AVISO_POR_TIPO[tipo];
   const carregando = tipo === "loading";
   const principal = botao(action);
   const segundo = botao(cancel);
@@ -60,6 +60,11 @@ function mostrar(tipo: Tipo, mensagem: Conteudo, opcoes: ExternalToast = {}) {
       ...(carregando && duration === undefined ? {} : { duration: duration ?? aviso.duracao }),
     },
   );
+}
+
+/** Aviso de sucesso com a expressão do Agente Secreto de um acontecimento (proposta enviada, reunião marcada, meta batida…). */
+export function avisar(estado: EstadoAgente, mensagem: Conteudo, opcoes?: ExternalToast) {
+  return mostrar("success", mensagem, opcoes, estado);
 }
 
 let instalado = false;
