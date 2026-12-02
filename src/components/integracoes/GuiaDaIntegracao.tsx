@@ -19,7 +19,7 @@ export function GuiaDaIntegracao() {
   const [aberto, setAberto] = useState(() => {
     try { return localStorage.getItem("spy_integ_guia_fechado") !== "1"; } catch { return true; }
   });
-  if (!item) return null;
+  if (!item || item.id === "apps") return null; // a Central já é a página principal
   const situacao = situacaoDe(item.id, { appSettings, globalWebhooks });
 
   const alternar = () => {
