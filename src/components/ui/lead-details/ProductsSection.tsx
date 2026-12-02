@@ -19,7 +19,8 @@ import { PropostaEditorWordModal, PropostaEditorData } from "../modals/crm/Propo
 import { AddProdutoLeadModal } from "../modals/crm/AddProdutoLeadModal";
 import { NovaPropostaWizard } from "../modals/crm/NovaPropostaWizard";
 import { confirmDialog } from "../confirm-dialog";
-import { cn } from "../../../lib/utils";
+import { cn, parseCurrencyBR } from "../../../lib/utils";
+import { isLeadWon } from "../../../lib/leadStatus";
 
 interface ProductsSectionProps {
   availableProducts: any[];
@@ -141,7 +142,8 @@ export function ProductsSection({
     // Enquanto não há proposta, o valor do lead (card do Kanban, cabeçalho, aba Info) é a soma
     // dos preços dos produtos de interesse. Com proposta, o valor real dela manda (recalculado
     // por createProposalWithItems/updateProposal), então aqui não mexe.
-    const hasProposal = (proposals || []).some((p: any) => p.lead_id === leadId);
+    // Venda ganha com valor lançado: mexer nos produtos não troca o valor pago pelo preço de tabela.
+    const hasProposal = (proposals || []).some((p: any) => p.lead_id === leadId) || (isLeadWon(currentLead?.status) && parseCurrencyBR(currentLead?.value) > 0);
     const interestValue = next.reduce(
       (sum, id) => sum + (Number(availableProducts.find((p) => p.id === id)?.price ?? (id === productId ? precoExtra : 0)) || 0), 0);
     updateLead(leadId, {

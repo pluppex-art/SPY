@@ -2,6 +2,7 @@
 // para o mesmo negócio mostrar o mesmo valor em todas as telas.
 //
 // Prioridade (a primeira que existir):
+//   0. pago      : negócio GANHO com valor lançado (o que o cliente pagou) -> esse valor, mesmo com produtos de interesse marcados
 //   1. interesse : sem proposta e com "produtos de interesse" marcados -> soma dos preços deles (valor vivo do card, como já era)
 //   2. valor     : o valor do próprio negócio (lead.value) maior que zero
 //   3. proposta  : valor da proposta mais recente ligada ao negócio
@@ -11,7 +12,7 @@
 //   5. nenhuma   : sem valor conhecido (0)
 // Sem imports além de ./dinheiro.js (o servidor também usa, em Node ESM).
 import { lerValorPositivo, round2, valorNum } from "./dinheiro.js";
-import { isLeadOpen } from "./leadStatus.js";
+import { isLeadOpen, isLeadWon } from "./leadStatus.js";
 
 export type OrigemValor = "interesse" | "valor" | "proposta" | "catalogo" | "nenhuma";
 
@@ -54,6 +55,9 @@ const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is str
 export function valorDoLead(lead: LeadParaValor | null | undefined, ctx: ContextoValor): ValorDoLead {
   if (!lead) return { valor: 0, origem: "nenhuma", estimado: false };
   const temProposta = !!lead.id && ctx.leadsComProposta.has(lead.id);
+
+  // Venda ganha: vale o que o cliente pagou, não o preço de tabela do produto vinculado.
+  if (isLeadWon(lead.status) && lerValorPositivo(lead.value ?? lead.valor) > 0) return { valor: lerValorPositivo(lead.value ?? lead.valor), origem: "valor", estimado: false };
 
   const interesseBruto = lead.customFields?.produtosInteresseIds ?? lead.interesseIds;
   if (!temProposta && Array.isArray(interesseBruto)) {

@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { formatBRL, lerValorPositivo } from "../../../lib/dinheiro";
+import { isLeadWon } from "../../../lib/leadStatus";
 
 export function formatLeadValueBRL(value: unknown, formatCurrency?: (v: number) => string) {
   const cleaned = String(value ?? "0").replace(/[^\d,.]/g, "");
@@ -69,6 +70,8 @@ export function handleMarkLead(params: {
 export function leadInterestEstimate(lead: any, proposals: any[], products: any[]): number | null {
   if (!lead) return null;
   if ((proposals || []).some((p: any) => p.lead_id === lead.id)) return null;
+  // Venda ganha com valor lançado: o valor pago manda, o produto vinculado não o substitui.
+  if (isLeadWon(lead.status) && lerValorPositivo(lead.value) > 0) return null;
   const ids = lead.customFields?.produtosInteresseIds;
   if (!Array.isArray(ids)) return null;
   return ids.reduce((sum: number, id: string) => sum + (Number((products || []).find((p: any) => p.id === id)?.price) || 0), 0);

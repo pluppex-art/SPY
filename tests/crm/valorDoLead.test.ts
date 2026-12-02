@@ -46,3 +46,13 @@ test("Fechado, Ganho e Ganhou são a mesma coisa: ganho nunca conta como aberto"
   assert.equal(valorDoLead({ id: "x", status: "Ganho", value: 0, productIds: ["p"] }, ctx2).valor, 0);
   assert.equal(valorDoLead({ id: "x", status: "Em Aberto", value: 0, productIds: ["p"] }, ctx2).valor, 100);
 });
+
+test("venda ganha: vale o que o cliente pagou, não o preço dos produtos de interesse", () => {
+  const interesse = { customFields: { produtosInteresseIds: ["a", "b"] } }; // tabela: 350,50
+  assert.deepEqual(valorDoLead({ id: "G1", status: "Fechado", value: 300, ...interesse }, ctx), { valor: 300, origem: "valor", estimado: false });
+  assert.deepEqual(valorDoLead({ id: "G2", status: "Ganho", value: "R$ 300,00", ...interesse }, ctx), { valor: 300, origem: "valor", estimado: false });
+  // ganho sem valor lançado continua como antes
+  assert.equal(valorDoLead({ id: "G3", status: "Fechado", value: 0, ...interesse }, ctx).origem, "interesse");
+  // negócio aberto continua somando os produtos de interesse
+  assert.equal(valorDoLead({ id: "G4", status: "Novo", value: 300, ...interesse }, ctx).origem, "interesse");
+});
