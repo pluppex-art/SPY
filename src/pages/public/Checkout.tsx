@@ -486,10 +486,16 @@ export default function Checkout() {
                         </button>
                       </div>
                     )}
-                    <div className="ck-planos" role="radiogroup" aria-label="Plano">
+                    <div className="ck-faixas" role="radiogroup" aria-label="Quantidade de usuários">
                       {planos!.map((p) => (
-                        <button key={p.plan.code} type="button" role="radio" aria-checked={planoCode === p.plan.code} onClick={() => setPlanoCode(p.plan.code)} className="ck-plano">
-                          <span className="ck-plano__nome">{p.plan.name}{p.badge && <em><Star size={12} aria-hidden="true" /> {p.badge}</em>}</span>
+                        <button key={p.plan.code} type="button" role="radio" aria-checked={planoCode === p.plan.code} onClick={() => setPlanoCode(p.plan.code)}>{p.plan.name}</button>
+                      ))}
+                      {pagina.mostrar.enterprise && planos!.length > 0 && <Link to="/contato">Enterprise</Link>}
+                    </div>
+                    <div className="ck-planos">
+                      {planos!.filter((p) => p.plan.code === planoCode).map((p) => (
+                        <div key={p.plan.code} className="ck-plano" aria-live="polite" aria-checked="true">
+                          <span className="ck-plano__nome">SPY · {p.plan.name}{p.badge && <em><Star size={12} aria-hidden="true" /> {p.badge}</em>}</span>
                           <span className="ck-plano__preco">
                             {ciclo === "yearly"
                               ? <><s>{brl(p.priceCents * 12)}</s> <strong>{brl(precoDoCiclo(p.priceCents, "yearly"))}</strong>/ano<small>equivale a {brl(Math.round(precoDoCiclo(p.priceCents, "yearly") / 12))} por mês</small></>
@@ -498,7 +504,7 @@ export default function Checkout() {
                           </span>
                           {p.plan.tagline && <span className="ck-plano__texto">{p.plan.tagline}</span>}
                           {p.promo && ciclo === "monthly" && <span className="ck-promo"><Tag size={12} aria-hidden="true" /> {p.promo.label}</span>}
-                        </button>
+                        </div>
                       ))}
                       {planos!.length === 0 && <p>Nenhum plano disponível no momento.</p>}
                     </div>

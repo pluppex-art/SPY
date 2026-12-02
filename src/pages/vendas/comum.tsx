@@ -4,11 +4,9 @@
  */
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, ChevronDown, Star } from "lucide-react";
-import { usePublicPlans } from "../../lib/usePublicPlans";
-import { DESCONTO_ANUAL } from "../../lib/catalogoSpy";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { PERGUNTAS_PADRAO } from "../../lib/paginaDoCheckout";
-import { anualDoPlano } from "../landing/anual";
+import { ProdutoUnico } from "../landing/components/ProdutoUnico";
 import { useDocumentMeta } from "../landing/useDocumentMeta";
 import { useRevealOnScroll } from "../landing/useRevealOnScroll";
 import { rv } from "../landing/reveal";
@@ -50,39 +48,14 @@ export function PaginaDeVenda({ tema, titulo, descricao, cta, children }: { tema
   );
 }
 
-/** Planos vindos do cadastro (os mesmos do checkout); cada botão abre o checkout com o plano marcado. */
+/** O produto único, com as faixas do cadastro (as mesmas do checkout); o botão abre o checkout com a faixa marcada. */
 export function PlanosDeVenda({ titulo, texto, botao }: { titulo: string; texto: string; botao: (nome: string) => string }) {
-  const { plans } = usePublicPlans();
   return (
     <section id="planos" className="sp-section" aria-labelledby="sv-planos-titulo">
       <div className="sp-wrap">
         <h2 id="sv-planos-titulo" className="sp-h2" {...rv()}>{titulo}</h2>
         <p className="sp-lede" {...rv(1)}>{texto}</p>
-        <div className="sp-plans">
-          {plans.map((p, i) => (
-            <div key={p.id} {...rv(i)}>
-              <article className={`sp-plan${p.highlight ? " sp-plan--hl" : ""}`}>
-                {p.badgeTop && (
-                  <span className="sp-plan__badge"><Star size={14} strokeWidth={1.75} aria-hidden="true" />{p.badgeTop.replace(/^★\s*/, "")}</span>
-                )}
-                <h3>{p.name}</h3>
-                <p className="sp-plan__tag">{p.tagline}</p>
-                <div className="sp-price">
-                  <span>R$ </span><strong>{p.monthlyPrice}</strong><span> /mês</span>
-                  {p.setupPrice && <small>Implantação, paga uma vez: <b>{p.setupPrice}</b></small>}
-                  {anualDoPlano(p.monthlyPrice) && <small>No anual: <b>{anualDoPlano(p.monthlyPrice)}</b> por ano ({DESCONTO_ANUAL}% a menos)</small>}
-                </div>
-                <ul>
-                  {p.features.map((f) => (<li key={f}><Check size={16} strokeWidth={2} aria-hidden="true" />{f}</li>))}
-                </ul>
-                <Link to={`/checkout?plano=${p.id}`} className={`sp-btn ${p.highlight ? "sp-btn--primary" : "sp-btn--outline"}`}>
-                  {botao(p.name)}<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </article>
-            </div>
-          ))}
-        </div>
-        <p className="sp-plans-note">Mais de 10 pessoas? <Link to="/contato" className="sp-link">Peça uma proposta Enterprise</Link></p>
+        <ProdutoUnico botao={botao} />
       </div>
     </section>
   );

@@ -76,7 +76,7 @@ export default function VendaVideo({ publico = "consultiva" }: { publico?: Publi
         </div>
       </section>
 
-      <PlanosDeVenda titulo="Escolha o tamanho do time." texto="O mesmo SPY nos três planos. Muda o número de pessoas." botao={(n) => `Escolher ${n}`} />
+      <PlanosDeVenda titulo="Escolha o tamanho do time." texto="Um produto só. Muda o número de pessoas." botao={(n) => `Escolher ${n}`} />
       <Perguntas />
       <Chamada titulo="Decidiu? O próximo passo leva poucos minutos." texto="Preencha os dados, escolha o plano e pague por Pix." botao={BOTAO} />
     </PaginaDeVenda>

@@ -30,6 +30,16 @@ const usuarios = (n: number) => [
 
 export const PLANS: PlanData[] = [
   {
+    id: "individual",
+    name: "1 usuário",
+    tagline: "Para quem vende sozinho e quer enxergar cada conversa.",
+    monthlyPrice: "197",
+    setupPrice: "R$ 3.000",
+    featuresHeader: "Inclui:",
+    features: ["Assessor Secreto de Vendas para 1 pessoa", "Aurora para 1 pessoa", ...usuarios(1).slice(2)],
+    ctaText: "Quero 1 usuário",
+  },
+  {
     id: "start",
     name: "3 usuários",
     tagline: "Para equipes pequenas que querem enxergar cada conversa de venda.",

@@ -38,8 +38,7 @@
 .ck-cartao form { display: block; }
 
 .ck-planos { display: flex; flex-direction: column; gap: 12px; }
-.ck-plano { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; text-align: left; padding: 18px; border-radius: 14px; border: 1px solid var(--sp-line-strong); background: transparent; color: var(--sp-text); font: inherit; cursor: pointer; transition: border-color 160ms, background-color 160ms; }
-.ck-plano:hover { border-color: var(--sp-brand); }
+.ck-plano { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; text-align: left; padding: 18px; border-radius: 14px; border: 1px solid var(--sp-line-strong); background: transparent; color: var(--sp-text); }
 .ck-plano[aria-checked="true"] { border-color: var(--sp-brand); box-shadow: inset 0 0 0 1px var(--sp-brand); background: var(--sp-brand-tint); }
 .ck-plano__nome { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 700 20px/1.3 var(--sp-display); }
 .ck-plano__nome em { display: inline-flex; align-items: center; gap: 4px; font: 700 11px/1 "Instrument Sans", sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: .06em; background: var(--sp-brand); color: #0b1120; padding: 5px 8px; border-radius: 999px; }
@@ -193,3 +192,9 @@
   .ck-plano { grid-template-columns: minmax(0, 1fr); }
   .ck-plano__preco { grid-row: auto; text-align: left; }
 }
+
+/* Produto único: escolha da faixa de usuários. */
+.ck-faixas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ck-faixas > * { flex: 1 1 120px; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sp-line-strong); background: transparent; color: var(--sp-text); font: 700 15px/1.2 "Instrument Sans", system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ck-faixas > *:hover { border-color: var(--sp-brand); }
+.ck-faixas > [aria-checked="true"] { background: var(--sp-brand); border-color: var(--sp-brand); color: #0b1120; }

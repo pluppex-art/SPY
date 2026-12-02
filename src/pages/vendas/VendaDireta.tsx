@@ -26,8 +26,8 @@ const A_PARTE: [string, string][] = [
 
 export default function VendaDireta() {
   return (
-    <PaginaDeVenda tema="sv-direta" cta={BOTAO} titulo="SPY — Planos por tamanho de equipe"
-      descricao="Planos de 3, 5 e 10 usuários, com Assessor Secreto de Vendas, Aurora e CRM em cada um.">
+    <PaginaDeVenda tema="sv-direta" cta={BOTAO} titulo="SPY — Preço por usuário"
+      descricao="Um produto só, cobrado por usuário, com Assessor Secreto de Vendas, Aurora e CRM.">
       <section className="sv-faixa" aria-labelledby="sv-h1">
         <div className="sp-wrap">
           <h1 id="sv-h1" className="sv-h1">Escolha o tamanho do time. Comece.</h1>
@@ -35,7 +35,7 @@ export default function VendaDireta() {
         </div>
       </section>
 
-      <PlanosDeVenda titulo="Planos" texto="Mensalidade por equipe, mais a implantação paga uma vez." botao={() => BOTAO} />
+      <PlanosDeVenda titulo="Preço" texto="Mensalidade por usuário, mais a implantação paga uma vez." botao={() => BOTAO} />
 
       <section className="sp-section sp-band" aria-labelledby="sv-compara">
         <div className="sp-wrap">
