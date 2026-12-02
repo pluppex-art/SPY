@@ -4,6 +4,7 @@
 // Só vale para empresa SEM nenhum contrato de verdade (o chamador confere): senão o MRR recorrente seria inflado por venda avulsa.
 import { lerValorPositivo } from "./dinheiro.js";
 import { isLeadWon } from "./leadStatus.js";
+import { diaLocal } from "./periodoIndicadores.js";
 
 export interface LeadVenda {
   id: string; status?: string | null; source?: string | null; value?: unknown; valor?: unknown;
@@ -13,7 +14,6 @@ export interface LeadVenda {
   clientName?: string | null; name?: string | null; seller?: string | null;
 }
 
-const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
 /**
  * Dia em que o negócio FOI GANHO (AAAA-MM-DD): data do fechamento; se o Assessor Secreto levou o card para Ganho sem marcar o fechamento,
  * a data da última atualização; senão, a do cadastro. Os painéis por período usam este dia para negócio ganho (e o cadastro só para o resto):
@@ -22,8 +22,11 @@ const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
 export function diaDoGanhoISO(l: LeadVenda): string {
   const candidatos = [l.closed_at, l.ganhoPelaEtapa ? l.updated_at : null, l.date, l.created_at];
   for (const bruto of candidatos) {
-    const m = typeof bruto === "string" ? ISO.exec(bruto) : null;
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    // Só texto em ISO; data e hora com fuso viram o dia de quem está usando.
+    // Meia-noite UTC exata é "só a data" gravada como instante (importações): não volta um dia.
+    const texto = typeof bruto === "string" && /^\d{4}-/.test(bruto) ? bruto.replace(/[T ]00:00(:00(\.0+)?)?(Z|\+00(:?00)?)$/, "") : "";
+    const dia = texto ? diaLocal(texto) : null;
+    if (dia) return dia;
   }
   return "";
 }

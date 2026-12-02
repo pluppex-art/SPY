@@ -147,7 +147,9 @@ export default function CentralReceita() {
     contratosEmRisco, oportunidadesParadas, leadsQuentesParados, propostasSemFollowUp, propostasSemFollowUpValue,
   }), [contratosEmRisco, oportunidadesParadas, leadsQuentesParados, propostasSemFollowUpValue, propostasSemFollowUp]);
 
-  const totalRevenue = serverSummary?.totalRevenue ?? dashboard.totalRevenue ?? 0;
+  // Empresa sem contratos (loja/varejo): a receita é o que foi vendido no período, não mensalidade de contrato.
+  const { vendasGanhas } = dashboard;
+  const totalRevenue = vendasGanhas?.valor ?? serverSummary?.totalRevenue ?? dashboard.totalRevenue ?? 0;
   const vendasTrend = trendPct("vendas");
 
   type CentralDrillKey = "receita" | "pipeline" | "emRisco" | "recuperaveis";
@@ -156,7 +158,9 @@ export default function CentralReceita() {
   const contractColumnsMrr = contractDrillColumns(formatCurrency, "mrr");
   const contratosAtivos = useMemo(() => (contracts as any[]).filter((c) => c.status !== "Cancelado" && c.status !== "Perdido"), [contracts]);
   const centralDrillConfig: Record<CentralDrillKey, { title: string; subtitle: string; rows: any[]; columns: DrillColumn[] }> = {
-    receita: { title: "Receita Realizada", subtitle: `${contratosAtivos.length} contrato${contratosAtivos.length === 1 ? "" : "s"} ativo${contratosAtivos.length === 1 ? "" : "s"}`, rows: contratosAtivos, columns: contractColumnsMrr },
+    receita: vendasGanhas
+      ? { title: "Receita Realizada", subtitle: `${vendasGanhas.qtd.toLocaleString("pt-BR")} venda${vendasGanhas.qtd === 1 ? "" : "s"} no período`, rows: (leads as any[]).filter((l) => l.status === "Fechado"), columns: leadColumns }
+      : { title: "Receita Realizada", subtitle: `${contratosAtivos.length} contrato${contratosAtivos.length === 1 ? "" : "s"} ativo${contratosAtivos.length === 1 ? "" : "s"}`, rows: contratosAtivos, columns: contractColumnsMrr },
     pipeline: { title: "Total na Central de Vendas", subtitle: `${pipelineCount} oportunidade${pipelineCount === 1 ? "" : "s"} em aberto`, rows: leadsAbertos, columns: leadColumns },
     emRisco: { title: "Receita em Risco", subtitle: `${contratosEmRisco.length} contrato${contratosEmRisco.length === 1 ? "" : "s"} inadimplente${contratosEmRisco.length === 1 ? "" : "s"}`, rows: contratosEmRisco, columns: contractColumnsMrr },
     recuperaveis: { title: "Oportunidades Recuperáveis", subtitle: `${oportunidadesRecuperaveis.length} lead${oportunidadesRecuperaveis.length === 1 ? "" : "s"} com sinal de intenção, parado${oportunidadesRecuperaveis.length === 1 ? "" : "s"}`, rows: oportunidadesRecuperaveis, columns: leadColumns },

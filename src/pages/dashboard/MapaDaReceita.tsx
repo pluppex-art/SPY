@@ -13,6 +13,7 @@ import { Card } from "../../components/ui/card";
 import { SectionTitle } from "../../components/ui/section-title";
 import { StatCard } from "../../components/ui/stat-card";
 import { periodoCaption } from "./periodoCaption";
+import { somarVendasDoCrm } from "./vendasDoCrm";
 import { Badge } from "../../components/ui/badge";
 import { DrillDownPanel, type DrillColumn } from "../../components/ui/DrillDownPanel";
 import { leadDrillColumns, contractDrillColumns, isContractAtivo } from "../../components/ui/drillColumns";
@@ -83,7 +84,7 @@ export default function MapaDaReceita({ dashboard }: { dashboard: DashboardData 
       .then(({ data, error }: any) => { if (!off && !error && Array.isArray(data)) setVend(data); });
     return () => { off = true; };
   }, [virtual, activeTenantId, dashboard.dateFrom, dashboard.dateTo, unidade]);
-  const salesRanking = useMemo(() => vend
+  const salesRanking = useMemo(() => vend?.length
     ? vend.map((v: any) => ({ name: v.codigo === "sem código" ? "Sem atendente" : `Atendente ${v.codigo}`, total: Number(v.total) || 0, deals: Number(v.deals) || 0, rate: Number(v.rate) || 0 }))
     : salesRankingLocal, [vend, salesRankingLocal]) as any[];
   const [det, setDet] = useState<{ canais?: any[]; produtos?: any[]; segmentos?: any[] }>({});
@@ -100,13 +101,16 @@ export default function MapaDaReceita({ dashboard }: { dashboard: DashboardData 
   const fluxo = useMemo(() => {
     if (pan) {
       const n = (v: number) => Number(v || 0).toLocaleString("pt-BR");
-      const tot = pan.registros || 1;
+      // Contatos e negócios vêm do próprio sistema; vendas e receita somam o PDV importado e o que foi ganho aqui.
+      const crm = somarVendasDoCrm(leads as any[], proposals as any[], products as any[]);
+      const qtd = (Number(pan.vendas) || 0) + crm.quantidade;
+      const valor = (Number(pan.faturamento) || 0) + crm.valor;
       return [
-        { key: "leads" as DrillKey, icon: Users, label: "Leads", value: n(pan.registros), sub: "Todas as vendas registradas" as string | null },
-        { key: "oportunidades" as DrillKey, icon: Target, label: "Oportunidades", value: n(pan.vendas + pan.em_aberto), sub: `${Math.round(((pan.vendas + pan.em_aberto) / tot) * 1000) / 10}% dos leads` },
-        { key: "vendas" as DrillKey, icon: ShoppingCart, label: "Vendas", value: n(pan.vendas), sub: `${Math.round((pan.vendas / tot) * 1000) / 10}% dos leads` },
-        { key: "receita" as DrillKey, icon: DollarSign, label: "Receita", value: formatCurrency(pan.faturamento), sub: pan.vendas > 0 ? `Ticket médio ${formatCurrency(pan.faturamento / pan.vendas)}` : "Sem vendas ainda" },
-        { key: "retencao" as DrillKey, icon: RefreshCw, label: "Clientes que compraram", value: n(pan.clientes), sub: "Clientes distintos no período" },
+        { key: "leads" as DrillKey, icon: Users, label: "Leads", value: n(leads.length), sub: `de ${n(dashboard.totalLeadsEmpresa)} no total da empresa` as string | null },
+        { key: "oportunidades" as DrillKey, icon: Target, label: "Oportunidades", value: n(oportunidades.length), sub: "Contatos com valor informado" },
+        { key: "vendas" as DrillKey, icon: ShoppingCart, label: "Vendas", value: n(qtd), sub: `${n(pan.vendas)} do Max Data · ${n(crm.quantidade)} pelo sistema` },
+        { key: "receita" as DrillKey, icon: DollarSign, label: "Receita", value: formatCurrency(valor), sub: qtd > 0 ? `Ticket médio ${formatCurrency(valor / qtd)}` : "Sem vendas ainda" },
+        { key: "retencao" as DrillKey, icon: RefreshCw, label: "Clientes que compraram", value: n(pan.clientes), sub: "No Max Data, no período" },
         { key: "emRisco" as DrillKey, icon: AlertTriangle, label: "Canceladas", value: formatCurrency(pan.canceladas_valor), sub: `${n(pan.canceladas)} venda${pan.canceladas === 1 ? "" : "s"} cancelada${pan.canceladas === 1 ? "" : "s"}` },
       ].map((f, i) => ({ ...f, color: FLUXO_COLORS[i % FLUXO_COLORS.length] }));
     }
@@ -119,7 +123,7 @@ export default function MapaDaReceita({ dashboard }: { dashboard: DashboardData 
       { key: "retencao" as DrillKey, icon: RefreshCw, label: "Retenção (MRR)", value: formatCurrency(totalRevenue), sub: faturamentoContratado > 0 ? `${Math.round((totalRevenue / faturamentoContratado) * 1000) / 10}% da receita` : "Sem receita ainda" },
       { key: "emRisco" as DrillKey, icon: AlertTriangle, label: "Em Risco", value: formatCurrency(valorEmRisco), sub: `${contratosEmRisco.length} contrato${contratosEmRisco.length === 1 ? "" : "s"} · ${faturamentoContratado > 0 ? Math.round((valorEmRisco / faturamentoContratado) * 1000) / 10 : 0}% da receita` },
     ].map((f, i) => ({ ...f, color: FLUXO_COLORS[i % FLUXO_COLORS.length] }));
-  }, [pan, leads.length, oportunidades.length, vendas.length, faturamentoContratado, receitaDoFluxo, totalRevenue, valorEmRisco, contratosEmRisco.length, formatCurrency]);
+  }, [pan, leads, proposals, products, dashboard.totalLeadsEmpresa, oportunidades.length, vendas.length, faturamentoContratado, receitaDoFluxo, totalRevenue, valorEmRisco, contratosEmRisco.length, formatCurrency]);
 
   const leadColumns = leadDrillColumns(formatCurrency);
   const contractColumnsTotal = contractDrillColumns(formatCurrency, "totalValue");
@@ -134,16 +138,16 @@ export default function MapaDaReceita({ dashboard }: { dashboard: DashboardData 
     emRisco: { title: "Em Risco", subtitle: `${contratosEmRisco.length} contrato${contratosEmRisco.length === 1 ? "" : "s"} inadimplente${contratosEmRisco.length === 1 ? "" : "s"}`, rows: contratosEmRisco, columns: contractColumnsMrr },
   };
 
-  const canais = useMemo(() => det.canais
+  const canais = useMemo(() => det.canais?.length
     ? det.canais.map((c: any) => ({ origem: c.origem, leads: 0, fechados: 1, vendas: null as number | null, conversao: Number(c.conversao) || 0, receita: Number(c.receita) || 0, ticketMedio: 0 }))
     : computeChannelRevenue(leads).map((c) => ({ ...c, vendas: c.fechados as number | null })), [leads, det.canais]);
   const produtos = useMemo(() => {
-    if (!det.produtos) return computeProductRevenue(proposals, proposalItems, products);
+    if (!det.produtos?.length) return computeProductRevenue(proposals, proposalItems, products);
     const tot = det.produtos.reduce((t: number, p: any) => t + (Number(p.receita) || 0), 0) || 1;
     return det.produtos.map((p: any) => ({ produto: p.produto, receita: Number(p.receita) || 0, margem: p.margem === null || p.margem === undefined ? null : Number(p.margem), pct: Math.round(((Number(p.receita) || 0) / tot) * 1000) / 10 }));
   }, [proposals, proposalItems, products, det.produtos]);
   const segmentos = useMemo(() => {
-    const base = det.segmentos
+    const base = det.segmentos?.length
       ? (() => { const tot = det.segmentos.reduce((t: number, x: any) => t + (Number(x.receita) || 0), 0) || 1; return det.segmentos.map((x: any) => ({ segmento: x.segmento, receita: Number(x.receita) || 0, pct: Math.round(((Number(x.receita) || 0) / tot) * 1000) / 10 })); })()
       : computeSegmentRevenue(contracts, clienteBase);
     return base.map((s, i) => ({ ...s, color: SEGMENT_PALETTE[i % SEGMENT_PALETTE.length] }));

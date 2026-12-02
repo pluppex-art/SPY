@@ -8,7 +8,8 @@ import { getMRR, getFaturamentoContratado, getConversionRate, getActiveLeadsCoun
 import { FUNIS_DEFAULT } from '../settings/sections/crm/funisTypes';
 import { apiFetch } from '../../lib/apiClient';
 import { supabase } from '../../lib/supabase';
-import { leadDateIso } from '../../lib/leadDate';
+import { diaDoLead } from '../../lib/leadDate';
+import { somarVendasDoCrm } from './vendasDoCrm';
 import { diaDoGanhoISO } from '../../lib/vendasDiretas';
 import { thisMonthRange } from '../../components/ui/DateRangeFilter';
 
@@ -56,6 +57,18 @@ function getStageId(funilId: string, idx: number): string {
   return `${funilId}-${idx}`;
 }
 
+/** Intervalo "Este mês" que se atualiza quando o dia vira ou a pessoa volta para a aba. */
+function useMesAtual() {
+  const [mes, setMes] = useState(thisMonthRange);
+  useEffect(() => {
+    const atualizar = () => setMes((m) => { const novo = thisMonthRange(); return novo.from === m.from && novo.to === m.to ? m : novo; });
+    const relogio = setInterval(atualizar, 60_000);
+    window.addEventListener('focus', atualizar);
+    return () => { clearInterval(relogio); window.removeEventListener('focus', atualizar); };
+  }, []);
+  return mes;
+}
+
 export function useDashboard() {
   const { leads: allLeads, contracts, squads, leadActivities, appointments, funis, proposals, products } = useData();
   const { isModuleEnabled, user, activeTenantId } = useAuth();
@@ -66,27 +79,19 @@ export function useDashboard() {
   // Vazio (null) = sem filtro, mostra tudo. Afeta os cartões/funil/ranking
   // que dependem de `leads`; o gráfico de performance mantém sua própria
   // janela fixa de 7 meses (é um gráfico de tendência, não um total).
-  // Padrão: "Este mês" (1º dia do mês até hoje); "Tudo" continua disponível no filtro.
-  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
-  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
-
-  // Loja com base migrada (Max Data): as vendas são de anos, "Este mês" mostrava
-  // só as do mês corrente (ex.: 37 de 5.651). Uma vez, ao carregar, abre em "Tudo".
-  const [periodoAuto, setPeriodoAuto] = useState(false);
-  useEffect(() => {
-    if (periodoAuto) return;
-    if ((allLeads as any[]).some((l) => l.source === 'Max Data')) {
-      setPeriodoAuto(true);
-      setDateFrom(null);
-      setDateTo(null);
-    }
-  }, [allLeads, periodoAuto]);
+  // Padrão SEMPRE o mês atual ("Tudo" continua no filtro). Enquanto ninguém escolhe outro período, o mês acompanha o
+  // calendário: aba aberta desde ontem (ou desde o mês passado) não fica presa na data antiga.
+  const [de, setDateFrom] = useState<string | null | undefined>(undefined);
+  const [ate, setDateTo] = useState<string | null | undefined>(undefined);
+  const mes = useMesAtual();
+  const dateFrom = de === undefined ? mes.from : de;
+  const dateTo = ate === undefined ? mes.to : ate;
 
   const leads = useMemo(() => {
     if (!dateFrom && !dateTo) return allLeads;
     return (allLeads as any[]).filter((l) => {
       // Negócio ganho entra pelo dia em que foi GANHO; os demais, pelo dia do cadastro.
-      const iso = (l.status === 'Fechado' ? diaDoGanhoISO(l) : leadDateIso(l)).slice(0, 10);
+      const iso = l.status === 'Fechado' ? diaDoGanhoISO(l) : diaDoLead(l);
       if (!iso) return false;
       if (dateFrom && iso < dateFrom) return false;
       if (dateTo && iso > dateTo) return false;
@@ -242,7 +247,11 @@ export function useDashboard() {
     const comerciais = (leads as any[]).filter((l) => !l.pipelineId || l.pipelineId === 'comercial');
     const ganhos = comerciais.filter((l) => l.status === 'Fechado');
     const perdidos = comerciais.filter((l) => l.status === 'Perdido');
-    if (panorama) return { valor: Number(panorama.faturamento) || 0, qtd: Number(panorama.vendas) || 0, perdidas: Number(panorama.canceladas) || 0, valorPerdidas: Number(panorama.canceladas_valor) || 0 };
+    if (panorama) {
+      // Loja Max Data: PDV importado + negócios ganhos no próprio sistema (ex.: pelo WhatsApp).
+      const crm = somarVendasDoCrm(leads as any[], proposals as any[], products as any[]);
+      return { valor: (Number(panorama.faturamento) || 0) + crm.valor, qtd: (Number(panorama.vendas) || 0) + crm.quantidade, perdidas: Number(panorama.canceladas) || 0, valorPerdidas: Number(panorama.canceladas_valor) || 0 };
+    }
     const pdv = vendasPdv ?? { quantidade: 0, valor: 0, perdidas: 0, valorPerdidas: 0 };
     if (ganhos.length === 0 && perdidos.length === 0 && pdv.quantidade === 0 && pdv.perdidas === 0) return undefined;
     const ctx = prepararValor(proposals as any[], products as any[]);
@@ -303,7 +312,7 @@ export function useDashboard() {
       });
       return days.map((d) => {
         const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        const dayLeads = leads.filter(l => leadDateIso(l).slice(0, 10) === iso);
+        const dayLeads = leads.filter(l => diaDoLead(l) === iso);
         const closedThisDay = dayLeads.filter(l => l.status === 'Fechado').length;
         const contractsThisDay = filteredContracts.filter(c => contractDateToIso(c.date) === iso && c.status !== 'Cancelado');
         const revenueThisDay = contractsThisDay.reduce((sum, c) => sum + parseCurrencyBR(c.mrr), 0);
@@ -340,7 +349,7 @@ export function useDashboard() {
 
     return months.map(({ year, month, name }) => {
       const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
-      const monthLeads = leads.filter(l => leadDateIso(l).slice(0, 7) === monthKey);
+      const monthLeads = leads.filter(l => diaDoLead(l).slice(0, 7) === monthKey);
       const closedThisMonth = monthLeads.filter(l => l.status === 'Fechado').length;
       const contractsThisMonth = filteredContracts
         .filter(c => c.status !== 'Cancelado' && contractDateToIso(c.date)?.slice(0, 7) === monthKey);

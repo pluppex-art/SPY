@@ -1,3 +1,4 @@
+import { diaDoLead } from "../../lib/leadDate.js";
 import { parseCurrencyBR } from "../../lib/utils.js";
 import { nomeConfere, normNome } from "../../lib/sellerScope.js";
 import { getProposalItemMonthlyValue, getProposalItemRealValue, getProposalDiscountRatio } from "../../lib/saleCalculator.js";
@@ -63,10 +64,8 @@ export function faixaAnterior(f: Faixa, hoje = new Date()): { atual: Faixa; ante
 
 export const dentro = (iso: string, f: Faixa) => !!iso && (!f.from || iso >= f.from) && (!f.to || iso <= f.to);
 
-const ISO_RE = /^\d{4}-\d{2}-\d{2}/;
 export function leadCriadoEm(l: any): string {
-  const d = typeof l?.date === "string" && ISO_RE.test(l.date) ? l.date : typeof l?.created_at === "string" ? l.created_at : "";
-  return d.slice(0, 10);
+  return diaDoLead(l);
 }
 
 const contratoParaIso = (d?: string | null) => {
