@@ -118,17 +118,6 @@
         animar: (el, t, em) => { el.querySelector(".ponteiro").setAttribute("transform", `rotate(${Math.max(0, t - em("f0+1.8")) * 130} 100 100)`); },
       },
       {
-        id: "ruptura",
-        falas: ["E na tela de ruptura, você vê quem está há muito tempo sem comprar."],
-        sons: [["vuush", 0], ["pop", "f0+0.8"], ["pop", "f0+1.2"], ["pop", "f0+1.6"]],
-        cauda: 0.9,
-        html: `${D.exemplo}${D.pilar(3, "Repescagem")}
-          <div class="abs" style="left:310px;top:220px;width:1300px" data-em="0.2">${D.janela("SPY · Ruptura › Tempo sem comprar", `
-            <div class="campo" data-em="f0+0.8" data-fx="dir"><strong style="text-align:left">Dona Célia</strong><em>última compra há 74 dias</em><span class="etiqueta">sem comprar</span></div>
-            <div class="campo" data-em="f0+1.2" data-fx="dir"><strong style="text-align:left">Obra Alfa</strong><em>última compra há 92 dias</em><span class="etiqueta">sem comprar</span></div>
-            <div class="campo" data-em="f0+1.6" data-fx="dir"><strong style="text-align:left">Seu Joaquim</strong><em>última compra há 118 dias</em><span class="etiqueta etiqueta--vm">sem comprar</span></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>`,
-      },
-      {
         id: "relatorios",
         falas: [
           "Pilar quatro: relatórios. O gestor pede para a Aurora, no WhatsApp.",

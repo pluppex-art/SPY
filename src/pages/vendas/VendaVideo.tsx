@@ -22,7 +22,7 @@ const VERSOES: Record<Publico, {
       ["Captura", "O Assessor Secreto de Vendas leva a conversa do WhatsApp conectado para o funil."],
       ["Análise", "Necessidade, quem decide, orçamento e objeção organizados, com o próximo passo."],
       ["Repescagem", "Enxergue o que está esfriando e seja avisado quando um cliente espera resposta."],
-      ["Relatórios", "Pergunte à Aurora e acompanhe os relatórios e a ruptura na tela."],
+      ["Relatórios", "Pergunte à Aurora e acompanhe os relatórios na tela."],
     ],
   },
   varejo: {
@@ -34,7 +34,7 @@ const VERSOES: Record<Publico, {
       ["Captura", "O cliente chamou no WhatsApp conectado? O Assessor Secreto de Vendas anota no funil."],
       ["Análise", "O que ele quer, para quando e qual a dúvida, com a tarefa de retorno."],
       ["Repescagem", "Aviso quando o cliente espera demais, e a lista de quem está sem comprar."],
-      ["Relatórios", "Pergunte à Aurora e veja vendas, estoque e ruptura na tela."],
+      ["Relatórios", "Pergunte à Aurora e veja vendas e estoque na tela."],
     ],
   },
 };
