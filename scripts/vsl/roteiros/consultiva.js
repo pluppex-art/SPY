@@ -56,11 +56,11 @@
           <div class="abs" style="left:670px;top:440px;width:580px" data-em="f1+0.8" data-fx="sobe">${solta(D.janela("CRM da empresa", `<div class="campo"><em>Proposta Alfa</em><strong class="vm">sem anotação</strong></div><div class="campo"><em>Último contato</em><strong class="vm">?</strong></div>`))}</div>
           <div class="abs carimbo" style="left:730px;top:790px;background:var(--fundo)" data-em="f1+1.8" data-fx="carimbo">Informação perdida</div>`,
       },
-      D.cenaMarca({ texto: "É aí que entra o SPY, com o Agente Secreto de Vendas.", dito: "É aí que entra o Spai, com o Agente Secreto de Vendas." }),
+      D.cenaMarca({ texto: "É aí que entra o SPY, com o Assessor Secreto de Vendas.", dito: "É aí que entra o Spai, com o Assessor Secreto de Vendas." }),
       {
         id: "captura",
         falas: [
-          "Pilar um: captura. O Agente Secreto acompanha o WhatsApp conectado do vendedor.",
+          "Pilar um: captura. O Assessor Secreto acompanha o WhatsApp conectado do vendedor.",
           "Cria a oportunidade no funil já na primeira mensagem.",
           "Ele lê texto, áudio e documento.",
           "E, combinou uma reunião? Ela vai para a agenda.",
@@ -75,9 +75,9 @@
             ${D.bolha("v", "Perfeito! Quinta às 15h para uma reunião?", "f3-0.5", "09:20")}
             ${D.bolha("c", "Fechado, quinta às 15h.", "f3+0.4", "09:21")}` }, reduzido(80, 150), 'data-em="0.3" data-fx="esq"')}
           <div class="abs" style="left:600px;top:330px;width:340px" data-em="f0+1.8" data-fx="pop">${D.espiao()}</div>
-          <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+2.1"><span class="etiqueta">Agente Secreto</span></div>
+          <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+2.1"><span class="etiqueta">Assessor Secreto</span></div>
           <div class="abs" style="left:1050px;top:200px;width:800px" data-em="0.5" data-fx="dir">${solta(D.janela("SPY · Funil de vendas", `<div class="colunas">
-              <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Empresa Alfa", "Ricardo<br>via Agente Secreto", "0:40|f2+1.8:65", { atributos: 'data-em="f1+1.2" data-ate="f3+1.1" data-fx="pop"' })}</div>
+              <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Empresa Alfa", "Ricardo<br>via Assessor Secreto", "0:40|f2+1.8:65", { atributos: 'data-em="f1+1.2" data-ate="f3+1.1" data-fx="pop"' })}</div>
               <div class="coluna"><h4>Reunião</h4>${D.cartaoCalor("Empresa Alfa", "Quinta, 15h", "0:65|f3+2:80", { atributos: 'data-em="f3+1.2" data-fx="pop"', extra: '<span class="etiqueta etiqueta--ver">na agenda</span>' })}</div>
               <div class="coluna"><h4>Orçamento</h4></div></div>`))}</div>
           ${D.voo("nova oportunidade", "f1", 460, 380, 1210, 420)}
@@ -178,7 +178,7 @@
             <div class="botoes" data-em="f0+2.6" data-fx="pop"><span>Baixar em Excel</span><span>Imprimir / PDF</span></div>`))}</div>`,
       },
       D.cenaFinal([
-        "O agente secreto de vendas anota, a Aurora avisa, e o seu time foca em fechar.",
+        "O assessor secreto de vendas anota, a Aurora avisa, e o seu time foca em fechar.",
         { texto: "Escolha o seu plano aqui embaixo e coloque o SPY na sua operação.", dito: "Escolha o seu plano aqui embaixo, e coloque o Spai na sua operação." },
       ], "Nenhuma oportunidade no escuro"),
     ],

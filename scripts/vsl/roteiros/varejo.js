@@ -46,12 +46,12 @@
           <div data-em="0.4" data-fx="dir" class="abs" style="left:1200px;top:200px;width:640px">${D.janela("Sistema da loja", `<div class="colunas"><div class="coluna"><h4>Clientes hoje</h4><div class="cartao cartao--fantasma"><b>—</b><small>nada anotado</small></div><div class="cartao cartao--fantasma"><b>—</b><small>nada anotado</small></div></div></div>`, "").replace('class="janela "', 'class="janela" style="position:relative"')}</div>
           <div class="abs carimbo" style="left:1250px;top:760px;background:var(--fundo)" data-em="f1+0.9" data-fx="carimbo">Ficou só no celular</div>`,
       },
-      D.cenaMarca({ texto: "É aí que entra o SPY, com o Agente Secreto.", dito: "É aí que entra o Spai, com o Agente Secreto." }),
+      D.cenaMarca({ texto: "É aí que entra o SPY, com o Assessor Secreto de Vendas.", dito: "É aí que entra o Spai, com o Assessor Secreto de Vendas." }),
       {
         id: "captura",
         falas: [
           "Pilar um: captura. O vendedor conversa normal, no WhatsApp conectado.",
-          "Na primeira mensagem, o Agente Secreto já cria o cliente no funil.",
+          "Na primeira mensagem, o Assessor Secreto já cria o cliente no funil.",
           "Mandou o preço? O negócio avança para orçamento.",
         ],
         sons: [["carimbo", 0.2], ["vuush", "f1"], ["ding", "f1+1.2"], ["vuush", "f2"], ["ding", "f2+1.2"]],
@@ -63,9 +63,9 @@
             ${D.bolha("c", "Parcela? Preciso até sexta", "f2+1.6", "10:05")}
             ${D.bolha("c", "Pode separar! Passo aí sexta 👍", "f2+3.3", "10:07")}` }).replace('class="celular "', 'class="celular" style="left:80px;top:150px;transform:scale(.88);transform-origin:top left" data-em="0.3" data-fx="esq"')}
           <div class="abs" style="left:600px;top:330px;width:340px" data-em="f0+1.6" data-fx="pop">${D.espiao()}</div>
-          <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+1.9"><span class="etiqueta">Agente Secreto</span></div>
+          <div class="abs" style="left:620px;top:690px;width:300px;text-align:center" data-em="f0+1.9"><span class="etiqueta">Assessor Secreto</span></div>
           <div class="abs" style="left:1050px;top:200px;width:800px" data-em="0.5" data-fx="dir">${D.janela("SPY · Funil de vendas", `<div class="colunas">
-              <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Marcos", "Furadeira de impacto<br>via Agente Secreto", "0:40", { atributos: 'data-em="f1+1.2" data-ate="f2+1.1" data-fx="pop"' })}</div>
+              <div class="coluna"><h4>Novo lead</h4>${D.cartaoCalor("Marcos", "Furadeira de impacto<br>via Assessor Secreto", "0:40", { atributos: 'data-em="f1+1.2" data-ate="f2+1.1" data-fx="pop"' })}</div>
               <div class="coluna"><h4>Orçamento</h4>${D.cartaoCalor("Marcos", "Furadeira de impacto<br>R$ 389,00", "0:40|f2+2:65|f2+3.8:80", { atributos: 'data-em="f2+1.2" data-fx="pop"', extra: '<span class="etiqueta etiqueta--ver">preço enviado</span>' })}</div>
               <div class="coluna"><h4>Ganho</h4></div></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>
           ${D.voo("novo cliente", "f1", 460, 470, 1210, 420)}
@@ -161,7 +161,7 @@
             ${D.barras([["WhatsApp", 86, "31"], ["Balcão", 42, "12"], ["Instagram", 18, "5"]], "f0+0.4")}
             <div class="botoes" data-em="f0+1.8" data-fx="pop"><span>Baixar em Excel</span><span>Imprimir / PDF</span></div>`).replace('class="janela "', 'class="janela" style="position:relative"')}</div>`,
       },
-      D.cenaFinal(["Você cuida do balcão. O agente secreto de vendas anota, a Aurora avisa.", "Escolha o seu plano aqui embaixo."], `Venda mais sem perder conversa`),
+      D.cenaFinal(["Você cuida do balcão. O assessor secreto de vendas anota, a Aurora avisa.", "Escolha o seu plano aqui embaixo."], `Venda mais sem perder conversa`),
     ],
   };
 })();
