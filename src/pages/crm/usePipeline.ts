@@ -382,7 +382,8 @@ export function usePipeline() {
 
   const firstSdrStageId = useMemo(() => {
     const f = sdrFunis[0];
-    if (!f) return "sdr-1";
+    // Sem funil de SDR não há etapa de SDR: o valor fixo "sdr-1" criava leads que nenhuma tela mostrava.
+    if (!f) return undefined;
     return getStageId(f.id, 0);
   }, [sdrFunis]);
   // Ganho é definido só pelo status real ("Fechado"), nunca pela posição da

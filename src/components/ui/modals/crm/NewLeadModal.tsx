@@ -1,5 +1,6 @@
 import { uniqueSellers, sameSeller } from "../../../../lib/sellerNames";
 import React, { useState, useMemo, useEffect } from "react";
+import { pipelineDoNovoLead } from "../../../../lib/pipelineDoLead";
 import { isVendedorColab } from "../../../../lib/sellers";
 import { Modal } from "../../modal";
 import { Button } from "../../button";
@@ -90,18 +91,18 @@ export function NewLeadModal({ isOpen, onClose, firstStageId = "1", firstComerci
   const sellerPipelineId = useMemo(() => {
     if (!selectedSeller || !colaboradores?.length) return "comercial";
     const colab = colaboradores.find((c: any) => c.nome === selectedSeller);
-    return colab && (colab.cargo || "").toLowerCase().includes("sdr") ? "sdr" : "comercial";
-  }, [selectedSeller, colaboradores]);
+    return pipelineDoNovoLead(colab?.cargo, !!firstSdrStageId);
+  }, [selectedSeller, colaboradores, firstSdrStageId]);
 
   const sellerCargoLabel = useMemo(() => {
     if (!selectedSeller || !colaboradores?.length) return "Comercial";
     const colab = colaboradores.find((c: any) => c.nome === selectedSeller);
     if (!colab) return "Comercial";
     const cargo = (colab.cargo || "").toUpperCase();
-    if (cargo.includes("SDR")) return "SDR (pré-venda)";
+    if (cargo.includes("SDR") && firstSdrStageId) return "SDR (pré-venda)";
     if (cargo.includes("CLOSER")) return "Comercial (closer)";
     return `Comercial (${colab.cargo || "vendas"})`;
-  }, [selectedSeller, colaboradores]);
+  }, [selectedSeller, colaboradores, firstSdrStageId]);
 
   const filteredClients = useMemo(() => {
     if (!clienteBase) return [];
