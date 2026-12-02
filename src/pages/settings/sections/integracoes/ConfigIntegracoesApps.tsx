@@ -12,7 +12,9 @@ import { Modal } from "../../../../components/ui/modal";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../../components/ui/tabs";
 import { Alert } from "../../../../components/ui/alert";
 import { EmptyState } from "../../../../components/ui/empty-state";
-import { BadgeCheck, Zap, Settings, MessageSquare, Search, Activity, CheckCircle2, Globe, CreditCard, Wallet, Send, ShieldCheck, Play, Server, Facebook, Plus, Layers, Database, Truck, ShoppingCart } from "lucide-react";
+import { BadgeCheck, Zap, Settings, MessageSquare, Search, Activity, CheckCircle2, Globe, CreditCard, Wallet, Send, ShieldCheck, Play, Server, Facebook, Plus, Layers, Database, Truck, ShoppingCart, CalendarDays, Bot, Plug, Link2, ChevronDown } from "lucide-react";
+import { PassoAPasso } from "../../../../components/integracoes/PassoAPasso";
+import { DESCRICAO_SIMPLES, GUIA_DO_CARTAO, INTEGRACOES, situacaoDe } from "../../../../lib/centralDeIntegracoes";
 import { useData } from "../../../../contexts/DataContext";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { toast } from "sonner";
@@ -530,6 +532,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
   // Search & Filter State
   const [activeCategory, setActiveCategory] = useState<IntegrationCategory>("todas");
   const [searchQuery, setSearchQuery] = useState("");
+  const [comoAberto, setComoAberto] = useState<string | null>(null);
 
   // Modals
   const [isNovaIntegracaoModalOpen, setIsNovaIntegracaoModalOpen] = useState(false);
@@ -1156,7 +1159,31 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
       };
     });
 
-    return [...list, ...customList, ...catalogList] as any[];
+    // Outras telas de integração entram na mesma lista, para tudo ficar numa página só.
+    const OUTRAS: Record<string, { icon: any; categoria: IntegrationCategory; cor: string }> = {
+      conexoes: { icon: CalendarDays, categoria: "produtividade", cor: "bg-sky-500/10 text-sky-400 border-sky-500/20" },
+      sdr: { icon: Bot, categoria: "crm", cor: "bg-violet-500/10 text-violet-400 border-violet-500/20" },
+      conectores: { icon: Plug, categoria: "automacoes", cor: "bg-teal-500/10 text-teal-400 border-teal-500/20" },
+      links: { icon: Link2, categoria: "crm", cor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
+    };
+    const outras = INTEGRACOES.filter((i) => OUTRAS[i.id]).map((i) => {
+      const sit = situacaoDe(i.id, { appSettings, globalWebhooks });
+      const o = OUTRAS[i.id];
+      return {
+        id: `pg-${i.id}`, name: i.titulo, category: o.categoria, icon: o.icon, iconBg: o.cor, description: i.paraQue,
+        connected: sit === "ligada",
+        statusText: sit === "ligada" ? "Ligada" : sit === "preenchida" ? "Falta testar" : "Abrir para configurar",
+        statusVariant: (sit === "ligada" ? "success" : sit === "preenchida" ? "warning" : "neutral") as any,
+        badgeText: i.precisaDeTI ? "Pode pedir ajuda da TI" : "Fácil",
+        highlightInfo: `Cerca de ${i.tempo}`,
+        configureLabel: "Abrir",
+        onConfigure: () => navigate(i.rota),
+        onToggle: () => navigate(i.rota),
+        hideToggle: true,
+      };
+    });
+
+    return [...list, ...outras, ...customList, ...catalogList] as any[];
   }, [metaConfig, googleConfig, instances, paymentConfig, maxdataConfig, maxdataEstoqueConfig, customIntegrations, globalWebhooks, appSettings, catalogConfig, oficial.numeros]);
 
   // Filtered integrations based on Category and Search Query
@@ -1191,7 +1218,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
             <span className="w-2 h-2 rounded-full bg-[var(--color-primary-blue)] animate-pulse hidden sm:inline-block"></span>
           </h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            {scope?.subtitle ?? "Conecte canais de anúncios, chat, gateways de pagamento, APIs e webhooks para potencializar o SPY."}
+            {scope?.subtitle ?? "Ligue o SPY às ferramentas que você já usa: anúncios, WhatsApp, pagamentos, e-mail e outros sistemas. Em cada cartão, clique em “Como funciona” para ver o passo a passo."}
           </p>
         </div>
         {!scope && <div className="flex items-center gap-2.5">
@@ -1209,7 +1236,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
       <div className="rounded-[var(--radius-panel)] border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-4 space-y-3">
         <div>
           <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="font-semibold text-[var(--color-text-primary)]">Integrações conectadas</span>
+            <span className="font-semibold text-[var(--color-text-primary)]">Ferramentas ligadas ao SPY</span>
             <span className="tabular-nums font-bold text-[var(--color-text-primary)]">{connectedReal} de {realIntegrations.length}</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-[var(--color-surface-sunken)] overflow-hidden">
@@ -1217,9 +1244,9 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
           </div>
         </div>
         <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-          Catálogo com <strong>{catalogTotal} serviços</strong> ({catalogReady} com credenciais prontas). Os marcados como
+          Há mais <strong>{catalogTotal} serviços</strong> na lista ({catalogReady} com a chave já guardada). Os marcados como
           <span className="mx-1 px-1.5 py-0.5 rounded bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[10px] font-bold uppercase text-[var(--color-text-faint)]">Só credenciais</span>
-          guardam o cadastro com segurança, mas <strong>ainda não sincronizam dados</strong> — cada conexão é ligada de verdade integração por integração.
+          guardam a sua chave com segurança, mas <strong>ainda não trazem dados sozinhos</strong>.
         </p>
       </div>
 
@@ -1260,7 +1287,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar integração..."
+            placeholder="Procure por nome ou assunto: e-mail, anúncio, pix…"
             className="pl-9 h-8 text-xs"
           />
         </div>
@@ -1319,13 +1346,13 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
                     {item.name}
                   </h3>
                   <p className="text-xs text-[var(--color-text-muted)] line-clamp-3 leading-relaxed mb-4">
-                    {item.description}
+                    {DESCRICAO_SIMPLES[item.id] ?? item.description}
                   </p>
                 </div>
 
                 <div className="pt-3.5 border-t border-[var(--color-border-subtle)] flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[var(--color-text-faint)] font-medium">Status</span>
+                    <span className="text-[var(--color-text-faint)] font-medium">Situação</span>
                     <span className="font-mono text-xs font-semibold text-[var(--color-text-primary)] truncate max-w-[170px]">
                       {item.highlightInfo}
                     </span>
@@ -1339,9 +1366,9 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
                       className="flex-1 text-xs font-bold gap-1.5"
                     >
                       <Settings className="w-3.5 h-3.5" />
-                      {(item as any).configureLabel || "Configurar & Testar"}
+                      {(item as any).configureLabel || "Configurar"}
                     </Button>
-                    <Button
+                    {!(item as any).hideToggle && <Button
                       variant="ghost"
                       size="sm"
                       onClick={item.onToggle}
@@ -1351,9 +1378,22 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
                           : "text-[var(--color-primary-blue)] hover:bg-[var(--color-primary-blue)]/10"
                       }`}
                     >
-                      {item.connected ? (item as any).toggleOffLabel || "Desconectar" : (item as any).toggleOnLabel || "Conectar"}
-                    </Button>
+                      {item.connected ? (item as any).toggleOffLabel || "Desligar" : (item as any).toggleOnLabel || "Ligar"}
+                    </Button>}
                   </div>
+                  {(() => {
+                    const guia = INTEGRACOES.find((g) => g.id === GUIA_DO_CARTAO[item.id]);
+                    if (!guia) return null;
+                    const aberto = comoAberto === item.id;
+                    return (
+                      <>
+                        <button type="button" aria-expanded={aberto} onClick={() => setComoAberto(aberto ? null : item.id)} className="inline-flex items-center gap-1 self-start text-xs font-bold text-[var(--color-primary-blue)] hover:underline">
+                          Como funciona <ChevronDown className={`w-3.5 h-3.5 transition-transform ${aberto ? "rotate-180" : ""}`} aria-hidden="true" />
+                        </button>
+                        {aberto && <div className="border-t border-[var(--color-border-subtle)] pt-3"><p className="text-xs text-[var(--color-text-muted)] mb-3"><strong>Um exemplo:</strong> {guia.exemplo}</p><PassoAPasso item={guia} /></div>}
+                      </>
+                    );
+                  })()}
                 </div>
               </Card>
             );

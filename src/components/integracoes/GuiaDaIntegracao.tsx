@@ -32,7 +32,7 @@ export function GuiaDaIntegracao() {
     <Card className="mb-4 p-4 space-y-3">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 space-y-1">
-          <Link to="/app/configuracoes/integracoes/visao-geral" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary-blue)] hover:underline"><ArrowLeft size={12} aria-hidden="true" /> Todas as integrações</Link>
+          <Link to="/app/configuracoes/integracoes/apps" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary-blue)] hover:underline"><ArrowLeft size={12} aria-hidden="true" /> Central de Integrações</Link>
           <h2 className="font-black text-base flex items-center gap-2 flex-wrap">{item.titulo}{situacao !== "desconhecida" && <Badge variant={COR_DA_SITUACAO[situacao]}>{ROTULO_DA_SITUACAO[situacao]}</Badge>}</h2>
           <p className="text-sm text-[var(--color-text-secondary)]">{item.paraQue}</p>
         </div>

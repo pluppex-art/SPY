@@ -204,3 +204,26 @@ export function progresso(lista: Integracao[], dados: Dados) {
   const conta = lista.map((i) => situacaoDe(i.id, dados)).filter((s) => s !== "desconhecida");
   return { ligadas: conta.filter((s) => s === "ligada").length, total: conta.length };
 }
+
+/** Texto dos cartões da Central, sem termo técnico. Quem não está aqui mantém a descrição própria. */
+export const DESCRICAO_SIMPLES: Record<string, string> = {
+  "meta-ads": "Veja quanto cada anúncio do Facebook e do Instagram trouxe de clientes e de vendas.",
+  "google-ads": "Acompanhe os resultados dos seus anúncios do Google e saiba o que virou venda.",
+  whatsapp: "Conecte o WhatsApp da equipe para conversar com os clientes sem sair do SPY.",
+  "whatsapp-oficial": "Use o número oficial de WhatsApp da empresa para atender e enviar mensagens.",
+  mercadopago: "Receba dos clientes por Pix, cartão ou boleto usando a sua conta do Mercado Pago.",
+  stripe: "Receba pagamentos com cartão, inclusive de clientes de outros países.",
+  asaas: "Gere cobranças, Pix e boletos e saiba na hora quando o cliente pagou.",
+  maxdata: "Traga as notas fiscais do seu sistema de gestão Max Data para dentro do SPY.",
+  "maxdata-estoque": "Traga o estoque do seu sistema Max Data para o SPY mostrar o que está acabando.",
+  n8n: "Mande um aviso para outro sistema sempre que algo acontecer, como uma venda fechada.",
+  herospark: "Compras, Pix e carrinhos abandonados da HeroSpark viram leads no funil.",
+  smtp: "Faça os e-mails do sistema saírem com o nome e o endereço da sua empresa.",
+};
+
+/** De qual guia o botão "Como funciona" de cada cartão tira o passo a passo. */
+export const GUIA_DO_CARTAO: Record<string, string> = {
+  "meta-ads": "apps", "google-ads": "apps", mercadopago: "apps", stripe: "apps", asaas: "apps", maxdata: "apps", "maxdata-estoque": "apps", whatsapp: "apps", "whatsapp-oficial": "apps",
+  n8n: "webhooks", herospark: "herospark", smtp: "smtp",
+  "pg-conexoes": "conexoes", "pg-sdr": "sdr", "pg-conectores": "conectores", "pg-links": "links",
+};
