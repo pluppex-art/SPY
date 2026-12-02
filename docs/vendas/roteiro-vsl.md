@@ -14,8 +14,8 @@ Grave só com dados fictícios na tela. Não prometa resultado nem cite número 
 **Fala:** "O cliente pergunta o preço. O vendedor responde e segue o dia. O prazo fica para depois. Na sexta, você pergunta como ficou aquele orçamento, e ninguém sabe. Ninguém fez nada de errado. A informação só ficou no lugar errado."
 **Tela:** a linha do tempo da cena.
 
-## 3. Inteligência: o espião (1:00 – 1:35)
-**Fala:** "O S.P.Y. é uma plataforma de inteligência e gestão empresarial, com quatro pilares. O primeiro é a inteligência. O Agente Secreto de Vendas acompanha o WhatsApp que você conecta e leva a conversa para o funil."
+## 3. Inteligência: o assessor secreto (1:00 – 1:35)
+**Fala:** "O S.P.Y. é uma plataforma de inteligência e gestão empresarial, com quatro pilares. O primeiro é a inteligência. O Assessor Secreto de Vendas acompanha o WhatsApp que você conecta e leva a conversa para o funil."
 **Tela:** uma conversa fictícia e o lead aparecendo no funil.
 
 ## 4. Recuperação (1:35 – 2:05)
@@ -27,7 +27,7 @@ Grave só com dados fictícios na tela. Não prometa resultado nem cite número 
 **Tela:** ficha do cliente, proposta por link, painel.
 
 ## 6. Oferta (2:45 – 3:20)
-**Fala:** "Você escolhe pelo tamanho do time: três, cinco ou dez usuários. Cada pessoa recebe o Agente Secreto de Vendas e a Aurora, com o CRM junto. A implantação é paga uma vez, e a nossa equipe configura, conecta o WhatsApp, treina o time e acompanha os primeiros trinta dias."
+**Fala:** "Você escolhe pelo tamanho do time: três, cinco ou dez usuários. Cada pessoa recebe o Assessor Secreto de Vendas e a Aurora, com o CRM junto. A implantação é paga uma vez, e a nossa equipe configura, conecta o WhatsApp, treina o time e acompanha os primeiros trinta dias."
 **Tela:** os três planos, com mensalidade e implantação.
 
 ## 7. Chamada (3:20 – 3:35)

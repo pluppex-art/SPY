@@ -140,9 +140,10 @@ type EditingState = { id?: string; name: string; originalName: string; role: str
 // salvou em ai_agent_prompts.name (upsert por tenant, nunca sobrescreve o catálogo global);
 // sem apelido salvo ainda, ou pra quem não é ligado ao n8n, mostra o nome de catálogo mesmo.
 function displayNameForAgent(agent: Pick<AuroraAgent, "name">, promptByKey: Map<string, { name: string }>): string {
+  const novoNome = (n: string) => n.replace(/Agente Secreto/g, "Assessor Secreto"); // só na tela: o nome salvo segue como chave
   const key = FIXED_N8N_PROMPT_KEY[agent.name];
-  if (!key) return agent.name;
-  return promptByKey.get(key)?.name || agent.name;
+  if (!key) return novoNome(agent.name);
+  return novoNome(promptByKey.get(key)?.name || agent.name);
 }
 
 // Agentes que o CLIENTE enxerga (somente leitura): os 4 do modelo padrão. Ligar/desligar, editar,
@@ -233,7 +234,7 @@ export function ConfigSistemaAuroraAgentes() {
       // Ainda é só o catálogo padrão em memória — a primeira interação
       // materializa o agente como registro real no tenant.
       addAuroraAgent({ name: agent.name, role: agent.role, description: agent.description, active: false });
-      toast.info(`"${agent.name}" desativado. Os demais agentes do catálogo padrão foram salvos como ativos.`);
+      toast.info(`"${agent.name.replace("Agente Secreto", "Assessor Secreto")}" desativado. Os demais agentes do catálogo padrão foram salvos como ativos.`);
       AURORA_AGENTS_DEFAULT.filter(a => a.name !== agent.name).forEach(a => {
         addAuroraAgent({ name: a.name, role: a.role, description: a.description, active: true });
       });
@@ -302,7 +303,7 @@ export function ConfigSistemaAuroraAgentes() {
                     <div className="min-w-0">
                       <p className="text-base font-bold text-[var(--color-text-primary)] truncate">{displayNameForAgent(agent, promptByKey)}</p>
                       {displayNameForAgent(agent, promptByKey) !== agent.name && agent.id !== AURORA_CORE_ID && (
-                        <p className="text-[11px] text-[var(--color-text-faint)] truncate">{agent.name}</p>
+                        <p className="text-[11px] text-[var(--color-text-faint)] truncate">{agent.name.replace("Agente Secreto", "Assessor Secreto")}</p>
                       )}
                       {agent.role && (
                         <span className={`inline-block mt-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${toneFor(agent.role).pill}`}>
