@@ -1,9 +1,9 @@
 /**
  * Resumo que o Agente Secreto (n8n) grava em leads.iaSummary. Cada análise começa com
- * "[Agente Secreto]" e pode trazer, em linhas próprias, "Motivo: ..." (repescagem),
+ * "[Assessor Secreto]" (ou "[Agente Secreto]", nome antigo) e pode trazer, em linhas próprias, "Motivo: ..." (repescagem),
  * "Sugestao da IA (confirme): ..." e "Próximo passo: ...". Textos de outras origens são ignorados.
  */
-const MARCA = "[Agente Secreto]";
+const MARCAS_DO_RESUMO = ["[Assessor Secreto]", "[Agente Secreto]"]; // o nome antigo ainda existe em resumos já gravados
 
 export interface ResumoAtendimento {
   resumo: string;
@@ -19,7 +19,9 @@ export interface ResumoAtendimento {
 
 export function lerResumoAtendimento(texto: string | null | undefined): ResumoAtendimento | null {
   const bruto = String(texto ?? "");
-  const inicio = bruto.lastIndexOf(MARCA);
+  const achada = MARCAS_DO_RESUMO.map((m) => ({ m, i: bruto.lastIndexOf(m) })).sort((a, b) => b.i - a.i)[0];
+  const inicio = achada.i;
+  const MARCA = achada.m;
   if (inicio < 0) return null;
   const r: ResumoAtendimento = { resumo: "", proximoPasso: "", motivo: "", retorno: "", esperava: "", fala: "", sugestao: "" };
   const corpo: string[] = [];
@@ -55,7 +57,7 @@ export function lerResumoAtendimento(texto: string | null | undefined): ResumoAt
 /** O motivo só vale enquanto o lead está numa etapa de repescagem. */
 export const etapaDeRepescagem = (nome: string | null | undefined) => /repescag|follow/i.test(String(nome ?? ""));
 
-export const notaDoAgente = (autor: string | null | undefined) => /^\s*agente secreto/i.test(String(autor ?? ""));
+export const notaDoAgente = (autor: string | null | undefined) => /^\s*(agente|assessor) secreto/i.test(String(autor ?? ""));
 
 export interface DiaDeNotas<N> {
   chave: string;
