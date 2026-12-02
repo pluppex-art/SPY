@@ -20,17 +20,14 @@ Requer macOS (comando `say`), ffmpeg, o Playwright do projeto e internet (fontes
 
 ## Falas novas esperando áudio (02/12/2026)
 
-Os roteiros já trazem o texto novo, mas a voz (Larissa, ElevenLabs) ainda é a antiga. Antes de gerar, grave estes quatro trechos
-e salve como `voz/<vídeo>/<cena>-<n>.mp3` (ou .wav):
+Os roteiros já trazem o texto novo ("Assessor Secreto de Vendas"), mas a voz (Larissa, ElevenLabs) ainda é a antiga. Antes de gerar, grave estes
+8 trechos e salve como `voz/<vídeo>/<cena>-<n>.mp3` (ou .wav). O texto exato de cada um está em `Roteiros-videos-assessor-secreto.md`
+(gerado em Downloads; refaça com a comparação de falas se precisar).
 
-| Arquivo | Texto |
-|---|---|
-| `voz/varejo/relatorios-1` | Relatório comercial completo de vendas da equipe: leads, ganhos, conversão e o resultado de cada vendedor. |
-| `voz/varejo/final-0` | Você cuida do balcão. O agente secreto de vendas anota, a Aurora avisa. |
-| `voz/consultiva/relatorios-1` | Relatório comercial completo de vendas da equipe: oportunidades, ganhos, conversão e o resultado de cada vendedor. |
-| `voz/consultiva/final-0` | O agente secreto de vendas anota, a Aurora avisa, e o seu time foca em fechar. |
+- varejo: `marca-0`, `captura-1`, `relatorios-1`, `final-0`
+- consultiva: `marca-0`, `captura-0`, `relatorios-1`, `final-0`
 
-Sem esses áudios, o vídeo sai com a fala antiga ("espião", "relatório de ruptura") por cima do texto novo. Não gerar antes.
+Sem esses áudios, o vídeo sai com a fala antiga ("espião", "agente secreto", "relatório de ruptura") por cima do texto novo. Não gerar antes.
 
 ## Trocar a voz
 
