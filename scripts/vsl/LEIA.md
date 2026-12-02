@@ -18,16 +18,9 @@ node scripts/vsl/gerar.mjs varejo --quadros 5,20   # só imagens, para conferir
 O resultado sai em `scripts/vsl/saida/spy-vsl-<nome>.mp4` (a pasta não vai para o git).
 Requer macOS (comando `say`), ffmpeg, o Playwright do projeto e internet (fontes do Google).
 
-## Falas novas esperando áudio (02/12/2026)
+## Nome "Assessor Secreto de Vendas" (02/12/2026)
 
-Os roteiros já trazem o texto novo ("Assessor Secreto de Vendas"), mas a voz (Larissa, ElevenLabs) ainda é a antiga. Antes de gerar, grave estes
-8 trechos e salve como `voz/<vídeo>/<cena>-<n>.mp3` (ou .wav). O texto exato de cada um está em `Roteiros-videos-assessor-secreto.md`
-(gerado em Downloads; refaça com a comparação de falas se precisar).
-
-- varejo: `marca-0`, `captura-1`, `relatorios-1`, `final-0`
-- consultiva: `marca-0`, `captura-0`, `relatorios-1`, `final-0`
-
-Sem esses áudios, o vídeo sai com a fala antiga ("espião", "agente secreto", "relatório de ruptura") por cima do texto novo. Não gerar antes.
+Os dois vídeos já foram regerados com a voz nova (varejo v11, consultiva v10) e a cena de ruptura saiu do varejo. A voz ficou em `voz/<vídeo>/` (cortada com `cortar-voz.py`).
 
 ## Trocar a voz
 
@@ -74,8 +67,8 @@ As páginas mostram os arquivos de `public/videos/`. Depois de gerar um vídeo n
 # 1.25 = velocidade pedida em 28/11/2026 (imagem e voz juntas, sem mudar o tom)
 ffmpeg -i scripts/vsl/saida/spy-vsl-varejo.mp4 -filter_complex "[0:v]setpts=PTS/1.25,fps=30[v];[0:a]atempo=1.25[a]" \
   -map "[v]" -map "[a]" -c:v libx264 -preset slow -crf 26 -tune animation -pix_fmt yuv420p \
-  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v10.mp4
-ffmpeg -ss 14 -i public/videos/vsl-varejo-v10.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v10.jpg
+  -c:a aac -b:a 128k -movflags +faststart public/videos/vsl-varejo-v11.mp4
+ffmpeg -ss 14 -i public/videos/vsl-varejo-v11.mp4 -frames:v 1 -q:v 4 public/videos/vsl-varejo-v11.jpg
 ```
 
 Também vale link do YouTube (pode ser "não listado") ou do Vimeo no mesmo campo.
