@@ -38,7 +38,7 @@ function intervaloDoPeriodo(id: PeriodoId, de: string, ate: string): { inicio: D
     case "ontem": return { inicio: diasAtras(1), fim: hoje };
     case "7d": return { inicio: diasAtras(6), fim: amanha };
     case "30d": return { inicio: diasAtras(29), fim: amanha };
-    case "mes": return { inicio: new Date(hoje.getFullYear(), hoje.getMonth(), 1), fim: amanha };
+    case "mes": return { inicio: new Date(hoje.getFullYear(), hoje.getMonth(), 1), fim: new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1) };
     case "mes_passado": return { inicio: new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1), fim: new Date(hoje.getFullYear(), hoje.getMonth(), 1) };
     case "ano": return { inicio: new Date(hoje.getFullYear(), 0, 1), fim: amanha };
     case "custom": {

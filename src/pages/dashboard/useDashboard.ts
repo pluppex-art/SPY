@@ -274,7 +274,10 @@ export function useDashboard() {
   const performanceData = useMemo(() => {
     const now = new Date();
     const toDateOnly = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const rangeEndDate = dateTo ? toDateOnly(new Date(dateTo + "T12:00:00")) : toDateOnly(now);
+    // O gráfico para em hoje: "Este mês" vai até o último dia, e os dias que não chegaram virariam uma queda falsa.
+    const fimEscolhido = dateTo ? toDateOnly(new Date(dateTo + "T12:00:00")) : toDateOnly(now);
+    const comecouAteHoje = !dateFrom || new Date(dateFrom + "T00:00:00") <= now;
+    const rangeEndDate = comecouAteHoje && fimEscolhido > now ? toDateOnly(now) : fimEscolhido;
     const sixMonthsBack = new Date(rangeEndDate.getFullYear(), rangeEndDate.getMonth() - 6, 1);
     // Sem filtro de período explícito: em vez de sempre voltar 6 meses fixos, começa no mês da
     // atividade real mais antiga do tenant (1º lead ou 1º contrato) — nunca antes disso, nunca

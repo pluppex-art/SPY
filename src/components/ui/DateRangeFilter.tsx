@@ -35,6 +35,7 @@ export function buildPresets() {
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const days = (n: number) => toISO(startOfDay(new Date(now.getTime() - n * 86400000)));
   const startOfMonth = toISO(new Date(now.getFullYear(), now.getMonth(), 1));
+  const endOfMonth = toISO(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
   const startOfYear = toISO(new Date(now.getFullYear(), 0, 1));
@@ -45,7 +46,7 @@ export function buildPresets() {
     { label: "Hoje", from: today, to: today },
     { label: "Últimos 7 dias", from: days(6), to: today },
     { label: "Últimos 30 dias", from: days(29), to: today },
-    { label: "Este mês", from: startOfMonth, to: today },
+    { label: "Este mês", from: startOfMonth, to: endOfMonth },
     { label: "Mês passado", from: toISO(lastMonthStart), to: toISO(lastMonthEnd) },
     { label: "Últimos 2 meses", from: lastMonths(2), to: today },
     { label: "Últimos 3 meses", from: lastMonths(3), to: today },
@@ -56,10 +57,10 @@ export function buildPresets() {
   ] as const;
 }
 
-/** Intervalo do preset "Este mês" (1º dia do mês até hoje) — usado como período padrão do Dashboard. */
+/** Intervalo do preset "Este mês" (do 1º ao último dia do mês) — usado como período padrão do Dashboard. */
 export function thisMonthRange(): { from: string; to: string } {
   const now = new Date();
-  return { from: toISO(new Date(now.getFullYear(), now.getMonth(), 1)), to: toISO(now) };
+  return { from: toISO(new Date(now.getFullYear(), now.getMonth(), 1)), to: toISO(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
 }
 
 // Largura real do card do popover (w-[280px] abaixo) e altura aproximada com todos os atalhos.

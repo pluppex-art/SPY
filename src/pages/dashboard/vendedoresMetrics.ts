@@ -53,7 +53,9 @@ export function resolverPeriodo(op: PeriodoOpcao, paginaFrom: string | null, pag
  *  tudo e não tem faixa anterior. */
 export function faixaAnterior(f: Faixa, hoje = new Date()): { atual: Faixa; anterior: Faixa } {
   if (f.from) {
-    const to = f.to ?? isoLocal(hoje);
+    // Período em andamento (ex.: "Este mês" até dia 31): compara só os dias que já passaram.
+    const dia = isoLocal(hoje);
+    const to = !f.to || (f.to > dia && f.from <= dia) ? dia : f.to;
     const dias = diasEntre(f.from, to) + 1;
     const prevTo = addDias(f.from, -1);
     return { atual: { from: f.from, to }, anterior: { from: addDias(prevTo, -(dias - 1)), to: prevTo } };

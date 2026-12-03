@@ -30,7 +30,7 @@ function range(id: string): { from: string; to: string } {
   if (id === "30d") return { from: iso(new Date(now.getTime() - 29 * 86_400_000)), to: iso(now) };
   if (id === "90d") return { from: iso(new Date(now.getTime() - 89 * 86_400_000)), to: iso(now) };
   if (id === "ano") return { from: `${now.getFullYear()}-01-01`, to: iso(now) };
-  return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now) };
+  return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
 }
 
 export function AquisicaoPanel() {

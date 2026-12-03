@@ -66,8 +66,8 @@ function computeRange(preset: FinanceiroPeriodoPreset, customStart: string, cust
   if (preset === "ano-atual") {
     return { dataInicio: new Date(now.getFullYear(), 0, 1), dataFim: hoje };
   }
-  // "mes-atual"
-  return { dataInicio: new Date(now.getFullYear(), now.getMonth(), 1), dataFim: hoje };
+  // "mes-atual": o mês inteiro, até o último dia.
+  return { dataInicio: new Date(now.getFullYear(), now.getMonth(), 1), dataFim: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999) };
 }
 
 const STORAGE_KEY = "spy_financeiro_filtro_periodo";
