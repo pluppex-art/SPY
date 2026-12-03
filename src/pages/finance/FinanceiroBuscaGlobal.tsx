@@ -5,7 +5,7 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { } from "../../components/ui/sparkline";
 import { Pagination } from "../../components/ui/Pagination";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { NovaOperacaoModal } from "./components/NovaOperacaoModal";
 import { FinanceKpiGrid } from "./components/FinanceKpiGrid";
@@ -56,8 +56,8 @@ export default function FinanceiroBuscaGlobal() {
   const [texto, setTexto] = useState("");
   const [valorMin, setValorMin] = useState("");
   const [valorMax, setValorMax] = useState("");
-  const [dataDe, setDataDe] = useState("");
-  const [dataAte, setDataAte] = useState("");
+  const [dataDe, setDataDe] = useState(() => thisMonthRange().from);
+  const [dataAte, setDataAte] = useState(() => thisMonthRange().to);
   const [aba, setAba] = useState<Aba>("movimentacoes");
   const [ordem, setOrdem] = useState<Ordem>("data_desc");
   const [showMais, setShowMais] = useState(false);
@@ -175,9 +175,9 @@ export default function FinanceiroBuscaGlobal() {
   });
   const toggleUm = (id: string) => setSelecionados((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const activeCount = (texto.trim() ? 1 : 0) + (valorMin || valorMax ? 1 : 0) + (dataDe || dataAte ? 1 : 0) + (tipoF ? 1 : 0) + (statusF ? 1 : 0) + (categoriaF ? 1 : 0) + (contaF ? 1 : 0);
+  const activeCount = (texto.trim() ? 1 : 0) + (valorMin || valorMax ? 1 : 0) + (periodoEscolhido(dataDe, dataAte) ? 1 : 0) + (tipoF ? 1 : 0) + (statusF ? 1 : 0) + (categoriaF ? 1 : 0) + (contaF ? 1 : 0);
   const limparFiltros = () => {
-    setTexto(""); setValorMin(""); setValorMax(""); setDataDe(""); setDataAte("");
+    setTexto(""); setValorMin(""); setValorMax(""); setDataDe(thisMonthRange().from); setDataAte(thisMonthRange().to);
     setTipoF(""); setStatusF(""); setCategoriaF(""); setContaF("");
   };
 

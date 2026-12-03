@@ -4,7 +4,7 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { FilterBar, FilterSearch, FilterSelect, FilterChips, type KpiItem } from "../../components/ui/kpi-filter-card";
 import { FinanceKpiFilter } from "./components/FinanceKpiFilter";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange } from "../../components/ui/DateRangeFilter";
 import { KpiDrillChips } from "./components/KpiDrillChips";
 import { Download, Printer, CheckCircle2, Clock, Wallet, ArrowDownRight, ArrowUpRight, Landmark, ListOrdered, Building2 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
@@ -25,8 +25,8 @@ import { SecaoCard } from "./components/SecaoCard";
  * respeita o toggle: com "só pagos" ligado, o Saldo Final tem que bater
  * com o saldo real da conta (validação obrigatória da especificação).
  */
-const defaultInicio = () => { const d = new Date(); d.setDate(1); return d.toISOString().slice(0, 10); };
-const defaultFim = () => new Date().toISOString().slice(0, 10);
+const defaultInicio = () => thisMonthRange().from;
+const defaultFim = () => thisMonthRange().to;
 
 export default function FinanceiroExtrato() {
   const { financeEntries, financeBankAccounts, financeTransfers } = useData();

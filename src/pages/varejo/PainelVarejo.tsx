@@ -93,7 +93,7 @@ export default function PainelVarejo() {
   // Período do painel no seletor padrão do sistema (padrão: mês atual). O status do caixa segue sempre o dia de hoje.
   const periodo: PeriodoId = "custom";
   const [customDe, setCustomDe] = useState(() => isoDia(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [customAte, setCustomAte] = useState(() => isoDia(new Date()));
+  const [customAte, setCustomAte] = useState(() => isoDia(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0)));
   const intervalo = useMemo(() => intervaloDoPeriodo(periodo, customDe, customAte), [periodo, customDe, customAte]);
   const inicioISO = intervalo?.inicio.toISOString() ?? null;
   const fimISO = intervalo?.fim.toISOString() ?? null;

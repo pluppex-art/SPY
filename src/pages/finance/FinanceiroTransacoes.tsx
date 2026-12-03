@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { } from "../../components/ui/sparkline";
 import { Pagination } from "../../components/ui/Pagination";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { DrillDownPanel } from "../../components/ui/DrillDownPanel";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { financeEntryDrillColumns } from "../../components/ui/drillColumns";
@@ -57,8 +57,8 @@ export default function FinanceiroTransacoes() {
   const [search, setSearch] = useState("");
   const [filtrosMobile, setFiltrosMobile] = useState(false);
   const [tab, setTab] = useState<TransacoesTab>("todos");
-  const [dateFrom, setDateFrom] = useState<string | null>(null);
-  const [dateTo, setDateTo] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
+  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
   const [categoria, setCategoria] = useState("");
   const [contraparte, setContraparte] = useState("");
   const [ordem, setOrdem] = useState<TransacoesOrdem>("data_desc");
@@ -154,8 +154,8 @@ export default function FinanceiroTransacoes() {
     );
   };
 
-  const filtrosAtivos = (search.trim() ? 1 : 0) + (dateFrom || dateTo ? 1 : 0) + (categoria ? 1 : 0) + (contraparte ? 1 : 0) + (tab !== "todos" ? 1 : 0);
-  const limpar = () => { setSearch(""); setDateFrom(null); setDateTo(null); setCategoria(""); setContraparte(""); setTab("todos"); };
+  const filtrosAtivos = (search.trim() ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0) + (categoria ? 1 : 0) + (contraparte ? 1 : 0) + (tab !== "todos" ? 1 : 0);
+  const limpar = () => { setSearch(""); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to); setCategoria(""); setContraparte(""); setTab("todos"); };
 
   const linhas = entries.map((t: any) => ({ ...t, __data: parseEntryDate(t.date) }));
   const excluirIds = async (ids: string[]) => {

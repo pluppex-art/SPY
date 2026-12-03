@@ -1,6 +1,6 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useMemo, useState } from "react";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { Plus, FileText, FileSignature, Workflow, Send, Eye as EyeIcon, CheckCircle2, XCircle, FileEdit, User, Layers } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -118,8 +118,8 @@ export default function Propostas() {
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
   const [contractSearch, setContractSearch] = useState("");
   const [isPropostaModalOpen, setIsPropostaModalOpen] = useState(false);
-  const [dateFrom, setDateFrom] = useState<string | null>(null);
-  const [dateTo, setDateTo] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
+  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
 
   // Busca/pagina propostas direto no Supabase (50 por vez) em vez de filtrar
   // o array `proposals` inteiro do DataContext no cliente — ver
@@ -132,9 +132,9 @@ export default function Propostas() {
     statusFiltro, setStatusFiltro, vendedorFiltro, setVendedorFiltro, vendedores, kpiAllRows,
   } = usePropostasList({ dateFrom, dateTo });
 
-  const temFiltrosAtivos = !!propostasSearch || statusFiltro !== "todos" || vendedorFiltro !== "todos" || !!dateFrom || !!dateTo;
+  const temFiltrosAtivos = !!propostasSearch || statusFiltro !== "todos" || vendedorFiltro !== "todos" || periodoEscolhido(dateFrom, dateTo);
   const limparFiltros = () => {
-    setPropostasSearch(""); setStatusFiltro("todos"); setVendedorFiltro("todos"); setDateFrom(null); setDateTo(null);
+    setPropostasSearch(""); setStatusFiltro("todos"); setVendedorFiltro("todos"); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to);
   };
 
   // Contracts guarda a data como "dd/mm/aaaa" (rowToContract) — converte pra
@@ -189,9 +189,9 @@ export default function Propostas() {
     if (!dateFrom && !dateTo) return contratosSemPeriodo;
     return contratosSemPeriodo.filter((c: any) => inRange(toIsoBR(c.date), dateFrom, dateTo));
   }, [contratosSemPeriodo, dateFrom, dateTo]);
-  const contractActiveCount = (contractSearch ? 1 : 0) + (contractStatusFilter !== "Todos" ? 1 : 0) + (contractPlanFilter !== "Todos" ? 1 : 0) + (contractVendedorFilter !== "Todos" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0);
+  const contractActiveCount = (contractSearch ? 1 : 0) + (contractStatusFilter !== "Todos" ? 1 : 0) + (contractPlanFilter !== "Todos" ? 1 : 0) + (contractVendedorFilter !== "Todos" ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0);
   const limparFiltrosContratos = () => {
-    setContractSearch(""); setContractStatusFilter("Todos"); setContractPlanFilter("Todos"); setContractVendedorFilter("Todos"); setDateFrom(null); setDateTo(null);
+    setContractSearch(""); setContractStatusFilter("Todos"); setContractPlanFilter("Todos"); setContractVendedorFilter("Todos"); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to);
   };
 
   // Sincronização de contrato/fatura + reconciliação de propostas "Aceita" sem
@@ -291,7 +291,7 @@ export default function Propostas() {
           <KpiFilterCard
             id="crmPropostas"
             periodo={{ de: dateFrom, ate: dateTo, setDe: setDateFrom, setAte: setDateTo, campo: "data de criação da proposta" }}
-            activeCount={(propostasSearch ? 1 : 0) + (statusFiltro !== "todos" ? 1 : 0) + (vendedorFiltro !== "todos" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)}
+            activeCount={(propostasSearch ? 1 : 0) + (statusFiltro !== "todos" ? 1 : 0) + (vendedorFiltro !== "todos" ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0)}
             onClear={limparFiltros}
         indicators={<>
               <PropostasKPIs kpis={propostasKpis} contracts={contracts as any[]} />

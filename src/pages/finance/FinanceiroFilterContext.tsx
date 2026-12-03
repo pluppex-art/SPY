@@ -70,8 +70,6 @@ function computeRange(preset: FinanceiroPeriodoPreset, customStart: string, cust
   return { dataInicio: new Date(now.getFullYear(), now.getMonth(), 1), dataFim: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999) };
 }
 
-const STORAGE_KEY = "spy_financeiro_filtro_periodo";
-
 /**
  * Filtro de período GLOBAL do módulo Financeiro: um seletor só (o dropdown "Este mês", "Mês passado"…),
  * lido por todas as telas com período via useFinanceiroFiltro (Painel Geral, Visão Geral, DRE, Fluxo de
@@ -80,25 +78,18 @@ const STORAGE_KEY = "spy_financeiro_filtro_periodo";
  * seletor com atalhos próprios. Ver FinanceiroFilterBar.tsx.
  */
 export function FinanceiroFilterProvider({ children }: { children: ReactNode }) {
-  const [preset, setPresetState] = useState<FinanceiroPeriodoPreset>(() => {
-    try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
-      if (saved && saved in FINANCEIRO_PERIODO_LABELS) return saved as FinanceiroPeriodoPreset;
-    } catch { /* sessionStorage indisponível (modo privado etc.) — usa o default */ }
-    return "mes-atual";
-  });
+  // Abre sempre em "Este mês"; outro período vale só enquanto a pessoa está no Financeiro.
+  const [preset, setPresetState] = useState<FinanceiroPeriodoPreset>("mes-atual");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
 
   const setPreset = (p: FinanceiroPeriodoPreset) => {
     setPresetState(p);
-    try { sessionStorage.setItem(STORAGE_KEY, p); } catch { /* ignora — só perde a persistência entre abas */ }
   };
   const setCustomRange = (inicio: string, fim: string) => {
     setCustomStart(inicio);
     setCustomEnd(fim);
     setPresetState("personalizado");
-    try { sessionStorage.setItem(STORAGE_KEY, "personalizado"); } catch { /* ignora */ }
   };
 
   const { dataInicio, dataFim } = useMemo(() => computeRange(preset, customStart, customEnd), [preset, customStart, customEnd]);
@@ -108,8 +99,8 @@ export function FinanceiroFilterProvider({ children }: { children: ReactNode }) 
   const periodoFrom = semLimite ? null : preset === "personalizado" ? (customStart || null) : toIso(dataInicio);
   const periodoTo = semLimite ? null : preset === "personalizado" ? (customEnd || null) : toIso(dataFim);
   // Os dois setters são chamados em sequência pelo seletor — cada um grava só o seu limite.
-  const setPeriodoFrom = (v: string | null) => { setCustomStart(v ?? ""); setPresetState("personalizado"); try { sessionStorage.setItem(STORAGE_KEY, "personalizado"); } catch { /* ignora */ } };
-  const setPeriodoTo = (v: string | null) => { setCustomEnd(v ?? ""); setPresetState("personalizado"); try { sessionStorage.setItem(STORAGE_KEY, "personalizado"); } catch { /* ignora */ } };
+  const setPeriodoFrom = (v: string | null) => { setCustomStart(v ?? ""); setPresetState("personalizado"); };
+  const setPeriodoTo = (v: string | null) => { setCustomEnd(v ?? ""); setPresetState("personalizado"); };
 
   // Rótulo que o usuário reconhece: o nome do atalho escolhido no seletor ("Este mês", "Últimos 3 meses"…) ou as datas.
   const fmtBR = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);

@@ -7,7 +7,7 @@ import { Card } from "./card";
 import { Button } from "./button";
 import { Modal } from "./modal";
 import { HeaderSlotContext } from "./header-slot";
-import { DateRangeFilter } from "./DateRangeFilter";
+import { DateRangeFilter, thisMonthRange } from "./DateRangeFilter";
 import { filtrarPorPeriodo } from "../../lib/periodoIndicadores";
 import { useAuth } from "../../contexts/AuthContext";
 import { cn } from "../../lib/utils";
@@ -116,8 +116,8 @@ export interface PeriodoDosIndicadores {
 
 /** Período próprio dos indicadores (começa em "Tudo"). */
 export function usePeriodoIndicadores(campo: string) {
-  const [de, setDe] = useState<string | null>(null);
-  const [ate, setAte] = useState<string | null>(null);
+  const [de, setDe] = useState<string | null>(() => thisMonthRange().from);
+  const [ate, setAte] = useState<string | null>(() => thisMonthRange().to);
   const filtrar = useCallback(<T,>(lista: T[], data: (item: T) => unknown): T[] => filtrarPorPeriodo(lista, data, de, ate), [de, ate]);
   return { de, ate, setDe, setAte, campo, filtrar };
 }

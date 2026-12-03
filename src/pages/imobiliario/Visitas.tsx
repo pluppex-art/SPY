@@ -3,7 +3,7 @@ import { PageContainer } from "../../components/PageContainer";
 import { Button } from "../../components/ui/button";
 import { Plus, Calendar, MapPin, User, Clock, Check, X, Building2, Car, CheckCircle2, XCircle, AlertCircle, TrendingUp, Phone, Edit2, Trash2, ChevronRight, MessageSquare } from "lucide-react";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, FilterChips } from "../../components/ui/kpi-filter-card";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { fetchImoveisCatalogo } from "../../lib/ativosCatalogo";
@@ -332,8 +332,8 @@ export default function Visitas() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Todas");
   const [corretorFilter, setCorretorFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState<string | null>(null);
-  const [dateTo, setDateTo] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
+  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
   const [showForm, setShowForm] = useState(false);
   const [editVisita, setEditVisita] = useState<Visita | null>(null);
   const [selectedVisita, setSelectedVisita] = useState<Visita | null>(null);
@@ -559,8 +559,8 @@ export default function Visitas() {
           { label: "Realizadas", value: realizadas, icon: CheckCircle2, tone: "success" },
           { label: "Taxa Realização", value: realizadas + canceladas > 0 ? `${Math.round((realizadas / (realizadas + canceladas)) * 100)}%` : "—", icon: TrendingUp, tone: "accent" },
         ]}
-        activeCount={(search.trim() ? 1 : 0) + (statusFilter !== "Todas" ? 1 : 0) + (corretorFilter ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)}
-        onClear={() => { setSearch(""); setStatusFilter("Todas"); setCorretorFilter(""); setDateFrom(null); setDateTo(null); }}
+        activeCount={(search.trim() ? 1 : 0) + (statusFilter !== "Todas" ? 1 : 0) + (corretorFilter ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0)}
+        onClear={() => { setSearch(""); setStatusFilter("Todas"); setCorretorFilter(""); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to); }}
       >
         <FilterBar>
           <FilterSearch value={search} onChange={setSearch} placeholder="Buscar cliente, imóvel, corretor ou bairro..." />

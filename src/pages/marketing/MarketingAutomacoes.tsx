@@ -5,7 +5,7 @@ import { MessageSquarePlus, Loader2, Users, Check, X, Trash2, AlertTriangle, Spa
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { toast } from "sonner";
@@ -120,8 +120,8 @@ export default function MarketingAutomacoes() {
   const [tipoSelecionado, setTipoSelecionado] = useState<string | null>(null);
   const [canalSelecionado, setCanalSelecionado] = useState("whatsapp");
   const [mostrarExemplos, setMostrarExemplos] = useState(false);
-  const [dateFrom, setDateFrom] = useState<string | null>(null);
-  const [dateTo, setDateTo] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
+  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
   const [busca, setBusca] = useState("");
   const [statusFiltro, setStatusFiltro] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -162,7 +162,7 @@ export default function MarketingAutomacoes() {
     [triggersFiltrados]
   );
   const recentes = useMemo(() => triggersFiltrados.slice(0, 8), [triggersFiltrados]);
-  const activeCount = (busca.trim() ? 1 : 0) + (statusFiltro ? 1 : 0) + (dateFrom || dateTo ? 1 : 0);
+  const activeCount = (busca.trim() ? 1 : 0) + (statusFiltro ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0);
 
 
   return (
@@ -209,7 +209,7 @@ export default function MarketingAutomacoes() {
                 { label: "Taxa de aprovação", value: stats.taxaAprovacao !== null ? `${stats.taxaAprovacao}%` : "—", icon: Check, tone: "info" },
               ]}
               activeCount={activeCount}
-              onClear={() => { setBusca(""); setStatusFiltro(""); setDateFrom(null); setDateTo(null); }}
+              onClear={() => { setBusca(""); setStatusFiltro(""); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to); }}
             >
               <FilterBar>
                 <FilterSearch value={busca} onChange={setBusca} placeholder="Buscar gatilho..." />

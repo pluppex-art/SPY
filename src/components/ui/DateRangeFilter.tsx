@@ -57,6 +57,12 @@ export function buildPresets() {
   ] as const;
 }
 
+/** A pessoa trocou o período padrão ("Este mês")? Serve para contar filtro ativo. */
+export function periodoEscolhido(de: string | null, ate: string | null): boolean {
+  const mes = thisMonthRange();
+  return (de || null) !== mes.from || (ate || null) !== mes.to;
+}
+
 /** Intervalo do preset "Este mês" (do 1º ao último dia do mês) — usado como período padrão do Dashboard. */
 export function thisMonthRange(): { from: string; to: string } {
   const now = new Date();

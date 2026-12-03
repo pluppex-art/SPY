@@ -25,7 +25,7 @@ import { Modal } from "../../components/ui/modal";
 import { Field, ModalFooter, ModalTitle, inputCls, selectCls } from "./components/ModalKit";
 import { acharLancamento, lancamentoDoExtrato } from "./lib/conciliacao";
 import { Link } from "react-router-dom";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { parseEntryDate } from "./lib/financeDates";
 type ExtratoItem = {
   id: string;
@@ -131,8 +131,8 @@ export default function FinanceiroConciliacao() {
   const [situacaoFilter, setSituacaoFilter] = useState("");
   const [tipoFilter, setTipoFilter] = useState("");
   // Período do extrato (mesmo seletor das outras telas); sem período = todas as linhas.
-  const [periodoDe, setPeriodoDe] = useState<string | null>(null);
-  const [periodoAte, setPeriodoAte] = useState<string | null>(null);
+  const [periodoDe, setPeriodoDe] = useState<string | null>(() => thisMonthRange().from);
+  const [periodoAte, setPeriodoAte] = useState<string | null>(() => thisMonthRange().to);
   const extratoFiltrado = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return extrato.filter(i => {
@@ -393,8 +393,8 @@ export default function FinanceiroConciliacao() {
           { label: "Pendentes de Match", value: pendentes, icon: AlertCircle, tone: "warning", hint: "Aguardando conferência ou aceite por IA" },
           { label: "Lançamentos Importados", value: extrato.length, icon: Building2, tone: "primary", hint: "Via upload de extrato CSV/OFX" },
         ]}
-        activeCount={(busca ? 1 : 0) + (situacaoFilter ? 1 : 0) + (tipoFilter ? 1 : 0) + (periodoDe || periodoAte ? 1 : 0)}
-        onClear={() => { setBusca(""); setSituacaoFilter(""); setTipoFilter(""); setPeriodoDe(null); setPeriodoAte(null); }}
+        activeCount={(busca ? 1 : 0) + (situacaoFilter ? 1 : 0) + (tipoFilter ? 1 : 0) + (periodoEscolhido(periodoDe, periodoAte) ? 1 : 0)}
+        onClear={() => { setBusca(""); setSituacaoFilter(""); setTipoFilter(""); setPeriodoDe(thisMonthRange().from); setPeriodoAte(thisMonthRange().to); }}
       >
         <FilterBar>
           <FilterSearch value={busca} onChange={setBusca} placeholder="Buscar por descrição, documento ou banco..." />

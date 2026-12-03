@@ -1,4 +1,4 @@
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange } from "../../components/ui/DateRangeFilter";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Inbox, MousePointerClick, Target, TrendingUp } from "lucide-react";
@@ -21,8 +21,8 @@ export default function MarketingCampanhasDados() {
   const { leads } = useData();
   const [canal, setCanal] = useState<(typeof CANAIS)[number][0]>("todos");
   // Período no seletor padrão do sistema (padrão: últimos 90 dias).
-  const [de, setDe] = useState<string | null>(() => isoDia(new Date(Date.now() - 89 * 86_400_000)));
-  const [ate, setAte] = useState<string | null>(() => isoDia(new Date()));
+  const [de, setDe] = useState<string | null>(() => thisMonthRange().from);
+  const [ate, setAte] = useState<string | null>(() => thisMonthRange().to);
 
   const filtrados = useMemo(() => {
     const ini = de ? new Date(`${de}T00:00:00`).getTime() : 0;

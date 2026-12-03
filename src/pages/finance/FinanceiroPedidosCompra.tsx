@@ -5,7 +5,7 @@ import { PageContainer } from "../../components/PageContainer";
 import { Button } from "../../components/ui/button";
 import { Modal } from "../../components/ui/modal";
 import { Pagination } from "../../components/ui/Pagination";
-import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { useData } from "../../contexts/DataContext";
@@ -52,8 +52,8 @@ export default function FinanceiroPedidosCompra() {
   const [busca, setBusca] = useState("");
   const [status, setStatus] = useState("");
   const [centro, setCentro] = useState("");
-  const [de, setDe] = useState<string | null>(null);
-  const [ate, setAte] = useState<string | null>(null);
+  const [de, setDe] = useState<string | null>(() => thisMonthRange().from);
+  const [ate, setAte] = useState<string | null>(() => thisMonthRange().to);
   const [pagina, setPagina] = useState(0);
   const [modal, setModal] = useState<{ pedido: PedidoCompra | null } | null>(null);
   const [ver, setVer] = useState<PedidoCompra | null>(null);
@@ -192,8 +192,8 @@ export default function FinanceiroPedidosCompra() {
             { label: "Recebidos", value: qtd("Recebido"), icon: PackageCheck, tone: "success", hint: formatCurrency(soma("Recebido")) },
             { label: "Total em compras", value: formatCurrency(soma("Aprovado") + soma("Recebido")), icon: Wallet, tone: "accent", hint: "Pedidos aprovados e recebidos" },
           ]}
-          activeCount={(busca ? 1 : 0) + (status ? 1 : 0) + (centro ? 1 : 0) + (de || ate ? 1 : 0)}
-          onClear={() => { setBusca(""); setStatus(""); setCentro(""); setDe(null); setAte(null); setPagina(0); }}
+          activeCount={(busca ? 1 : 0) + (status ? 1 : 0) + (centro ? 1 : 0) + (periodoEscolhido(de, ate) ? 1 : 0)}
+          onClear={() => { setBusca(""); setStatus(""); setCentro(""); setDe(thisMonthRange().from); setAte(thisMonthRange().to); setPagina(0); }}
         >
           <FilterBar>
             <FilterSearch value={busca} onChange={(v) => { setBusca(v); setPagina(0); }} placeholder="Buscar por número, fornecedor ou solicitante..." />
