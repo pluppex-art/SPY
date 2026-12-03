@@ -26,6 +26,8 @@ import { parseCurrencyBR } from "../lib/utils";
 import { useLocalization } from "./LocalizationContext";
 import { friendlyError } from "../lib/friendlyError";
 import { isLeadWon, normalizarStatusLead } from "../lib/leadStatus";
+import { saiDoGanho } from "../lib/etiquetaGanho";
+import { confirmDialog } from "../components/ui/confirm-dialog";
 import { mapaPapelPorEtapa, statusPelaEtapa } from "../lib/statusPelaEtapa";
 import { vendasDiretasComoContratos } from "../lib/vendasDiretas";
 import { completarBaixa } from '../pages/finance/lib/baixa';
@@ -2054,7 +2056,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateLead = async (id: string, updates: Partial<Lead>) => {
+  const updateLead = async (id: string, mudancas: Partial<Lead> & { desfazerGanho?: boolean }) => {
+    const { desfazerGanho, ...updates } = mudancas as any;
+    // Quem ganhou é cliente e não sai de Ganho (ver lib/etiquetaGanho).
+    if (!desfazerGanho && saiDoGanho((leads || []).find((l: any) => l.id === id), updates)) {
+      if (!user?.isMaster && !user?.isTenantAdmin) {
+        toast.error("Este contato é cliente (Ganho) e não sai de Ganho.");
+        return false;
+      }
+      if (!(await confirmDialog({ title: "Tirar do Ganho?", description: "Cliente não sai de Ganho. Confirme só se este ganho foi lançado por engano.", confirmText: "Foi engano, tirar" }))) return false;
+    }
     let hasStatusOrStageChange = false;
     let becameWon = false;
     // Capturado dentro do updater para repassar pro recálculo de score abaixo —
@@ -3125,6 +3136,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           } = cf;
           const cleanedTags = Array.isArray(tags) ? tags.filter((t: string) => t !== 'Venda') : undefined;
           await updateLead(prop.lead_id, {
+            desfazerGanho: true,
             value: totalValue,
             status: 'Em Aberto',
             clientId: null,

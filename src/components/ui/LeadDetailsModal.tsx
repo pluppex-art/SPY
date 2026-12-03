@@ -162,9 +162,11 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
   };
 
   const moveToStage = (stg: any) => {
+    const etapaAntes = liveLead?.stageId;
     setCurrentStageId(stg.id);
     const newStatus = statusFromStageName(stg.name);
-    updateLead(lead.id, { stageId: stg.id, status: newStatus });
+    // Recusado (cliente não sai de Ganho): devolve a etapa na tela.
+    void Promise.resolve(updateLead(lead.id, { stageId: stg.id, status: newStatus })).then((ok: unknown) => { if (ok === false && etapaAntes) setCurrentStageId(etapaAntes); });
     if (isLeadLost(newStatus)) setPedirMotivo(true);
     else if (liveLead?.lost_reason) updateLead(lead.id, { lost_reason: null });
 

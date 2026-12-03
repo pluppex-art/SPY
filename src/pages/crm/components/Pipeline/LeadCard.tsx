@@ -387,6 +387,11 @@ export function LeadCard({
               Indicação {etiquetaIndicacao(item.customFields)!.nome}
             </span>
           )}
+          {isLeadWon(item.status) && (
+            <span className="inline-flex items-center gap-1 bg-success/10 border border-success/40 text-success text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider" title="Cliente: não sai de Ganho">
+              Ganho
+            </span>
+          )}
           {ehContatoPessoal(item.customFields) && (
             <span
               className="inline-flex items-center gap-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
