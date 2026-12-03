@@ -106,6 +106,8 @@ const FinanceiroBuscaGlobal = lazy(() => import("./pages/finance/FinanceiroBusca
 const FinanceiroImportarMovimentacoes = lazy(() => import("./pages/finance/FinanceiroImportarMovimentacoes"));
 const FinanceiroContatos = lazy(() => import("./pages/finance/FinanceiroContatos"));
 const Indicacoes = lazy(() => import("./pages/finance/Indicacoes"));
+const IndicacoesVendas = lazy(() => import("./pages/crm/Indicacoes"));
+const IndicacaoPublica = lazy(() => import("./pages/public/IndicacaoPublica"));
 
 const Calendario = lazy(() => import("./pages/agenda/Calendario"));
 const Eventos = lazy(() => import("./pages/agenda/Eventos"));
@@ -326,6 +328,7 @@ function AppContent() {
             <Route path="leads" element={<Navigate to="/app/crm/pipeline" replace />} />
             <Route path="contatos" element={<Contatos />} />
             <Route path="clientes" element={<Clientes />} />
+            <Route path="indicacoes" element={<IndicacoesVendas />} />
             <Route path="empresas" element={<Empresas />} />
             <Route path="oportunidades" element={<Oportunidades />} />
             <Route path="propostas" element={<Propostas />} />
@@ -694,6 +697,8 @@ function AppContent() {
         {/* Aprovação de conteúdo pelo cliente da agência — acesso só pelo token do link */}
         <Route path="/aprovar/:token" element={<AprovacaoConteudoPublica />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/indicacao" element={<IndicacaoPublica />} />
+        <Route path="/indicacao/:code" element={<IndicacaoPublica />} />
 
         {/* Páginas de venda (públicas); todas levam ao checkout */}
         <Route path="/vendas/espiao" element={<VendaEspiao />} />

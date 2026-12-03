@@ -93,6 +93,7 @@ import { registerAgendamentoRoutes } from "./server/agendamento.js";
 import { ehGastoMarketing } from "./src/lib/gastoMarketing.js";
 import { registerMarketingAdsRoutes } from "./server/marketingAds.js";
 import { registerMarketingPublicRoutes, corsPublicoMarketing } from "./server/marketingPublico.js";
+import { registrarRotasIndicacaoPublica } from "./server/indicacoesPublico.js";
 import { registerAgentFlowRoutes } from "./server/agentFlow.js";
 import { registerMaxdataWriteRoutes } from "./server/maxdataWrite.js";
 import { connFromConfig as maxConnFromConfig, maxdataAuth, maxdataGet, MaxDataError } from "./server/maxdataClient.js";
@@ -617,6 +618,7 @@ registerMessageTriggerRoutes(app, { requireUser, supabaseService });
 // Módulo Agendamento (reservas por hora, página pública e pagamento online). Ver server/agendamento.ts.
 registerMarketingAdsRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService });
 registerMarketingPublicRoutes(app, { supabaseService, limiter: publicFormsLimiter, trackLimiter: publicTrackLimiter });
+registrarRotasIndicacaoPublica(app, { supabaseService, limiter: publicFormsLimiter });
 registerAgendamentoRoutes(app, {
   requireUser, resolveTenant: resolveRequestedTenantId, supabaseService, limiterPublico: publicLeadLimiterAgendamento,
   segredo: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.CRON_SECRET || "", appUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""), cronSecret: process.env.CRON_SECRET,

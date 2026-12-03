@@ -13,6 +13,7 @@ import { useData } from "../../../contexts/DataContext";
 import { useLocalization } from "../../../contexts/LocalizationContext";
 import type { DashboardData } from "../revenueInsights";
 import VendedoresRadar from "./VendedoresRadar";
+import IndicadosPorVendedor from "./IndicadosPorVendedor";
 import {
   computeVendedores, resolverPeriodo, serieDiaria,
   type VendedorLinha,
@@ -450,6 +451,8 @@ export default function VendedoresPanel({ dashboard }: { dashboard: DashboardDat
             </div>
           </div>
         </Card>
+
+        <IndicadosPorVendedor de={faixa.from} ate={faixa.to} vendedorNome={vendedorAtual?.nome ?? null} />
 
         {/* Comparativo hexagonal (radar): vendedor × vendedor, produto × produto ou período × período */}
         <VendedoresRadar

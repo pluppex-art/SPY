@@ -71,7 +71,7 @@ const G = {
   ] },
   equipe: { title: "Equipe e Comissões", icon: Users, abas: [
     { label: "Funcionários", path: `${B}/funcionarios` }, { label: "Folha", path: `${B}/folha` }, { label: "Adiantamentos", path: `${B}/adiantamentos` },
-    { label: "Comissões", path: `${B}/comissoes` }, { label: "Indicações", path: `${B}/indicacoes` },
+    { label: "Comissões", path: `${B}/comissoes` }, { label: "Parcerias e Indicações", path: `${B}/indicacoes` },
   ] },
   acordos: { title: "Acordos e Patrocínios", icon: Handshake, abas: [
     { label: "Acordos e Permutas", path: `${B}/acordos` }, { label: "Patrocínios", path: `${B}/patrocinios` },
