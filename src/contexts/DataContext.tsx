@@ -1,5 +1,5 @@
 import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { toast } from 'sonner';
 import { avisar } from '../lib/avisos';
@@ -35,6 +35,7 @@ import { montarEstorno, podeEstornar } from '../pages/finance/lib/estorno';
 import { deveLancarGanho, ehGanhoDoAgente, idLancamentoDoGanho, montarLancamentoDoGanho } from '../pages/finance/lib/ganho';
 import { OPEN_ENDED_BATCH_CYCLES, getProposalDiscountRatio, getProposalHeadlineFromItems, addMonthsClamped, splitInstallments } from "../lib/saleCalculator";
 import { isSellerRestricted, scopeToSeller } from "../lib/sellerScope";
+import { ehGestor, rotaSempreCompleta, visaoDe } from "../lib/visaoDosDados";
 
 export { useData };
 export type { DataContextType, LeadActivity, Notification, Appointment, GlobalWebhook, FinanceEntry, Reuniao };
@@ -3787,7 +3788,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // Escopo de vendedor: cargo com "Restringir aos próprios dados" enxerga só o que é
   // dele (leads, propostas, tarefas, atividades, reuniões, contratos). Master/admin
   // do tenant nunca são restringidos. O banco aplica o mesmo critério por RLS.
-  const sellerRestricted = isSellerRestricted(user, cargos);
+  // Gestor que também vende vê por padrão só o próprio; o botão "Todos" mostra a empresa (ver lib/visaoDosDados).
+  const [rotaCompleta, setRotaCompleta] = useState(() => typeof window !== "undefined" && rotaSempreCompleta(window.location.pathname));
+  const informarRota = useCallback((pathname: string) => setRotaCompleta(rotaSempreCompleta(pathname)), []);
+  const restritoPorCargo = isSellerRestricted(user, cargos);
+  const sellerRestricted = restritoPorCargo || (!rotaCompleta && ehGestor(user, cargos, tenantId) && visaoDe(user) === "meus");
   const vis = useMemo(() => {
     if (!sellerRestricted || !user) return null;
     return scopeToSeller({
@@ -3800,6 +3805,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     <DataContext.Provider value={{
       leads: vis?.leads ?? leads, avgWonTicket, tasks: vis?.tasks ?? tasks, contracts: vis?.contracts ?? contracts, vendasDiretas, notifications: visibleNotifications, leadActivities: vis?.leadActivities ?? leadActivities, atividadesPorLead, loadLeadHistory, financeEntries, appointments,
       sellerRestricted,
+      restritoPorCargo,
+      informarRota,
       theme, toggleTheme,
       addLead, ensureLeadForCliente, updateLead, deleteLead, moveLead,
       addTask, updateTask, deleteTask, addContract, updateContract, deleteContract,

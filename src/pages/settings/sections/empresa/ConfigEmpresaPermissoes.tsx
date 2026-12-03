@@ -1,3 +1,4 @@
+import { VisaoDosDados } from "../../../../components/layout/VisaoDosDados";
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "../../../../components/ui/card";
 import { Button } from "../../../../components/ui/button";
@@ -104,6 +105,14 @@ export function ConfigEmpresaPermissoes() {
           <li><strong>Equipe & RH</strong> e a <strong>Aurora</strong> são liberadas a todos. Na Equipe, o nível decide quem a pessoa vê: Estratégico, toda a equipe; Tático, o próprio departamento; demais, o próprio perfil. Todos veem o próprio squad.</li>
         </ul>
       </div>
+
+      <Card className="p-4 flex items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <p className="text-sm font-bold">O que você vê: só os seus ou todos</p>
+          <p className="text-xs text-[var(--color-text-muted)]">Vale para administradores, direção e gerência, cada um para si. O padrão é "Só os meus". Financeiro e Configurações sempre mostram tudo.</p>
+        </div>
+        <VisaoDosDados />
+      </Card>
 
       {semCargo.length > 0 && (
         <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-400">

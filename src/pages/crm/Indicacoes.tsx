@@ -20,7 +20,7 @@ const VAZIO = { name: "", phone: "", email: "", pix_key: "", commission_type: "f
 
 /** Vendas › Parcerias e Indicações: o vendedor cadastra o parceiro, envia o link e acompanha quem foi indicado. */
 export default function IndicacoesVendas() {
-  const { parceiros, indicacoes, leadPorId, carregando, erro, recarregar, tenantId, sellerRestricted } = useIndicacoes();
+  const { parceiros, indicacoes, leadPorId, carregando, erro, recarregar, tenantId, restritoPorCargo, sellerRestricted } = useIndicacoes();
   const { colaboradores, appSettings } = useData() as any;
   const { user } = useAuth();
   const [aba, setAba] = useState<"parceiros" | "indicacoes">("parceiros");
@@ -59,7 +59,7 @@ export default function IndicacoesVendas() {
     const taxa = Number(String(form.commission_rate || "0").replace(",", "."));
     if (!form.name.trim()) { toast.error("Informe o nome do parceiro."); return; }
     if (!Number.isFinite(taxa) || taxa < 0 || (form.commission_type === "percentual" && taxa > 100)) { toast.error("Informe uma comissão válida."); return; }
-    const nomeVendedor = sellerRestricted ? (editando === "novo" ? user?.name : editando.vendedor_nome) : form.vendedor;
+    const nomeVendedor = restritoPorCargo ? (editando === "novo" ? user?.name : editando.vendedor_nome) : form.vendedor;
     const colab = ((colaboradores || []) as any[]).find((c) => c.nome === nomeVendedor);
     const vendedorId = colab?.user_id || (nomeVendedor && nomeVendedor === user?.name ? user?.id : null) || null;
     const dados = {
@@ -224,7 +224,7 @@ export default function IndicacoesVendas() {
             <Field label={form.commission_type === "fixo" ? "Valor por indicação (R$)" : "Percentual (%)"} icon={DollarSign}><input className={inputCls()} type="number" min="0" step="0.01" value={form.commission_rate} onChange={(e) => setForm({ ...form, commission_rate: e.target.value })} /></Field>
           </div>
           <Field label="Chave Pix" icon={QrCode} hint="Usada pelo financeiro para pagar a comissão."><input className={inputCls()} value={form.pix_key} onChange={(e) => setForm({ ...form, pix_key: e.target.value })} /></Field>
-          {!sellerRestricted && (
+          {!restritoPorCargo && (
             <Field label="Vendedor responsável" icon={LinkIcon} hint="Os leads indicados por este parceiro ficam com este vendedor.">
               <select className={selectCls()} value={form.vendedor} onChange={(e) => setForm({ ...form, vendedor: e.target.value })}>
                 <option value="">Não definido</option>

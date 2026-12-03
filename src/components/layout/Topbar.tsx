@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
+import { VisaoDosDados } from "./VisaoDosDados";
 import type { Notification } from "../../contexts/DataContextTypes";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { Card } from "../ui/card";
@@ -228,6 +229,7 @@ export function Topbar({
             <ArrowLeft className="w-3.5 h-3.5" /> Painel de Vendas
           </button>
         )}
+        <VisaoDosDados />
         <button
           type="button"
           onClick={() => navigate("/app/sobre")}

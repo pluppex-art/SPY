@@ -66,7 +66,7 @@ function MetaEditavel({ valor, editavel, onSalvar, formatCurrency }: {
 }
 
 export default function SegmentosPanel({ dashboard }: { dashboard: DashboardData }) {
-  const { contracts: contratosReais, vendasDiretas, proposals, proposalItems, products, appSettings, saveAppSetting, sellerRestricted } = useData() as any;
+  const { contracts: contratosReais, vendasDiretas, proposals, proposalItems, products, appSettings, saveAppSetting, sellerRestricted, restritoPorCargo } = useData() as any;
   const contracts = useMemo(() => [...(contratosReais || []), ...(vendasDiretas || [])], [contratosReais, vendasDiretas]);
   const { formatCurrency } = useLocalization();
 
@@ -272,7 +272,7 @@ export default function SegmentosPanel({ dashboard }: { dashboard: DashboardData
             <div className="p-4 border-b border-[var(--color-border-subtle)]">
               <SectionTitle as="h4">Metas por segmento</SectionTitle>
               <p className="text-[11px] text-[var(--color-text-muted)]">
-                Acompanhe as metas de receita.{!sellerRestricted && " Clique na meta para editar."}
+                Acompanhe as metas de receita.{!restritoPorCargo && " Clique na meta para editar."}
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -295,7 +295,7 @@ export default function SegmentosPanel({ dashboard }: { dashboard: DashboardData
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                        <MetaEditavel valor={l.meta} editavel={!sellerRestricted} onSalvar={(v) => salvarMeta(l.nome, v)} formatCurrency={formatCurrency} />
+                        <MetaEditavel valor={l.meta} editavel={!restritoPorCargo} onSalvar={(v) => salvarMeta(l.nome, v)} formatCurrency={formatCurrency} />
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-[var(--color-text-muted)]">{formatCurrency(l.receita)}</td>
                       <td className="px-3 py-2.5 min-w-[120px]">

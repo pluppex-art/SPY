@@ -7,7 +7,7 @@ import { ehDoVendedor, type IndicacaoLinha, type Parceiro } from "./indicacoes";
 /** Parceiros e indicações da empresa em uso. Vendedor restrito aos próprios dados recebe só os dele. */
 export function useIndicacoes() {
   const { activeTenantId, user } = useAuth();
-  const { sellerRestricted, leads } = useData() as any;
+  const { sellerRestricted, restritoPorCargo, leads } = useData() as any;
   const [todosParceiros, setParceiros] = useState<Parceiro[]>([]);
   const [todasIndicacoes, setIndicacoes] = useState<IndicacaoLinha[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -31,5 +31,5 @@ export function useIndicacoes() {
   const indicacoes = useMemo(() => (sellerRestricted ? todasIndicacoes.filter((i) => ehDoVendedor(i, user)) : todasIndicacoes), [todasIndicacoes, sellerRestricted, user]);
   const leadPorId = useMemo(() => new Map<string, any>(((leads || []) as any[]).map((l) => [l.id, l])), [leads]);
 
-  return { parceiros, indicacoes, leads: (leads || []) as any[], leadPorId, carregando, erro, recarregar, tenantId: activeTenantId, sellerRestricted: !!sellerRestricted };
+  return { parceiros, indicacoes, leads: (leads || []) as any[], leadPorId, carregando, erro, recarregar, tenantId: activeTenantId, sellerRestricted: !!sellerRestricted, restritoPorCargo: !!restritoPorCargo };
 }

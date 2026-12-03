@@ -40,6 +40,8 @@ function AcessoPorPerfil({ children }: { children: React.ReactElement }) {
 
 export default function Layout() {
   const location = useLocation();
+  const { informarRota } = useData();
+  useEffect(() => { informarRota(location.pathname); }, [location.pathname, informarRota]);
   const navigate = useNavigate();
   const { user, isModuleEnabled } = useAuth();
   const { theme } = useData();

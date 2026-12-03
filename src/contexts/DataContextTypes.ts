@@ -184,6 +184,9 @@ export interface DataContextType {
   leads: Lead[];
   /** true = o usuário tem cargo com "Restringir aos próprios dados": leads, propostas, tarefas etc. já chegam filtrados ao que é dele. */
   sellerRestricted: boolean;
+  /** Restrição que vem do cargo (permissão); `sellerRestricted` também inclui o gestor vendo "Só os meus". */
+  restritoPorCargo: boolean;
+  informarRota: (pathname: string) => void;
   avgWonTicket: number;
   tasks: Task[];
   contracts: Contract[];
