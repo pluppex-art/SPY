@@ -32,7 +32,7 @@ import { parseEntryDate } from "./lib/financeDates";
 import { useFinanceEntriesList } from "./useFinanceEntriesList";
 import { Pagination } from "../../components/ui/Pagination";
 import { type Frequencia, addPeriodo, splitInstallments } from "../../lib/saleCalculator";
-import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
+import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
 import { FinanceKpiGrid } from "./components/FinanceKpiGrid";
 import { isInMonth, pctDelta } from "./lib/financeEngine";
 import { DrillDownPanel } from "../../components/ui/DrillDownPanel";
@@ -74,8 +74,8 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
   const { formatCurrency } = useLocalization();
   const [isModalOpen, setIsModalOpen] = useState(false);
   // Período global da tela (seletor "Período: Tudo" do cabeçalho): filtra a tabela (servidor), os cards e o gráfico.
-  const [filtroDataInicio, setFiltroDataInicio] = useState(() => (new URLSearchParams(window.location.search).get("status") ? "" : thisMonthRange().from));
-  const [filtroDataFim, setFiltroDataFim] = useState(() => (new URLSearchParams(window.location.search).get("status") ? "" : thisMonthRange().to));
+  const [filtroDataInicio, setFiltroDataInicio] = useState("");
+  const [filtroDataFim, setFiltroDataFim] = useState("");
 
   // Categoria é vinculada de verdade (category_id → finance_categories), não
   // mais texto livre — sem isso o DRE não sabe em qual linha somar o
@@ -328,10 +328,10 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
   // direto num formulário de 7 campos. Conta Bancária/Centro de Custo/período
   // agora ficam atrás de "Mais filtros".
 
-  const temFiltrosAtivos = !!(filtroContraparte || filtroBusca || filtroCategoriaId || filtroStatus || filtroContaBancariaId || filtroCentroCustoId || periodoEscolhido(filtroDataInicio, filtroDataFim));
+  const temFiltrosAtivos = !!(filtroContraparte || filtroBusca || filtroCategoriaId || filtroStatus || filtroContaBancariaId || filtroCentroCustoId || filtroDataInicio || filtroDataFim);
   const limparFiltros = () => {
     setFiltroBusca(""); setFiltroCategoriaId(""); setFiltroStatus(""); setFiltroContraparte("");
-    setFiltroContaBancariaId(""); setFiltroCentroCustoId(""); setFiltroDataInicio(thisMonthRange().from); setFiltroDataFim(thisMonthRange().to);
+    setFiltroContaBancariaId(""); setFiltroCentroCustoId(""); setFiltroDataInicio(""); setFiltroDataFim("");
   };
 
   // Busca/pagina direto no Supabase (50 por vez), ordenado/filtrado por
@@ -665,7 +665,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
           { label: "Total geral (histórico)", value: formatCurrency(kpis.totalGeral), hint: `${kpis.count} lançamento(s)`, icon: Layers, delta: null, goodUp: null, series: [], drill: "geral", hideDelta: true },
         ];
       })();
-  const filtrosAtivosCount = [filtroContraparte, filtroBusca, filtroCategoriaId, filtroStatus, filtroContaBancariaId, filtroCentroCustoId, periodoEscolhido(filtroDataInicio, filtroDataFim)].filter(Boolean).length;
+  const filtrosAtivosCount = [filtroContraparte, filtroBusca, filtroCategoriaId, filtroStatus, filtroContaBancariaId, filtroCentroCustoId, filtroDataInicio, filtroDataFim].filter(Boolean).length;
 
   const RepeatBadge = ({ item }: { item: (typeof financeEntries)[number] }) => {
     if ((item as any).estorno_de) {

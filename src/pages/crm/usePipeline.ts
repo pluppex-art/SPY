@@ -1,4 +1,3 @@
-import { thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
 import { uniqueSellers, sameSeller } from "../../lib/sellerNames";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { prepararValor, somarLeads } from "../../lib/valorDoLead";
@@ -39,8 +38,8 @@ export function usePipeline() {
 
   const [clientFilter, setClientFilter] = useState("Todos");
   const [productFilter, setProductFilter] = useState("Todos");
-  const [dateFrom, setDateFrom] = useState<string | null>(() => thisMonthRange().from);
-  const [dateTo, setDateTo] = useState<string | null>(() => thisMonthRange().to);
+  const [dateFrom, setDateFrom] = useState<string | null>(null);
+  const [dateTo, setDateTo] = useState<string | null>(null);
   // `clienteBase` (useData) já vem escopado ao tenant ativo — um fetch próprio
   // de "clientes" aqui não filtrava por tenant_id e vazava linhas de outros
   // tenants pra contas de parceiro (has_tenant_access verdadeiro pra vários).
@@ -313,13 +312,11 @@ export function usePipeline() {
   // `item.date` sozinho é texto livre ("Hoje", "") e fazia o filtro de período não achar lead nenhum.
   const filteredItemsList = useMemo(() => {
     if (!dateFrom && !dateTo) return leadsSemPeriodo;
-    // Procurando alguém com o período padrão: busca em todos, para lead de mês anterior não "sumir".
-    if (searchQuery.trim() && !periodoEscolhido(dateFrom, dateTo)) return leadsSemPeriodo;
     return leadsSemPeriodo.filter((item: any) => {
       const iso = leadDateIso(item).slice(0, 10);
       return (!dateFrom || (!!iso && iso >= dateFrom)) && (!dateTo || (!!iso && iso <= dateTo));
     });
-  }, [leadsSemPeriodo, dateFrom, dateTo, searchQuery]);
+  }, [leadsSemPeriodo, dateFrom, dateTo]);
 
   // ─── Metrics ─────────────────────────────────────────────────────────────────
   const analyticsData = useMemo(() =>

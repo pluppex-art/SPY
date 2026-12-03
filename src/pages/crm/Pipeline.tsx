@@ -1,4 +1,3 @@
-import { periodoEscolhido, thisMonthRange } from "../../components/ui/DateRangeFilter";
 import { useState, useEffect, useMemo } from "react";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { PageContainer } from "../../components/PageContainer";
@@ -182,11 +181,11 @@ export default function Pipeline() {
 
   const activeFilterCount =
     (searchQuery.trim() ? 1 : 0) + (companyFilter !== "Todos" ? 1 : 0) + (cityFilter !== "Todos" ? 1 : 0) +
-    (clientFilter !== "Todos" ? 1 : 0) + (sellerFilter !== "Todos" ? 1 : 0) + (periodoEscolhido(dateFrom, dateTo) ? 1 : 0) +
+    (clientFilter !== "Todos" ? 1 : 0) + (sellerFilter !== "Todos" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0) +
     (stageFilter !== "Todas" ? 1 : 0) + (sourceFilter !== "Todas" ? 1 : 0) + (productFilter !== "Todos" ? 1 : 0);
   const clearFilters = () => {
     setSearchQuery(""); setCompanyFilter("Todos"); setCityFilter("Todos"); setClientFilter("Todos");
-    setSellerFilter("Todos"); setProductFilter("Todos"); setDateFrom(thisMonthRange().from); setDateTo(thisMonthRange().to); setStageFilter("Todas"); setSourceFilter("Todas");
+    setSellerFilter("Todos"); setProductFilter("Todos"); setDateFrom(null); setDateTo(null); setStageFilter("Todas"); setSourceFilter("Todas");
   };
 
   const listaLeads = useMemo(() =>
