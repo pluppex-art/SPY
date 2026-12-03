@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { comissaoDe, ehDoVendedor, gerarCodigo, quadroPorVendedor } from "../../src/lib/indicacoes.js";
+import { produtosDosIndicados } from "../../src/lib/produtosPorIndicador.js";
 import { registrarIndicado } from "../../server/indicacoesPublico.js";
 
 const parceiro: any = { id: "p1", name: "Fred Alves", commission_type: "percentual", commission_rate: 10 };
@@ -37,4 +38,10 @@ test("vendedor restrito só reconhece o que é dele", () => {
 test("envio pelo link recusa dados incompletos antes de tocar no banco", async () => {
   assert.equal((await registrarIndicado(null, parceiro, { nome: "", telefone: "11999999999" })).ok, false);
   assert.equal((await registrarIndicado(null, parceiro, { nome: "Ana", telefone: "123" })).ok, false);
+});
+
+test("produtos do indicador: só o que foi vendido aos indicados dele", () => {
+  const leads = [{ id: "l1", status: "Fechado", value: 300, seller: "Ana", date: "2026-12-01", productIds: ["a"] }, { id: "l2", status: "Em Aberto", productIds: ["a"] }, { id: "l3", status: "Fechado", value: 999, productIds: ["b"] }];
+  const r = produtosDosIndicados({ leads, proposals: [], contracts: [], colaboradores: [], cargos: [], products: [{ id: "a", name: "Plano" }] }, ["l1", "l2", null]);
+  assert.deepEqual(r, [{ id: "a", nome: "Plano", vendas: 1, receita: 300 }]);
 });

@@ -6,6 +6,8 @@ import { useLocalization } from "../../../contexts/LocalizationContext";
 import { useIndicacoes } from "../../../lib/useIndicacoes";
 import { quadroPorVendedor } from "../../../lib/indicacoes";
 import { nomeConfere } from "../../../lib/sellerScope";
+import { produtosDosIndicados } from "../../../lib/produtosPorIndicador";
+import { useData } from "../../../contexts/DataContext";
 
 const COR: Record<string, string> = { "Virou cliente": "bg-success", "Em negociação": "bg-warning", "Não fechou": "bg-danger", "Sem lead": "bg-[var(--color-text-faint)]" };
 
@@ -13,10 +15,16 @@ const COR: Record<string, string> = { "Virou cliente": "bg-success", "Em negocia
 export default function IndicadosPorVendedor({ de, ate, vendedorNome }: { de: string | null; ate: string | null; vendedorNome: string | null }) {
   const { indicacoes, leads, carregando, sellerRestricted } = useIndicacoes();
   const { formatCurrency } = useLocalization();
+  const { proposals, proposalItems, products, contracts } = useData() as any;
   const quadro = useMemo(() => quadroPorVendedor(indicacoes, leads, de, ate), [indicacoes, leads, de, ate]);
   const visiveis = vendedorNome ? quadro.filter((v) => nomeConfere(v.nome, vendedorNome)) : quadro;
   const ranking = visiveis.flatMap((v) => v.indicadores.map((p) => ({ ...p, vendedor: v.nome })))
     .sort((a, b) => b.valor - a.valor || b.indicados.length - a.indicados.length);
+  // Por vendedor + indicador: o que foi vendido aos indicados dele.
+  const produtos = useMemo(() => new Map(quadro.flatMap((v) => v.indicadores.map((p) => [
+    `${v.chave}-${p.chave}`,
+    produtosDosIndicados({ leads, proposals, proposalItems, products, contracts, colaboradores: [], cargos: [] }, p.indicados.map((c) => c.leadId)),
+  ] as const))), [quadro, leads, proposals, proposalItems, products, contracts]);
   const maior = Math.max(1, ...ranking.map((p) => p.indicados.length));
 
   return (
@@ -24,7 +32,7 @@ export default function IndicadosPorVendedor({ de, ate, vendedorNome }: { de: st
       <div className="p-4 border-b border-[var(--color-border-subtle)] flex items-start justify-between gap-3 flex-wrap">
         <div>
           <SectionTitle as="h4">Indicações{vendedorNome ? ` — ${vendedorNome}` : sellerRestricted ? "" : " por vendedor"}</SectionTitle>
-          <p className="text-[11px] text-[var(--color-text-muted)]">Quem indicou, quem foi indicado e quem virou cliente no período.</p>
+          <p className="text-[11px] text-[var(--color-text-muted)]">Quem indicou, quem foi indicado, quem virou cliente e quais produtos foram vendidos.</p>
         </div>
         <Link to="/app/crm/indicacoes" className="text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline">Abrir Parcerias e Indicações</Link>
       </div>
@@ -65,6 +73,16 @@ export default function IndicadosPorVendedor({ de, ate, vendedorNome }: { de: st
                         </span>
                       ))}
                     </div>
+                    {!!produtos.get(`${v.chave}-${p.chave}`)?.length && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Produtos vendidos</span>
+                        {produtos.get(`${v.chave}-${p.chave}`)!.map((pr) => (
+                          <span key={pr.id} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-primary-blue)]/30 bg-[var(--color-primary-blue)]/5 px-2 py-1 text-[11px]">
+                            <b>{pr.nome}</b><span className="text-[var(--color-text-muted)]">× {pr.vendas}</span><span className="font-mono font-bold">{formatCurrency(pr.receita)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

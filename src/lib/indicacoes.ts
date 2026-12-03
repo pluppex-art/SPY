@@ -75,7 +75,7 @@ export function ehDoVendedor(r: { vendedor_id?: string | null; vendedor_nome?: s
   return nomeConfere(r.vendedor_nome, user.name);
 }
 
-export interface IndicadoDoQuadro { id: string; nome: string; situacao: SituacaoVenda; valor: number }
+export interface IndicadoDoQuadro { id: string; leadId: string | null; nome: string; situacao: SituacaoVenda; valor: number }
 export interface IndicadorDoQuadro { chave: string; nome: string; indicados: IndicadoDoQuadro[]; vendas: number; valor: number }
 export interface VendedorDoQuadro { chave: string; nome: string; indicadores: IndicadorDoQuadro[]; indicados: number; vendas: number; valor: number }
 
@@ -96,7 +96,7 @@ export function quadroPorVendedor(indicacoes: IndicacaoLinha[], leads: any[], de
     const lead = ind.lead_id ? leadPorId.get(ind.lead_id) : undefined;
     const situacao = situacaoDaVenda(lead);
     const valor = situacao === "Virou cliente" ? parseCurrencyBR(lead.value) : 0;
-    p.indicados.push({ id: ind.id, nome: ind.referred_name, situacao, valor });
+    p.indicados.push({ id: ind.id, leadId: ind.lead_id || null, nome: ind.referred_name, situacao, valor });
     v.indicados += 1;
     if (situacao === "Virou cliente") { p.vendas += 1; p.valor += valor; v.vendas += 1; v.valor += valor; }
   }
