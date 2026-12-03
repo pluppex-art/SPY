@@ -20,6 +20,7 @@ import '../../../../components/ui/agente.css';
 import { leadInterestEstimate } from '../../../../components/ui/lead-details/LeadDetailsModal.helpers';
 import { etapaDeRepescagem, lerResumoAtendimento } from '../../../../lib/resumoAtendimento';
 import { ehContatoPessoal } from '../../../../lib/contatoPessoal';
+import { etiquetaIndicacao } from '../../../../lib/etiquetaIndicacao';
 import { getProposalMonthlyTotal, getProposalDiscountRatio } from '../../../../lib/saleCalculator';
 
 interface LeadCardProps {
@@ -376,6 +377,14 @@ export function LeadCard({
             <span className="inline-flex items-center gap-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
               <SourceIcon className="w-2.5 h-2.5" />
               {source}
+            </span>
+          )}
+          {etiquetaIndicacao(item.customFields) && (
+            <span
+              className="inline-flex items-center gap-1 bg-violet-500/10 border border-violet-500/30 text-violet-500 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
+              title={etiquetaIndicacao(item.customFields)!.cadastrada ? 'Indicação cadastrada em Parcerias e Indicações' : 'Citado na conversa; sem cadastro em Parcerias e Indicações'}
+            >
+              Indicação {etiquetaIndicacao(item.customFields)!.nome}
             </span>
           )}
           {ehContatoPessoal(item.customFields) && (
