@@ -1,20 +1,12 @@
-import { Lock, Users } from "lucide-react";
-import { SOBRE_O_MODULO, skuDoModulo } from "../../lib/catalogoSpy";
-import { MODULOS_NO_MENU } from "../../lib/travas";
+import { Users } from "lucide-react";
 
 /**
- * Seções que o menu acrescenta para quem administra (administrador da empresa, parceiro ou master): o que falta contratar e o cadastro de usuários.
- * Não tira nada do menu: só mostra o que antes ficava escondido.
+ * Módulos que, mesmo sem a empresa ter, continuam no menu no lugar deles, com cadeado: a tela abre com o pop-up.
+ * O chat e Equipe e RH ficam de fora porque não trancam sozinhos; os segmentos, para o menu não encher de ramos alheios.
  */
+export const CADEADO_NO_MENU = ["financeiro", "marketing", "agendamento", "bi"];
+
+/** O cadastro de usuários faz parte de todo plano, mesmo sem o módulo de RH (que é onde a tela aparece no menu). */
 export function secoesExtras({ admin, ligado }: { admin: boolean; ligado: (modulo: string) => boolean }) {
-  if (!admin) return [];
-  const itens = MODULOS_NO_MENU.filter((m) => !ligado(m)).map((m) => {
-    const sku = skuDoModulo(m)!;
-    return { name: SOBRE_O_MODULO[sku]?.[0] ?? sku, path: `/app/modulos?m=${m}`, icon: Lock };
-  });
-  return [
-    // Cadastrar a equipe faz parte de todo plano, mesmo sem o módulo de RH (que é onde a tela aparece no menu).
-    ...(ligado("rh") ? [] : [{ title: "Equipe", items: [{ name: "Usuários da Equipe", path: "/app/equipe", icon: Users }] }]),
-    ...(itens.length ? [{ title: "Módulos bloqueados", items: itens }] : []),
-  ];
+  return admin && !ligado("rh") ? [{ title: "Equipe", items: [{ name: "Usuários da Equipe", path: "/app/equipe", icon: Users }] }] : [];
 }

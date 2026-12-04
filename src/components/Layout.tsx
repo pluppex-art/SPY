@@ -49,12 +49,6 @@ function CadeadoDoProduto({ children }: { children: React.ReactElement }) {
   return modulo ? <ModuloBloqueado modulo={modulo}>{children}</ModuloBloqueado> : children;
 }
 
-function AvisoComoCliente() {
-  const { comoCliente, empresa } = useBloqueios();
-  if (!comoCliente || !empresa) return null;
-  return <p role="status" className="m-0 px-4 py-1.5 text-center text-[11px] font-bold bg-amber-500/10 text-amber-600">Você está vendo {empresa} com os mesmos bloqueios do cliente.</p>;
-}
-
 export default function Layout() {
   const location = useLocation();
   const { informarRota } = useData();
@@ -112,7 +106,6 @@ export default function Layout() {
         />
 
         <BillingBanner />
-        <AvisoComoCliente />
         <InstallAppPrompt />
         <AvisosDoCelular />
 

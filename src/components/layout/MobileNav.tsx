@@ -16,7 +16,7 @@ import { Lock,
   AlertCircle,
 } from "lucide-react";
 import { navSections, conditionCheckers, type NavReqCondition } from "./navData";
-import { secoesExtras } from "./menuBloqueado";
+import { CADEADO_NO_MENU, secoesExtras } from "./menuBloqueado";
 import { useUsaOsImplementacao } from "../../pages/os/hooks/useUsaOsImplementacao";
 import { cargoPermiteModulo, modulosDoCargo } from "../../lib/accessControl";
 
@@ -45,6 +45,9 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
     if (mod === "documentos") return isModuleEnabled("documentos") || isModuleEnabled("crm");
     return isModuleEnabled(mod as any);
   };
+  // Módulo que a empresa não tem, mas fica no menu com cadeado (respeitando o que o cargo permite).
+  const comCadeado = (mod?: string) => bloqueiosValem && !!mod && CADEADO_NO_MENU.includes(mod) && Object.keys(modulosEmpresa).length > 0
+    && !checkModule(mod) && (!!user?.isMaster || !cargoModulos || cargoPermiteModulo(cargoModulos, mod));
   const canAccessModule = (mod: string) => {
     if (user?.isMaster) return checkModule(mod);
     if (!cargoModulos) return checkModule(mod);
@@ -139,12 +142,12 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
             <div className="space-y-6 overflow-y-auto">
               {navSections
                 .map((section) => {
-                  if (section.reqModule && !canAccessModule(section.reqModule)) {
+                  if (section.reqModule && !canAccessModule(section.reqModule) && !comCadeado(section.reqModule)) {
                     return null;
                   }
 
                   const visibleItems = section.items.filter((item: any) => {
-                    if (item.reqModule && item.reqModule !== 'master' && !canAccessModule(item.reqModule)) return false;
+                    if (item.reqModule && item.reqModule !== 'master' && !canAccessModule(item.reqModule) && !comCadeado(item.reqModule)) return false;
                     if (item.reqModule === 'master' && !user?.isMaster) return false;
                     if (item.reqCondition && !conditionCheckers[item.reqCondition as NavReqCondition](user)) return false;
                     if (item.hideWhen === 'os-implementacao' && usaOsImplementacao) return false;
@@ -156,7 +159,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
 
                   if (visibleItems.length === 0) return null;
 
-                  return { ...section, items: visibleItems };
+                  return { ...section, items: visibleItems.map((item: any) => ({ ...item, cadeado: comCadeado(item.reqModule ?? section.reqModule) || trancado(item.path) })) };
                 })
                 .filter(Boolean)
                 .concat(secoesExtras({
@@ -192,7 +195,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                       return (
                         <Link key={item.name} to={item.path} onClick={() => setIsMobileMoreOpen(false)} className={btnClass}>
                           <ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0" />
-                          <span className="leading-tight break-words min-w-0">{item.name}{trancado(item.path) && <Lock className="w-3 h-3 ml-1 inline" aria-label="Bloqueado" />}</span>
+                          <span className="leading-tight break-words min-w-0">{item.name}{item.cadeado && <Lock className="w-3 h-3 ml-1 inline" aria-label="Bloqueado" />}</span>
                         </Link>
                       );
                     })}

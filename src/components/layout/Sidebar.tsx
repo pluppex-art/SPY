@@ -13,7 +13,7 @@ import { useUsaOsImplementacao } from "../../pages/os/hooks/useUsaOsImplementaca
 import { Logo } from "../ui/Logo";
 import { ITENS_RESUMO_FINANCEIRO, ITEM_AVANCADO_FINANCEIRO, ITEM_CONFIG_FINANCEIRO, useModoMenuFinanceiro } from "../../pages/finance/financeiroMenu";
 import { cargoPermiteModulo, modulosDoCargo } from "../../lib/accessControl";
-import { secoesExtras } from "./menuBloqueado";
+import { CADEADO_NO_MENU, secoesExtras } from "./menuBloqueado";
 
 interface SidebarProps {
   isSidebarCollapsed: boolean;
@@ -102,6 +102,9 @@ export function Sidebar({
     if (mod === "documentos") return isModuleEnabled("documentos") || isModuleEnabled("crm");
     return isModuleEnabled(mod);
   };
+  // Módulo que a empresa não tem, mas fica no menu com cadeado (respeitando o que o cargo permite).
+  const comCadeado = (mod?: string) => bloqueiosValem && !!mod && CADEADO_NO_MENU.includes(mod) && Object.keys(modulosEmpresa).length > 0
+    && !checkModule(mod) && (!!user?.isMaster || !cargoModulos || cargoPermiteModulo(cargoModulos, mod));
   const canAccessModule = (mod: string) => {
     if (user?.isMaster) return checkModule(mod);
     if (!cargoModulos) return checkModule(mod);
@@ -196,12 +199,12 @@ export function Sidebar({
         {(() => {
           const visibleSections: any[] = navSections
             .map((section) => {
-              if (section.reqModule && !canAccessModule(section.reqModule)) {
+              if (section.reqModule && !canAccessModule(section.reqModule) && !comCadeado(section.reqModule)) {
                 return null;
               }
 
               const visibleItems = section.items.filter((item: any) => {
-                if (item.reqModule && item.reqModule !== 'master' && !canAccessModule(item.reqModule)) return false;
+                if (item.reqModule && item.reqModule !== 'master' && !canAccessModule(item.reqModule) && !comCadeado(item.reqModule)) return false;
                 if (item.reqModule === 'master' && !user?.isMaster) return false;
                 if (item.reqCondition && !conditionCheckers[item.reqCondition as NavReqCondition](user)) return false;
                 if (item.hideWhen === 'os-implementacao' && usaOsImplementacao) return false;
@@ -213,7 +216,7 @@ export function Sidebar({
 
               if (visibleItems.length === 0) return null;
 
-              return { ...section, items: visibleItems };
+              return { ...section, items: visibleItems.map((item: any) => ({ ...item, cadeado: comCadeado(item.reqModule ?? section.reqModule) || trancado(item.path) })) };
             })
             .filter(Boolean)
             .concat(secoesExtras({
@@ -253,7 +256,7 @@ export function Sidebar({
                     >
                       <item.icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "!text-white" : "text-[var(--color-text-faint)]"}`} />
                       {!isSidebarCollapsed && (
-                        <span className={`truncate ${isActive ? "!text-white" : ""}`}>{t(item.name)}{trancado(item.path) && <Lock className="w-3 h-3 ml-1.5 inline opacity-70" aria-label="Bloqueado" />}</span>
+                        <span className={`truncate ${isActive ? "!text-white" : ""}`}>{t(item.name)}{item.cadeado && <Lock className="w-3 h-3 ml-1.5 inline opacity-70" aria-label="Bloqueado" />}</span>
                       )}
                     </button>
                   );
