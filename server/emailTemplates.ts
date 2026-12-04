@@ -294,6 +294,7 @@ export function passwordResetEmail(link: string, name?: string | null, brand?: E
     paragraphs: ["Recebemos um pedido para redefinir a senha da sua conta. Clique no botão abaixo para criar uma nova senha."],
     button: { label: "Criar nova senha", url: link },
     note: "Por segurança, este link expira em pouco tempo e só pode ser usado uma vez. Se você não pediu a redefinição, ignore este e-mail — sua senha continua a mesma.",
+    illustration: true,
     brand,
   });
 }
