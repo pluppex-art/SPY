@@ -198,3 +198,17 @@
 .ck-faixas > * { flex: 1 1 120px; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sp-line-strong); background: transparent; color: var(--sp-text); font: 700 15px/1.2 "Instrument Sans", system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .ck-faixas > *:hover { border-color: var(--sp-brand); }
 .ck-faixas > [aria-checked="true"] { background: var(--sp-brand); border-color: var(--sp-brand); color: #0b1120; }
+
+/* Versão clara (checkout do treinamento). */
+.sp-root.ck.ck-claro {
+  --sp-bg: #f8fafc; --sp-bg-2: #f1f5f9; --sp-warm: #f5f3ff; --sp-panel: #ffffff; --sp-panel-2: #f8fafc;
+  --sp-line: #e2e8f0; --sp-line-strong: #cbd5e1;
+  --sp-text: #0b1120; --sp-body: #334155; --sp-muted: #475569;
+  --sp-brand-text: #6d28d9; --sp-brand-tint: #ede9fe; --sp-glow: rgba(139,92,246,.25);
+  color-scheme: light; background: #f8fafc;
+}
+.sp-root.ck.ck-claro .ck-topo { background: #ffffff; border-bottom: 1px solid var(--sp-line); }
+.sp-root.ck.ck-claro input:not([type="checkbox"]):not([type="file"]) { background: #ffffff !important; color: #0b1120 !important; }
+.sp-root.ck.ck-claro input::placeholder { color: #64748b; }
+.sp-root.ck.ck-claro .ck-qr { border: 1px solid var(--sp-line); }
+.sp-root.ck.ck-claro .ck-seguro { color: #334155 !important; }

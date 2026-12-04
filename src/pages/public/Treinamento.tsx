@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, QrCode, Upload } from "lucide-react";
-import { useTemaEscuro } from "../../hooks/useTemaEscuro";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 import "../landing/landing.css";
 import "../landing/landing-polish.css";
@@ -27,7 +26,6 @@ const maskFone = (v: string) => {
 };
 
 export default function Treinamento() {
-  useTemaEscuro();
   const [info, setInfo] = useState<{ aberto: boolean; valorCents: number } | null>(null);
   const [dados, setDados] = useState({ nome: "", email: "", empresa: "", telefone: "" });
   const [aceite, setAceite] = useState(false);
@@ -73,10 +71,10 @@ export default function Treinamento() {
   const alerta = erro ? <p className="ck-erro" role="alert">{erro}</p> : null;
 
   return (
-    <div className="sp-root sv ck">
+    <div className="sp-root sv ck ck-claro">
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
-          <span className="sp-brand"><img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY" width={720} height={320} /></span>
+          <span className="sp-brand"><img className="sp-brand__img" src="/logo-topbar-claro.webp" alt="SPY" width={720} height={320} /></span>
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> Pagamento seguro</span>
         </div>
       </header>
