@@ -26,7 +26,7 @@ export function PaginaDeVenda({ tema, titulo, descricao, cta, children }: { tema
         <div className="sp-wrap sv-topo__barra">
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
             {/* a página de recuperação tem tema âmbar e usa a versão laranja da logo */}
-            <img className="sp-brand__img" src={tema === "sv-recupera" ? "/logo-topbar-laranja.webp" : "/logo-topbar.webp"} alt="SPY" width={720} height={320} decoding="async" />
+            <img className="sp-brand__img" src={tema === "sv-recupera" ? "/logo-topbar-laranja.webp" : "/logo-topbar.webp"} alt="SPY, Inteligência Comercial" width={720} height={320} decoding="async" />
           </Link>
           <a href="#planos" className="sp-btn sp-btn--primary sp-btn--sm">{cta}</a>
         </div>

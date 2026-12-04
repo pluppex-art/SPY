@@ -10,7 +10,7 @@
 import { EMAIL_IMAGES_B64 } from "./emailAssets.js";
 
 const BRAND = "SPY";
-const TAGLINE = "Seu assessor secreto de vendas";
+const TAGLINE = "Inteligência Comercial";
 /** Roxo padrão do SPY (mesmo DEFAULT_BRAND_COLOR do app): vale quando a empresa não definiu cor. */
 const COLOR_PRIMARY = "#7c3aed";
 const COLOR_TEXT = "#0f172a";

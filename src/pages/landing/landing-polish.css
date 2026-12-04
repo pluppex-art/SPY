@@ -1032,7 +1032,7 @@ html:has(.sp-root) body {
 /* logo oficial no topo (webp com fundo transparente) */
 .sp-brand__img {
   display: block;
-  height: 54px;
+  height: 62px; /* a assinatura "Inteligência Comercial" precisa desse tamanho para ser lida */
   width: auto;
   transition: transform 400ms var(--sp-ease), filter 300ms var(--sp-ease);
 }

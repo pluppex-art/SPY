@@ -9,7 +9,7 @@ export function SiteFooter() {
       <div className="sp-wrap">
         <div className="sp-footer__grid">
           <div className="sp-footer__brand">
-            <img src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} loading="lazy" decoding="async" style={{ height: 52, width: "auto", display: "block" }} />
+            <img src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} loading="lazy" decoding="async" style={{ height: 62, width: "auto", display: "block" }} />
             <p>Inteligência Comercial, com a Aurora, assistente de IA.</p>
           </div>
           <nav aria-label="Navegação do rodapé">

@@ -42,7 +42,7 @@ export default function SobreSpy() {
       <div className="max-w-5xl mx-auto space-y-10 md:space-y-14 pb-12">
         {/* Abertura */}
         <section className="rounded-[var(--radius-panel-lg)] border border-[var(--color-primary-blue)]/25 bg-[var(--color-surface-elevated)] bg-gradient-to-br from-[var(--color-primary-blue)]/12 via-transparent to-transparent p-6 md:p-12 text-center">
-          <div className="flex justify-center"><Logo variant="full" size={56} /></div>
+          <div className="flex justify-center"><Logo variant="full" assinatura size={56} /></div>
           <p className={`${rotulo} mt-6`}>SPY · Inteligência Comercial</p>
           <h2 className="mt-3 text-3xl md:text-5xl font-black tracking-tight leading-[1.1] text-[var(--color-text-primary)] text-balance">
             Venda até 30% mais. <span className="text-[var(--color-primary-blue)]">Sem preencher sistema.</span>

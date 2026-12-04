@@ -3,8 +3,8 @@
  * com quatro marcas, chapéu, olhos alegres e sorriso. Os arquivos de fontes/ são os do manual, sem redesenhar.
  *   node scripts/marca/gerar.mjs
  * Como o manual é aplicado aqui:
- *   - o nome é "SPY · Inteligência Comercial": a assinatura vai no menu lateral, no login, no banner de
- *     compartilhamento e em logo-full.png; onde o espaço é pequeno (topo das páginas, ícones e vídeos) vai sem ela;
+ *   - o nome é "SPY · Inteligência Comercial": toda logo horizontal leva a assinatura (pedido do dono em
+ *     04/12/2026); só o símbolo sozinho (ícones, favicon) e os vídeos já gravados vão sem ela;
  *   - dentro do sistema a mira e o chapéu usam a cor de cada empresa. O laranja fica só na página de recuperação,
  *     que tem tema âmbar.
  */
@@ -58,7 +58,7 @@ function quadrado(L, parte, { fundo = NOITE, raio = 0, cores = ROXO, ...camadas 
 const mascara = { cor: "#fff", olhos: null };
 const escuro = { cor: null, olhos: "#fff" };
 const claro = { cor: null, olhos: AMEIXA };
-const cheia = (opcoes = {}, cores = ROXO) => svg(720, 320, horizontal(opcoes), cores);
+const cheia = (opcoes = {}, cores = ROXO) => svg(720, 320, horizontal({ assinatura: true, ...opcoes }), cores);
 const tela = (w, h, larguraLogo, fundo = NOITE) => {
   const k = larguraLogo / 700;
   return svg(w, h, `<rect width="${w}" height="${h}" fill="${fundo}"/><g transform="translate(${(w - 720 * k) / 2} ${(h - 320 * k) / 2}) scale(${k.toFixed(4)})">${horizontal({ assinatura: true })}</g>`);
@@ -127,5 +127,5 @@ await navegador.close();
 
 fs.writeFileSync(path.join(PUBLIC, "spy-favicon.svg"), quadrado(256, 0.8, { raio: 58 }));
 // logo em vetor para os vídeos de venda
-fs.writeFileSync(path.join(AQUI, "..", "vsl", "logo.svg"), cheia({}));
+fs.writeFileSync(path.join(AQUI, "..", "vsl", "logo.svg"), cheia({ assinatura: false }));
 console.log(`${Object.keys(artes).length + 2} artes geradas`);
