@@ -36,7 +36,15 @@ const RECORTES: Recorte[] = [
 ];
 
 /** Sem pedido conhecido, ou se a empresa não tiver aquela parte, o relatório sai inteiro. */
-export function recortarRelatorio(r: Relatorio, pedido: string | null | undefined): { relatorio: Relatorio; titulo?: string } {
+export function recortarRelatorio(r: Relatorio, pedido: string | null | undefined, abaId?: string): { relatorio: Relatorio; titulo?: string } {
+  // Aba pedida pelo nome ("mensalidades", "corretores"…): vai inteira, com o título dela.
+  if (abaId) {
+    const areas = r.areas.flatMap((area) => {
+      const abas = area.abas.filter((a) => a.id === abaId);
+      return abas.length ? [{ ...area, abas }] : [];
+    });
+    if (areas.length) return { relatorio: { ...r, areas }, titulo: `de ${areas[0].abas[0].titulo}` };
+  }
   const p = String(pedido || "").toLowerCase().replace(/_/g, " ");
   const recorte = p && RECORTES.find((x) => x.quando.test(p));
   if (!recorte) return { relatorio: r };

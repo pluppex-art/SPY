@@ -25,7 +25,7 @@ export function registerRelatorioPdfRoutes(app: Express, { supabaseService, hasS
       if (erroDoRelatorio) throw new Error(erroDoRelatorio.message);
       const { data: empresa } = await supabaseService.from("tenants").select("primary_color").eq("id", link.tenant_id).maybeSingle();
       // "?tipo=" só reduz o que aparece; empresa, áreas e período continuam vindo da linha gravada.
-      const recorte = recortarRelatorio(data, typeof req.query.tipo === "string" ? req.query.tipo.slice(0, 80) : "");
+      const recorte = recortarRelatorio(data, typeof req.query.tipo === "string" ? req.query.tipo.slice(0, 80) : "", typeof req.query.aba === "string" ? req.query.aba.slice(0, 60) : undefined);
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `inline; filename="relatorio-spy-${link.fim}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");

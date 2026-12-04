@@ -21,10 +21,7 @@
  * que o allowlist não previu.
  */
 import type { Express } from "express";
-import { formatBRL } from "../src/lib/dinheiro.js";
 import { createHmac, timingSafeEqual } from "crypto";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { pdfDoRelatorio } from "../src/lib/relatorioPdf.js";
 
 interface Deps {
@@ -176,7 +173,6 @@ const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
-const brl = (v: unknown) => formatBRL(num(v));
 
 /** Área do relatório do sistema que corresponde a cada tipo que a Aurora pede aqui. */
 const AREA_DO_SISTEMA: Record<string, string> = { financeiro: "financeiro", leads: "vendas", propostas: "vendas", contratos: "vendas", tarefas: "operacoes" };
@@ -217,72 +213,39 @@ async function buildPdf(sb: any, payload: ReportTokenPayload): Promise<Buffer> {
   if (error) throw new Error(`Falha ao consultar ${entity.table}: ${error.message}`);
   const entries = rows || [];
 
-  const fmt = (col: ColumnDef, raw: unknown) => {
-    if (raw === null || raw === undefined || raw === "") return "—";
-    if (col.currency) return brl(raw);
-    if (col.map) return col.map[String(raw)] || String(raw);
-    return String(raw);
+  const { data: marca } = await sb.from("tenants").select("primary_color").eq("id", payload.t).maybeSingle();
+  return Buffer.from(pdfDaLista(entity, entries, { empresa: tenantNome, cor: marca?.primary_color, di: payload.di, df: payload.df, filtro: payload.exv || payload.st }).output("arraybuffer"));
+}
+
+/** Lista filtrada (um vendedor, um status, uma categoria…) no mesmo visual dos outros relatórios. */
+export function pdfDaLista(entity: EntityDef, entries: any[], o: { empresa: string; cor?: string | null; di?: string; df?: string; filtro?: string }) {
+  const valor = (col: ColumnDef, raw: unknown) => {
+    if (raw === null || raw === undefined || raw === "") return "";
+    return col.map ? col.map[String(raw)] || String(raw) : raw;
   };
-
-  const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text(entity.title, 14, 18);
-  doc.setFontSize(10);
-  doc.setTextColor(90);
-  doc.text(`${tenantNome} — emitido em ${new Date().toLocaleString("pt-BR")}`, 14, 25);
-  const periodo = payload.di || payload.df ? `Período: ${payload.di || "início"} a ${payload.df || "hoje"}` : "Período: todos os registros";
-  doc.text(periodo, 14, 30);
-  doc.setTextColor(0);
-
-  let startY = 36;
-  if (entity.sumColumn) {
-    if (entity.sumSplitColumn) {
-      const groups = new Map<string, number>();
-      for (const e of entries) {
-        const k = String(e[entity.sumSplitColumn] ?? "—");
-        groups.set(k, (groups.get(k) || 0) + num(e[entity.sumColumn]));
-      }
-      const cols = entity.columns.find((c) => c.key === entity.sumSplitColumn);
-      const head = [...groups.keys()].map((k) => (cols?.map ? cols.map[k] || k : k));
-      const totalA = [...groups.values()];
-      const saldo = totalA.length === 2 ? totalA[1] - totalA[0] : null;
-      autoTable(doc, {
-        startY,
-        head: [[...head, ...(saldo !== null ? ["Saldo"] : []), "Registros"]],
-        body: [[...totalA.map(brl), ...(saldo !== null ? [brl(saldo)] : []), String(entries.length)]],
-        theme: "grid",
-        headStyles: { fillColor: [37, 99, 235] },
-      });
-    } else {
-      const total = entries.reduce((s, e) => s + num(e[entity.sumColumn!]), 0);
-      autoTable(doc, {
-        startY,
-        head: [["Total", "Registros"]],
-        body: [[brl(total), String(entries.length)]],
-        theme: "grid",
-        headStyles: { fillColor: [37, 99, 235] },
-      });
+  const card = (titulo: string, v: number, formato: "moeda" | "numero") => ({ titulo, valor: v, formato, detalhe: "", alerta: false });
+  const soma = (linhas: any[]) => linhas.reduce((s, e) => s + num(e[entity.sumColumn!]), 0);
+  const cards = [card("Registros", entries.length, "numero")];
+  if (entity.sumColumn && entity.sumSplitColumn) {
+    const coluna = entity.columns.find((c) => c.key === entity.sumSplitColumn);
+    for (const k of new Set(entries.map((e) => String(e[entity.sumSplitColumn!] ?? "—")))) {
+      cards.push(card(coluna?.map?.[k] || k, soma(entries.filter((e) => String(e[entity.sumSplitColumn!] ?? "—") === k)), "moeda"));
     }
-    startY = (doc as any).lastAutoTable?.finalY + 8 || startY + 15;
-  } else {
-    autoTable(doc, { startY, head: [["Registros"]], body: [[String(entries.length)]], theme: "grid", headStyles: { fillColor: [37, 99, 235] } });
-    startY = (doc as any).lastAutoTable?.finalY + 8 || startY + 15;
-  }
+  } else if (entity.sumColumn) cards.push(card("Valor total", soma(entries), "moeda"));
 
-  if (entries.length <= DETAIL_LIMIT) {
-    autoTable(doc, {
-      startY,
-      head: [entity.columns.map((c) => c.label)],
-      body: entries.map((e: any) => entity.columns.map((c) => fmt(c, e[c.key]))),
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [55, 65, 81] },
-    });
-  } else {
-    doc.setFontSize(9);
-    doc.text(`${entries.length} registros no período — acima de ${DETAIL_LIMIT}, só o resumo acima é mostrado (peça um período menor para o detalhe completo).`, 14, startY);
-  }
-
-  return Buffer.from(doc.output("arraybuffer"));
+  const nome = entity.title.replace(/^Relatório /, "").replace(/ \/ .*$/, "");
+  return pdfDoRelatorio({
+    empresa: o.empresa, filial: o.filtro ? `Filtro: ${o.filtro}` : "", periodo: { inicio: o.di || "", fim: o.df || "" }, gerado_em: "",
+    avisos: entries.length ? [] : ["Nenhum registro com esse pedido."],
+    areas: [{ id: "vendas", titulo: "Lista", abas: [{
+      id: "lista", titulo: "Lista", nota: "", cards, graficos: [],
+      tabelas: [{
+        titulo: `${entries.length} registro(s)`, nota: "",
+        colunas: entity.columns.map((c) => ({ chave: c.key, titulo: c.label, formato: c.currency ? "moeda" : c.date ? "data" : "texto" })),
+        linhas: entries.map((e) => Object.fromEntries(entity.columns.map((c) => [c.key, valor(c, e[c.key])]))),
+      }],
+    }] }],
+  }, o.cor, nome, DETAIL_LIMIT);
 }
 
 /**

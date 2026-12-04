@@ -10,7 +10,7 @@ const VERMELHO: Cor = [225, 29, 72];
 const CORES_CARTAO: Cor[] = [[59, 130, 246], [147, 51, 234], [34, 160, 107], [99, 102, 241]];
 const SINAL: Record<string, string> = { moeda: "R$", percentual: "%", data: "D", texto: "T", numero: "#" };
 
-export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titulo?: string): jsPDF {
+export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titulo?: string, maxLinhas = MAX_LINHAS): jsPDF {
   const COR = corDe(corDaEmpresa || "");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const largura = pdf.internal.pageSize.getWidth();
@@ -131,13 +131,13 @@ export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titul
           margin: { left: MARGEM, right: MARGEM, top: TOPO_PAGINA, bottom: RODAPE },
           head: [t.colunas.map((c) => c.titulo.toUpperCase())],
           theme: "plain",
-          body: t.linhas.slice(0, MAX_LINHAS).map((l) => t.colunas.map((c) => formatarValor(l[c.chave], c.formato))),
+          body: t.linhas.slice(0, maxLinhas).map((l) => t.colunas.map((c) => formatarValor(l[c.chave], c.formato))),
           styles: { fontSize: 8, cellPadding: 2.4, textColor: TEXTO, lineColor: BORDA, lineWidth: { bottom: 0.2 } },
           headStyles: { fillColor: [248, 250, 252], textColor: APAGADO, fontStyle: "bold", fontSize: 6.8 },
           didParseCell: (d) => { if (direita(t.colunas[d.column.index].formato)) d.cell.styles.halign = "right"; },
         });
         y = (pdf as any).lastAutoTable.finalY + 3;
-        const nota = t.linhas.length > MAX_LINHAS ? `Mostrando ${MAX_LINHAS} linhas. A lista completa está no SPY, em Gerar relatório.` : t.nota;
+        const nota = t.linhas.length > maxLinhas ? `Mostrando ${maxLinhas} linhas. A lista completa está no SPY, em Gerar relatório.` : t.nota;
         if (nota) {
           garantir(5);
           texto(nota, MARGEM, y + 2, 7, [100, 116, 139]);
@@ -159,7 +159,7 @@ export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titul
     destaque: titulo || (r.areas.length === 1 ? `de ${r.areas[0].titulo}` : "geral"),
     dados: [
       { rotulo: "Empresa", valor: [r.empresa, r.filial].filter(Boolean).join(" · ") },
-      { rotulo: "Período", valor: `${dataBR(r.periodo.inicio)} a ${dataBR(r.periodo.fim)}` },
+      { rotulo: "Período", valor: r.periodo.inicio || r.periodo.fim ? `${dataBR(r.periodo.inicio) || "início"} a ${dataBR(r.periodo.fim) || "hoje"}` : "Todos os registros" },
     ],
     gerado: geradoEm(),
   });
