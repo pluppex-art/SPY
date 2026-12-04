@@ -2,6 +2,14 @@ import { Gauge, Zap, Megaphone, HeartHandshake, BarChart3 } from "lucide-react";
 
 type TabId = "executivo" | "comercial" | "marketing" | "sucesso" | "bi";
 
+export const ABAS_DO_DASHBOARD: { id: TabId; label: string; icon: typeof Gauge }[] = [
+  { id: "executivo", label: "Central de Receita", icon: Gauge },
+  { id: "comercial", label: "Comercial", icon: Zap },
+  { id: "marketing", label: "Marketing", icon: Megaphone },
+  { id: "sucesso", label: "Retenção", icon: HeartHandshake },
+  { id: "bi", label: "BI", icon: BarChart3 },
+];
+
 export function DashboardActionsTabs(props: {
   activeTab: TabId;
   onTabChange: (id: TabId) => void;
@@ -10,13 +18,7 @@ export function DashboardActionsTabs(props: {
 
   return (
     <div className="flex bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-[var(--radius-control)] p-1 w-full sm:w-fit max-w-full overflow-x-auto scrollbar-none gap-1 shadow-sm">
-      {[
-        { id: "executivo" as const, label: "Central de Receita", icon: Gauge },
-        { id: "comercial" as const, label: "Comercial", icon: Zap },
-        { id: "marketing" as const, label: "Marketing", icon: Megaphone },
-        { id: "sucesso" as const, label: "Retenção", icon: HeartHandshake },
-        { id: "bi" as const, label: "BI", icon: BarChart3 },
-      ].map((tab) => (
+      {ABAS_DO_DASHBOARD.map((tab) => (
         <button
           key={tab.id}
           type="button"
