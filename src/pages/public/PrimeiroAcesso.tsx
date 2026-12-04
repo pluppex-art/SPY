@@ -1,6 +1,7 @@
 /** Primeiro acesso de quem comprou no treinamento: e-mail (pode trocar) e senha duas vezes; cria a empresa e entra. */
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { AgenteDoLogin } from "../auth/components/AgenteDoLogin";
 import { FieldInput } from "../auth/components/LoginForm";
 import { AuthLayout, hexAlpha } from "../auth/components/AuthLayout";
 import { supabase } from "../../lib/supabase";
@@ -16,6 +17,7 @@ export default function PrimeiroAcesso() {
   const [ver, setVer] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [campo, setCampo] = useState<"email" | "senha" | null>(null); // onde a pessoa está digitando, para o agente reagir
   const cor = LOGIN_DEFAULT_COLOR;
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function PrimeiroAcesso() {
   };
 
   const olho = (
-    <button type="button" onClick={() => setVer((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5" style={{ color: "#64748B" }} aria-label={ver ? "Ocultar senha" : "Mostrar senha"}>
+    <button type="button" onClick={() => setVer((v) => !v)} onMouseDown={(e) => e.preventDefault()} className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5" style={{ color: "#64748B" }} aria-label={ver ? "Ocultar senha" : "Mostrar senha"}>
       {ver ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
     </button>
   );
@@ -63,7 +65,10 @@ export default function PrimeiroAcesso() {
         </div>
       )}
       {estado === "formulario" && (
-        <form onSubmit={criar} className="space-y-5">
+        <form onSubmit={criar} className="space-y-5"
+          onFocus={(e) => setCampo(e.target.id === "pa-email" ? "email" : e.target.id.startsWith("pa-senha") ? "senha" : null)}
+          onBlur={() => setCampo(null)}>
+          <AgenteDoLogin cor={cor} campo={campo} letras={email.length} entrando={ocupado} erro={!!erro} />
           <div className="space-y-1.5">{rotulo("pa-email", "Seu e-mail de acesso")}<FieldInput id="pa-email" type="email" value={email} onChange={setEmail} placeholder="voce@empresa.com" icon={Mail} primaryColor={cor} autoComplete="email" /></div>
           <div className="space-y-1.5">{rotulo("pa-senha", "Senha (mínimo de 8 caracteres)")}<FieldInput id="pa-senha" type={ver ? "text" : "password"} value={senha} onChange={setSenha} placeholder="••••••••" icon={Lock} primaryColor={cor} autoComplete="new-password" rightSlot={olho} /></div>
           <div className="space-y-1.5">{rotulo("pa-senha2", "Repita a senha")}<FieldInput id="pa-senha2" type={ver ? "text" : "password"} value={repetida} onChange={setRepetida} placeholder="••••••••" icon={Lock} primaryColor={cor} autoComplete="new-password" /></div>
