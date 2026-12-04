@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card } from "../../../components/ui/card";
 import { SectionTitle } from "../../../components/ui/section-title";
@@ -42,6 +42,9 @@ export function QuadroDeIndicacoes({ titulo, visiveis, carregando, produtosDe, f
   const todos = visiveis.flatMap((v) => v.indicadores.map((p) => ({ ...p, vendedor: v.nome, id: `${v.chave}-${p.chave}` })))
     .sort((a, b) => b.valor - a.valor || b.indicados.length - a.indicados.length);
   const lista = q ? todos.filter((p) => normal(`${p.nome} ${p.vendedor} ${p.indicados.map((c) => c.nome).join(" ")}`).includes(q)) : todos;
+  // O da esquerda que está escolhido; sem escolha (ou fora da busca), vale o primeiro.
+  const selecionado = lista.find((p) => p.id === aberto) ?? lista[0];
+  const produtos = selecionado ? produtosDe(selecionado.indicados.map((c) => c.leadId)) : [];
   const total = lista.reduce((a, p) => ({ indicados: a.indicados + p.indicados.length, vendas: a.vendas + p.vendas, valor: a.valor + p.valor }), { indicados: 0, vendas: 0, valor: 0 });
 
   return (
@@ -62,65 +65,63 @@ export function QuadroDeIndicacoes({ titulo, visiveis, carregando, produtosDe, f
             <div key={t} className="px-4 py-2.5 min-w-0"><dt className={rotulo}>{t}</dt><dd className="m-0 text-sm font-black font-mono text-[var(--color-text-primary)] truncate">{v.toLocaleString("pt-BR")}</dd></div>
           ))}
         </dl>
-        {lista.length === 0 ? <p className="px-4 py-8 text-center text-xs text-[var(--color-text-faint)]">Nada encontrado para “{busca}”.</p> : (
-          <div className="pb-3">
-            <Paginas itens={lista} chave={q}>
-              {(pagina) => pagina.map((p) => {
-                const sim = aberto === p.id;
-                const produtos = sim ? produtosDe(p.indicados.map((c) => c.leadId)) : [];
-                return (
-                  <div key={p.id} className="border-b border-[var(--color-border-subtle)]">
-                    <button type="button" aria-expanded={sim} onClick={() => setAberto(sim ? null : p.id)} className="w-full flex items-center gap-3 px-4 py-3 bg-transparent border-0 cursor-pointer text-left hover:bg-[var(--color-surface-sunken)]">
+        {!selecionado ? <p className="px-4 py-8 text-center text-xs text-[var(--color-text-faint)]">Nada encontrado para “{busca}”.</p> : (
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-5 min-w-0 pb-3 border-b md:border-b-0 md:border-r border-[var(--color-border-subtle)]">
+              <p className={`${rotulo} px-4 pt-3 pb-2`}>Parceiro que indicou</p>
+              <Paginas itens={lista} chave={q}>
+                {(pagina) => pagina.map((p) => {
+                  const sim = selecionado.id === p.id;
+                  return (
+                    <button key={p.id} type="button" aria-pressed={sim} onClick={() => setAberto(p.id)} className={`w-full flex items-center gap-3 px-4 py-3 border-0 border-t border-solid border-[var(--color-border-subtle)] cursor-pointer text-left ${sim ? "bg-[var(--color-primary-blue)]/10" : "bg-transparent hover:bg-[var(--color-surface-sunken)]"}`}>
                       <span className="flex-1 min-w-0">
                         <span className="block text-xs font-bold truncate text-[var(--color-text-primary)]">{p.nome}</span>
                         <span className="block text-[11px] text-[var(--color-text-muted)]">com {p.vendedor} · {p.indicados.length} indicado{p.indicados.length === 1 ? "" : "s"} · {p.vendas} venda{p.vendas === 1 ? "" : "s"}</span>
                       </span>
                       <span className="shrink-0 text-xs font-black font-mono text-[var(--color-text-primary)]">{formatCurrency(p.valor)}</span>
-                      <ChevronDown aria-hidden="true" className={`w-4 h-4 shrink-0 text-[var(--color-text-faint)] transition-transform ${sim ? "rotate-180" : ""}`} />
+                      <ChevronRight aria-hidden="true" className={`w-4 h-4 shrink-0 ${sim ? "text-[var(--color-primary-blue)]" : "text-[var(--color-text-faint)]"}`} />
                     </button>
-                    {sim && (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-4 pb-4">
-                        <div className="min-w-0">
-                          <p className={`${rotulo} mb-1`}>Indicados</p>
-                          <Paginas itens={p.indicados} chave={p.id}>
-                            {(itens) => (
-                              <ul className="list-none m-0 p-0 divide-y divide-[var(--color-border-subtle)]">
-                                {itens.map((c) => (
-                                  <li key={c.id} className="flex items-center gap-2 py-1.5 text-xs">
-                                    <span className={`w-2 h-2 shrink-0 rounded-full ${COR[c.situacao]}`} aria-hidden="true" />
-                                    <span className="flex-1 min-w-0 truncate font-bold">{c.nome}</span>
-                                    <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">{c.situacao}</span>
-                                    <span className="shrink-0 w-24 text-right font-mono">{c.valor > 0 ? formatCurrency(c.valor) : "—"}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </Paginas>
-                        </div>
-                        <div className="min-w-0">
-                          <p className={`${rotulo} mb-1`}>Produtos vendidos a eles</p>
-                          {produtos.length === 0 ? <p className="text-[11px] text-[var(--color-text-faint)]">Nenhum produto vendido ainda.</p> : (
-                            <Paginas itens={produtos} chave={p.id}>
-                              {(itens) => (
-                                <ul className="list-none m-0 p-0 divide-y divide-[var(--color-border-subtle)]">
-                                  {itens.map((pr) => (
-                                    <li key={pr.id} className="flex items-center gap-2 py-1.5 text-xs">
-                                      <span className="flex-1 min-w-0 truncate" title={pr.nome}>{pr.nome}</span>
-                                      <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">× {pr.vendas}</span>
-                                      <span className="shrink-0 w-24 text-right font-mono font-bold">{formatCurrency(pr.receita)}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </Paginas>
-                          )}
-                        </div>
-                      </div>
+                  );
+                })}
+              </Paginas>
+            </div>
+            <div className="md:col-span-7 min-w-0 px-4 pt-3 pb-4 space-y-4">
+              <div>
+                <p className={`${rotulo} mb-1`}>Quem {selecionado.nome} indicou</p>
+                <Paginas itens={selecionado.indicados} chave={selecionado.id}>
+                  {(itens) => (
+                    <ul className="list-none m-0 p-0 divide-y divide-[var(--color-border-subtle)]">
+                      {itens.map((c) => (
+                        <li key={c.id} className="flex items-center gap-2 py-2 text-xs">
+                          <span className={`w-2 h-2 shrink-0 rounded-full ${COR[c.situacao]}`} aria-hidden="true" />
+                          <span className="flex-1 min-w-0 truncate font-bold">{c.nome}</span>
+                          <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">{c.situacao}</span>
+                          <span className="shrink-0 w-24 text-right font-mono">{c.valor > 0 ? formatCurrency(c.valor) : "—"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Paginas>
+              </div>
+              <div>
+                <p className={`${rotulo} mb-1`}>Produtos vendidos a eles</p>
+                {produtos.length === 0 ? <p className="text-[11px] text-[var(--color-text-faint)]">Nenhum produto vendido ainda.</p> : (
+                  <Paginas itens={produtos} chave={selecionado.id}>
+                    {(itens) => (
+                      <ul className="list-none m-0 p-0 divide-y divide-[var(--color-border-subtle)]">
+                        {itens.map((pr) => (
+                          <li key={pr.id} className="flex items-center gap-2 py-2 text-xs">
+                            <span className="flex-1 min-w-0 truncate" title={pr.nome}>{pr.nome}</span>
+                            <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">× {pr.vendas}</span>
+                            <span className="shrink-0 w-24 text-right font-mono font-bold">{formatCurrency(pr.receita)}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </div>
-                );
-              })}
-            </Paginas>
+                  </Paginas>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </>)}
