@@ -1,0 +1,49 @@
+/**
+ * Lista única das travas: cada produto vendido, as telas dele e como ele é travado HOJE.
+ * Os módulos que cada produto liga vêm de ITENS_SPY (checkout). O quadro do admin e o menu com cadeado leem daqui.
+ * Ao mudar uma trava no app, mude aqui também: tests/lib/travas.test.ts confere o endereço contra o App.tsx.
+ */
+import { ITENS_SPY, SOBRE_O_MODULO } from "./catalogoSpy.js";
+
+/** endereco = não abre nem digitando o endereço · tela = a própria tela mostra o cadeado · servidor = o servidor recusa ·
+ *  aberta = some do menu, mas a tela abre pelo endereço · nenhuma = não há trava no sistema. */
+export type Trava = "endereco" | "tela" | "servidor" | "aberta" | "nenhuma";
+export type TipoDeProduto = "agente" | "modulo" | "segmento";
+export interface ProdutoTravado { sku: string; tipo: TipoDeProduto; trava: Trava; telas: string[]; /** aparece com cadeado no menu quando falta */ noMenu?: boolean }
+
+const p = (sku: string, tipo: TipoDeProduto, trava: Trava, telas: string[] = [], noMenu = false): ProdutoTravado => ({ sku, tipo, trava, telas, noMenu });
+
+export const PRODUTOS_E_TRAVAS: ProdutoTravado[] = [
+  p("SPY-ADD-USUARIO", "agente", "servidor", [], true),
+  p("SPY-ADD-AURORA", "agente", "endereco", ["/app/ia"], true),
+  p("SPY-MOD-FINANCEIRO", "modulo", "endereco", ["/app/financeiro"], true),
+  p("SPY-MOD-MARKETING", "modulo", "endereco", ["/app/marketing"], true),
+  p("SPY-MOD-ENGAJAMENTO", "modulo", "aberta", ["/app/mensageria"], true),
+  p("SPY-MOD-AGENDAMENTO", "modulo", "aberta", ["/app/agendamento"], true),
+  p("SPY-MOD-BI", "modulo", "aberta", ["/app/indicadores", "/app/relatorios"], true),
+  p("SPY-MOD-RH", "modulo", "aberta", ["/app/equipe"], true),
+  p("SPY-MOD-CHATBOT", "modulo", "tela", ["/app/mensageria?aba=chatbot"], true),
+  p("SPY-ADD-RADAR", "agente", "tela", ["/app/crm/radar"], true),
+  p("SPY-ADD-INTERNO", "agente", "servidor", [], true),
+  p("SPY-ADD-JULIA", "agente", "nenhuma"),
+  p("SPY-ADD-CLOSER", "agente", "nenhuma"),
+  p("SPY-ADD-CS", "agente", "nenhuma"),
+  p("SPY-MOD-IMOBILIARIA", "segmento", "endereco", ["/app/imobiliario"]),
+  p("SPY-MOD-AUTOMOTIVO", "segmento", "endereco", ["/app/automotivo"]),
+  p("SPY-MOD-VAREJO", "segmento", "endereco", ["/app/varejo"]),
+  p("SPY-MOD-SOLAR", "segmento", "endereco", ["/app/energia-solar"]),
+  p("SPY-MOD-CLINICA", "segmento", "endereco", ["/app/clinicas"]),
+  p("SPY-MOD-EDUCACAO", "segmento", "endereco", ["/app/educacao"]),
+];
+
+export const nomeDoProduto = (sku: string) => SOBRE_O_MODULO[sku]?.[0] ?? sku;
+
+/** A empresa tem o produto? O usuário adicional liga também a Aurora, então vale só o módulo do assessor. */
+export function empresaTem(modulos: Record<string, unknown> | null | undefined, sku: string): boolean {
+  const ligados = ITENS_SPY[sku]?.modulos ?? [];
+  const confere = sku === "SPY-ADD-USUARIO" ? ligados.slice(0, 1) : ligados;
+  return confere.some((m) => modulos?.[m] === true);
+}
+
+/** Módulos que aparecem no menu com cadeado quando a empresa não tem. */
+export const MODULOS_NO_MENU = PRODUTOS_E_TRAVAS.filter((x) => x.noMenu).map((x) => ITENS_SPY[x.sku].modulos[0]);

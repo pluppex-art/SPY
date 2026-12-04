@@ -11,6 +11,7 @@ import { supabase } from "../../lib/supabase";
 import { AdminOverviewTab } from "./components/AdminOverviewTab";
 import { AdminTenantsTab } from "./components/AdminTenantsTab";
 import { AdminModulesTab } from "./components/AdminModulesTab";
+import { AdminTravasTab } from "./components/AdminTravasTab";
 import { AdminModuleManifestTab } from "./components/AdminModuleManifestTab";
 import { AdminToolsTab } from "./components/AdminToolsTab";
 import { AdminAgentsTab } from "./components/AdminAgentsTab";
@@ -41,6 +42,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
   tenants: [
     { id: "empresas", label: "Empresas & Instâncias" },
     { id: "modulos", label: "Módulos por empresa" },
+    { id: "travas", label: "Travas por empresa" },
   ],
   plans: [
     { id: "catalogo", label: "Planos & Pacotes" },
@@ -258,6 +260,8 @@ export default function AdminSaaS() {
           onTenantChange={(name) => setSelectedTenantForModules(name)}
         />
       )}
+
+      {activeTab === "tenants" && activeSub === "travas" && <AdminTravasTab />}
 
       {activeTab === "plans" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "plans" && activeSub === "modulos" && <ModulePlansMatrix />}
