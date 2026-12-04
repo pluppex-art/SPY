@@ -2,10 +2,10 @@ import { Lock, Users } from "lucide-react";
 import { SOBRE_O_MODULO, skuDoModulo } from "../../lib/catalogoSpy";
 
 /** Módulos de uso geral que aparecem no menu com cadeado quando a empresa não tem (os de segmento ficam só na página). */
-const COM_CADEADO = ["financeiro", "marketing", "engajamento", "agendamento", "bi", "rh", "chatbot", "radar", "agente_interno"];
+const COM_CADEADO = ["agente_secreto", "aurora", "financeiro", "marketing", "engajamento", "agendamento", "bi", "rh", "chatbot", "radar", "agente_interno"];
 
 /**
- * Seções que o menu acrescenta para o administrador: o que falta contratar e o cadastro de usuários.
+ * Seções que o menu acrescenta para quem administra (administrador da empresa, parceiro ou master): o que falta contratar e o cadastro de usuários.
  * Não tira nada do menu: só mostra o que antes ficava escondido.
  */
 export function secoesExtras({ admin, ligado }: { admin: boolean; ligado: (modulo: string) => boolean }) {

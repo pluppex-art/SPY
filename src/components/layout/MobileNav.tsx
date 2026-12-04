@@ -155,8 +155,8 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                 })
                 .filter(Boolean)
                 .concat(secoesExtras({
-                  // Só o administrador da empresa vê o que dá para contratar; espera os módulos carregarem.
-                  admin: !!user?.isTenantAdmin && !user?.isMaster && !user?.partnerId && Object.keys(modulosEmpresa).length > 0,
+                  // Quem administra (inclusive master e parceiro, olhando a empresa aberta) vê o que dá para contratar; espera os módulos carregarem.
+                  admin: !!(user?.isTenantAdmin || user?.isMaster || user?.partnerId) && Object.keys(modulosEmpresa).length > 0,
                   ligado: checkModule,
                 }))
                 .map((section: any, idx) => (
