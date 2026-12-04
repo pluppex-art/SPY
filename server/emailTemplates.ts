@@ -99,20 +99,20 @@ function render(spec: Spec): RenderedEmail {
     used.add(name);
     return `<img src="cid:${name}@spy" alt="" width="${size}" height="${size}" style="display:block;border:0;width:${size}px;height:${size}px;${style}">`;
   };
+  /** Logo oficial (arte, com a tipografia da marca). O texto alternativo aparece se o leitor bloquear imagens. */
+  const logo = (width: number) => {
+    used.add("logo-white");
+    const height = Math.round((width * 268) / 720);
+    return `<img src="cid:logo-white@spy" alt="${BRAND} · ${TAGLINE}" width="${width}" height="${height}" style="display:block;border:0;width:${width}px;height:${height}px;color:#ffffff;font-size:14px;font-weight:700;font-family:${FONT};">`;
+  };
   const gradient = `background:${strong};background-image:linear-gradient(135deg,${deep} 0%,${strong} 100%);`;
   const pillColor = spec.pill.color === "brand" ? strong : spec.pill.color;
 
   // ── Cabeçalho ──
   const header = `<tr><td style="${gradient}padding:26px 40px;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      <td valign="middle" style="width:1%;white-space:nowrap;"><table role="presentation" cellspacing="0" cellpadding="0"><tr>
-        <td style="padding-right:14px;">${img("mark-white", 52)}</td>
-        <td>
-          <div style="font-size:28px;line-height:1;font-weight:800;letter-spacing:4px;color:#ffffff;font-family:${FONT};">${BRAND}</div>
-          <div style="margin-top:6px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#ffffff;opacity:.85;font-family:${FONT};">${TAGLINE}</div>
-        </td>
-      </tr></table></td>
-      <td align="right" valign="middle">
+      <td valign="middle" style="width:1%;white-space:nowrap;">${logo(190)}</td>
+      <td class="so-grande" align="right" valign="middle">
         <table role="presentation" cellspacing="0" cellpadding="0" align="right"><tr>
           <td align="right" style="padding-right:18px;border-right:1px solid rgba(255,255,255,.35);">
             <div style="font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#ffffff;font-family:${FONT};">${esc(spec.headerRight.line1)}</div>
@@ -202,18 +202,12 @@ function render(spec: Spec): RenderedEmail {
     .join("");
   const footer = `<tr><td style="${gradient}padding:26px 40px;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      <td valign="middle" style="width:1%;white-space:nowrap;"><table role="presentation" cellspacing="0" cellpadding="0"><tr>
-        <td style="padding-right:12px;">${img("mark-white", 40)}</td>
-        <td>
-          <div style="font-size:22px;line-height:1;font-weight:800;letter-spacing:3px;color:#ffffff;font-family:${FONT};">${BRAND}</div>
-          <div style="margin-top:5px;font-size:9.5px;letter-spacing:2.5px;text-transform:uppercase;color:#ffffff;opacity:.85;font-family:${FONT};">${TAGLINE}</div>
-        </td>
-      </tr></table></td>
-      <td valign="middle" style="padding:0 14px 0 18px;"><div style="border-left:1px solid rgba(255,255,255,.35);padding-left:16px;">
+      <td valign="middle" style="width:1%;white-space:nowrap;">${logo(150)}</td>
+      <td class="so-grande" valign="middle" style="padding:0 14px 0 18px;"><div style="border-left:1px solid rgba(255,255,255,.35);padding-left:16px;">
         <div style="font-size:13px;line-height:1.4;font-weight:700;color:#ffffff;font-family:${FONT};">Mais leads. Mais vendas. Mais resultados.</div>
         <div style="margin-top:3px;font-size:12px;line-height:1.4;color:#ffffff;opacity:.85;font-family:${FONT};">Automatize, acompanhe e converta com o ${BRAND}</div>
       </div></td>
-      <td align="right" valign="middle"><table role="presentation" cellspacing="0" cellpadding="0" align="right"><tr>${footerIcons}</tr></table></td>
+      <td class="so-grande" align="right" valign="middle"><table role="presentation" cellspacing="0" cellpadding="0" align="right"><tr>${footerIcons}</tr></table></td>
     </tr></table>
   </td></tr>`;
 
@@ -227,7 +221,7 @@ function render(spec: Spec): RenderedEmail {
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
-<style>@media (max-width:620px){.col-r{padding-left:0!important;margin-top:24px}.pad{padding-left:22px!important;padding-right:22px!important}h1{font-size:32px!important}}</style>
+<style>@media (max-width:620px){.col-r{padding-left:0!important;margin-top:24px}.pad{padding-left:22px!important;padding-right:22px!important}h1{font-size:32px!important}.so-grande{display:none!important}}</style>
 <title>${esc(spec.subject)}</title></head>
 <body style="margin:0;padding:0;background:#eef2f7;font-family:${FONT};">
   <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(spec.preheader)}</span>

@@ -96,6 +96,8 @@ const artes = {
 
 // a marca embutida nos e-mails (server/emailAssets.ts): branca sobre a cor da empresa, ameixa no claro
 const doEmail = {
+  // logo oficial inteira, branca, do cabeçalho e do rodapé (720x268: a horizontal sem a sobra de cima e de baixo)
+  "logo-white": svg(720, 268, `<g transform="translate(0 -26)">${horizontal({ assinatura: true, cor: "#fff", olhos: "#fff", texto: "#fff" })}</g>`),
   "mark-white": quadrado(144, 1.04, { fundo: null, cor: "#fff", olhos: "#fff" }),
   "mark-dark": quadrado(144, 1.04, { fundo: null, cor: AMEIXA, olhos: AMEIXA }),
 };
