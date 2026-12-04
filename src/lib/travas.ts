@@ -19,8 +19,8 @@ export const PRODUTOS_E_TRAVAS: ProdutoTravado[] = [
   p("SPY-MOD-FINANCEIRO", "modulo", "endereco", ["/app/financeiro"], true),
   p("SPY-MOD-MARKETING", "modulo", "endereco", ["/app/marketing"], true),
   p("SPY-MOD-ENGAJAMENTO", "modulo", "aberta", ["/app/mensageria"], true),
-  p("SPY-MOD-AGENDAMENTO", "modulo", "aberta", ["/app/agendamento"], true),
-  p("SPY-MOD-BI", "modulo", "aberta", ["/app/indicadores", "/app/relatorios"], true),
+  p("SPY-MOD-AGENDAMENTO", "modulo", "tela", ["/app/agendamento"], true),
+  p("SPY-MOD-BI", "modulo", "tela", ["/app/indicadores", "/app/relatorios"], true),
   p("SPY-MOD-RH", "modulo", "aberta", ["/app/equipe"], true),
   p("SPY-MOD-CHATBOT", "modulo", "tela", ["/app/mensageria?aba=chatbot"], true),
   p("SPY-ADD-RADAR", "agente", "tela", ["/app/crm/radar"], true),
@@ -62,17 +62,25 @@ export function aplicarAcesso(modulos: Record<string, boolean>, chaves: string[]
 /** Bloqueado, mas com alguma tela ainda abrindo pelo endereço. */
 export const bloqueioIncompleto = (modulos: Record<string, unknown>, telas: string[]) => telas.some((t) => modulos[`pg:${t}`] !== false);
 
-/** Telas que o bloqueio marca como ocultas: as sem trava própria e o Radar, cuja trava na tela cobre só duas abas. */
+/** Sem trava no próprio endereço: quem tranca é o Layout, pelo pop-up. */
+const SEM_TRAVA_PROPRIA = ["SPY-MOD-AGENDAMENTO", "SPY-MOD-BI"];
+
+/** Telas que o bloqueio marca como ocultas: as dos produtos sem trava própria. */
 export function telasParaMarcar(sku: string): string[] {
   const p = PRODUTOS_E_TRAVAS.find((x) => x.sku === sku);
-  return p && (p.trava === "aberta" || sku === "SPY-ADD-RADAR") ? p.telas : [];
+  return p && (p.trava === "aberta" || SEM_TRAVA_PROPRIA.includes(sku)) ? p.telas : [];
 }
 
-/** O endereço é de um produto bloqueado (não contratado e marcado)? Devolve o módulo, para mostrar o cadeado com a compra. */
+/**
+ * Só trancam com a marca do admin: o chat, porque há empresa com ele desligado que o usa todo dia; e Equipe e RH,
+ * porque o cadastro de usuários fica na mesma tela (empresa nova nasce com RH desligado).
+ */
+const SO_COM_MARCA = ["SPY-MOD-ENGAJAMENTO", "SPY-MOD-RH"];
+
+/** O endereço é de um produto que a empresa não tem? Devolve o módulo, para abrir o pop-up do cadeado. */
 export function produtoBloqueadoNaRota(modulos: Record<string, unknown> | null | undefined, caminho: string): string | null {
-  if (!modulos) return null;
+  if (!modulos || Object.keys(modulos).length === 0) return null;
   const achado = PRODUTOS_E_TRAVAS.find((p) => !empresaTem(modulos, p.sku)
-    // O Radar desligado já basta; os demais só com a marca de bloqueio (há empresa com o chat desligado que o usa).
-    && telasParaMarcar(p.sku).some((t) => (modulos[`pg:${t}`] === false || (p.sku === "SPY-ADD-RADAR" && modulos.radar === false)) && (caminho === t || caminho.startsWith(`${t}/`))));
+    && telasParaMarcar(p.sku).some((t) => (modulos[`pg:${t}`] === false || !SO_COM_MARCA.includes(p.sku)) && (caminho === t || caminho.startsWith(`${t}/`))));
   return achado ? ITENS_SPY[achado.sku].modulos[0] : null;
 }

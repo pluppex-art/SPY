@@ -1,3 +1,4 @@
+import { ModuloBloqueado } from "../../components/ModuloBloqueado";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bot, Plus, Trash2, Loader2, Pencil } from "lucide-react";
@@ -35,9 +36,9 @@ export default function Chatbot() {
   // O chatbot é um agente vendido à parte: sem o módulo contratado, nem a página abre pelo endereço direto.
   if (!isModuleEnabled("chatbot")) {
     return (
-      <PageContainer title="Chatbot" description="Agente de chatbot do seu WhatsApp.">
-        <EmptyState icon={Bot} title="Chatbot não contratado" description="O chatbot é um agente à parte. Fale com a equipe do SPY para contratar e ativar na sua empresa." />
-      </PageContainer>
+      <ModuloBloqueado modulo="chatbot">
+        <PageContainer title="Chatbot" description="Atendimento automático no WhatsApp com regras que você mesmo monta."><div /></PageContainer>
+      </ModuloBloqueado>
     );
   }
 

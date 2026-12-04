@@ -15,6 +15,6 @@ export function secoesExtras({ admin, ligado }: { admin: boolean; ligado: (modul
   return [
     // Cadastrar a equipe faz parte de todo plano, mesmo sem o módulo de RH (que é onde a tela aparece no menu).
     ...(ligado("rh") ? [] : [{ title: "Equipe", items: [{ name: "Usuários da Equipe", path: "/app/equipe", icon: Users }] }]),
-    { title: "Liberar módulos", items: [...itens, { name: "Todos os módulos", path: "/app/modulos", icon: Lock }] },
+    ...(itens.length ? [{ title: "Módulos bloqueados", items: itens }] : []),
   ];
 }

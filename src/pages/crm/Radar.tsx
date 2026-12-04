@@ -319,7 +319,7 @@ export default function Radar() {
       </nav>
 
       {(lado === "grupos" || lado === "pesquisa") && !radarContratado ? (
-        <ModuloBloqueado modulo="radar" />
+        <ModuloBloqueado modulo="radar">{lado === "grupos" ? <RadarGrupos /> : <RadarPesquisa />}</ModuloBloqueado>
       ) : lado === "grupos" ? (
         <RadarGrupos />
       ) : lado === "pesquisa" ? (

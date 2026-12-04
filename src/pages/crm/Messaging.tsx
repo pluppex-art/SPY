@@ -1,7 +1,7 @@
 import { uniqueSellers, sameSeller } from "../../lib/sellerNames";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MessageCircle, Users, Bot, Loader2 } from "lucide-react";
+import { Lock, MessageCircle, Users, Bot, Loader2 } from "lucide-react";
 import { useMessaging } from "./messaging/useMessaging";
 import { ChatListSidebar } from "./messaging/ChatListSidebar";
 import { ActiveChatArea } from "./messaging/ActiveChatArea";
@@ -24,7 +24,7 @@ export default function Messaging() {
   const temChatbot = isModuleEnabled("chatbot");
   const [params, setParams] = useSearchParams();
   const abaUrl = params.get("aba");
-  const [mode, setModeState] = useState<MessagingMode>(abaUrl === "equipe" ? "equipe" : abaUrl === "chatbot" && temChatbot ? "chatbot" : "conversas");
+  const [mode, setModeState] = useState<MessagingMode>(abaUrl === "equipe" ? "equipe" : abaUrl === "chatbot" ? "chatbot" : "conversas");
   const setMode = (m: MessagingMode) => {
     setModeState(m);
     const next = new URLSearchParams(params);
@@ -168,7 +168,7 @@ export default function Messaging() {
         {([
           { id: "conversas" as const, label: "Conversas", icon: MessageCircle, on: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25" },
           { id: "equipe" as const, label: "Equipe", icon: Users, on: "bg-blue-500/15 text-blue-400 border border-blue-500/25" },
-          ...(temChatbot ? [{ id: "chatbot" as const, label: "Chatbot", icon: Bot, on: "bg-violet-500/15 text-violet-400 border border-violet-500/25" }] : []),
+          { id: "chatbot" as const, label: "Chatbot", icon: temChatbot ? Bot : Lock, on: "bg-violet-500/15 text-violet-400 border border-violet-500/25" },
         ]).map((t) => (
           <button
             key={t.id}

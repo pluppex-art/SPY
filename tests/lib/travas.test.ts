@@ -36,13 +36,15 @@ test("bloquear marca as telas sem trava como ocultas e liberar desfaz", () => {
   assert.deepEqual(aplicarAcesso(bloqueado, ["engajamento"], ["/app/mensageria"], true), { engajamento: true, crm: true });
 });
 
-test("produto bloqueado mostra o cadeado no endereço dele; contratado ou só escondido, não", () => {
-  assert.deepEqual(telasParaMarcar("SPY-ADD-RADAR"), ["/app/crm/radar"]);
-  assert.equal(produtoBloqueadoNaRota({ radar: false, "pg:/app/crm/radar": false }, "/app/crm/radar"), "radar");
-  assert.equal(produtoBloqueadoNaRota({ radar: true, "pg:/app/crm/radar": false }, "/app/crm/radar"), null);
-  assert.equal(produtoBloqueadoNaRota({ radar: false }, "/app/crm/radar"), "radar");
-  assert.equal(produtoBloqueadoNaRota({ crm: true }, "/app/crm/radar"), null);
+test("tela de produto não contratado tranca; o Radar nunca fecha inteiro; chat e RH só com a marca", () => {
+  assert.deepEqual(telasParaMarcar("SPY-ADD-RADAR"), []);
+  assert.equal(produtoBloqueadoNaRota({ radar: false }, "/app/crm/radar"), null);
+  assert.equal(produtoBloqueadoNaRota({ crm: true }, "/app/agendamento/configuracoes"), "agendamento");
+  assert.equal(produtoBloqueadoNaRota({ bi: false }, "/app/relatorios"), "bi");
+  assert.equal(produtoBloqueadoNaRota({ bi: true }, "/app/relatorios"), null);
+  assert.equal(produtoBloqueadoNaRota({}, "/app/relatorios"), null);
   assert.equal(produtoBloqueadoNaRota({ engajamento: false }, "/app/mensageria"), null);
-  assert.equal(produtoBloqueadoNaRota({ "pg:/app/crm/propostas": false }, "/app/crm/propostas"), null);
+  assert.equal(produtoBloqueadoNaRota({ rh: false }, "/app/equipe"), null);
   assert.equal(produtoBloqueadoNaRota({ rh: false, "pg:/app/equipe": false }, "/app/equipe/calculadora"), "rh");
+  assert.equal(produtoBloqueadoNaRota({ "pg:/app/crm/propostas": false }, "/app/crm/propostas"), null);
 });
