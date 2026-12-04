@@ -219,7 +219,7 @@ function render(spec: Spec): RenderedEmail {
 
   const reason = brandName
     ? `Você recebeu este e-mail porque ele está ligado à sua conta na ${esc(brandName)}.`
-    : `Você recebeu este e-mail porque ele está ligado à sua conta no ${BRAND}`;
+    : `Você recebeu este e-mail porque ele está ligado à sua conta no ${BRAND}.`;
   const footerLink = spec.footerLink
     ? ` <a href="${esc(spec.footerLink.url)}" style="color:${COLOR_MUTED};text-decoration:underline;">${esc(spec.footerLink.label)}</a>`
     : "";
@@ -472,6 +472,29 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
     info: { title: "Financeiro em tempo real", text: "Acompanhe receitas, vencimentos e conciliação sem sair do SPY." },
   },
 };
+
+/** Compra do treinamento: parabéns e o link para criar o e-mail e a senha de acesso. Assunto sem tom de promoção (segura a entrega). */
+export function compraTreinamentoEmail(c: { name?: string | null; empresa: string; valor: string; email: string; acessoUrl: string; loginUrl: string }): RenderedEmail {
+  return render({
+    subject: "Parabéns pela sua compra: crie o seu acesso ao SPY",
+    preheader: "Falta só um passo: escolha o seu e-mail e a sua senha para entrar no SPY.",
+    headerRight: { line1: "Compra recebida", line2: "Boas-vindas ao SPY" },
+    pill: { label: "Compra recebida", color: "#16a34a" },
+    title1: "Parabéns",
+    title2: "pela sua compra!",
+    greeting: greeting(c.name),
+    paragraphs: [
+      "Que bom ter você com a gente. Recebemos o seu comprovante e o seu SPY já pode ser criado.",
+      "Clique no botão, confirme o seu e-mail e escolha a sua senha (digitando duas vezes). O sistema da sua empresa é criado na hora e você já entra nele.",
+    ],
+    details: [{ label: "Empresa", value: c.empresa }, { label: "E-mail da compra", value: c.email }, { label: "Valor", value: c.valor }],
+    button: { label: "Criar o meu acesso", url: c.acessoUrl },
+    secondaryLink: { label: "entrar no SPY (depois de criar a senha)", url: c.loginUrl },
+    note: "O link para criar o acesso é só seu e vale por 7 dias. Não repasse este e-mail.",
+    info: { title: "Depois do primeiro acesso", text: "O assistente de implantação começa com os dados que você já informou na compra." },
+    illustration: true,
+  });
+}
 
 /** E-mail de notificação do sistema: espelha um aviso do sino, com botão pra abrir a tela certa. */
 export function notificationEmail(n: {

@@ -10,7 +10,7 @@ import rateLimit from "express-rate-limit";
 import { randomBytes } from "crypto";
 import { pixBrCode } from "./checkout.js";
 import { sendPlatformEmail } from "./mailer.js";
-import { notificationEmail } from "./emailTemplates.js";
+import { compraTreinamentoEmail } from "./emailTemplates.js";
 import { upsertLead } from "./leadUpsert.js";
 import { formatBRLCentavos } from "../src/lib/dinheiro.js";
 
@@ -132,12 +132,9 @@ export function createEventoRouter({ db, base, publicAppUrl }: {
 
     let emailEnviado = true;
     try {
-      const url = `${publicAppUrl}/primeiro-acesso?pedido=${o.token}`;
-      await sendPlatformEmail({ to: o.email, ...notificationEmail({
-        kind: "success", title: "Recebemos o seu comprovante — crie o seu acesso ao SPY", name: o.nome,
-        description: "Falta só um passo: escolha o seu e-mail e a sua senha para entrar no SPY. O link vale por 7 dias.",
-        details: [{ label: "Empresa", value: o.empresa }, { label: "Valor", value: formatBRLCentavos(o.total_cents) }],
-        primaryButton: { label: "Criar o meu acesso", url },
+      await sendPlatformEmail({ to: o.email, ...compraTreinamentoEmail({
+        name: o.nome, empresa: o.empresa, email: o.email, valor: formatBRLCentavos(o.total_cents),
+        acessoUrl: `${publicAppUrl}/primeiro-acesso?pedido=${o.token}`, loginUrl: `${publicAppUrl}/login`,
       }) });
     } catch (e: any) { emailEnviado = false; console.error("[evento] e-mail:", e?.message); }
     await db.from("checkout_orders").update({ acesso_email_ok: emailEnviado }).eq("id", o.id);
