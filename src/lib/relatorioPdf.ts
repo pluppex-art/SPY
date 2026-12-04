@@ -58,7 +58,13 @@ export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titul
         pdf.circle(x + 9, y + 8.5, 4.5, "F");
         texto(c.alerta ? "!" : SINAL[c.formato] ?? "#", x + 9, y + 9.9, 8, tom, true, { align: "center" });
         pdf.setFontSize(7);
-        texto(cortar(c.titulo.toUpperCase(), w - 21), x + 16.5, y + 9.7, 7, APAGADO, true);
+        // Título longo ocupa duas linhas em vez de sair cortado.
+        const nome = pdf.splitTextToSize(c.titulo.toUpperCase(), w - 21) as string[];
+        if (nome.length < 2) texto(nome[0] ?? "", x + 16.5, y + 9.7, 7, APAGADO, true);
+        else {
+          texto(nome[0], x + 16.5, y + 7.9, 7, APAGADO, true);
+          texto(cortar(nome.slice(1).join(" "), w - 21), x + 16.5, y + 11.3, 7, APAGADO, true);
+        }
         texto(formatarValor(c.valor, c.formato), x + 5, y + 21.5, 15, TEXTO, true);
         pdf.setFontSize(7.5);
         if (c.detalhe) texto(cortar(c.detalhe, w - 10), x + 5, y + 27.5, 7.5, tom, true);
