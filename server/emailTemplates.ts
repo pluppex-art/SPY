@@ -473,10 +473,10 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
   },
 };
 
-/** Compra do treinamento: parabéns e o link para criar o e-mail e a senha de acesso. Assunto sem tom de promoção (segura a entrega). */
+/** Compra do treinamento: parabéns e o link para criar o e-mail e a senha de acesso. Assunto neutro: o anterior, começando por "Parabéns pela sua compra", não chegou ao Gmail (04/12). */
 export function compraTreinamentoEmail(c: { name?: string | null; empresa: string; valor: string; email: string; acessoUrl: string; loginUrl: string }): RenderedEmail {
   return render({
-    subject: "Parabéns pela sua compra: crie o seu acesso ao SPY",
+    subject: "Seu acesso ao SPY: crie a sua senha",
     preheader: "Falta só um passo: escolha o seu e-mail e a sua senha para entrar no SPY.",
     headerRight: { line1: "Compra recebida", line2: "Boas-vindas ao SPY" },
     pill: { label: "Compra recebida", color: "#16a34a" },

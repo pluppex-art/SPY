@@ -118,6 +118,7 @@ export async function sendPlatformEmail(mail: OutgoingEmail): Promise<{ messageI
     encryption: e.SPY_SMTP_ENCRYPTION || "StartTLS",
   });
   const info = await transporter.sendMail({ from: e.SPY_SMTP_FROM, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, attachments: mail.attachments, headers: mail.headers, replyTo: mail.replyTo });
+  console.info("[email] aceito", JSON.stringify({ via: "platform", para: String(mail.to).split("@")[1] ?? "", response: String(info.response || "").slice(0, 200) }));
   return { messageId: String(info.messageId || "") };
 }
 
