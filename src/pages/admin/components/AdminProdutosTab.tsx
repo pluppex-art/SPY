@@ -6,7 +6,7 @@ import { AdminModuleManifestTab } from "./AdminModuleManifestTab";
 
 export type VisaoDeProdutos = "empresa" | "quadro" | "catalogo";
 const VISOES: [VisaoDeProdutos, string, string][] = [
-  ["empresa", "Por empresa", "Ligue e desligue o que cada empresa usa."],
+  ["empresa", "Por empresa", "Libere ou bloqueie o que cada empresa usa."],
   ["quadro", "Quadro geral", "Todas as empresas lado a lado, com o que está travado."],
   ["catalogo", "Catálogo e travas", "Cada produto vendido, as telas dele e como é travado hoje."],
 ];

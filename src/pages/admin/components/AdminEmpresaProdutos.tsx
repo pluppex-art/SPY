@@ -3,7 +3,7 @@
  * Mostra o estado real (a chave ausente conta como desligada, igual ao app) e grava só o que foi mudado.
  */
 import { useState, useEffect, useRef } from "react";
-import { Search } from "lucide-react";
+import { Lock, LockOpen } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useData } from "../../../contexts/DataContext";
@@ -12,8 +12,7 @@ import { chavePagina, paginaOculta, paginasDoModulo } from "../../../lib/paginas
 import { chamarAgentes } from "../../../lib/agentesApi";
 import { modulosDeAgenteLigados } from "../../../lib/modulosDeAgente";
 import { SOBRE_O_MODULO } from "../../../lib/catalogoSpy";
-import { PRODUTOS_E_TRAVAS } from "../../../lib/travas";
-import { TRAVA } from "./AdminTravasTab";
+import { PRODUTOS_E_TRAVAS, aplicarAcesso, bloqueioIncompleto } from "../../../lib/travas";
 
 type Item = { chaves: string[]; nome: string; texto: string; sku?: string };
 const produto = (sku: string, ...chaves: string[]): Item => ({ sku, chaves, nome: SOBRE_O_MODULO[sku][0], texto: SOBRE_O_MODULO[sku][1] });
@@ -40,6 +39,12 @@ export const GRUPOS: { titulo: string; itens: Item[] }[] = [
   ] },
 ];
 const ITENS = GRUPOS.flatMap((g) => g.itens);
+/** Telas que só ficam fechadas pelo endereço se forem marcadas como ocultas (o produto não tem trava própria). */
+const telasSemTrava = (i: Item): string[] => {
+  if (!i.sku) return paginasDoModulo(i.chaves[0]).map((p) => p.path);
+  const p = PRODUTOS_E_TRAVAS.find((x) => x.sku === i.sku);
+  return p?.trava === "aberta" ? p.telas : [];
+};
 const ligado = (mods: Record<string, unknown>, i: Item) => i.chaves.some((c) => mods[c] === true);
 
 function Chave({ on }: { on: boolean }) {
@@ -59,9 +64,9 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
   const [selectedTenant, setSelectedTenant] = useState<string>(initialTenant || empresaAberta);
   const [activeModules, setActiveModules] = useState<Record<string, boolean>>({});
   const [simulationRole, setSimulationRole] = useState("Administrador / Sócio");
-  const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState<"todos" | "liberados" | "bloqueados">("todos");
   const [expandido, setExpandido] = useState<string | null>(null);
-  const empresas = Object.keys(allTenantModules).filter((n) => n.toLowerCase().includes(busca.trim().toLowerCase())).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const empresas = Object.keys(allTenantModules).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
   const selecionar = (name: string) => { setSelectedTenant(name); setExpandido(null); onTenantChange?.(name); };
 
@@ -90,11 +95,10 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
     toast.success(sucesso);
   };
 
-  const alternar = (item: Item) => {
-    const novo = !ligado(activeModules, item);
-    const updated = { ...activeModules };
-    for (const c of item.chaves) updated[c] = novo;
-    void gravar(updated, `${item.nome} ${novo ? "ligado" : "desligado"} para ${selectedTenant}.`);
+  const mudarAcesso = (item: Item, liberar: boolean) => {
+    const pergunta = liberar ? `Liberar ${item.nome} para ${selectedTenant}?` : `Bloquear ${item.nome} para ${selectedTenant}? As pessoas dessa empresa deixam de ter acesso.`;
+    if (!window.confirm(pergunta)) return;
+    void gravar(aplicarAcesso(activeModules, item.chaves, telasSemTrava(item), liberar), `${item.nome} ${liberar ? "liberado" : "bloqueado"} para ${selectedTenant}.`);
   };
 
   // Liga/desliga UMA página do módulo para a empresa (chave `pg:<rota>` = false quando oculta).
@@ -179,89 +183,97 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
   const ativos = ITENS.filter((i) => ligado(activeModules, i)).length;
   const painel = "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl";
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
-      <Card className="p-3 space-y-2 lg:sticky lg:top-4">
-        <label className="relative block">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--color-text-faint)]" aria-hidden="true" />
-          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar empresa..." aria-label="Buscar empresa" className="w-full h-9 pl-8 pr-3 rounded-lg text-xs bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-primary)]" />
-        </label>
-        <div className="max-h-48 lg:max-h-[65vh] overflow-y-auto space-y-0.5">
-          {empresas.map((nome) => (
-            <button key={nome} type="button" aria-pressed={nome === selectedTenant} onClick={() => selecionar(nome)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-xs cursor-pointer border ${nome === selectedTenant ? "bg-[var(--color-primary-blue)]/10 border-[var(--color-primary-blue)]/30 font-black text-[var(--color-primary-blue)]" : "border-transparent font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`}>
-              <span className="truncate">{nome}</span>
-              <span className="shrink-0 text-[10px] text-[var(--color-text-muted)]">{ITENS.filter((i) => ligado(allTenantModules[nome] as any, i)).length}</span>
-            </button>
-          ))}
-          {empresas.length === 0 && <p className="p-3 text-xs text-[var(--color-text-muted)] m-0">Nenhuma empresa encontrada.</p>}
-        </div>
-      </Card>
+  const filtros: [typeof filtro, string][] = [["todos", `Todos (${ITENS.length})`], ["liberados", `Liberados (${ativos})`], ["bloqueados", `Bloqueados (${ITENS.length - ativos})`]];
 
-      <div className="space-y-4 min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-black text-[var(--color-text-primary)] m-0">{selectedTenant || "Escolha uma empresa"}</h3>
-            <p className="text-xs text-[var(--color-text-muted)] m-0 mt-0.5">{ativos} de {ITENS.length} ligados. Cada alteração é gravada na hora.</p>
-            {selectedTenant !== empresaAberta && empresaAberta && (
-              <p className="text-[11px] font-bold text-amber-600 m-0 mt-1">O menu lateral que você vê é o de {empresaAberta}, não o desta empresa.</p>
-            )}
-          </div>
+  return (
+    <div className="space-y-5">
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <label className="block w-full sm:w-96">
+            <span className="block text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-1">Empresa</span>
+            <select value={selectedTenant} onChange={(e) => selecionar(e.target.value)} className="w-full h-11 px-3 rounded-xl text-sm font-bold cursor-pointer bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-primary)]">
+              {empresas.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
+            </select>
+          </label>
           {user?.isMaster && idSelecionado && temModuloDeAgente && (
-            <button type="button" onClick={handleCriarAgentes} disabled={criandoAgentes} title="Cria no n8n os agentes dos módulos ligados que ainda não existem. Não duplica e não envia mensagem ao cliente." className="shrink-0 px-3.5 py-2 rounded-xl border border-[var(--color-primary-blue)]/30 bg-[var(--color-primary-blue)]/10 text-xs font-black text-[var(--color-primary-blue)] disabled:opacity-50 cursor-pointer">
+            <button type="button" onClick={handleCriarAgentes} disabled={criandoAgentes} title="Cria no n8n os agentes dos módulos ligados que ainda não existem. Não duplica e não envia mensagem ao cliente." className="h-11 px-3.5 rounded-xl border border-[var(--color-primary-blue)]/30 bg-[var(--color-primary-blue)]/10 text-xs font-black text-[var(--color-primary-blue)] disabled:opacity-50 cursor-pointer">
               {criandoAgentes ? "Enviando..." : "Criar agentes que faltam"}
             </button>
           )}
         </div>
+        <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1.5">
+          {filtros.map(([id, nome]) => (
+            <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)} className={`h-8 px-3 rounded-lg border text-[11px] font-bold cursor-pointer ${filtro === id ? "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white" : "bg-transparent border-[var(--color-border-default)] text-[var(--color-text-muted)]"}`}>{nome}</button>
+          ))}
+        </div>
+        <p className="text-[11px] text-[var(--color-text-muted)] m-0">O bloqueio vale para as pessoas da empresa. Você, como administrador do SPY, e os parceiros continuam abrindo tudo. A mudança é gravada na hora, e quem já está com o sistema aberto precisa recarregar a página.</p>
+        {selectedTenant !== empresaAberta && empresaAberta && (
+          <p className="text-[11px] font-bold text-amber-600 m-0">O menu lateral que você vê é o de {empresaAberta}, não o desta empresa.</p>
+        )}
+      </Card>
 
-        {GRUPOS.map((g) => (
-          <section key={g.titulo} className={painel}>
-            <h4 className="m-0 px-4 py-3 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border-subtle)] flex justify-between">
-              <span>{g.titulo}</span>
-              <span>{g.itens.filter((i) => ligado(activeModules, i)).length} de {g.itens.length}</span>
-            </h4>
-            <ul className="m-0 p-0 list-none divide-y divide-[var(--color-border-subtle)]">
-              {g.itens.map((item) => {
+      {GRUPOS.map((g) => {
+        const itens = g.itens.filter((i) => filtro === "todos" || ligado(activeModules, i) === (filtro === "liberados"));
+        if (itens.length === 0) return null;
+        return (
+          <section key={g.titulo} className="space-y-2">
+            <h4 className="m-0 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">{g.titulo}</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
+              {itens.map((item) => {
                 const id = item.chaves[0];
                 const on = ligado(activeModules, item);
                 const paginas = paginasDoModulo(id);
                 const visiveis = paginas.filter((pg) => !paginaOculta(activeModules, pg.path)).length;
-                const trava = PRODUTOS_E_TRAVAS.find((p) => p.sku === item.sku)?.trava;
+                const telas = telasSemTrava(item);
+                const aberta = !on && bloqueioIncompleto(activeModules, telas);
+                const semTela = PRODUTOS_E_TRAVAS.find((p) => p.sku === item.sku)?.trava === "nenhuma";
                 return (
-                  <li key={id} className="px-4 py-2.5">
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <span className="text-xs font-bold text-[var(--color-text-primary)]">{item.nome}</span>
-                        {trava && <span className={`ml-2 text-[10px] font-bold ${TRAVA[trava][1]}`}>{TRAVA[trava][0]}</span>}
-                        <span className="block text-[11px] text-[var(--color-text-muted)]">{item.texto}</span>
-                      </div>
-                      {on && paginas.length > 0 && (
-                        <button type="button" aria-expanded={expandido === id} onClick={() => setExpandido(expandido === id ? null : id)} className="shrink-0 text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer">
-                          {visiveis} de {paginas.length} páginas
+                  <article key={id} className={`${painel} p-4 flex flex-col gap-3 ${on ? "" : "!bg-[var(--color-surface-sunken)]"}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <h5 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">{item.nome}</h5>
+                      <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-black uppercase ${on ? "bg-emerald-500/15 text-emerald-600" : "bg-rose-500/10 text-rose-600"}`}>
+                        {on ? <LockOpen className="w-3 h-3" aria-hidden="true" /> : <Lock className="w-3 h-3" aria-hidden="true" />}
+                        {on ? "Liberado" : "Bloqueado"}
+                      </span>
+                    </div>
+                    <p className="m-0 text-[11px] text-[var(--color-text-muted)] flex-1">{item.texto}</p>
+                    {aberta && <p className="m-0 text-[11px] font-bold text-amber-600">Sumiu do menu, mas ainda abre pelo endereço.</p>}
+                    {semTela && <p className="m-0 text-[11px] text-[var(--color-text-muted)]">Sem tela no sistema: aqui só fica o registro do que foi contratado.</p>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, !on)} className={`h-9 px-4 rounded-lg border text-xs font-black cursor-pointer ${on ? "border-rose-500/40 text-rose-600 hover:bg-rose-500/10" : "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white hover:opacity-90"}`}>
+                        {on ? "Bloquear" : "Liberar"}
+                      </button>
+                      {aberta && (
+                        <button type="button" onClick={() => mudarAcesso(item, false)} className="h-9 px-3 rounded-lg border border-amber-500/40 text-xs font-black text-amber-600 cursor-pointer">Bloquear de vez</button>
+                      )}
+                      {on && paginas.length > 1 && (
+                        <button type="button" aria-expanded={expandido === id} onClick={() => setExpandido(expandido === id ? null : id)} className="ml-auto text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer">
+                          Páginas ({visiveis} de {paginas.length})
                         </button>
                       )}
-                      <button type="button" role="switch" aria-checked={on} aria-label={`${item.nome} para ${selectedTenant}`} disabled={!selectedTenant} onClick={() => alternar(item)} className="shrink-0 cursor-pointer">
-                        <Chave on={on} />
-                      </button>
                     </div>
                     {on && expandido === id && (
-                      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                      <ul className="m-0 p-0 list-none space-y-1">
                         {paginas.map((pg) => {
                           const visivel = !paginaOculta(activeModules, pg.path);
                           return (
-                            <button key={pg.path} type="button" role="switch" aria-checked={visivel} onClick={() => handleTogglePagina(pg.path, pg.name)} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--color-surface-sunken)] text-left cursor-pointer">
-                              <span className={`text-[11px] font-semibold truncate ${visivel ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-muted)] line-through"}`}>{pg.name}</span>
-                              <Chave on={visivel} />
-                            </button>
+                            <li key={pg.path}>
+                              <button type="button" role="switch" aria-checked={visivel} onClick={() => handleTogglePagina(pg.path, pg.name)} className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--color-surface-sunken)] text-left cursor-pointer">
+                                <span className={`text-[11px] font-semibold truncate ${visivel ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-muted)] line-through"}`}>{pg.name}</span>
+                                <Chave on={visivel} />
+                              </button>
+                            </li>
                           );
                         })}
-                      </div>
+                      </ul>
                     )}
-                  </li>
+                  </article>
                 );
               })}
-            </ul>
+            </div>
           </section>
-        ))}
+        );
+      })}
 
       {/* Como esta empresa vende: com ou sem proposta, contrato e ordem de serviço. Desligar esconde a página, os botões e o acesso. */}
       <Card className="p-4 space-y-3">
@@ -376,7 +388,6 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
         </div>
 
         </details>
-      </div>
     </div>
   );
 }

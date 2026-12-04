@@ -1,3 +1,4 @@
+import { aplicarAcesso, bloqueioIncompleto } from "../../src/lib/travas";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,4 +25,12 @@ test("travas: contratado conforme os módulos da empresa", () => {
   assert.equal(empresaTem({ automotivo: true }, "SPY-MOD-AUTOMOTIVO"), true);
   assert.equal(empresaTem(null, "SPY-MOD-BI"), false);
   assert.deepEqual(MODULOS_NO_MENU, ["agente_secreto", "aurora", "financeiro", "marketing", "engajamento", "agendamento", "bi", "rh", "chatbot", "radar", "agente_interno"]);
+});
+
+test("bloquear marca as telas sem trava como ocultas e liberar desfaz", () => {
+  const bloqueado = aplicarAcesso({ engajamento: true, crm: true }, ["engajamento"], ["/app/mensageria"], false);
+  assert.deepEqual(bloqueado, { engajamento: false, crm: true, "pg:/app/mensageria": false });
+  assert.equal(bloqueioIncompleto(bloqueado, ["/app/mensageria"]), false);
+  assert.equal(bloqueioIncompleto({ engajamento: false }, ["/app/mensageria"]), true);
+  assert.deepEqual(aplicarAcesso(bloqueado, ["engajamento"], ["/app/mensageria"], true), { engajamento: true, crm: true });
 });

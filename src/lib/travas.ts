@@ -47,3 +47,17 @@ export function empresaTem(modulos: Record<string, unknown> | null | undefined, 
 
 /** Módulos que aparecem no menu com cadeado quando a empresa não tem. */
 export const MODULOS_NO_MENU = PRODUTOS_E_TRAVAS.filter((x) => x.noMenu).map((x) => ITENS_SPY[x.sku].modulos[0]);
+
+/**
+ * Liberar ou bloquear um produto de uma empresa. `telas` são as que não têm trava própria: ao bloquear,
+ * ficam marcadas como ocultas (`pg:<rota>` = false), e aí o app não as abre nem pelo endereço.
+ */
+export function aplicarAcesso(modulos: Record<string, boolean>, chaves: string[], telas: string[], liberar: boolean) {
+  const novo = { ...modulos };
+  for (const c of chaves) novo[c] = liberar;
+  for (const t of telas) if (liberar) delete novo[`pg:${t}`]; else novo[`pg:${t}`] = false;
+  return novo;
+}
+
+/** Bloqueado, mas com alguma tela ainda abrindo pelo endereço. */
+export const bloqueioIncompleto = (modulos: Record<string, unknown>, telas: string[]) => telas.some((t) => modulos[`pg:${t}`] !== false);
