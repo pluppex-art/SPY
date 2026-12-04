@@ -2,7 +2,7 @@
  * Relatórios do sistema. Os números vêm prontos da função `spy_relatorio` do banco (a mesma que a Aurora usa);
  * aqui ficam só os tipos, a regra de quais áreas a pessoa pode ver, a formatação e a versão em planilha.
  */
-import type { AbaXlsx, ColunaXlsx } from "./exportXlsx";
+import type { AbaXlsx, ColunaXlsx } from "./exportXlsx.js";
 
 export type FormatoValor = "texto" | "moeda" | "data" | "numero" | "percentual";
 
