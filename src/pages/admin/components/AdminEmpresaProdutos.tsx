@@ -12,7 +12,7 @@ import { chavePagina, paginaOculta, paginasDoModulo } from "../../../lib/paginas
 import { chamarAgentes } from "../../../lib/agentesApi";
 import { modulosDeAgenteLigados } from "../../../lib/modulosDeAgente";
 import { SOBRE_O_MODULO } from "../../../lib/catalogoSpy";
-import { PRODUTOS_E_TRAVAS, aplicarAcesso, bloqueioIncompleto } from "../../../lib/travas";
+import { PRODUTOS_E_TRAVAS, aplicarAcesso, bloqueioIncompleto, telasParaMarcar } from "../../../lib/travas";
 
 type Item = { chaves: string[]; nome: string; texto: string; sku?: string };
 const produto = (sku: string, ...chaves: string[]): Item => ({ sku, chaves, nome: SOBRE_O_MODULO[sku][0], texto: SOBRE_O_MODULO[sku][1] });
@@ -39,12 +39,8 @@ export const GRUPOS: { titulo: string; itens: Item[] }[] = [
   ] },
 ];
 const ITENS = GRUPOS.flatMap((g) => g.itens);
-/** Telas que só ficam fechadas pelo endereço se forem marcadas como ocultas (o produto não tem trava própria). */
-const telasSemTrava = (i: Item): string[] => {
-  if (!i.sku) return paginasDoModulo(i.chaves[0]).map((p) => p.path);
-  const p = PRODUTOS_E_TRAVAS.find((x) => x.sku === i.sku);
-  return p?.trava === "aberta" ? p.telas : [];
-};
+/** Telas que o bloqueio precisa marcar como ocultas para não abrirem. */
+const telasSemTrava = (i: Item): string[] => (i.sku ? telasParaMarcar(i.sku) : paginasDoModulo(i.chaves[0]).map((p) => p.path));
 const ligado = (mods: Record<string, unknown>, i: Item) => i.chaves.some((c) => mods[c] === true);
 
 function Chave({ on }: { on: boolean }) {
@@ -206,7 +202,7 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
             <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)} className={`h-8 px-3 rounded-lg border text-[11px] font-bold cursor-pointer ${filtro === id ? "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white" : "bg-transparent border-[var(--color-border-default)] text-[var(--color-text-muted)]"}`}>{nome}</button>
           ))}
         </div>
-        <p className="text-[11px] text-[var(--color-text-muted)] m-0">O bloqueio vale para as pessoas da empresa. Você, como administrador do SPY, e os parceiros continuam abrindo tudo. A mudança é gravada na hora, e quem já está com o sistema aberto precisa recarregar a página.</p>
+        <p className="text-[11px] text-[var(--color-text-muted)] m-0">Para ver como o cliente vê, troque a empresa na barra superior: os bloqueios dela passam a valer para você também. Na sua própria empresa nada é bloqueado. A mudança é gravada na hora, e quem já está com o sistema aberto precisa recarregar a página.</p>
         {selectedTenant !== empresaAberta && empresaAberta && (
           <p className="text-[11px] font-bold text-amber-600 m-0">O menu lateral que você vê é o de {empresaAberta}, não o desta empresa.</p>
         )}
@@ -237,7 +233,7 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
                       </span>
                     </div>
                     <p className="m-0 text-[11px] text-[var(--color-text-muted)] flex-1">{item.texto}</p>
-                    {aberta && <p className="m-0 text-[11px] font-bold text-amber-600">Sumiu do menu, mas ainda abre pelo endereço.</p>}
+                    {aberta && <p className="m-0 text-[11px] font-bold text-amber-600">Bloqueio incompleto: parte ainda abre sem cadeado.</p>}
                     {semTela && <p className="m-0 text-[11px] text-[var(--color-text-muted)]">Sem tela no sistema: aqui só fica o registro do que foi contratado.</p>}
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, !on)} className={`h-9 px-4 rounded-lg border text-xs font-black cursor-pointer ${on ? "border-rose-500/40 text-rose-600 hover:bg-rose-500/10" : "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white hover:opacity-90"}`}>

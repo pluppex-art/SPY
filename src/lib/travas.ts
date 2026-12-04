@@ -61,3 +61,17 @@ export function aplicarAcesso(modulos: Record<string, boolean>, chaves: string[]
 
 /** Bloqueado, mas com alguma tela ainda abrindo pelo endereço. */
 export const bloqueioIncompleto = (modulos: Record<string, unknown>, telas: string[]) => telas.some((t) => modulos[`pg:${t}`] !== false);
+
+/** Telas que o bloqueio marca como ocultas: as sem trava própria e o Radar, cuja trava na tela cobre só duas abas. */
+export function telasParaMarcar(sku: string): string[] {
+  const p = PRODUTOS_E_TRAVAS.find((x) => x.sku === sku);
+  return p && (p.trava === "aberta" || sku === "SPY-ADD-RADAR") ? p.telas : [];
+}
+
+/** O endereço é de um produto bloqueado (não contratado e marcado)? Devolve o módulo, para mostrar o cadeado com a compra. */
+export function produtoBloqueadoNaRota(modulos: Record<string, unknown> | null | undefined, caminho: string): string | null {
+  if (!modulos) return null;
+  const achado = PRODUTOS_E_TRAVAS.find((p) => !empresaTem(modulos, p.sku)
+    && telasParaMarcar(p.sku).some((t) => modulos[`pg:${t}`] === false && (caminho === t || caminho.startsWith(`${t}/`))));
+  return achado ? ITENS_SPY[achado.sku].modulos[0] : null;
+}

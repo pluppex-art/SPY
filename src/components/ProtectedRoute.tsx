@@ -1,4 +1,6 @@
 import { rotaOculta } from "../lib/paginasOcultas";
+import { produtoBloqueadoNaRota } from "../lib/travas";
+import { useBloqueios } from "../hooks/useBloqueios";
 import React, { useEffect } from "react";
 import { toast } from "sonner";
 import { Navigate, useLocation } from "react-router-dom";
@@ -48,6 +50,7 @@ export function ProtectedRoute({
   const { user, authLoading, allTenantModules, activeTenantName } = useAuth();
   const { cargos } = useData();
   const location = useLocation();
+  const { valem } = useBloqueios();
 
   // Aguarda a sessão do Supabase Auth ser resolvida (getSession) antes de
   // decidir — evita um redirect falso para /login em cada refresh de página
@@ -88,17 +91,18 @@ export function ProtectedRoute({
     return <Navigate to="/app" replace />;
   }
 
-  // Página ocultada para a empresa na tela de módulos: além de sumir do menu, a rota não abre
-  // (o operador da plataforma continua entrando, para conferir e dar suporte).
-  if (!user.isMaster && !user.partnerId) {
+  // Página ocultada para a empresa: além de sumir do menu, a rota não abre. Se for de um produto bloqueado,
+  // quem mostra o cadeado com a compra é o Layout, mantendo o menu na tela.
+  if (valem) {
     const nomeEmpresa = (activeTenantName || user.tenantName || "").toLowerCase();
     const chave = Object.keys(allTenantModules).find((k) => k.toLowerCase() === nomeEmpresa);
-    if (chave && rotaOculta(allTenantModules[chave] as Record<string, any>, location.pathname)) {
+    const modulos = chave ? (allTenantModules[chave] as Record<string, any>) : null;
+    if (rotaOculta(modulos, location.pathname) && !produtoBloqueadoNaRota(modulos, location.pathname)) {
       return <Navigate to="/app" replace />;
     }
   }
 
-  if (requireModule && !user.isMaster && !user.partnerId) {
+  if (requireModule && valem) {
     // Só bloqueia quando o tenant já foi carregado — evita falso bloqueio no refresh
     // enquanto fetchTenants ainda não respondeu.
     const tenantName = (activeTenantName || user.tenantName || "").toLowerCase();

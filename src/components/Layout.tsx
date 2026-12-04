@@ -21,6 +21,9 @@ import { AvisosDoCelular } from "./AvisosDoCelular";
 import { TelaCarregando } from "./ui/TelaCarregando";
 import { PilhaDeAvisos } from "../lib/avisos";
 import { useEntradaDaTela, telaDoCaminho } from "../hooks/useEntradaDaTela";
+import { useBloqueios } from "../hooks/useBloqueios";
+import { produtoBloqueadoNaRota } from "../lib/travas";
+import { ModuloBloqueado } from "./ModuloBloqueado";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -36,6 +39,20 @@ function AcessoPorPerfil({ children }: { children: React.ReactElement }) {
     if (bloqueado) toast.info("Seu perfil não tem acesso a esta página.");
   }, [bloqueado, pathname]);
   return bloqueado ? <Navigate to="/app" replace /> : children;
+}
+
+/** Produto bloqueado para a empresa: a tela dá lugar ao cadeado com a compra, com o menu mantido. */
+function CadeadoDoProduto({ children }: { children: React.ReactElement }) {
+  const { pathname } = useLocation();
+  const { valem, modulos } = useBloqueios();
+  const modulo = valem ? produtoBloqueadoNaRota(modulos, pathname) : null;
+  return modulo ? <ModuloBloqueado modulo={modulo} /> : children;
+}
+
+function AvisoComoCliente() {
+  const { comoCliente, empresa } = useBloqueios();
+  if (!comoCliente || !empresa) return null;
+  return <p role="status" className="m-0 px-4 py-1.5 text-center text-[11px] font-bold bg-amber-500/10 text-amber-600">Você está vendo {empresa} com os mesmos bloqueios do cliente.</p>;
 }
 
 export default function Layout() {
@@ -95,13 +112,14 @@ export default function Layout() {
         />
 
         <BillingBanner />
+        <AvisoComoCliente />
         <InstallAppPrompt />
         <AvisosDoCelular />
 
         <div ref={telaRef} className={`flex-1 min-h-0 relative ${location.pathname.includes("/messaging") || location.pathname.includes("/mensageria") ? "overflow-clip p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-2 md:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-2.5" : "overflow-y-auto overscroll-contain p-4 md:px-8 md:pt-4 md:pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"}`}>
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<TelaCarregando />}>
-              {isBlocked ? <SuspendedScreen /> : <AcessoPorPerfil><Outlet /></AcessoPorPerfil>}
+              {isBlocked ? <SuspendedScreen /> : <AcessoPorPerfil><CadeadoDoProduto><Outlet /></CadeadoDoProduto></AcessoPorPerfil>}
             </Suspense>
           </ErrorBoundary>
         </div>

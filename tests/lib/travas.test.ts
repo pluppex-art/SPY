@@ -1,3 +1,4 @@
+import { produtoBloqueadoNaRota, telasParaMarcar } from "../../src/lib/travas";
 import { aplicarAcesso, bloqueioIncompleto } from "../../src/lib/travas";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,4 +34,13 @@ test("bloquear marca as telas sem trava como ocultas e liberar desfaz", () => {
   assert.equal(bloqueioIncompleto(bloqueado, ["/app/mensageria"]), false);
   assert.equal(bloqueioIncompleto({ engajamento: false }, ["/app/mensageria"]), true);
   assert.deepEqual(aplicarAcesso(bloqueado, ["engajamento"], ["/app/mensageria"], true), { engajamento: true, crm: true });
+});
+
+test("produto bloqueado mostra o cadeado no endereço dele; contratado ou só escondido, não", () => {
+  assert.deepEqual(telasParaMarcar("SPY-ADD-RADAR"), ["/app/crm/radar"]);
+  assert.equal(produtoBloqueadoNaRota({ radar: false, "pg:/app/crm/radar": false }, "/app/crm/radar"), "radar");
+  assert.equal(produtoBloqueadoNaRota({ radar: true, "pg:/app/crm/radar": false }, "/app/crm/radar"), null);
+  assert.equal(produtoBloqueadoNaRota({ radar: false }, "/app/crm/radar"), null);
+  assert.equal(produtoBloqueadoNaRota({ "pg:/app/crm/propostas": false }, "/app/crm/propostas"), null);
+  assert.equal(produtoBloqueadoNaRota({ rh: false, "pg:/app/equipe": false }, "/app/equipe/calculadora"), "rh");
 });

@@ -33,6 +33,7 @@ import { RadarBoasPainel } from "./components/Radar/RadarBoas";
 import { RadarPesquisa } from "./components/Radar/RadarPesquisa";
 import { RadarGrupos } from "./components/Radar/RadarGrupos";
 import { ModuloBloqueado } from "../../components/ModuloBloqueado";
+import { useBloqueios } from "../../hooks/useBloqueios";
 type Risk = "critico" | "alto" | "atencao";
 const RISK_META: Record<Risk, { label: string; variant: "destructive" | "warning" | "info"; color: string }> = {
   critico: { label: "Crítico", variant: "destructive", color: "var(--color-danger)" },
@@ -71,9 +72,10 @@ function initials(name?: string | null): string {
 export default function Radar() {
   const { leads, funis, addTask, sellerRestricted } = useData();
   const { activeTenantId, activeTenantName, user, isModuleEnabled, getTenantModules } = useAuth();
+  const { valem: bloqueiosValem } = useBloqueios();
   // Pesquisa e grupos são o Radar contratado à parte; esfriando e esquentando fazem parte do CRM.
   // Enquanto os módulos não carregam, não mostra cadeado.
-  const radarContratado = !!user?.isMaster || !!user?.partnerId || !Object.keys(getTenantModules(activeTenantName || user?.tenantName || "")).length || isModuleEnabled("radar");
+  const radarContratado = !bloqueiosValem || !Object.keys(getTenantModules(activeTenantName || user?.tenantName || "")).length || isModuleEnabled("radar");
   const { formatCurrency } = useLocalization();
   const navigate = useNavigate();
 
