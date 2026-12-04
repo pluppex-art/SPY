@@ -22,10 +22,11 @@ export function registerRelatorioPdfRoutes(app: Express, { supabaseService, hasS
         p_tenant: link.tenant_id, p_area: link.areas, p_inicio: link.inicio, p_fim: link.fim, p_filial: null,
       });
       if (erroDoRelatorio) throw new Error(erroDoRelatorio.message);
+      const { data: empresa } = await supabaseService.from("tenants").select("primary_color").eq("id", link.tenant_id).maybeSingle();
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `inline; filename="relatorio-spy-${link.fim}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      res.send(Buffer.from(pdfDoRelatorio(data).output("arraybuffer")));
+      res.send(Buffer.from(pdfDoRelatorio(data, empresa?.primary_color).output("arraybuffer")));
     } catch (err: any) {
       console.error("[relatorio pdf]", err?.message);
       res.status(500).json({ error: "Não foi possível gerar o PDF." });

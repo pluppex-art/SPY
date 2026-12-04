@@ -2,12 +2,16 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { dataBR, formatarValor, type AbaRelatorio, type GraficoRelatorio, type Relatorio } from "./relatorio.js";
-import { capa, geradoEm, rodapes, LARANJA_SPY, MARGEM, RODAPE, TOPO_CAPA, TOPO_PAGINA } from "./molduraPdf.js";
+import { capa, clarear, corDe, geradoEm, rodapes, APAGADO, BORDA, MARGEM, RODAPE, TEXTO, TOPO_CAPA, TOPO_PAGINA, type Cor } from "./molduraPdf.js";
 
 const MAX_LINHAS = 40;
-const COR = LARANJA_SPY;
+const VERMELHO: Cor = [225, 29, 72];
+/** As cores dos ícones, na mesma sequência dos cartões da tela (a primeira é a da empresa). */
+const CORES_CARTAO: Cor[] = [[59, 130, 246], [147, 51, 234], [34, 160, 107], [99, 102, 241]];
+const SINAL: Record<string, string> = { moeda: "R$", percentual: "%", data: "D", texto: "T", numero: "#" };
 
-export function pdfDoRelatorio(r: Relatorio): jsPDF {
+export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null): jsPDF {
+  const COR = corDe(corDaEmpresa || "");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
@@ -31,24 +35,33 @@ export function pdfDoRelatorio(r: Relatorio): jsPDF {
     return linhas.length > 1 ? `${linhas[0].slice(0, -1)}…` : linhas[0] ?? "";
   };
 
+  /** Caixa branca arredondada com sombra leve, como os cartões da tela. */
+  const caixa = (x: number, yy: number, w: number, h: number) => {
+    pdf.setFillColor(236, 240, 245);
+    pdf.roundedRect(x + 0.3, yy + 0.8, w, h, 3.5, 3.5, "F");
+    pdf.setFillColor(255, 255, 255);
+    pdf.setDrawColor(...BORDA);
+    pdf.setLineWidth(0.25);
+    pdf.roundedRect(x, yy, w, h, 3.5, 3.5, "FD");
+  };
+
   const cartoes = (aba: AbaRelatorio) => {
-    const porLinha = 4, folga = 3, alto = 22;
+    const porLinha = 3, folga = 4, alto = 32;
     const w = (util - folga * (porLinha - 1)) / porLinha;
     for (let i = 0; i < aba.cards.length; i += porLinha) {
       garantir(alto + folga);
       aba.cards.slice(i, i + porLinha).forEach((c, j) => {
         const x = MARGEM + j * (w + folga);
-        pdf.setFillColor(248, 250, 252);
-        pdf.setDrawColor(226, 232, 240);
-        pdf.setLineWidth(0.3);
-        pdf.roundedRect(x, y, w, alto, 2, 2, "FD");
-        pdf.setFillColor(...(c.alerta ? ([225, 29, 72] as [number, number, number]) : COR));
-        pdf.rect(x, y + 4, 1, alto - 8, "F");
+        const tom = c.alerta ? VERMELHO : [COR, ...CORES_CARTAO][(i + j) % (CORES_CARTAO.length + 1)];
+        caixa(x, y, w, alto);
+        pdf.setFillColor(...clarear(tom, 0.12));
+        pdf.circle(x + 9, y + 8.5, 4.5, "F");
+        texto(c.alerta ? "!" : SINAL[c.formato] ?? "#", x + 9, y + 9.9, 8, tom, true, { align: "center" });
         pdf.setFontSize(7);
-        texto(cortar(c.titulo.toUpperCase(), w - 7), x + 4, y + 6, 7, [100, 116, 139], true);
-        texto(formatarValor(c.valor, c.formato), x + 4, y + 13.5, 13, [15, 23, 42], true);
-        pdf.setFontSize(7);
-        if (c.detalhe) texto(cortar(c.detalhe, w - 7), x + 4, y + 18.5, 7, c.alerta ? [225, 29, 72] : [100, 116, 139]);
+        texto(cortar(c.titulo.toUpperCase(), w - 21), x + 16.5, y + 9.7, 7, APAGADO, true);
+        texto(formatarValor(c.valor, c.formato), x + 5, y + 21.5, 15, TEXTO, true);
+        pdf.setFontSize(7.5);
+        if (c.detalhe) texto(cortar(c.detalhe, w - 10), x + 5, y + 27.5, 7.5, tom, true);
       });
       y += alto + folga;
     }
@@ -81,9 +94,11 @@ export function pdfDoRelatorio(r: Relatorio): jsPDF {
       g.series.forEach((s, i) => {
         const v = Number(p[s.chave]) || 0;
         const w = (Math.abs(v) / maior) * maxBarra;
-        pdf.setFillColor(...(v < 0 ? ([225, 29, 72] as [number, number, number]) : cores[i % cores.length]));
-        if (w > 0) pdf.rect(inicioBarra, y + i * 3.5 + 0.5, Math.max(w, 0.6), 3, "F");
-        texto(formatarValor(v, g.formato), inicioBarra + Math.max(w, 0.6) + 2, y + i * 3.5 + 3, 7, [100, 116, 139]);
+        pdf.setFillColor(241, 245, 249);
+        pdf.roundedRect(inicioBarra, y + i * 3.5 + 0.8, maxBarra, 2.4, 1.2, 1.2, "F");
+        pdf.setFillColor(...(v < 0 ? VERMELHO : cores[i % cores.length]));
+        if (w > 0) pdf.roundedRect(inicioBarra, y + i * 3.5 + 0.8, Math.max(w, 2.4), 2.4, 1.2, 1.2, "F");
+        texto(formatarValor(v, g.formato), inicioBarra + maxBarra + 2, y + i * 3.5 + 3, 7, [100, 116, 139]);
       });
       y += alturaDoPonto;
     }
@@ -114,11 +129,11 @@ export function pdfDoRelatorio(r: Relatorio): jsPDF {
         autoTable(pdf, {
           startY: y + 6,
           margin: { left: MARGEM, right: MARGEM, top: TOPO_PAGINA, bottom: RODAPE },
-          head: [t.colunas.map((c) => c.titulo)],
+          head: [t.colunas.map((c) => c.titulo.toUpperCase())],
+          theme: "plain",
           body: t.linhas.slice(0, MAX_LINHAS).map((l) => t.colunas.map((c) => formatarValor(l[c.chave], c.formato))),
-          styles: { fontSize: 7.5, cellPadding: 1.8, textColor: [30, 41, 59] },
-          headStyles: { fillColor: COR, textColor: 255, fontStyle: "bold" },
-          alternateRowStyles: { fillColor: [248, 250, 252] },
+          styles: { fontSize: 8, cellPadding: 2.4, textColor: TEXTO, lineColor: BORDA, lineWidth: { bottom: 0.2 } },
+          headStyles: { fillColor: [248, 250, 252], textColor: APAGADO, fontStyle: "bold", fontSize: 6.8 },
           didParseCell: (d) => { if (direita(t.colunas[d.column.index].formato)) d.cell.styles.halign = "right"; },
         });
         y = (pdf as any).lastAutoTable.finalY + 3;
@@ -140,10 +155,14 @@ export function pdfDoRelatorio(r: Relatorio): jsPDF {
 
   pdf.setPage(1);
   capa(pdf, COR, {
-    titulo: r.areas.length === 1 ? `Relatório · ${r.areas[0].titulo}` : "Relatório geral",
-    detalhe: [r.empresa, r.filial, `Período: ${dataBR(r.periodo.inicio)} a ${dataBR(r.periodo.fim)}`].filter(Boolean).join("  ·  "),
+    titulo: "Relatório",
+    destaque: r.areas.length === 1 ? `de ${r.areas[0].titulo}` : "geral",
+    dados: [
+      { rotulo: "Empresa", valor: [r.empresa, r.filial].filter(Boolean).join(" · ") },
+      { rotulo: "Período", valor: `${dataBR(r.periodo.inicio)} a ${dataBR(r.periodo.fim)}` },
+    ],
     gerado: geradoEm(),
   });
-  rodapes(pdf, COR, `SPY · Inteligência Comercial  ·  ${r.empresa}`);
+  rodapes(pdf, COR, r.empresa);
   return pdf;
 }

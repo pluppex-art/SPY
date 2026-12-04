@@ -1,7 +1,7 @@
 /** Salva em PDF um pedaço da tela como ele aparece (cartões e gráficos), no tema claro e fatiado em páginas A4. */
 import { toCanvas } from "html-to-image";
 import { fatiarEmPaginas, type Bloco } from "./paginasDoPdf";
-import { capa, corDe, geradoEm, rodapes, MARGEM, RODAPE, TOPO_CAPA, TOPO_PAGINA } from "./molduraPdf";
+import { capa, corDe, geradoEm, rodapes, type Capa, MARGEM, RODAPE, TOPO_CAPA, TOPO_PAGINA } from "./molduraPdf";
 
 // Marque com data-fora-do-pdf o que não deve sair (filtros, botões).
 const CSS_CAPTURA = `
@@ -26,7 +26,7 @@ function blocosDe(el: HTMLElement): Bloco[] {
   return blocos;
 }
 
-export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, rodape, arquivo }: { titulo: string; detalhe: string; rodape: string; arquivo: string }) {
+export async function baixarTelaEmPdf(el: HTMLElement, { arquivo, empresa, ...cabecalho }: Omit<Capa, "gerado"> & { empresa: string; arquivo: string }) {
   const raiz = document.documentElement;
   const escuro = raiz.classList.contains("dark");
   const estilo = document.createElement("style");
@@ -81,7 +81,7 @@ export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, rodape
     // A folha ganha a cor do fundo da tela, para a imagem não parecer um retângulo colado.
     pdf.setFillColor(...corDoFundo);
     pdf.rect(0, 0, folhaL, folhaA, "F");
-    if (i === 0) capa(pdf, marca, { titulo, detalhe, gerado: geradoEm() });
+    if (i === 0) capa(pdf, marca, { ...cabecalho, gerado: geradoEm() });
     const recorte = document.createElement("canvas");
     const y = Math.round(de * escala);
     recorte.width = captura.width;
@@ -89,6 +89,6 @@ export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, rodape
     recorte.getContext("2d")!.drawImage(captura, 0, y, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height);
     pdf.addImage(recorte.toDataURL("image/jpeg", 0.92), "JPEG", MARGEM, i === 0 ? TOPO_CAPA : TOPO_PAGINA, util, (recorte.height / recorte.width) * util, undefined, "FAST");
   });
-  rodapes(pdf, marca, rodape);
+  rodapes(pdf, marca, empresa);
   pdf.save(`${arquivo}.pdf`);
 }

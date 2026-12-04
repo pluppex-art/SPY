@@ -22,11 +22,12 @@ export function BotaoPdfDoDashboard({ alvo, aba, empresa, periodo }: {
     try {
       const { baixarTelaEmPdf } = await import("../../../lib/pdfDaTela");
       const { de, ate } = periodo ?? { de: null, ate: null };
-      const datas = !periodo ? "" : de || ate ? `Período: ${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Período: tudo";
+      const datas = !periodo ? "" : de || ate ? `${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Tudo";
       await baixarTelaEmPdf(alvo.current, {
-        titulo: `Central de Receita · ${aba.nome}`,
-        detalhe: [empresa, datas].filter(Boolean).join("  ·  "),
-        rodape: ["SPY · Inteligência Comercial", empresa].filter(Boolean).join("  ·  "),
+        titulo: "Central de Receita",
+        destaque: aba.nome === "Central de Receita" ? "" : aba.nome,
+        dados: [{ rotulo: "Empresa", valor: empresa || "-" }, ...(datas ? [{ rotulo: "Período", valor: datas }] : [])],
+        empresa: empresa || "",
         arquivo: `central-de-receita-${aba.id}-${dataParaArquivo()}`,
       });
       toast.success("PDF baixado.");
