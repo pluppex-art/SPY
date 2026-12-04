@@ -8,6 +8,7 @@ import { Modal } from "../../components/ui/modal";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
 import { Field, ModalFooter, ModalTitle, inputCls, selectCls } from "../finance/components/ModalKit";
 import { Exibicao, SeletorDeModo, useModo } from "../../components/ui/exibicao";
+import { LeadDetailsModal } from "../../components/ui/LeadDetailsModal";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
@@ -35,6 +36,7 @@ export default function IndicacoesVendas() {
   const [modo, setModo] = useModo("crm-indicacoes-parceiros", "card");
 
   const [sugerindo, setSugerindo] = useState(false);
+  const [leadAberto, setLeadAberto] = useState<string | null>(null);
   // Vendedor restrito aos próprios dados só vê sugestões dos leads dele (a base de clientes é da empresa toda).
   const sugestoes = useMemo(() => (indicando && sugerindo ? buscarContatos(sellerRestricted ? [] : clienteBase, leads, indicado.nome) : []), [indicando, sugerindo, sellerRestricted, clienteBase, leads, indicado.nome]);
 
@@ -236,7 +238,9 @@ export default function IndicacoesVendas() {
                 <tbody className="divide-y divide-[var(--color-border-subtle)]">
                   {indicacoesFiltradas.map((i) => (
                     <tr key={i.id}>
-                      <td className="p-3"><b>{i.referred_name}</b><br /><span className="text-[var(--color-text-muted)]">{i.referred_contact || ""}</span></td>
+                      <td className="p-3">{i.lead_id && leadPorId.has(i.lead_id)
+                        ? <button type="button" onClick={() => setLeadAberto(i.lead_id!)} title="Abrir os detalhes do lead" className="font-bold bg-transparent border-0 p-0 cursor-pointer text-left text-[var(--color-primary-blue)] hover:underline">{i.referred_name}</button>
+                        : <b>{i.referred_name}</b>}<br /><span className="text-[var(--color-text-muted)]">{i.referred_contact || ""}</span></td>
                       <td className="p-3">{i.referrer_name}</td>
                       <td className="p-3">{i.vendedor_nome || "—"}</td>
                       <td className="p-3 font-mono">{dataBR(i.date_indicated)}</td>
@@ -250,6 +254,8 @@ export default function IndicacoesVendas() {
           </Card>
         )}
       </div>
+
+      {leadAberto && leadPorId.has(leadAberto) && <LeadDetailsModal isOpen onClose={() => setLeadAberto(null)} lead={leadPorId.get(leadAberto)} />}
 
       <Modal isOpen={editando !== null} onClose={() => !salvando && setEditando(null)} maxWidth="max-w-xl"
         title={<ModalTitle icon={UserPlus} title={editando === "novo" ? "Novo parceiro" : "Editar parceiro"} subtitle="Quem indica clientes. Ele ganha um link só dele." />}>

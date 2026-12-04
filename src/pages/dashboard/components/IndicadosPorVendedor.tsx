@@ -9,6 +9,7 @@ import { quadroPorVendedor } from "../../../lib/indicacoes";
 import { nomeConfere } from "../../../lib/sellerScope";
 import { produtosDosIndicados } from "../../../lib/produtosPorIndicador";
 import { useData } from "../../../contexts/DataContext";
+import { LeadDetailsModal } from "../../../components/ui/LeadDetailsModal";
 import { Busca, Paginas, normal } from "./ListaLonga";
 import type { ProdutoVendido } from "../vendedoresMetrics";
 
@@ -16,7 +17,7 @@ const COR: Record<string, string> = { "Virou cliente": "bg-success", "Em negocia
 
 /** Dashboard › Vendedores: vendedor → indicador → clientes indicados (por data da indicação, no período da página). */
 export default function IndicadosPorVendedor({ de, ate, vendedorNome }: { de: string | null; ate: string | null; vendedorNome: string | null }) {
-  const { indicacoes, leads, carregando, sellerRestricted } = useIndicacoes();
+  const { indicacoes, leads, leadPorId, carregando, sellerRestricted } = useIndicacoes();
   const { formatCurrency } = useLocalization();
   const { proposals, proposalItems, products, contracts } = useData() as any;
   const quadro = useMemo(() => quadroPorVendedor(indicacoes, leads, de, ate), [indicacoes, leads, de, ate]);
@@ -24,17 +25,23 @@ export default function IndicadosPorVendedor({ de, ate, vendedorNome }: { de: st
   // Por vendedor + indicador: o que foi vendido aos indicados dele. Calculado só para quem for aberto.
   const produtosDe = useCallback((ids: (string | null)[]) => produtosDosIndicados({ leads, proposals, proposalItems, products, contracts, colaboradores: [], cargos: [] }, ids), [leads, proposals, proposalItems, products, contracts]);
 
-  return (
-    <QuadroDeIndicacoes titulo={`Indicações${vendedorNome ? ` — ${vendedorNome}` : sellerRestricted ? "" : " por vendedor"}`}
+  // Só abre o que a pessoa enxerga: o lead precisa estar na lista dela.
+  const [leadAberto, setLeadAberto] = useState<string | null>(null);
+  const lead = leadAberto ? leadPorId.get(leadAberto) : null;
+
+  return (<>
+    <QuadroDeIndicacoes temLead={(id) => !!id && leadPorId.has(id)} abrirLead={setLeadAberto} titulo={`Indicações${vendedorNome ? ` — ${vendedorNome}` : sellerRestricted ? "" : " por vendedor"}`}
       visiveis={visiveis} carregando={carregando} produtosDe={produtosDe} formatCurrency={formatCurrency} />
-  );
+    {lead && <LeadDetailsModal isOpen onClose={() => setLeadAberto(null)} lead={lead} />}
+  </>);
 }
 
 type Vendedor = ReturnType<typeof quadroPorVendedor>[number];
 const rotulo = "text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)]";
 
-export function QuadroDeIndicacoes({ titulo, visiveis, carregando, produtosDe, formatCurrency }: {
+export function QuadroDeIndicacoes({ titulo, visiveis, carregando, produtosDe, formatCurrency, temLead, abrirLead }: {
   titulo: string; visiveis: Vendedor[]; carregando: boolean; produtosDe: (ids: (string | null)[]) => ProdutoVendido[]; formatCurrency: (n: number) => string;
+  temLead: (id: string | null) => boolean; abrirLead: (id: string) => void;
 }) {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
@@ -94,7 +101,9 @@ export function QuadroDeIndicacoes({ titulo, visiveis, carregando, produtosDe, f
                       {itens.map((c) => (
                         <li key={c.id} className="flex items-center gap-2 py-2 text-xs">
                           <span className={`w-2 h-2 shrink-0 rounded-full ${COR[c.situacao]}`} aria-hidden="true" />
-                          <span className="flex-1 min-w-0 truncate font-bold">{c.nome}</span>
+                          {temLead(c.leadId)
+                            ? <button type="button" onClick={() => abrirLead(c.leadId!)} title="Abrir os detalhes do lead" className="flex-1 min-w-0 truncate text-left font-bold bg-transparent border-0 p-0 cursor-pointer text-[var(--color-primary-blue)] hover:underline">{c.nome}</button>
+                            : <span className="flex-1 min-w-0 truncate font-bold">{c.nome}</span>}
                           <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">{c.situacao}</span>
                           <span className="shrink-0 w-24 text-right font-mono">{c.valor > 0 ? formatCurrency(c.valor) : "—"}</span>
                         </li>
