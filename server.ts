@@ -77,6 +77,7 @@ import { registerTableComparisonExportRoutes } from "./server/tableComparisonExp
 import { registerTableComparisonResearchRoutes } from "./server/tableComparisonResearch.js";
 import { makeN8nAiJson } from "./server/tableComparisonN8n.js";
 import { registerFinancialReportRoutes, isValidInternalKey } from "./server/financialReportPdf.js";
+import { registerRelatorioPdfRoutes } from "./server/relatorioPdfAurora.js";
 import { registerMessageTriggerRoutes } from "./server/messageTriggers.js";
 import { registerChatbotRoutes } from "./server/chatbot.js";
 import { registerChatbotSaveRoutes } from "./server/chatbotSave.js";
@@ -612,6 +613,7 @@ registerFaturaPdfRoutes(app, { segredo: process.env.SUPABASE_SERVICE_ROLE_KEY ||
 registerTableComparisonResearchRoutes(app, { requireUser, resolveRequestedTenantId });
 // Relatório financeiro em PDF sob demanda (Aurora/n8n) — ver server/financialReportPdf.ts.
 registerFinancialReportRoutes(app, { supabaseService, hasSupabaseService: Boolean(supabaseServiceKey) });
+registerRelatorioPdfRoutes(app, { supabaseService, hasSupabaseService: Boolean(supabaseServiceKey) });
 // Gatilhos de mensagem em linguagem natural (interpretação + execução rodam no n8n/Júlia) — ver server/messageTriggers.ts.
 registerMessageTriggerRoutes(app, { requireUser, supabaseService });
 // Chatbot por regras (sem IA): conexão de WhatsApp dedicada por bot — ver server/chatbot.ts.

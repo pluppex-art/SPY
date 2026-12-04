@@ -25,7 +25,8 @@ export function BotaoPdfDoDashboard({ alvo, aba, empresa, periodo }: {
       const datas = !periodo ? "" : de || ate ? `Período: ${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Período: tudo";
       await baixarTelaEmPdf(alvo.current, {
         titulo: `Central de Receita · ${aba.nome}`,
-        detalhe: [empresa, datas, `gerado em ${new Date().toLocaleString("pt-BR")}`].filter(Boolean).join("  ·  "),
+        detalhe: [empresa, datas].filter(Boolean).join("  ·  "),
+        rodape: ["SPY · Inteligência Comercial", empresa].filter(Boolean).join("  ·  "),
         arquivo: `central-de-receita-${aba.id}-${dataParaArquivo()}`,
       });
       toast.success("PDF baixado.");

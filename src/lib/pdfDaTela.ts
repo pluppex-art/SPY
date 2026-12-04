@@ -1,6 +1,7 @@
 /** Salva em PDF um pedaço da tela como ele aparece (cartões e gráficos), no tema claro e fatiado em páginas A4. */
 import { toCanvas } from "html-to-image";
 import { fatiarEmPaginas, type Bloco } from "./paginasDoPdf";
+import { capa, corDe, geradoEm, rodapes, MARGEM, RODAPE, TOPO_CAPA, TOPO_PAGINA } from "./molduraPdf";
 
 // Marque com data-fora-do-pdf o que não deve sair (filtros, botões).
 const CSS_CAPTURA = `
@@ -25,7 +26,7 @@ function blocosDe(el: HTMLElement): Bloco[] {
   return blocos;
 }
 
-export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, arquivo }: { titulo: string; detalhe: string; arquivo: string }) {
+export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, rodape, arquivo }: { titulo: string; detalhe: string; rodape: string; arquivo: string }) {
   const raiz = document.documentElement;
   const escuro = raiz.classList.contains("dark");
   const estilo = document.createElement("style");
@@ -39,6 +40,7 @@ export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, arquiv
   let largura: number;
   let altura: number;
   let fundo: string;
+  const marca = corDe(getComputedStyle(raiz).getPropertyValue("--color-primary-blue"));
   try {
     await document.fonts?.ready;
     // Os gráficos se redesenham quando o tema ou a largura mudam.
@@ -68,32 +70,25 @@ export async function baixarTelaEmPdf(el: HTMLElement, { titulo, detalhe, arquiv
   const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: deitado ? "landscape" : "portrait" });
   const folhaL = pdf.internal.pageSize.getWidth();
   const folhaA = pdf.internal.pageSize.getHeight();
-  const margem = 8, cabecalho = 14, rodape = 5;
-  const util = folhaL - 2 * margem;
+  const util = folhaL - 2 * MARGEM;
   const pxPorMm = largura / util;
-  const alturaPagina = (folhaA - 2 * margem - rodape) * pxPorMm;
-  const paginas = fatiarEmPaginas(altura, alturaPagina, blocos, alturaPagina - cabecalho * pxPorMm);
+  const paginas = fatiarEmPaginas(altura, (folhaA - TOPO_PAGINA - RODAPE) * pxPorMm, blocos, (folhaA - TOPO_CAPA - RODAPE) * pxPorMm);
   const escala = captura.width / largura;
+  const corDoFundo = corDe(fundo, [255, 255, 255]);
 
   paginas.forEach(([de, ate], i) => {
     if (i > 0) pdf.addPage();
-    if (i === 0) {
-      pdf.setFontSize(14);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(titulo, margem, margem + 5);
-      pdf.setFontSize(9);
-      pdf.setTextColor(100, 116, 139);
-      pdf.text(detalhe, margem, margem + 10);
-    }
+    // A folha ganha a cor do fundo da tela, para a imagem não parecer um retângulo colado.
+    pdf.setFillColor(...corDoFundo);
+    pdf.rect(0, 0, folhaL, folhaA, "F");
+    if (i === 0) capa(pdf, marca, { titulo, detalhe, gerado: geradoEm() });
     const recorte = document.createElement("canvas");
     const y = Math.round(de * escala);
     recorte.width = captura.width;
     recorte.height = Math.max(1, Math.min(captura.height - y, Math.round((ate - de) * escala)));
     recorte.getContext("2d")!.drawImage(captura, 0, y, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height);
-    pdf.addImage(recorte.toDataURL("image/jpeg", 0.92), "JPEG", margem, margem + (i === 0 ? cabecalho : 0), util, (recorte.height / recorte.width) * util, undefined, "FAST");
-    pdf.setFontSize(8);
-    pdf.setTextColor(100, 116, 139);
-    pdf.text(`Página ${i + 1} de ${paginas.length}`, folhaL - margem, folhaA - 4, { align: "right" });
+    pdf.addImage(recorte.toDataURL("image/jpeg", 0.92), "JPEG", MARGEM, i === 0 ? TOPO_CAPA : TOPO_PAGINA, util, (recorte.height / recorte.width) * util, undefined, "FAST");
   });
+  rodapes(pdf, marca, rodape);
   pdf.save(`${arquivo}.pdf`);
 }

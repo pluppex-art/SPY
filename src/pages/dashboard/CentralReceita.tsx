@@ -204,7 +204,7 @@ export default function CentralReceita() {
       {/* Tudo que vai para o PDF: a aba aberta. */}
       <div ref={areaDoPdf} className="space-y-6">
       {tab !== "mapaReceita" && tab !== "ruptura" && tab !== "vazamentos" && (
-        <div className="flex justify-end">
+        <div data-fora-do-pdf className="flex justify-end">
           <DateRangeFilter dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} />
         </div>
       )}
