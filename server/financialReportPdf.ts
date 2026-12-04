@@ -25,6 +25,7 @@ import { formatBRL } from "../src/lib/dinheiro.js";
 import { createHmac, timingSafeEqual } from "crypto";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { pdfDoRelatorio } from "../src/lib/relatorioPdf.js";
 
 interface Deps {
   supabaseService: any;
@@ -176,6 +177,25 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 const brl = (v: unknown) => formatBRL(num(v));
+
+/** Área do relatório do sistema que corresponde a cada tipo que a Aurora pede aqui. */
+const AREA_DO_SISTEMA: Record<string, string> = { financeiro: "financeiro", leads: "vendas", propostas: "vendas", contratos: "vendas", tarefas: "operacoes" };
+
+/**
+ * Pedido sem filtro específico sai igual ao relatório do sistema. Com filtro (status, vendedor, categoria…),
+ * ou se o relatório do sistema falhar, devolve null e vale a lista filtrada de sempre.
+ */
+export async function pdfNoPadraoDoSistema(sb: any, payload: { t: string; e: string; st?: string; ex?: string; di?: string; df?: string }): Promise<Buffer | null> {
+  const area = AREA_DO_SISTEMA[payload.e];
+  if (!area || payload.st || payload.ex) return null;
+  const { data, error } = await sb.rpc("spy_relatorio", { p_tenant: payload.t, p_area: area, p_inicio: payload.di ?? null, p_fim: payload.df ?? null, p_filial: null });
+  if (error || !data?.areas) {
+    console.error("[report download] relatório do sistema indisponível", error?.message);
+    return null;
+  }
+  const { data: empresa } = await sb.from("tenants").select("primary_color").eq("id", payload.t).maybeSingle();
+  return Buffer.from(pdfDoRelatorio(data, empresa?.primary_color).output("arraybuffer"));
+}
 
 async function buildPdf(sb: any, payload: ReportTokenPayload): Promise<Buffer> {
   const entity = REPORT_ENTITIES[payload.e];
@@ -334,7 +354,7 @@ export function registerFinancialReportRoutes(app: Express, deps: Deps) {
       const payload = verifyToken(req.params.token, secret);
       if (!payload) return res.status(410).json({ error: "Link inválido ou expirado. Peça para a Aurora gerar um novo." });
 
-      const pdf = await buildPdf(supabaseService, payload);
+      const pdf = (await pdfNoPadraoDoSistema(supabaseService, payload)) ?? (await buildPdf(supabaseService, payload));
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="relatorio.pdf"`);
       res.send(pdf);
