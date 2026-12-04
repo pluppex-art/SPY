@@ -40,7 +40,9 @@ test("produto bloqueado mostra o cadeado no endereço dele; contratado ou só es
   assert.deepEqual(telasParaMarcar("SPY-ADD-RADAR"), ["/app/crm/radar"]);
   assert.equal(produtoBloqueadoNaRota({ radar: false, "pg:/app/crm/radar": false }, "/app/crm/radar"), "radar");
   assert.equal(produtoBloqueadoNaRota({ radar: true, "pg:/app/crm/radar": false }, "/app/crm/radar"), null);
-  assert.equal(produtoBloqueadoNaRota({ radar: false }, "/app/crm/radar"), null);
+  assert.equal(produtoBloqueadoNaRota({ radar: false }, "/app/crm/radar"), "radar");
+  assert.equal(produtoBloqueadoNaRota({ crm: true }, "/app/crm/radar"), null);
+  assert.equal(produtoBloqueadoNaRota({ engajamento: false }, "/app/mensageria"), null);
   assert.equal(produtoBloqueadoNaRota({ "pg:/app/crm/propostas": false }, "/app/crm/propostas"), null);
   assert.equal(produtoBloqueadoNaRota({ rh: false, "pg:/app/equipe": false }, "/app/equipe/calculadora"), "rh");
 });

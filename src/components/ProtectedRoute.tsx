@@ -111,7 +111,7 @@ export function ProtectedRoute({
       const mods = allTenantModules[key] || {};
       const aliases = MODULE_ALIASES[requireModule] || [requireModule];
       // Módulo que se pode contratar mostra o cadeado com o preço; o resto continua voltando para o início.
-      if (!aliases.some((a) => !!mods[a])) return skuDoModulo(requireModule) ? <ModuloBloqueado modulo={requireModule} /> : <ModuleDisabledRedirect />;
+      if (!aliases.some((a) => !!mods[a])) return skuDoModulo(requireModule) ? <ModuloBloqueado modulo={requireModule}>{children}</ModuloBloqueado> : <ModuleDisabledRedirect />;
     }
   }
 

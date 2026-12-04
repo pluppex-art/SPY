@@ -1,10 +1,12 @@
 import { paginaOculta } from "../../lib/paginasOcultas";
+import { produtoBloqueadoNaRota } from "../../lib/travas";
+import { useBloqueios } from "../../hooks/useBloqueios";
 import { useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useSwipeToDismiss } from "../../hooks/useSwipeGestures";
 import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
-import {
+import { Lock,
   LayoutDashboard,
   Columns3,
   Plus,
@@ -29,6 +31,8 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
   const navigate = useNavigate();
   const { logout, user, isModuleEnabled, getTenantModules, activeTenantName } = useAuth();
   const modulosEmpresa = getTenantModules(activeTenantName || user?.tenantName || "") as Record<string, any>;
+  const { valem: bloqueiosValem } = useBloqueios();
+  const trancado = (path?: string) => bloqueiosValem && !!path && !!produtoBloqueadoNaRota(modulosEmpresa, path);
   const { cargos, empresaFiliais } = useData();
   const temClientes = (empresaFiliais as any[]).some((f) => f.status === "Cliente");
   const usaOsImplementacao = useUsaOsImplementacao();
@@ -145,7 +149,8 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                     if (item.reqCondition && !conditionCheckers[item.reqCondition as NavReqCondition](user)) return false;
                     if (item.hideWhen === 'os-implementacao' && usaOsImplementacao) return false;
                     if (item.hideWhen === 'sem-clientes' && !temClientes) return false;
-                    if (item.path && paginaOculta(modulosEmpresa, item.path)) return false;
+                    // Produto bloqueado continua no menu (com cadeado): a página abre com o pop-up de compra.
+                    if (item.path && paginaOculta(modulosEmpresa, item.path) && !produtoBloqueadoNaRota(modulosEmpresa, item.path)) return false;
                     return true;
                   });
 
@@ -187,7 +192,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                       return (
                         <Link key={item.name} to={item.path} onClick={() => setIsMobileMoreOpen(false)} className={btnClass}>
                           <ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0" />
-                          <span className="leading-tight break-words min-w-0">{item.name}</span>
+                          <span className="leading-tight break-words min-w-0">{item.name}{trancado(item.path) && <Lock className="w-3 h-3 ml-1 inline" aria-label="Bloqueado" />}</span>
                         </Link>
                       );
                     })}

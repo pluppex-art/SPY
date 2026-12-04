@@ -72,6 +72,7 @@ export function telasParaMarcar(sku: string): string[] {
 export function produtoBloqueadoNaRota(modulos: Record<string, unknown> | null | undefined, caminho: string): string | null {
   if (!modulos) return null;
   const achado = PRODUTOS_E_TRAVAS.find((p) => !empresaTem(modulos, p.sku)
-    && telasParaMarcar(p.sku).some((t) => modulos[`pg:${t}`] === false && (caminho === t || caminho.startsWith(`${t}/`))));
+    // O Radar desligado já basta; os demais só com a marca de bloqueio (há empresa com o chat desligado que o usa).
+    && telasParaMarcar(p.sku).some((t) => (modulos[`pg:${t}`] === false || (p.sku === "SPY-ADD-RADAR" && modulos.radar === false)) && (caminho === t || caminho.startsWith(`${t}/`))));
   return achado ? ITENS_SPY[achado.sku].modulos[0] : null;
 }

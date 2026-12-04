@@ -1,7 +1,9 @@
 import { paginaOculta } from "../../lib/paginasOcultas";
+import { produtoBloqueadoNaRota } from "../../lib/travas";
+import { useBloqueios } from "../../hooks/useBloqueios";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Building2, MapPin, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Lock, Building2, MapPin, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
@@ -91,6 +93,8 @@ export function Sidebar({
   const cargoModulos: string[] | null = modulosDoCargo(user, cargos);
   // Páginas que o operador ocultou para a empresa aberta (tela de módulos).
   const modulosEmpresa = getTenantModules(activeTenantName || user?.tenantName || "") as Record<string, any>;
+  const { valem: bloqueiosValem } = useBloqueios();
+  const trancado = (path?: string) => bloqueiosValem && !!path && !!produtoBloqueadoNaRota(modulosEmpresa, path);
   const checkModule = (mod: string) => {
     if (mod === "automotivo" || mod === "concessionaria") return isModuleEnabled("automotivo") || isModuleEnabled("concessionaria");
     if (mod === "catalogo-produtos") return isModuleEnabled("catalogo") || isModuleEnabled("imobiliaria") || isModuleEnabled("automotivo") || isModuleEnabled("concessionaria") || isModuleEnabled("varejo");
@@ -202,7 +206,8 @@ export function Sidebar({
                 if (item.reqCondition && !conditionCheckers[item.reqCondition as NavReqCondition](user)) return false;
                 if (item.hideWhen === 'os-implementacao' && usaOsImplementacao) return false;
                 if (item.hideWhen === 'sem-clientes' && clientesAtendidos.length === 0) return false;
-                if (item.path && paginaOculta(modulosEmpresa, item.path)) return false;
+                // Produto bloqueado continua no menu (com cadeado): a página abre com o pop-up de compra.
+                    if (item.path && paginaOculta(modulosEmpresa, item.path) && !produtoBloqueadoNaRota(modulosEmpresa, item.path)) return false;
                 return true;
               });
 
@@ -248,7 +253,7 @@ export function Sidebar({
                     >
                       <item.icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "!text-white" : "text-[var(--color-text-faint)]"}`} />
                       {!isSidebarCollapsed && (
-                        <span className={`truncate ${isActive ? "!text-white" : ""}`}>{t(item.name)}</span>
+                        <span className={`truncate ${isActive ? "!text-white" : ""}`}>{t(item.name)}{trancado(item.path) && <Lock className="w-3 h-3 ml-1.5 inline opacity-70" aria-label="Bloqueado" />}</span>
                       )}
                     </button>
                   );

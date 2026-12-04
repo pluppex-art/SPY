@@ -221,7 +221,7 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
                 const paginas = paginasDoModulo(id);
                 const visiveis = paginas.filter((pg) => !paginaOculta(activeModules, pg.path)).length;
                 const telas = telasSemTrava(item);
-                const aberta = !on && bloqueioIncompleto(activeModules, telas);
+                const aberta = !on && item.sku !== "SPY-ADD-RADAR" && bloqueioIncompleto(activeModules, telas);
                 const semTela = PRODUTOS_E_TRAVAS.find((p) => p.sku === item.sku)?.trava === "nenhuma";
                 return (
                   <article key={id} className={`${painel} p-4 flex flex-col gap-3 ${on ? "" : "!bg-[var(--color-surface-sunken)]"}`}>

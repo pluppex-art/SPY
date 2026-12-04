@@ -41,12 +41,12 @@ function AcessoPorPerfil({ children }: { children: React.ReactElement }) {
   return bloqueado ? <Navigate to="/app" replace /> : children;
 }
 
-/** Produto bloqueado para a empresa: a tela dá lugar ao cadeado com a compra, com o menu mantido. */
+/** Produto bloqueado para a empresa: a página aparece ao fundo, com o pop-up do cadeado e da compra por cima. */
 function CadeadoDoProduto({ children }: { children: React.ReactElement }) {
   const { pathname } = useLocation();
   const { valem, modulos } = useBloqueios();
   const modulo = valem ? produtoBloqueadoNaRota(modulos, pathname) : null;
-  return modulo ? <ModuloBloqueado modulo={modulo} /> : children;
+  return modulo ? <ModuloBloqueado modulo={modulo}>{children}</ModuloBloqueado> : children;
 }
 
 function AvisoComoCliente() {
