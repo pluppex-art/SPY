@@ -472,7 +472,7 @@ export const NOTIFICATION_COPY: Record<string, Copy> = {
 export function compraTreinamentoEmail(c: { name?: string | null; empresa: string; valor: string; email: string; acessoUrl: string; loginUrl: string }): RenderedEmail {
   return render({
     subject: "Seu acesso ao SPY: parabéns e boas-vindas!",
-    preheader: "Falta só um passo: escolha o seu e-mail e a sua senha para entrar no SPY.",
+    preheader: "Falta só um passo: crie a sua senha para entrar no SPY.",
     headerRight: { line1: "Compra recebida", line2: "Boas-vindas ao SPY" },
     pill: { label: "Compra recebida", color: "#16a34a" },
     title1: "Parabéns",
@@ -480,7 +480,7 @@ export function compraTreinamentoEmail(c: { name?: string | null; empresa: strin
     greeting: greeting(c.name),
     paragraphs: [
       "Que bom ter você com a gente. Recebemos o seu comprovante e o seu SPY já pode ser criado.",
-      "Clique no botão, confirme o seu e-mail e escolha a sua senha (digitando duas vezes). O sistema da sua empresa é criado na hora e você já entra nele.",
+      "Clique no botão e escolha a sua senha (digitando duas vezes). Você entra com o e-mail da compra. O sistema da sua empresa é criado na hora e você já entra nele.",
     ],
     details: [{ label: "Empresa", value: c.empresa }, { label: "E-mail da compra", value: c.email }, { label: "Valor", value: c.valor }],
     button: { label: "Criar o meu acesso", url: c.acessoUrl },

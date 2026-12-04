@@ -20,7 +20,7 @@ async function chamar(linhas: Record<string, any>, caminho: string, corpo: unkno
     return { status: r.status, corpo: await r.json() as any, liberou };
   } finally { s.close(); }
 }
-const pedido = { token: "abc", status: "awaiting_confirmation", informed_paid_at: new Date().toISOString(), empresa: "Loja", consent_version: EVENTO.marca };
+const pedido = { token: "abc", email: "comprador@teste.com", status: "awaiting_confirmation", informed_paid_at: new Date().toISOString(), empresa: "Loja", consent_version: EVENTO.marca };
 const acesso = { email: "novo@teste.com", senha: "senha-forte-1" };
 
 test("evento: sem comprovante não cria acesso", async () => {
@@ -37,7 +37,7 @@ test("evento: link vence e acesso criado não se repete", async () => {
 });
 test("evento: com comprovante e e-mail livre, cria com a senha escolhida", async () => {
   const r = await chamar({ checkout_orders: pedido }, "/pedido/abc/acesso", acesso);
-  assert.equal(r.status, 200); assert.equal(r.liberou, 1); assert.equal(r.corpo.email, "novo@teste.com");
+  assert.equal(r.status, 200); assert.equal(r.liberou, 1); assert.equal(r.corpo.email, "comprador@teste.com"); // o e-mail enviado no corpo é ignorado
 });
 test("evento: só aceita imagem ou PDF de verdade", () => {
   assert.equal(arquivoValido("application/pdf", Buffer.from("%PDF-1.7")), true);

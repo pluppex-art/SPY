@@ -26,6 +26,7 @@ export function FieldInput({
   rightSlot,
   primaryColor,
   autoComplete,
+  readOnly,
 }: {
   id: string;
   type: string;
@@ -36,6 +37,7 @@ export function FieldInput({
   rightSlot?: React.ReactNode;
   primaryColor: string;
   autoComplete?: string;
+  readOnly?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
 
@@ -54,6 +56,7 @@ export function FieldInput({
         id={id}
         type={type}
         value={value}
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete ?? (type === "password" ? "current-password" : "email")}

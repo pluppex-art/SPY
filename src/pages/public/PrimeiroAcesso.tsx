@@ -1,4 +1,4 @@
-/** Primeiro acesso de quem comprou no treinamento: e-mail (pode trocar) e senha duas vezes; cria a empresa e entra. */
+/** Primeiro acesso de quem comprou no treinamento: e-mail da compra travado (cadeado) e senha duas vezes; cria a empresa e entra. */
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { AgenteDoLogin } from "../auth/components/AgenteDoLogin";
@@ -40,7 +40,7 @@ export default function PrimeiroAcesso() {
     if (senha !== repetida) return setErro("As senhas não coincidem.");
     setOcupado(true);
     try {
-      const r = await fetch(`/api/evento/pedido/${encodeURIComponent(token)}/acesso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), senha }) });
+      const r = await fetch(`/api/evento/pedido/${encodeURIComponent(token)}/acesso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Não foi possível criar o acesso. Tente de novo.");
       const login = await supabase?.auth.signInWithPassword({ email: j.email, password: senha });
@@ -56,7 +56,7 @@ export default function PrimeiroAcesso() {
   const rotulo = (para: string, texto: string) => <label htmlFor={para} className="text-xs font-semibold" style={{ color: "#94A3B8" }}>{texto}</label>;
 
   return (
-    <AuthLayout primaryColor={cor} title="Crie o seu acesso" subtitle="Escolha o e-mail e a senha que você vai usar no SPY.">
+    <AuthLayout primaryColor={cor} title="Crie o seu acesso" subtitle="Escolha a senha que você vai usar no SPY.">
       {estado === "carregando" && <Loader2 className="w-5 h-5 animate-spin mx-auto" style={{ color: cor }} />}
       {estado === "aviso" && (
         <div className="space-y-4">
@@ -69,7 +69,9 @@ export default function PrimeiroAcesso() {
           onFocus={(e) => setCampo(e.target.id === "pa-email" ? "email" : e.target.id.startsWith("pa-senha") ? "senha" : null)}
           onBlur={() => setCampo(null)}>
           <AgenteDoLogin cor={cor} campo={campo} letras={email.length} entrando={ocupado} erro={!!erro} />
-          <div className="space-y-1.5">{rotulo("pa-email", "Seu e-mail de acesso")}<FieldInput id="pa-email" type="email" value={email} onChange={setEmail} placeholder="voce@empresa.com" icon={Mail} primaryColor={cor} autoComplete="email" /></div>
+          <div className="space-y-1.5">{rotulo("pa-email", "Seu e-mail de acesso")}<FieldInput id="pa-email" type="email" value={email} onChange={() => {}} readOnly placeholder="" icon={Mail} primaryColor={cor} autoComplete="username"
+            rightSlot={<Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "#64748B" }} aria-hidden="true" />} />
+            <p className="text-[11px]" style={{ color: "#64748B" }}>É o e-mail da compra e não pode ser trocado.</p></div>
           <div className="space-y-1.5">{rotulo("pa-senha", "Senha (mínimo de 8 caracteres)")}<FieldInput id="pa-senha" type={ver ? "text" : "password"} value={senha} onChange={setSenha} placeholder="••••••••" icon={Lock} primaryColor={cor} autoComplete="new-password" rightSlot={olho} /></div>
           <div className="space-y-1.5">{rotulo("pa-senha2", "Repita a senha")}<FieldInput id="pa-senha2" type={ver ? "text" : "password"} value={repetida} onChange={setRepetida} placeholder="••••••••" icon={Lock} primaryColor={cor} autoComplete="new-password" /></div>
           {erro && <div className="text-xs rounded-xl px-4 py-3" role="alert" style={{ background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.2)", color: "#FB7185" }}>⚠ {erro}</div>}

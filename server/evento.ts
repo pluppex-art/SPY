@@ -150,17 +150,17 @@ export function createEventoRouter({ db, base, publicAppUrl }: {
     if (o.fulfilled_at || o.status === "paid") return res.status(409).json({ error: "O acesso deste pedido já foi criado. Entre pela tela de login; se não lembrar a senha, use “Esqueci a senha”." });
     if (o.status !== "awaiting_confirmation") return res.status(409).json({ error: "Envie o comprovante antes de criar o acesso." });
     if (Date.now() - new Date(o.informed_paid_at).getTime() > EVENTO.prazoAcessoMs) return res.status(410).json({ error: "Este link expirou. Fale com a nossa equipe." });
-    const email = String(req.body?.email || "").trim().toLowerCase().slice(0, 200);
+    // O e-mail é sempre o da compra (o que vier no pedido do navegador é ignorado): o link repassado não cria acesso para outro e-mail.
+    const email = String(o.email || "").trim().toLowerCase();
     const senha = String(req.body?.senha || "");
-    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Informe um e-mail válido." });
     if (senha.length < 8 || senha.length > 72) return res.status(400).json({ error: "A senha precisa ter de 8 a 72 caracteres." });
-    if (await emailEmUso(email)) return res.status(409).json({ error: "Este e-mail já tem acesso ao SPY. Use outro e-mail." });
+    if (await emailEmUso(email)) return res.status(409).json({ error: "Este e-mail já tem acesso ao SPY. Fale com a nossa equipe." });
 
     // Nome de empresa repetido confundiria os módulos: diferencia com um número.
     let empresa = o.empresa;
     const { data: iguais } = await db.from("tenants").select("id").ilike("name", likeEsc(empresa)).limit(1);
     if (iguais?.length) empresa = `${empresa} (${o.token.slice(0, 4)})`;
-    await db.from("checkout_orders").update({ email, empresa }).eq("id", o.id);
+    await db.from("checkout_orders").update({ empresa }).eq("id", o.id);
 
     const out: { status: number; body?: any } = { status: 200 };
     const cap: any = { status: (s: number) => { out.status = s; return cap; }, json: (b: any) => { out.body = b; return cap; } };
