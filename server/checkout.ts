@@ -14,6 +14,7 @@ import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
+import { verificarRobo } from "./botCheckout.js";
 import { sendPlatformEmail } from "./mailer.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
@@ -677,7 +678,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     catch (e: any) { res.status(400).json({ error: e?.message || "Não foi possível calcular." }); }
   });
 
-  router.post("/order", pubWrite, async (req, res) => {
+  router.post("/order", pubWrite, verificarRobo, async (req, res) => {
     if (!db) return res.status(503).json({ error: "Indisponível." });
     const b = req.body || {};
     const nome = String(b.nome || "").trim().slice(0, 120);
@@ -871,7 +872,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   });
 
   // Logo depois da compra, ainda sem login: o link do pedido (aleatório) permite cadastrar o cartão daquela empresa.
-  router.post("/order/:token/recorrencia", pubWrite, async (req, res) => {
+  router.post("/order/:token/recorrencia", pubWrite, verificarRobo, async (req, res) => {
     if (!db) return res.status(503).json({ error: "Indisponível." });
     const { data: o } = await db.from("checkout_orders").select("status,kind,tenant_id,fulfilled_at").eq("token", String(req.params.token).slice(0, 80)).maybeSingle();
     if (!o) return res.status(404).json({ error: "Pedido não encontrado." });
@@ -881,7 +882,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
 
   // "Já paguei": guarda o comprovante, move o pedido para 'awaiting_confirmation' e avisa a equipe para conferir o Pix e confirmar.
   // A empresa so e criada na confirmacao (/admin/orders/:id/confirm) — exceto com CHECKOUT_AUTO_FULFILL=true.
-  router.post("/order/:token/paid", pubWrite, async (req, res) => {
+  router.post("/order/:token/paid", pubWrite, verificarRobo, async (req, res) => {
     if (!db) return res.status(503).json({ error: "Indisponível." });
     const { data: o } = await db.from("checkout_orders").select("*").eq("token", String(req.params.token).slice(0, 80)).maybeSingle();
     if (!o) return res.status(404).json({ error: "Pedido não encontrado." });

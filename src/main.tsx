@@ -5,6 +5,7 @@ import './index.css';
 import './animacoes.css';
 import { applyThemeColor, DEFAULT_BRAND_COLOR } from './lib/theme';
 import { iniciarRelatorDeErros } from './lib/errorReporter';
+import { initBotId } from 'botid/client/core';
 import { instalarAvisos } from "./lib/avisos";
 
 instalarAvisos(); // todos os avisos do sistema saem no cartão do SPY
@@ -16,6 +17,16 @@ applyThemeColor(DEFAULT_BRAND_COLOR);
 
 // Registro de erros próprio (só em produção; em desenvolvimento o console já mostra).
 if (import.meta.env.PROD) iniciarRelatorDeErros();
+
+// Proteção contra robôs (Vercel BotID) nas gravações do checkout — ver server/botCheckout.ts.
+if (import.meta.env.PROD) {
+  initBotId({
+    protect: [
+      { path: '/api/checkout/order', method: 'POST' },
+      { path: '/api/checkout/order/*', method: 'POST' },
+    ],
+  });
+}
 
 // PWA: service worker só em produção (em dev ele atrapalharia o HMR). Guarda só o casco do app,
 // nunca /api — ver public/sw.js.
