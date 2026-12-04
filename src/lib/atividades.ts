@@ -13,6 +13,20 @@ export const normalizarAtividades = <T = any>(linhas: any[]): T[] =>
   linhas.map((r) => ({ ...r, leadId: r.leadId ?? r.lead_id }))
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))) as T[];
 
+/**
+ * O que a nota do lead precisa: só as atividades DELE, as mais recentes e com texto curto. Mandar a lista da empresa
+ * inteira estourava a cota da IA e o limite de 60 s da função. Atividade sem created_at é a que acabou de ser criada.
+ */
+export function atividadesDoLead(atividades: unknown, leadId: string, maximo = 30) {
+  if (!Array.isArray(atividades)) return [];
+  const quando = (a: any) => String(a.created_at || "9999");
+  return atividades
+    .filter((a: any) => a && (a.leadId ?? a.lead_id) === leadId)
+    .sort((a: any, b: any) => quando(b).localeCompare(quando(a)))
+    .slice(0, maximo)
+    .map((a: any) => ({ leadId, type: a.type, title: String(a.title ?? "").slice(0, 200), description: String(a.description ?? "").slice(0, 500), date: a.date, created_at: a.created_at }));
+}
+
 type Pagina = { data: any[] | null; error: any };
 
 /**

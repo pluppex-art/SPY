@@ -20,7 +20,7 @@ import { defaultCustomLeadFields, defaultFinanceEntries, defaultGlobalWebhooks, 
 import { DataContext, DataContextType, LeadActivity, Notification, Appointment, GlobalWebhook, FinanceEntry, Reuniao, Indicacao, AuroraAgent, useData } from './DataContextTypes';
 import { apiFetch } from "../lib/apiClient";
 import { snapshotGet, snapshotSet } from "../lib/tableCache";
-import { aplicarEventosDeAtividade, ehHistoricoImportado, normalizarAtividades, paginarPorData, type EventoDeAtividade } from "../lib/atividades";
+import { aplicarEventosDeAtividade, atividadesDoLead, ehHistoricoImportado, normalizarAtividades, paginarPorData, type EventoDeAtividade } from "../lib/atividades";
 import { isDateLocked } from "../pages/finance/lib/financeEngine";
 import { parseCurrencyBR } from "../lib/utils";
 import { useLocalization } from "./LocalizationContext";
@@ -1766,7 +1766,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const response = await apiFetch("/api/leads/calculate-score", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lead: targetLead, activities: listActivities })
+        body: JSON.stringify({ lead: targetLead, activities: atividadesDoLead(listActivities, leadId) })
       });
       if (response.ok) {
         const result = await response.json();

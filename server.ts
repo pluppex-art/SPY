@@ -7,6 +7,7 @@ import { round2 } from "./src/lib/dinheiro.js";
 import { criarEstorno, decidirEscritaExterna, soCamposPermitidos } from "./server/financeEstorno.js";
 import { prepararValor, valorDoLead } from "./src/lib/valorDoLead.js";
 import { isLeadWon } from "./src/lib/leadStatus.js";
+import { atividadesDoLead } from "./src/lib/atividades.js";
 import { diaDoGanhoISO } from "./src/lib/vendasDiretas.js";
 import { mapaPapelPorEtapa, statusPelaEtapa } from "./src/lib/statusPelaEtapa.js";
 import express from "express";
@@ -4214,8 +4215,10 @@ app.post("/api/cnpj/validate", requireUser, async (req, res) => {
 });
 
 app.post("/api/leads/calculate-score", requireUser, async (req, res) => {
-  const { lead, activities } = req.body;
+  const { lead } = req.body;
   if (!lead) return res.status(400).json({ error: "Dados do lead são obrigatórios para calcular a pontuação." });
+  // Filtra de novo aqui: aba aberta com a versão antiga ainda manda as atividades da empresa inteira.
+  const activities = atividadesDoLead(req.body.activities, lead.id);
 
   if (process.env.GEMINI_API_KEY) {
     try {
@@ -4273,7 +4276,7 @@ app.post("/api/leads/calculate-score", requireUser, async (req, res) => {
   else if (lead.priority === "Média") score += 5;
   else if (lead.priority === "Baixa") score -= 10;
   if (activities && Array.isArray(activities)) {
-    const leadActivities = activities.filter((a: any) => a.leadId === lead.id);
+    const leadActivities = activities;
     score += leadActivities.length * 8;
     if (leadActivities.some((a: any) => a.type === "Reunião")) score += 15;
   }
@@ -4283,7 +4286,7 @@ app.post("/api/leads/calculate-score", requireUser, async (req, res) => {
   if (score < 45) temp = "frio";
   else if (score > 75) temp = "quente";
 
-  const actCount = activities ? activities.filter((a: any) => a.leadId === lead.id).length : 0;
+  const actCount = activities.length;
   return res.json({
     scoreIA: score,
     temperature: temp,
