@@ -7,12 +7,12 @@ import { dataBR } from "../../../lib/relatorio";
 import { dataParaArquivo } from "../../../lib/exportXlsx";
 import { friendlyError } from "../../../lib/friendlyError";
 
-export function BotaoPdfDoDashboard({ alvo, aba, empresa, de, ate }: {
+export function BotaoPdfDoDashboard({ alvo, aba, empresa, periodo }: {
   alvo: RefObject<HTMLDivElement | null>;
   aba: { id: string; nome: string };
   empresa?: string;
-  de: string | null;
-  ate: string | null;
+  /** Sem período (aba que não usa o filtro) o cabeçalho não fala de datas. */
+  periodo?: { de: string | null; ate: string | null };
 }) {
   const [gerando, setGerando] = useState(false);
 
@@ -21,13 +21,14 @@ export function BotaoPdfDoDashboard({ alvo, aba, empresa, de, ate }: {
     setGerando(true);
     try {
       const { baixarTelaEmPdf } = await import("../../../lib/pdfDaTela");
-      const periodo = de || ate ? `Período: ${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Período: tudo";
+      const { de, ate } = periodo ?? { de: null, ate: null };
+      const datas = !periodo ? "" : de || ate ? `Período: ${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Período: tudo";
       await baixarTelaEmPdf(alvo.current, {
-        titulo: `Dashboard · ${aba.nome}`,
-        detalhe: [empresa, periodo, `gerado em ${new Date().toLocaleString("pt-BR")}`].filter(Boolean).join("  ·  "),
-        arquivo: `dashboard-${aba.id}-${dataParaArquivo()}`,
+        titulo: `Central de Receita · ${aba.nome}`,
+        detalhe: [empresa, datas, `gerado em ${new Date().toLocaleString("pt-BR")}`].filter(Boolean).join("  ·  "),
+        arquivo: `central-de-receita-${aba.id}-${dataParaArquivo()}`,
       });
-      toast.success("PDF do dashboard baixado.");
+      toast.success("PDF baixado.");
     } catch (e) {
       console.error("[dashboard pdf]", e);
       toast.error(`Não foi possível gerar o PDF. ${friendlyError(e)}`);

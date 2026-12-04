@@ -1,14 +1,14 @@
-import { useRef } from "react";
 import { PageContainer } from "../../components/PageContainer";
 import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
 
 import { useDashboard } from "./useDashboard";
 import { DashboardGoalAlerts } from "./components/DashboardGoalAlerts";
-import { DashboardActionsTabs, ABAS_DO_DASHBOARD } from "./components/DashboardActionsTabs";
+import { DashboardActionsTabs } from "./components/DashboardActionsTabs";
 import { DashboardTabContent } from "./components/DashboardTabContent";
 import { DashboardStatsSection } from "./components/DashboardStatsSection";
 import { BotaoRelatorio } from "../../components/relatorio/BotaoRelatorio";
-import { BotaoPdfDoDashboard } from "./components/BotaoPdfDoDashboard";
+
+
 
 export default function Dashboard() {
   const {
@@ -36,8 +36,6 @@ export default function Dashboard() {
     serverSummary,
     vendasGanhas,
   } = useDashboard();
-  const areaDoPdf = useRef<HTMLDivElement>(null);
-  const aba = ABAS_DO_DASHBOARD.find((a) => a.id === activeTab) ?? ABAS_DO_DASHBOARD[0];
 
   return (
 
@@ -47,17 +45,16 @@ export default function Dashboard() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <BotaoRelatorio periodo={{ de: dateFrom, ate: dateTo }} />
-          <BotaoPdfDoDashboard alvo={areaDoPdf} aba={{ id: aba.id, nome: aba.label }} empresa={user?.tenantName} de={dateFrom} ate={dateTo} />
           <DashboardActionsTabs activeTab={activeTab as any} onTabChange={setActiveTab as any} />
         </div>
       }
     >
-      <div ref={areaDoPdf} className="space-y-4 md:space-y-6 max-w-[1600px] mx-auto pb-10">
+      <div className="space-y-4 md:space-y-6 max-w-[1600px] mx-auto pb-10">
 
         {/* Filtro de período — afeta cartões, gráfico de Fluxo de Performance,
             Snapshot Financeiro e todo o resto da tela (mesmo intervalo em
             todo componente, ver useDashboard.ts/StrategicalView.tsx). */}
-        <div data-fora-do-pdf className="w-full sm:w-fit flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-fit flex flex-wrap items-center gap-2">
           <DateRangeFilter
             dateFrom={dateFrom}
             setDateFrom={setDateFrom}

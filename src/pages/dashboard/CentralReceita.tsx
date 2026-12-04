@@ -1,4 +1,4 @@
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ResponsiveContainer, AreaChart, CartesianGrid, XAxis, YAxis, Tooltip, Area, Line,
@@ -25,7 +25,8 @@ import { isLeadOpen } from "../../lib/leadStatus";
 import { useDashboard } from "./useDashboard";
 import { DashboardGoalAlerts } from "./components/DashboardGoalAlerts";
 import { PrimeirosPassos } from "../../components/PrimeirosPassos";
-import { RevenueTabs, type RevenueTabId } from "./components/RevenueTabs";
+import { RevenueTabs, ABAS_DA_RECEITA, type RevenueTabId } from "./components/RevenueTabs";
+import { BotaoPdfDoDashboard } from "./components/BotaoPdfDoDashboard";
 import MapaDaReceita from "./MapaDaReceita";
 import VendedoresPanel from "./components/VendedoresPanel";
 import OportunidadesPriorizadas from "./Oportunidades";
@@ -49,7 +50,8 @@ const ORIGEM_PALETTE = [
 const AURORA_ICONS: Record<AuroraAcaoIcon, typeof Flame> = { flame: Flame, sparkles: Sparkles, userx: UserX, filewarning: FileWarning };
 
 export default function CentralReceita() {
-  const { user } = useAuth();
+  const { user, activeTenantName } = useAuth();
+  const areaDoPdf = useRef<HTMLDivElement>(null);
   const { proposals } = useData();
   const dashboard = useDashboard();
   const {
@@ -178,6 +180,12 @@ export default function CentralReceita() {
             Central de Receita <span className="w-2 h-2 rounded-full bg-[var(--color-primary-blue)]" />
            <HelpTip label="Sobre Central de Receita">Esta é a sua visão geral da receita: o panorama do que entrou, o que importa agora e as ações que a Aurora recomenda. Use as abas acima para aprofundar em cada assunto.</HelpTip></h1>
         </div>
+        <BotaoPdfDoDashboard
+          alvo={areaDoPdf}
+          aba={{ id: tab, nome: ABAS_DA_RECEITA.find((a) => a.id === tab)?.label ?? "" }}
+          empresa={activeTenantName}
+          periodo={tab === "vazamentos" ? undefined : { de: dateFrom, ate: dateTo }}
+        />
       </div>
 
       {/* As 6 telas da suíte de Receita (Central, Mapa, Oportunidades,
@@ -193,6 +201,8 @@ export default function CentralReceita() {
 
       <RevenueTabs activeTab={tabUi} onTabChange={changeTab} />
 
+      {/* Tudo que vai para o PDF: a aba aberta. */}
+      <div ref={areaDoPdf} className="space-y-6">
       {tab !== "mapaReceita" && tab !== "ruptura" && tab !== "vazamentos" && (
         <div className="flex justify-end">
           <DateRangeFilter dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} />
@@ -393,6 +403,7 @@ export default function CentralReceita() {
       </div>
       </>
       )}
+      </div>
 
       <DrillDownPanel
         isOpen={drillKey !== null}

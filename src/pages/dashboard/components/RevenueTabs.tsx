@@ -11,7 +11,7 @@ import { Gauge, Map, Target, AlertTriangle, Brain, LineChart, Users, Unlink } fr
 export type RevenueTabId = "central" | "mapaReceita" | "oportunidades" | "vazamentos" | "ruptura" | "aurora" | "previsao" | "vendedores";
 
 // Ordem pedida: Mapa da Receita (principal), Previsão & Decisão, Vendedores, e o resto.
-const TABS: { id: RevenueTabId; label: string; icon: typeof Gauge }[] = [
+export const ABAS_DA_RECEITA: { id: RevenueTabId; label: string; icon: typeof Gauge }[] = [
   { id: "mapaReceita", label: "Mapa da Receita", icon: Map },
   { id: "previsao", label: "Previsão & Decisão", icon: LineChart },
   { id: "vendedores", label: "Vendedores", icon: Users },
@@ -23,5 +23,5 @@ const TABS: { id: RevenueTabId; label: string; icon: typeof Gauge }[] = [
 ];
 
 export function RevenueTabs(props: { activeTab: RevenueTabId; onTabChange: (id: RevenueTabId) => void }) {
-  return <AbasPagina abas={TABS} value={props.activeTab} onChange={props.onTabChange} ariaLabel="Central de Receita" />;
+  return <AbasPagina abas={ABAS_DA_RECEITA} value={props.activeTab} onChange={props.onTabChange} ariaLabel="Central de Receita" />;
 }
