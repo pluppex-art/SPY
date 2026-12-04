@@ -1,4 +1,4 @@
-/** Admin › Empresas › Travas por empresa. Só consulta: o que cada empresa tem e como cada produto é travado hoje. */
+/** Admin › Empresas › Produtos e acessos: quadro empresa x produto e catálogo com as travas. Só consulta. */
 import { useEffect, useState } from "react";
 import { Check, Lock, LockOpen, Search } from "lucide-react";
 import { Card } from "../../../components/ui/card";
@@ -7,7 +7,7 @@ import { PRODUTOS_E_TRAVAS, empresaTem, nomeDoProduto, type TipoDeProduto, type 
 
 export type EmpresaDoQuadro = { id: string; name: string; modules: Record<string, unknown> | null };
 
-const TRAVA: Record<Trava, [rotulo: string, cor: string]> = {
+export const TRAVA: Record<Trava, [rotulo: string, cor: string]> = {
   endereco: ["Travado", "text-emerald-600"],
   tela: ["Travado na tela", "text-emerald-600"],
   servidor: ["Travado no servidor", "text-emerald-600"],
@@ -75,27 +75,32 @@ export function QuadroDeTravas({ empresas }: { empresas: EmpresaDoQuadro[] }) {
         </table>
       </Card>
 
+    </div>
+  );
+}
+
+export function CatalogoDeProdutos({ empresas }: { empresas: EmpresaDoQuadro[] | null }) {
+  return (
       <Card className="overflow-x-auto p-0">
-        <p className="m-0 px-4 py-3 text-xs font-black text-[var(--color-text-primary)] border-b border-[var(--color-border-subtle)]">Lista de produtos e travas</p>
         <table className="w-full text-xs text-left">
-          <thead className="text-[10px] uppercase text-[var(--color-text-muted)]"><tr><th className="p-3">Produto</th><th className="p-3">Tipo</th><th className="p-3">Telas</th><th className="p-3">Como está travado hoje</th></tr></thead>
+          <thead className="text-[10px] uppercase text-[var(--color-text-muted)]"><tr><th className="p-3">Produto</th><th className="p-3">Tipo</th><th className="p-3">Telas</th><th className="p-3">Como está travado hoje</th><th className="p-3 text-right">Empresas com o produto</th></tr></thead>
           <tbody className="divide-y divide-[var(--color-border-subtle)]">
-            {produtos.map((p) => (
+            {PRODUTOS_E_TRAVAS.map((p) => (
               <tr key={p.sku}>
                 <td className="p-3 font-bold text-[var(--color-text-primary)]">{nomeDoProduto(p.sku)}</td>
                 <td className="p-3">{TIPO[p.tipo]}</td>
                 <td className="p-3 font-mono text-[11px] text-[var(--color-text-muted)]">{p.telas.join(", ") || "—"}</td>
                 <td className={`p-3 font-bold whitespace-nowrap ${TRAVA[p.trava][1]}`}>{TRAVA[p.trava][0]}</td>
+                <td className="p-3 text-right font-bold">{empresas ? empresas.filter((e) => empresaTem(e.modules, p.sku)).length : "…"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </Card>
-    </div>
   );
 }
 
-export function AdminTravasTab() {
+function useEmpresas() {
   const [empresas, setEmpresas] = useState<EmpresaDoQuadro[] | null>(null);
   const [erro, setErro] = useState(false);
   useEffect(() => {
@@ -104,6 +109,21 @@ export function AdminTravasTab() {
       setEmpresas((data ?? []) as EmpresaDoQuadro[]);
     });
   }, []);
+  return { empresas, erro };
+}
+
+export function AdminCatalogoTab() {
+  const { empresas, erro } = useEmpresas();
+  return (
+    <div className="space-y-4">
+      {erro && <p role="alert" className="text-xs text-danger">Não foi possível contar as empresas.</p>}
+      <CatalogoDeProdutos empresas={erro ? null : empresas} />
+    </div>
+  );
+}
+
+export function AdminTravasTab() {
+  const { empresas, erro } = useEmpresas();
   if (erro) return <p role="alert" className="text-xs text-danger">Não foi possível carregar as empresas.</p>;
   if (!empresas) return <p className="p-8 text-center text-xs text-[var(--color-text-muted)]">Carregando...</p>;
   return <QuadroDeTravas empresas={empresas} />;

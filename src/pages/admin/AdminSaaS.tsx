@@ -10,9 +10,7 @@ import { supabase } from "../../lib/supabase";
 
 import { AdminOverviewTab } from "./components/AdminOverviewTab";
 import { AdminTenantsTab } from "./components/AdminTenantsTab";
-import { AdminModulesTab } from "./components/AdminModulesTab";
-import { AdminTravasTab } from "./components/AdminTravasTab";
-import { AdminModuleManifestTab } from "./components/AdminModuleManifestTab";
+import { AdminProdutosTab, type VisaoDeProdutos } from "./components/AdminProdutosTab";
 import { AdminToolsTab } from "./components/AdminToolsTab";
 import { AdminAgentsTab } from "./components/AdminAgentsTab";
 import { AdminBillingTab } from "./components/AdminBillingTab";
@@ -24,7 +22,6 @@ import { AdminLogsTab } from "./components/AdminLogsTab";
 import { AdminHealthTab } from "./components/AdminHealthTab";
 import { AdminErrosTab } from "./components/AdminErrosTab";
 import { NovoTenantModal } from "./components/NovoTenantModal";
-import { ModuleConfigModal } from "./components/ModuleConfigModal";
 import { SystemAlertsModal } from "./components/SystemAlertsModal";
 
 // 5 abas principais; o resto vive como sub-aba dentro do grupo a que pertence.
@@ -40,9 +37,8 @@ type TabId = typeof TABS[number]["id"];
 
 const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[]> = {
   tenants: [
-    { id: "empresas", label: "Empresas & Instâncias" },
-    { id: "modulos", label: "Módulos por empresa" },
-    { id: "travas", label: "Travas por empresa" },
+    { id: "empresas", label: "Empresas" },
+    { id: "produtos", label: "Produtos e acessos" },
   ],
   plans: [
     { id: "catalogo", label: "Planos & Pacotes" },
@@ -52,7 +48,6 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
     { id: "receita", label: "Receita da base" },
   ],
   platform: [
-    { id: "manifest", label: "Módulos (Manifest)" },
     { id: "tools", label: "Ferramentas" },
     { id: "agents", label: "Agentes" },
   ],
@@ -66,8 +61,8 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
 /** Links antigos (?tab=billing, ?tab=modules...) continuam funcionando. */
 const LEGACY_TABS: Record<string, { tab: TabId; sub?: string }> = {
   tenants_modules: { tab: "tenants" },
-  modules: { tab: "tenants", sub: "modulos" },
-  manifest: { tab: "platform", sub: "manifest" },
+  modules: { tab: "tenants", sub: "produtos" },
+  manifest: { tab: "tenants", sub: "produtos" },
   tools: { tab: "platform", sub: "tools" },
   agents: { tab: "platform", sub: "agents" },
   billing: { tab: "plans", sub: "receita" },
@@ -76,12 +71,17 @@ const LEGACY_TABS: Record<string, { tab: TabId; sub?: string }> = {
   health: { tab: "ops", sub: "health" },
 };
 
+/** Endereços das telas antigas, juntadas em "Produtos e acessos": cada um abre a visão equivalente. */
+const VISAO_ANTIGA: Record<string, VisaoDeProdutos> = { travas: "quadro", manifest: "catalogo" };
+
 function resolveTab(tab: string | null, sub: string | null): { tab: TabId; sub: string } {
   const legacy = tab ? LEGACY_TABS[tab] : undefined;
   const id: TabId = legacy ? legacy.tab : TABS.some((t) => t.id === tab) ? (tab as TabId) : "overview";
   if (id === "overview") return { tab: id, sub: "" };
   const subs = SUBTABS[id];
-  const wanted = sub ?? legacy?.sub;
+  const pedido = sub ?? legacy?.sub;
+  if (pedido === "travas" || pedido === "manifest" || (id === "tenants" && pedido === "modulos")) return { tab: "tenants", sub: "produtos" };
+  const wanted = pedido;
   return { tab: id, sub: subs.some((x) => x.id === wanted) ? (wanted as string) : subs[0].id };
 }
 
@@ -110,7 +110,7 @@ export default function AdminSaaS() {
   const activeSub = current.sub;
   const [isCreateTenantOpen, setIsCreateTenantOpen] = useState(false);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
-  const [selectedTenantForModules, setSelectedTenantForModules] = useState<string | null>(null);
+  const [empresaDosProdutos, setEmpresaDosProdutos] = useState<string | null>(null);
   const [unreadAlertsCount, setUnreadAlertsCount] = useState(0);
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
@@ -249,19 +249,18 @@ export default function AdminSaaS() {
 
       {activeTab === "tenants" && activeSub === "empresas" && (
         <AdminTenantsTab
-          onConfigureModules={(tenantName) => setSelectedTenantForModules(tenantName)}
+          onConfigureModules={(tenantName) => { setEmpresaDosProdutos(tenantName); handleTabChange("tenants", "produtos"); }}
           onOpenNewTenant={() => setIsCreateTenantOpen(true)}
           reloadTrigger={reloadTrigger}
         />
       )}
-      {activeTab === "tenants" && activeSub === "modulos" && (
-        <AdminModulesTab
-          initialTenant={selectedTenantForModules || undefined}
-          onTenantChange={(name) => setSelectedTenantForModules(name)}
+      {activeTab === "tenants" && activeSub === "produtos" && (
+        <AdminProdutosTab
+          visaoInicial={VISAO_ANTIGA[searchParams.get("sub") ?? ""] ?? VISAO_ANTIGA[searchParams.get("tab") ?? ""] ?? "empresa"}
+          initialTenant={empresaDosProdutos || undefined}
+          onTenantChange={setEmpresaDosProdutos}
         />
       )}
-
-      {activeTab === "tenants" && activeSub === "travas" && <AdminTravasTab />}
 
       {activeTab === "plans" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "plans" && activeSub === "modulos" && <ModulePlansMatrix />}
@@ -270,8 +269,6 @@ export default function AdminSaaS() {
       {activeTab === "plans" && activeSub === "receita" && (
         <AdminBillingTab revenueData={revenueData} CustomTooltip={CustomTooltip} />
       )}
-
-      {activeTab === "platform" && activeSub === "manifest" && <AdminModuleManifestTab />}
       {activeTab === "platform" && activeSub === "tools" && <AdminToolsTab />}
       {activeTab === "platform" && activeSub === "agents" && <AdminAgentsTab />}
 
@@ -287,15 +284,6 @@ export default function AdminSaaS() {
           setReloadTrigger(v => v + 1);
         }}
       />
-
-      <ModuleConfigModal
-        selectedTenant={selectedTenantForModules}
-        onClose={() => setSelectedTenantForModules(null)}
-        onSaved={() => {
-          setReloadTrigger(v => v + 1);
-        }}
-      />
-
       <SystemAlertsModal
         isOpen={isAlertsOpen}
         onClose={() => setIsAlertsOpen(false)}
