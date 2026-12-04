@@ -42,6 +42,9 @@ export default defineConfig(({mode}) => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
+    // No site publicado não vão registros de acompanhamento para o console (nomes de empresas, ids).
+    // console.warn e console.error continuam, para diagnosticar falhas.
+    esbuild: mode === 'production' ? { pure: ['console.log', 'console.info', 'console.debug'] } : {},
     build: {
       outDir: 'dist',
       rollupOptions: {
