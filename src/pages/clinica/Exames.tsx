@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { exportToCSV } from '../../lib/exportCsv';
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 export default function Exames() {
   const { exames: examList, addExame, updateExame } = useExames();
   const [searchTerm, setSearchTerm] = useState('');
@@ -131,7 +132,7 @@ export default function Exames() {
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <Exibicao id="clinica-exames" natural="lista"><table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/50">
                     <th className="p-3.5 text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Paciente</th>
@@ -192,7 +193,7 @@ export default function Exames() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
           </Card>
 

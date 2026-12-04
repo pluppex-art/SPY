@@ -2,6 +2,7 @@ import { Card } from "../../../../components/ui/card";
 import { Badge } from "../../../../components/ui/badge";
 import { Button } from "../../../../components/ui/button";
 import { MoreVertical, Clock, Calendar, ChevronRight } from "lucide-react";
+import { Exibicao } from "../../../../components/ui/exibicao";
 
 interface Turma {
   id: string;
@@ -23,7 +24,7 @@ interface TurmasGridProps {
 
 export function TurmasGrid({ turmas, onSelect }: TurmasGridProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-10">
+    <Exibicao id="education-turmas-turmasgrid" natural="card"><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-10">
       {turmas.map((turma) => (
         <Card key={turma.id} className="group relative overflow-hidden bg-[var(--color-surface-elevated)]/80 border-white/5 hover:border-blue-500/30 transition-all duration-300">
           <div className={`absolute top-0 left-0 w-1 h-full ${
@@ -107,6 +108,6 @@ export function TurmasGrid({ turmas, onSelect }: TurmasGridProps) {
           </div>
         </Card>
       ))}
-    </div>
+    </div></Exibicao>
   );
 }

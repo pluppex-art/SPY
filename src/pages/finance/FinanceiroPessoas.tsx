@@ -10,6 +10,7 @@ import { CadastroFinanceiro, type ApiCadastro } from "./components/CadastroFinan
 import { SecaoCard } from "./components/SecaoCard";
 import { CalculoSalarioModal } from "./components/CalculoSalarioModal";
 import { hojeISO, useFinanceEntriesResumo } from "./hooks/useFinanceEntriesResumo";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
 const soma = (xs: any[], k: string) => xs.reduce((a, x) => a + (Number(x[k]) || 0), 0);
@@ -175,7 +176,7 @@ export function FinanceiroAdiantamentos() {
           <p className="p-4 text-sm text-[var(--color-text-muted)]">Ninguém com saldo em aberto.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <Exibicao id="finance-financeiropessoas" natural="lista"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                   <th className="px-4 py-2 font-semibold">Pessoa</th><th className="px-4 py-2 font-semibold">Adiantamentos</th>
@@ -192,7 +193,7 @@ export function FinanceiroAdiantamentos() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
         )}
       </SecaoCard>

@@ -11,6 +11,7 @@ import { EmptyState } from "../../components/ui/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../../components/ui/table";
 import { useData } from "../../contexts/DataContext";
 import { canalDoLead } from "../../lib/canalAquisicao";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const CANAIS = [["todos", "Todos os canais"], ["meta", "Meta Ads"], ["google", "Google Ads"], ["outros", "Outros"]] as const;
@@ -147,7 +148,7 @@ export default function MarketingCampanhasDados() {
             className="border-none rounded-none"
           />
         ) : (
-          <Table>
+          <Exibicao id="marketing-marketingcampanhasdados" natural="lista"><Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Fonte de Aquisição</TableHead>
@@ -201,7 +202,7 @@ export default function MarketingCampanhasDados() {
                 });
               })()}
             </TableBody>
-          </Table>
+          </Table></Exibicao>
         )}
       </Card>
     </PageContainer>

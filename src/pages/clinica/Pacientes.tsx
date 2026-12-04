@@ -38,6 +38,7 @@ const LABEL = "text-[10px] font-black text-[var(--color-text-faint)] uppercase t
 
 import { Modal } from "../../components/ui/modal";
 import { friendlyError } from "../../lib/friendlyError";
+import { Exibicao } from "../../components/ui/exibicao";
 
 function PacienteFormModal({ onClose, onSave, initial }: {
   onClose: () => void;
@@ -301,7 +302,7 @@ export default function Pacientes() {
             description="Tente buscar por outro nome, telefone ou e-mail."
           />
         ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Exibicao id="clinica-pacientes" natural="card"><div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <AnimatePresence>
               {filteredPatients.map((patient, i) => {
                 const visitInfo = visitsByName.get(patient.nome);
@@ -377,7 +378,7 @@ export default function Pacientes() {
                 </motion.div>
               );})}
             </AnimatePresence>
-          </div>
+          </div></Exibicao>
         )}
       </div>
 

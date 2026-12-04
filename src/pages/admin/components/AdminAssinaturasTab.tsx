@@ -7,6 +7,7 @@ import { Badge } from "../../../components/ui/badge";
 import { supabase } from "../../../lib/supabase";
 import { saasApi, brl, fmtDate, STATUS_LABEL, type Plan, type Subscription } from "../../../lib/saasApi";
 import { invalidateBillingStatus } from "../../../hooks/useBillingStatus";
+import { Exibicao } from "../../../components/ui/exibicao";
 
 type TenantRow = { id: string; name: string };
 type BudgetRow = { tenant_id: string; monthly_token_limit: number | null; warn_pct: number; hard_stop: boolean };
@@ -91,7 +92,7 @@ export function AdminAssinaturasTab() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Exibicao id="admin-adminassinaturastab" natural="lista"><table className="w-full text-sm">
             <thead><tr className="text-left text-[var(--color-text-muted)]"><th className="py-1.5">Empresa</th><th>Plano</th><th>Status</th><th>Vence</th><th>IA (teto)</th></tr></thead>
             <tbody>
               {tenants.map((t) => {
@@ -107,7 +108,7 @@ export function AdminAssinaturasTab() {
                 );
               })}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
         <p className="text-xs text-[var(--color-text-muted)]">Empresas sem assinatura têm acesso liberado. Clique numa linha para editar.</p>
       </Card>

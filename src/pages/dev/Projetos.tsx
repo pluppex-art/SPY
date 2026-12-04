@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/PageContainer";
 import { NovoProjetoDevModal, type NovoProjetoPayload } from "./modals/NovoProjetoDevModal";
 import { useDevProjects } from "./hooks/useDevProjects";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const STATUS_COLORS: Record<string, string> = {
   "Em Produção": "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
@@ -92,7 +93,7 @@ export default function Projetos() {
         </KpiFilterCard>
 
         {/* Projetos Grid */}
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <Exibicao id="dev-projetos" natural="card"><div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map(project => (
             <Card
               key={String(project.id)}
@@ -173,7 +174,7 @@ export default function Projetos() {
             </div>
             <span className="text-[10px] font-black text-slate-600 group-hover:text-slate-400 uppercase tracking-widest">Novo Projeto</span>
           </button>
-        </div>
+        </div></Exibicao>
       </div>
 
       <NovoProjetoDevModal

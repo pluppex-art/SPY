@@ -16,6 +16,7 @@ import { useRowOpen } from "./components/useRowOpen";
 import { useFinanceTags, fetchFinanceTagUsage, DEFAULT_TAG_COLOR, MAIN_FINANCE_TAGS, type FinanceTag } from "./hooks/useFinanceTags";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 const PALETTE = ["#6366f1", "#3b82f6", "#06b6d4", "#10b981", "#84cc16", "#eab308", "#f97316", "#ef4444", "#ec4899", "#a855f7", "#64748b", "#78350f"];
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -233,7 +234,7 @@ export default function FinanceiroTags() {
 
       <div className="rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <Exibicao id="finance-financeirotags" natural="lista"><table className="w-full text-xs">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wide text-[var(--color-text-muted)] border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/50">
                 <th className="px-4 py-2.5 font-bold">Tag</th>
@@ -260,7 +261,7 @@ export default function FinanceiroTags() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
         {filtered.length === 0 && (
           <div className="p-12 text-center text-xs text-[var(--color-text-muted)]">

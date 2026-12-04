@@ -15,6 +15,7 @@ import { supabase } from "../../lib/supabase";
 import { parseMoney, normalizeName } from "../../lib/tableMatch";
 import { guessBaseMapping, readTableFile, type BaseField, type ColumnMapping, type ParsedTable } from "../../lib/tableFile";
 import { cn } from "../../lib/utils";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const inputCls =
   "w-full bg-[var(--color-surface-sunken)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] rounded-[var(--radius-control)] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-blue)]";
@@ -217,7 +218,7 @@ export default function BaseExames() {
         ) : (
           <Card className="overflow-hidden">
             <div className="max-h-[65dvh] overflow-y-auto">
-              <table className="w-full text-xs text-left">
+              <Exibicao id="clinica-baseexames" natural="lista"><table className="w-full text-xs text-left">
                 <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)] sticky top-0">
                   <tr><th className="px-5 py-3">Exame</th><th className="px-5 py-3">Código</th><th className="px-5 py-3">Categoria</th><th className="px-5 py-3 text-right">Custo</th><th className="px-5 py-3 text-right">Valor</th><th className="px-5 py-3">Sinônimos</th><th className="px-5 py-3 w-20" /></tr>
                 </thead>
@@ -237,7 +238,7 @@ export default function BaseExames() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
             {filtrados.length > 500 && <p className="text-[11px] text-[var(--color-text-faint)] px-5 py-2 border-t border-[var(--color-border-subtle)]">Mostrando 500 de {filtrados.length}. Use a busca para refinar.</p>}
           </Card>

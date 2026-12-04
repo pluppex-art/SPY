@@ -12,6 +12,7 @@ import { Modal } from "../../components/ui/modal";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { friendlyError } from "../../lib/friendlyError";
+import { Exibicao } from "../../components/ui/exibicao";
 
 type Corretor = {
   id: string;
@@ -497,7 +498,7 @@ export default function Corretores() {
       </KpiFilterCard>
 
       <div className="mt-4" />
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <Exibicao id="imobiliario-corretores" natural="card"><div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filtered.map((c, idx) => {
           const metaPct = c.meta > 0 ? Math.min((c.vendasMes / c.meta) * 100, 100) : 0;
           const espColor = especialidadeColor[c.especialidade] ?? "bg-slate-500/10 text-slate-400 border-slate-500/20";
@@ -579,7 +580,7 @@ export default function Corretores() {
             </div>
           );
         })}
-      </div>
+      </div></Exibicao>
 
       {filtered.length === 0 && (
         <div className="text-center py-20 text-slate-500">

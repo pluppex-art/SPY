@@ -15,6 +15,7 @@ import { normalizeText } from "../../lib/utils";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, FilterChips, usePeriodoIndicadores } from "../../components/ui/kpi-filter-card";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 const PAGE_SIZE = 50;
 
 export default function Oportunidades() {
@@ -120,7 +121,7 @@ export default function Oportunidades() {
       {/* Opportunities Table */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <Exibicao id="crm-oportunidades" natural="lista"><table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/60 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                 <th className="px-5 py-3">Oportunidade / Cliente</th>
@@ -185,7 +186,7 @@ export default function Oportunidades() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
       </div>
 

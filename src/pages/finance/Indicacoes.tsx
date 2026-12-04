@@ -17,6 +17,7 @@ import { downloadCsv } from "../../lib/csvExport";
 import { normalizeText } from "../../lib/utils";
 import { useIndicacoes } from "../../lib/useIndicacoes";
 import { comissaoDe, situacaoDaVenda, type IndicacaoLinha, type StatusComissao } from "../../lib/indicacoes";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const PADRAO = "indicacao_comissao_padrao";
 const COR: Record<StatusComissao, string> = { Pendente: "bg-warning/10 text-warning", Aprovada: "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)]", Paga: "bg-success/10 text-success", Cancelada: "bg-danger/10 text-danger" };
@@ -126,7 +127,7 @@ export default function IndicacoesFinanceiro() {
           {carregando ? <p className="p-10 text-center text-xs text-[var(--color-text-muted)]">Carregando...</p> : lista.length === 0 ? (
             <p className="p-10 text-center text-xs text-[var(--color-text-muted)]">Nenhuma comissão neste filtro. Os parceiros são cadastrados em Vendas › Parcerias e Indicações.</p>
           ) : (
-            <table className="w-full text-xs text-left">
+            <Exibicao id="finance-indicacoes" natural="lista"><table className="w-full text-xs text-left">
               <thead className="bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] uppercase text-[10px] tracking-wider">
                 <tr><th className="p-3">Indicador</th><th className="p-3">Indicado</th><th className="p-3">Vendedor</th><th className="p-3">Venda</th><th className="p-3">Comissão</th><th className="p-3">Status</th><th className="p-3 text-right">Ações</th></tr>
               </thead>
@@ -155,7 +156,7 @@ export default function IndicacoesFinanceiro() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></Exibicao>
           )}
         </Card>
       </div>

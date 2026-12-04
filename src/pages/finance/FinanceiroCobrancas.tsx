@@ -27,6 +27,7 @@ import { ClienteSelect } from "./components/ClienteSelect";
 
 import { HelpTip } from "../../components/ui/help-tip";
 import { SecaoCard } from "./components/SecaoCard";
+import { Exibicao } from "../../components/ui/exibicao";
 const PAYMENT_METHODS = ["Pix", "Boleto", "Cartão de Crédito", "Cartão de Débito", "Transferência/TED", "Dinheiro", "Cheque", "Outro"];
 const todayIso = () => new Date().toISOString().split("T")[0];
 const emptyCobranca = () => ({
@@ -325,7 +326,7 @@ export default function FinanceiroCobrancas() {
       {/* Table */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <Exibicao id="finance-financeirocobrancas" natural="lista"><table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/60 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                 <th className="px-5 py-3">Cliente / Sacado</th>
@@ -396,7 +397,7 @@ export default function FinanceiroCobrancas() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import { useMensalidadesList, type Mensalidade } from "./useMensalidadesList";
 import { friendlyError } from "../../lib/friendlyError";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 const statusColor = (s: string) => {
   if (s === "Pago") return "success" as const;
   if (s === "Atrasado") return "destructive" as const;
@@ -195,7 +196,7 @@ export default function Mensalidades() {
           <>
             <Card className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full text-left">
+                <Exibicao id="education-mensalidades" natural="lista"><table className="w-full text-left">
                   <thead>
                     <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/50">
                       <th className="p-3.5 text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider">Aluno</th>
@@ -226,7 +227,7 @@ export default function Mensalidades() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></Exibicao>
               </div>
             </Card>
             <Pagination page={page} totalPages={totalPages} total={total} pageSize={pageSize} loading={loading} onPageChange={setPage} itemLabel="mensalidade" />

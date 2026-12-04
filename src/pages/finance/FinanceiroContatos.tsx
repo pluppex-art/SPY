@@ -63,6 +63,7 @@ import { useRowOpen } from "./components/useRowOpen";
 import { useMaxdataStats, MAXDATA_TODAS } from "../../lib/useMaxdataPage";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 export default function FinanceiroContatos() {
   const { activeTenantId } = useAuth();
   const { clienteBase, addClienteBase, updateClienteBase, deleteClienteBase, financeEntries } = useData();
@@ -337,7 +338,7 @@ export default function FinanceiroContatos() {
               <p className="text-sm text-[var(--color-text-muted)]">Nenhum contato encontrado.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto"><table className="min-w-[640px] w-full text-xs text-left">
+            <div className="overflow-x-auto"><Exibicao id="finance-financeirocontatos" natural="lista"><table className="min-w-[640px] w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr><th className="px-6 py-3">Nome</th><th className="px-6 py-3">Tipo</th><th className="px-6 py-3">Documento</th><th className="px-6 py-3">Contato</th><th className="px-6 py-3 text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Olho: vê os dados do contato. Lápis: edita o contato. Lixeira: exclui o contato.</HelpTip></span></th></tr>
               </thead>
@@ -364,7 +365,7 @@ export default function FinanceiroContatos() {
                   </tr>
                 ))}
               </tbody>
-            </table></div>
+            </table></Exibicao></div>
           )}
         </Card>
         {semTipo.length > 0 && aba === "todos" && <p className="text-[11px] text-[var(--color-text-faint)]">{semTipo.length} contato(s) sem tipo definido aparecem no grupo "Outros".</p>}

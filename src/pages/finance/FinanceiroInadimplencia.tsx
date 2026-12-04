@@ -18,6 +18,7 @@ import { financeEntryDrillColumns } from "../../components/ui/drillColumns";
 
 import { HelpTip } from "../../components/ui/help-tip";
 import { SecaoCard } from "./components/SecaoCard";
+import { Exibicao } from "../../components/ui/exibicao";
 interface InadimplenciaServerSummary {
   vencidosCount: number; totalVencido: number; clientesUnicos: number; atrasoMedio: number;
   buckets: { id: string; label: string; count: number; value: number }[];
@@ -167,7 +168,7 @@ export default function FinanceiroInadimplencia() {
 
         <SecaoCard titulo="Por Cliente" semPadding>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <Exibicao id="finance-financeiroinadimplencia" natural="lista"><table className="w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr>
                   <th className="px-6 py-3">Cliente</th>
@@ -196,7 +197,7 @@ export default function FinanceiroInadimplencia() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
         </SecaoCard>
       </div>

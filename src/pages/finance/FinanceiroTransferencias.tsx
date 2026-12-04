@@ -33,6 +33,7 @@ import { SecaoCard } from "./components/SecaoCard";
 
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 export default function FinanceiroTransferencias() {
   const { financeTransfers, addFinanceTransfer, updateFinanceTransfer, deleteFinanceTransfer, financeBankAccounts, financeEntries } = useData();
   const { formatCurrency } = useLocalization();
@@ -244,7 +245,7 @@ export default function FinanceiroTransferencias() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <Exibicao id="finance-financeirotransferencias" natural="lista"><table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--color-border-default)] text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                     <th className="px-4 py-2 font-semibold">Conta</th>
@@ -272,7 +273,7 @@ export default function FinanceiroTransferencias() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
           )}
         </SecaoCard>
@@ -284,7 +285,7 @@ export default function FinanceiroTransferencias() {
           </Card>
         ) : (
           <Card className="overflow-hidden">
-            <div className="overflow-x-auto"><table className="min-w-[640px] w-full text-xs text-left">
+            <div className="overflow-x-auto"><Exibicao id="finance-financeirotransferencias-2" natural="lista"><table className="min-w-[640px] w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr>
                   <th className="px-6 py-3">Data</th>
@@ -336,7 +337,7 @@ export default function FinanceiroTransferencias() {
                   </tr>
                 ))}
               </tbody>
-            </table></div>
+            </table></Exibicao></div>
           </Card>
         )}
       </div>

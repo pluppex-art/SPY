@@ -18,6 +18,7 @@ import { FinanceKpiFilter } from "./components/FinanceKpiFilter";
 import { SecaoCard } from "./components/SecaoCard";
 import { hojeISO } from "./hooks/useFinanceEntriesResumo";
 import { categoriaDespesaId } from "./lib/categoriaFinanceira";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
@@ -204,7 +205,7 @@ export default function FinanceiroFolha() {
         ) : (
           <SecaoCard titulo={`Folha de ${labelComp(competencia)} · ${geradas.length} de ${ativos.length} gerada(s)`} icon={Users} semPadding>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <Exibicao id="finance-financeirofolha" natural="lista"><table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]/60 text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                     <th className="px-4 py-2.5 font-semibold">Funcionário</th>
@@ -257,7 +258,7 @@ export default function FinanceiroFolha() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
           </SecaoCard>
         )}
@@ -267,7 +268,7 @@ export default function FinanceiroFolha() {
             <p className="p-4 text-sm text-[var(--color-text-muted)]">Nenhuma folha gerada ainda.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <Exibicao id="finance-financeirofolha-2" natural="lista"><table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--color-border-default)] text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                     <th className="px-4 py-2 font-semibold">Competência</th><th className="px-3 py-2 font-semibold">Funcionários</th>
@@ -285,7 +286,7 @@ export default function FinanceiroFolha() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
           )}
         </SecaoCard>

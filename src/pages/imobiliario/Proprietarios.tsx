@@ -13,6 +13,7 @@ import { supabase } from "../../lib/supabase";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 interface ProprietarioItem {
   id: string;
   nome: string;
@@ -166,7 +167,7 @@ export default function Proprietarios() {
       <div className="mt-4" />
 
       {/* Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Exibicao id="imobiliario-proprietarios" natural="card"><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {filtered.map(p => (
           <div key={p.id} className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] hover:border-[var(--color-primary-blue)]/50 transition-all flex flex-col justify-between gap-3 shadow-2xs">
             <div>
@@ -203,7 +204,7 @@ export default function Proprietarios() {
             Nenhum proprietário encontrado.
           </div>
         )}
-      </div>
+      </div></Exibicao>
 
       {/* Standardized Modal */}
       <Modal

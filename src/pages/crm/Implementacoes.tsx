@@ -18,6 +18,7 @@ import { startImplementationForClient } from "../../lib/implementationAutoStart"
 import { tenantReadiness } from "../../lib/implementationTenant";
 import { useImplementationStages } from "../os/hooks/useImplementationStages";
 import { ClientePicker } from "../os/components/ClientePicker";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const FILTROS = ["Todas", ...IMPLEMENTATION_STATUSES] as const;
 
@@ -351,7 +352,7 @@ export default function Implementacoes() {
           />
         ) : (
           <Card className="overflow-hidden">
-            <div className="overflow-x-auto"><table className="min-w-[640px] w-full text-xs text-left">
+            <div className="overflow-x-auto"><Exibicao id="crm-implementacoes" natural="lista"><table className="min-w-[640px] w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr>
                   <th className="px-6 py-3">Cliente</th>
@@ -391,7 +392,7 @@ export default function Implementacoes() {
                   </tr>
                 ))}
               </tbody>
-            </table></div>
+            </table></Exibicao></div>
           </Card>
         )}
       </div>

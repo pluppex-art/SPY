@@ -18,6 +18,7 @@ import { leadDateIso } from "../../../../lib/leadDate";
 import {
   NIVEIS_BONS, SCORE_CHAMAS, SCORE_QUENTE, JANELA_FECHADOS_DIAS, type NivelBom, type RadarBoas as DadosBoas, type LeadBom,
 } from "../../../../lib/radarBoas";
+import { Exibicao } from "../../../../components/ui/exibicao";
 
 const NIVEL_META: Record<NivelBom, { label: string; color: string; dica: string }> = {
   chamas: { label: "Em chamas", color: "#be123c", dica: `Negócios em aberto com nota da IA de ${SCORE_CHAMAS} ou mais. É onde o fechamento está mais perto: priorize.` },
@@ -352,7 +353,7 @@ export function RadarBoasPainel({ boas, stageNames, funilNomeByTipo, formatCurre
           <p className="text-sm text-[var(--color-text-muted)] py-6 text-center">Nenhum negócio esquentando para esses filtros. 🌱</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <Exibicao id="crm-radar-radarboas" natural="lista"><table className="w-full text-xs text-left">
               <thead className="text-[9px] uppercase font-bold text-[var(--color-text-faint)] bg-[var(--color-surface-sunken)]">
                 <tr>
                   <th className="px-3 py-2 w-8"><input type="checkbox" checked={todosMarcados} onChange={alternarTodos} aria-label="Selecionar todos" /></th>
@@ -408,7 +409,7 @@ export function RadarBoasPainel({ boas, stageNames, funilNomeByTipo, formatCurre
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
         )}
       </Card>

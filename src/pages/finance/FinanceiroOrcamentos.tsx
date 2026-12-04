@@ -12,6 +12,7 @@ import { SecaoCard } from "./components/SecaoCard";
 import { useData } from "../../contexts/DataContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
 import { parseEntryDate } from "./lib/financeDates";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const MONTH_NAMES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -135,7 +136,7 @@ export default function FinanceiroOrcamentos() {
     return (
       <SecaoCard titulo={titulo} icon={icon} semPadding>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Exibicao id="finance-financeiroorcamentos" natural="lista"><table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]/60 text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                 <th className="px-4 py-2.5 font-semibold">Categoria</th>
@@ -201,7 +202,7 @@ export default function FinanceiroOrcamentos() {
                 <td className="px-3 py-2.5 text-xs">{total.orcado > 0 ? `${pct(total.realizado, total.orcado)}%` : ""}</td>
               </tr>
             </tfoot>
-          </table>
+          </table></Exibicao>
         </div>
       </SecaoCard>
     );

@@ -19,6 +19,7 @@ import { exportarXlsx, dataParaArquivo, type ColunaXlsx } from "../../../lib/exp
 import { useAuth } from "../../../contexts/AuthContext";
 import { useLocalization } from "../../../contexts/LocalizationContext";
 import { Field, ModalFooter, ModalTitle, inputCls, selectCls, textareaCls } from "./ModalKit";
+import { Exibicao } from "../../../components/ui/exibicao";
 
 export type TipoCampo = "text" | "money" | "int" | "date" | "month" | "select" | "bool" | "textarea";
 
@@ -332,7 +333,7 @@ export function CadastroFinanceiro({ tabela, titulo, descricao, nomeItem, masc =
           {/* Computador: tabela */}
           <SecaoCard titulo={`${titulo} · ${filtradas.length} ${filtradas.length === 1 ? "registro" : "registros"}`} semPadding className="hidden md:flex">
             <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <Exibicao id="finance-cadastrofinanceiro" natural="lista"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]/60 text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                   {campoLista.map((c) => <th key={c.key} className={`px-3 py-2.5 font-semibold ${c.tipo === "money" ? "text-right" : ""}`}>{c.label}</th>)}
@@ -375,7 +376,7 @@ export function CadastroFinanceiro({ tabela, titulo, descricao, nomeItem, masc =
                   );
                 })}
               </tbody>
-            </table>
+            </table></Exibicao>
             </div>
           </SecaoCard>
         </>

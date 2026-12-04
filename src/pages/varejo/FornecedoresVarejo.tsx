@@ -12,6 +12,7 @@ import { supabase } from "../../lib/supabase";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { CatalogoFornecedorModal } from "./CatalogoFornecedorModal";
 import { FornecedorModal, rowToFornecedor, formatDoc, formatFone, type FornecedorItem } from "./FornecedorModal";
+import { Exibicao } from "../../components/ui/exibicao";
 
 type Resumo = { ordens: number; total: number };
 
@@ -169,7 +170,7 @@ export default function FornecedoresVarejo() {
       </KpiFilterCard>
 
       <div className="rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] shadow-xs overflow-x-auto">
-        <table className="w-full text-xs">
+        <Exibicao id="varejo-fornecedoresvarejo" natural="lista"><table className="w-full text-xs">
           <thead>
             <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border-subtle)]">
               <th className="py-3 px-4">Fornecedor</th>
@@ -225,7 +226,7 @@ export default function FornecedoresVarejo() {
               );
             })}
           </tbody>
-        </table>
+        </table></Exibicao>
         {filtered.length === 0 && (
           <div className="p-8 text-center text-xs text-[var(--color-text-muted)]">Nenhum fornecedor encontrado.</div>
         )}

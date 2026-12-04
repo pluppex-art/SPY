@@ -16,6 +16,7 @@ import { produtosSpec } from "../../lib/importSpecs";
 import { supabase } from "../../lib/supabase";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 type TipoMov = "entrada" | "saida" | "ajuste" | "venda";
 
 interface Movimentacao {
@@ -283,7 +284,7 @@ export default function VarejoEstoque({ embedded = false }: { embedded?: boolean
           ) : (
             <Card className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <Exibicao id="varejo-estoque" natural="lista"><table className="w-full text-left text-xs">
                   <thead className="bg-[var(--color-surface-sunken)]/60 text-[10px] uppercase font-black tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border-subtle)]">
                     <tr>
                       <th className="py-3 px-4">Produto & SKU</th>
@@ -387,7 +388,7 @@ export default function VarejoEstoque({ embedded = false }: { embedded?: boolean
                       );
                     })}
                   </tbody>
-                </table>
+                </table></Exibicao>
               </div>
             </Card>
           )}

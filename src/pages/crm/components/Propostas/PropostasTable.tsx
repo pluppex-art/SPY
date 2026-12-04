@@ -28,6 +28,7 @@ import {
 import { NovaPropostaWizard } from "../../../../components/ui/modals/crm/NovaPropostaWizard";
 
 import { HelpTip } from "../../../../components/ui/help-tip";
+import { Exibicao } from "../../../../components/ui/exibicao";
 interface Proposta {
   id: string;
   cliente: string;
@@ -140,7 +141,7 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
           description="Ajuste a busca ou crie uma nova proposta"
         />
       ) : (
-        <Table>
+        <Exibicao id="crm-propostas-propostastable" natural="lista"><Table>
           <TableHeader>
             <TableRow>
               <TableHead>Cliente / Título</TableHead>
@@ -359,7 +360,7 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
                 );
               })}
             </TableBody>
-          </Table>
+          </Table></Exibicao>
         )}
       {viewingRow && (() => {
         const doc = propostaParaDocumento(viewingRow.row, viewingRow.itens);

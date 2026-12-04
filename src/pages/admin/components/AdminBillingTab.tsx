@@ -12,6 +12,7 @@ import { Button } from "../../../components/ui/button";
 import { toast } from "sonner";
 
 import { HelpTip } from "../../../components/ui/help-tip";
+import { Exibicao } from "../../../components/ui/exibicao";
 interface AdminBillingTabProps {
   revenueData: { name: string; mrr: number }[];
   CustomTooltip: React.ComponentType<any>;
@@ -333,7 +334,7 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <Exibicao id="admin-adminbillingtab" natural="lista"><table className="w-full text-left text-xs">
               <thead className="bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-default)] text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
                 <tr>
                   <th className="py-3 px-4">Empresa / Tenant</th>
@@ -377,7 +378,7 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
         )}
       </Card>

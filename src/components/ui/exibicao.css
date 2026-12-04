@@ -1,0 +1,15 @@
+/* A barra fica parada quando a tabela rola para o lado. */
+.exibir-barra { position: sticky; left: 0; }
+
+/* Tabela vista como cartões. */
+.exibir[data-visao="card"] table { display: block; width: 100% !important; min-width: 0 !important; white-space: normal !important; }
+.exibir[data-visao="card"] thead { display: none; }
+.exibir[data-visao="card"] :is(tbody, tfoot) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0.75rem; padding: 0.75rem; border: 0; }
+.exibir[data-visao="card"] :is(tbody, tfoot) > tr { display: flex; flex-direction: column; min-width: 0; padding: 0.5rem 0; border: 1px solid var(--color-border-default); border-radius: 1rem; background: var(--color-surface); }
+.exibir[data-visao="card"] :is(tbody, tfoot) > tr > * { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; width: auto !important; max-width: none !important; min-width: 0 !important; padding: 0.3rem 0.875rem !important; border: 0 !important; text-align: right; position: static !important; overflow-wrap: anywhere; }
+.exibir[data-visao="card"] :is(tbody, tfoot) > tr > [data-rotulo]:not([data-rotulo=""])::before { content: attr(data-rotulo); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-muted); text-align: left; }
+/* Linha única que ocupa a tabela toda (aviso de vazio, grupo, detalhe aberto) continua inteira. */
+.exibir[data-visao="card"] tr:has(> td[colspan]:only-child) { grid-column: 1 / -1; }
+
+/* Grade de cartões vista como lista. */
+.exibir[data-visao="lista"] .exibir-conteudo > .grid { grid-template-columns: minmax(0, 1fr) !important; gap: 0.5rem !important; }

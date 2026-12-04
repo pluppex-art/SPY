@@ -4,6 +4,7 @@ import { Card } from "../../../../components/ui/card";
 import { Users, Trash2, GraduationCap } from "lucide-react";
 
 import { HelpTip } from "../../../../components/ui/help-tip";
+import { Exibicao } from "../../../../components/ui/exibicao";
 interface Student {
   id: string;
   name: string;
@@ -26,7 +27,7 @@ export function AlunosTable({ students, onManage, onDelete }: AlunosTableProps) 
   return (
     <Card className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-xs text-left">
+        <Exibicao id="education-alunos-alunostable" natural="lista"><table className="w-full text-xs text-left">
           <thead className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
             <tr>
               <th className="px-6 py-3.5">Aluno</th>
@@ -101,7 +102,7 @@ export function AlunosTable({ students, onManage, onDelete }: AlunosTableProps) 
               </tr>
             )}
           </tbody>
-        </table>
+        </table></Exibicao>
       </div>
     </Card>
   );

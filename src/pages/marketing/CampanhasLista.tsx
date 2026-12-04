@@ -9,6 +9,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { apiFetch } from "../../lib/apiClient";
 import { CampanhaDetalhe } from "./CampanhaDetalhe";
 import { type Campanha, formatadores, grupoStatus, varianteStatus } from "./campanhasComum";
+import { Exibicao } from "../../components/ui/exibicao";
 
 interface Resposta { configurado: boolean; campanhas?: Campanha[]; moeda?: string; conta?: string; parcial?: boolean; atualizadoEm?: string; error?: string }
 type Chave = "nome" | "status" | "orcamento" | "resultados" | "custoPorResultado" | "gasto" | "impressoes" | "cliques" | "ctr" | "cpc";
@@ -130,7 +131,7 @@ export function CampanhasLista() {
           {dados.parcial && <p className="px-4 py-2 text-[11px] text-[var(--color-warning,#b45309)]">⚠ O Meta respondeu só parte dos dados. Alguns números podem estar incompletos; tente atualizar.</p>}
           {lista.length === 0 ? <EmptyState icon={Facebook} title={(dados.campanhas || []).length ? "Nenhuma campanha com esse filtro" : "Nenhuma campanha nessa conta"} description={(dados.campanhas || []).length ? "Mude o filtro ou a busca." : "Quando houver campanhas no Gerenciador de Anúncios, elas aparecem aqui."} className="py-10 border-none rounded-none" /> : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[920px]">
+              <Exibicao id="marketing-campanhaslista" natural="lista"><table className="w-full text-xs min-w-[920px]">
                 <thead className="bg-[var(--color-surface-sunken)]"><tr><Th k="nome" dir="left">Campanha</Th><Th k="status" dir="left">Status</Th><Th k="orcamento">Orçamento</Th><Th k="resultados">Resultados</Th><Th k="custoPorResultado">Custo/resultado</Th><Th k="gasto">Valor usado</Th><Th k="impressoes">Impressões</Th><Th k="cliques">Cliques</Th><Th k="ctr">CTR</Th><Th k="cpc">CPC</Th><th className="w-8" /></tr></thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
                   {lista.map((c) => (
@@ -151,7 +152,7 @@ export function CampanhasLista() {
                       <td className="py-3 pr-3 text-[var(--color-text-faint)]"><ChevronRight className="w-4 h-4" /></td>
                     </tr>))}
                 </tbody>
-              </table>
+              </table></Exibicao>
             </div>
           )}
         </Card>

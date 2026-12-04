@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Modal } from "../../components/ui/modal";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
 import { Field, ModalFooter, ModalTitle, inputCls, selectCls } from "../finance/components/ModalKit";
+import { Exibicao, SeletorDeModo, useModo } from "../../components/ui/exibicao";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
@@ -31,6 +32,7 @@ export default function IndicacoesVendas() {
   const [salvando, setSalvando] = useState(false);
   const [indicando, setIndicando] = useState<Parceiro | null>(null);
   const [indicado, setIndicado] = useState({ nome: "", telefone: "", email: "", empresa: "" });
+  const [modo, setModo] = useModo("crm-indicacoes-parceiros", "card");
 
   const nomesEquipe = useMemo(() => {
     const nomes = ((colaboradores || []) as any[]).filter((c) => (c.status || "Ativo") === "Ativo").map((c) => c.nome as string);
@@ -152,7 +154,42 @@ export default function IndicacoesVendas() {
               <p className="text-sm font-bold">{parceiros.length ? "Nenhum parceiro com esse filtro." : "Nenhum parceiro ainda."}</p>
               {!parceiros.length && <p className="text-xs text-[var(--color-text-muted)]">1. Cadastre quem vai indicar. 2. Envie o link dele. 3. Quem preencher entra no seu funil.</p>}
             </Card>
-          ) : (
+          ) : (<>
+            <div className="flex justify-end"><SeletorDeModo value={modo} onChange={setModo} /></div>
+            {modo === "lista" ? (
+              <Card className="overflow-x-auto p-0">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] uppercase text-[10px] tracking-wider">
+                    <tr><th className="p-3">Parceiro</th><th className="p-3">Vendedor</th><th className="p-3">Comissão</th><th className="p-3">Indicados</th><th className="p-3">Viraram cliente</th><th className="p-3 text-right">Ações</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                    {parceirosFiltrados.map((p) => {
+                      const dele = indicacoes.filter((i) => i.affiliate_id === p.id);
+                      return (
+                        <tr key={p.id} className={p.status === "Inativo" ? "opacity-60" : ""}>
+                          <td className="p-3"><b>{p.name}</b><br /><span className="text-[var(--color-text-muted)]">{p.phone || p.email || ""}</span></td>
+                          <td className="p-3">{p.vendedor_nome || "não definido"}</td>
+                          <td className="p-3 whitespace-nowrap">{comissao(p)}</td>
+                          <td className="p-3 font-mono">{dele.length}</td>
+                          <td className="p-3 font-mono">{dele.filter((i) => situacao(i.lead_id) === "Virou cliente").length}</td>
+                          <td className="p-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {p.status === "Ativo" ? (<>
+                                <button type="button" className={botao} onClick={() => copiar(p)} aria-label="Copiar link" title="Copiar link"><Copy className="w-3.5 h-3.5" /></button>
+                                <button type="button" className={botao} onClick={() => enviarWhatsApp(p)} aria-label="Enviar link por WhatsApp" title="Enviar por WhatsApp"><MessageCircle className="w-3.5 h-3.5" /></button>
+                                <button type="button" className={botao} onClick={() => setIndicando(p)} aria-label="Registrar indicado" title="Registrar indicado"><Plus className="w-3.5 h-3.5" /></button>
+                              </>) : null}
+                              <button type="button" className={botao} onClick={() => abrir(p)} aria-label={`Editar ${p.name}`} title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button type="button" onClick={() => alternarStatus(p)} className="text-[11px] font-bold text-[var(--color-text-muted)] hover:text-danger cursor-pointer bg-transparent border-none whitespace-nowrap">{p.status === "Ativo" ? "Desativar link" : "Reativar link"}</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+            ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {parceirosFiltrados.map((p) => {
                 const dele = indicacoes.filter((i) => i.affiliate_id === p.id);
@@ -183,11 +220,12 @@ export default function IndicacoesVendas() {
                 );
               })}
             </div>
-          )
+            )}
+          </>)
         ) : (
           <Card className="overflow-x-auto p-0">
             {indicacoesFiltradas.length === 0 ? <p className="p-10 text-center text-xs text-[var(--color-text-muted)]">Nenhuma pessoa indicada ainda.</p> : (
-              <table className="w-full text-xs text-left">
+              <Exibicao id="crm-indicacoes-indicados" natural="lista"><table className="w-full text-xs text-left">
                 <thead className="bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] uppercase text-[10px] tracking-wider">
                   <tr><th className="p-3">Indicado</th><th className="p-3">Quem indicou</th><th className="p-3">Vendedor</th><th className="p-3">Data</th><th className="p-3">Venda</th><th className="p-3">Comissão</th></tr>
                 </thead>
@@ -203,7 +241,7 @@ export default function IndicacoesVendas() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></Exibicao>
             )}
           </Card>
         )}

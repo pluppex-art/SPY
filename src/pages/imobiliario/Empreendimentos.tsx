@@ -12,6 +12,7 @@ import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { useIbgeLocalidades } from "../../lib/ibgeLocalidades";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 interface EmpreendimentoItem {
   id: string;
   nome: string;
@@ -225,7 +226,7 @@ export default function Empreendimentos() {
       </KpiFilterCard>
 
       <div className="mt-4" />
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <Exibicao id="imobiliario-empreendimentos" natural="card"><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map(emp => (
           <div key={emp.id} className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] hover:border-[var(--color-primary-blue)]/50 transition-all flex flex-col justify-between shadow-2xs">
             <div>
@@ -274,7 +275,7 @@ export default function Empreendimentos() {
             Nenhum empreendimento encontrado para este filtro.
           </div>
         )}
-      </div>
+      </div></Exibicao>
 
       {/* Standardized Modal */}
       <Modal

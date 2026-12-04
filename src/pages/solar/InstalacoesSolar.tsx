@@ -10,6 +10,7 @@ import { supabase } from "../../lib/supabase";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 interface InstalacaoSolarItem {
   id: string;
   cliente: string;
@@ -221,7 +222,7 @@ export default function InstalacoesSolar() {
       </KpiFilterCard>
 
       {/* Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <Exibicao id="solar-instalacoessolar" natural="card"><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map(i => (
           <div key={i.id} className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] shadow-xs space-y-3.5 flex flex-col justify-between">
             <div>
@@ -290,7 +291,7 @@ export default function InstalacoesSolar() {
             Nenhuma instalação encontrada.
           </div>
         )}
-      </div>
+      </div></Exibicao>
 
       {/* Standardized Modal: Nova Instalação */}
       <Modal

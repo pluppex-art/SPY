@@ -24,6 +24,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { SecaoCard } from "./components/SecaoCard";
 import { DateRangeFilter } from "../../components/ui/DateRangeFilter";
 import { parseEntryDate } from "./lib/financeDates";
+import { Exibicao } from "../../components/ui/exibicao";
 
 export default function FinanceiroMRR() {
   const { contracts } = useData();
@@ -139,7 +140,7 @@ export default function FinanceiroMRR() {
 
         <SecaoCard titulo="Contratos Ativos (Realizado)" semPadding>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <Exibicao id="finance-financeiromrr" natural="lista"><table className="w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr>
                   <th className="px-6 py-3">Cliente</th>
@@ -162,7 +163,7 @@ export default function FinanceiroMRR() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
         </SecaoCard>
       </div>

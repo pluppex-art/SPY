@@ -16,6 +16,7 @@ import { useAgendamento } from "./useAgendamento";
 import { NovaReservaModal } from "./components/NovaReservaModal";
 import { ReservaModal } from "./components/ReservaModal";
 import { COR_STATUS } from "./components/Estilos";
+import { Exibicao } from "../../components/ui/exibicao";
 
 type Visao = "dia" | "semana" | "lista";
 const inicioSemana = (d: string) => somarDias(d, -diaDaSemana(d));
@@ -202,7 +203,7 @@ export default function AgendamentoAgenda() {
 
       {visao === "lista" && (filtradas.length === 0 ? <EmptyState icon={CalendarX} title="Nenhuma reserva" description={filtrando ? "Nenhuma reserva combina com os filtros neste período." : "Não há reservas neste período."} /> : (
         <div className="rounded-xl border border-[var(--color-border-default)] overflow-x-auto">
-          <table className="w-full text-sm min-w-[820px]">
+          <Exibicao id="agendamento-agendamentoagenda" natural="lista"><table className="w-full text-sm min-w-[820px]">
             <thead className="bg-[var(--color-surface-hover)] text-[10px] uppercase tracking-wider text-[var(--color-text-muted)]"><tr>{["Data", "Hora", "Cliente", cfg.recurso_plural, "Pessoas", "Valor", "Status", "Pagamento", "Origem"].map((h) => <th key={h} className="text-left font-black px-3 py-2.5">{h}</th>)}</tr></thead>
             <tbody>{filtradas.map((r) => (
               <tr key={r.id} onClick={() => setAbertaId(r.id)} className="border-t border-[var(--color-border-default)] hover:bg-[var(--color-surface-hover)] cursor-pointer">
@@ -212,7 +213,7 @@ export default function AgendamentoAgenda() {
                 <td className="px-3 py-2"><span className={cn("px-2 py-0.5 rounded-full text-[11px] font-black border", COR_STATUS[r.status])}>{r.status}</span></td>
                 <td className="px-3 py-2 text-xs font-semibold">{r.statusPagamento}{r.formaPagamento ? ` · ${r.formaPagamento}` : ""}</td><td className="px-3 py-2 text-xs capitalize">{r.origem}</td>
               </tr>))}</tbody>
-          </table>
+          </table></Exibicao>
         </div>
       ))}
 

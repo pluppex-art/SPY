@@ -18,6 +18,7 @@ import { confirmDialog } from "../../components/ui/confirm-dialog";
 
 import { HelpTip } from "../../components/ui/help-tip";
 import { margemPct } from "../../lib/tabelaPrecos";
+import { Exibicao } from "../../components/ui/exibicao";
 // Status exibido na UI. No banco (`compras.status`) só existem
 // 'Pendente' | 'Em Transporte' | 'Recebido no Estoque' | 'Cancelado' — os
 // dois primeiros valores da UI ('Emitida...', 'Faturada') mapeiam para 'Pendente'.
@@ -537,7 +538,7 @@ export default function ComprasVarejo() {
 
       {/* Lista em colunas */}
       <div className="rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-default)] shadow-xs overflow-x-auto">
-        <table className="w-full text-xs">
+        <Exibicao id="varejo-comprasvarejo" natural="lista"><table className="w-full text-xs">
           <thead>
             <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border-subtle)]">
               <th className="py-3 px-4">Código</th>
@@ -604,7 +605,7 @@ export default function ComprasVarejo() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></Exibicao>
 
         {filtered.length === 0 && (
           <div className="p-8 text-center text-xs text-[var(--color-text-muted)]">

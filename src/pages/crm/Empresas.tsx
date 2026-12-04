@@ -15,6 +15,7 @@ import { useIbgeLocalidades } from "../../lib/ibgeLocalidades";
 import { useData } from "../../contexts/DataContext";
 import { normalizeText, whatsappDigits } from "../../lib/utils";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, FilterChips, usePeriodoIndicadores } from "../../components/ui/kpi-filter-card";
+import { Exibicao } from "../../components/ui/exibicao";
 
 export default function Empresas() {
   const { activeTenantId } = useAuth();
@@ -173,7 +174,7 @@ export default function Empresas() {
       </KpiFilterCard>
 
       {/* Grid of Companies */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <Exibicao id="crm-empresas" natural="card"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map(emp => (
           <div
             key={emp.id}
@@ -237,7 +238,7 @@ export default function Empresas() {
             </div>
           </div>
         ))}
-      </div>
+      </div></Exibicao>
 
       {filtered.length === 0 && (
         <div className="py-16 text-center text-[var(--color-text-muted)]">

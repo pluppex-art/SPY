@@ -14,6 +14,7 @@ import { normalizeText, whatsappDigits } from "../../lib/utils";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, FilterChips, usePeriodoIndicadores } from "../../components/ui/kpi-filter-card";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 type Contato = {
   id: string;
   nome: string;
@@ -227,7 +228,7 @@ export default function Contatos() {
       {/* Contacts Table */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <Exibicao id="crm-contatos" natural="lista"><table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/60 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                 <th className="px-5 py-3">Contato</th>
@@ -315,7 +316,7 @@ export default function Contatos() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
       </div>
 

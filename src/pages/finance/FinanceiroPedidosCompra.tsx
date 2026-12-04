@@ -17,6 +17,7 @@ import { SecaoCard } from "./components/SecaoCard";
 import { ClienteSelect } from "./components/ClienteSelect";
 import { Field, FormSection, ModalFooter, ModalTitle, inputCls, selectCls, textareaCls } from "./components/ModalKit";
 import { usePedidosCompra, totalDosItens, type ItemPedido, type PedidoCompra, type StatusPedido } from "./hooks/usePedidosCompra";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const STATUS: StatusPedido[] = ["Rascunho", "Aguardando aprovação", "Aprovado", "Recebido", "Cancelado"];
 const COR_STATUS: Record<StatusPedido, string> = {
@@ -205,7 +206,7 @@ export default function FinanceiroPedidosCompra() {
 
         <SecaoCard titulo={`Pedidos (${filtrados.length})`} icon={ClipboardList} semPadding>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <Exibicao id="finance-financeiropedidoscompra" natural="lista"><table className="w-full text-xs text-left">
               <thead className="text-[10px] uppercase font-semibold tracking-wide text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
                 <tr><th className="px-4 py-2.5">Nº</th><th className="px-4 py-2.5">Fornecedor</th><th className="px-4 py-2.5">Centro de custo</th><th className="px-4 py-2.5">Pedido</th><th className="px-4 py-2.5">Entrega</th><th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5">Situação</th><th className="px-4 py-2.5 text-right">Ações</th></tr>
               </thead>
@@ -229,7 +230,7 @@ export default function FinanceiroPedidosCompra() {
                     </tr>
                   ))}
               </tbody>
-            </table>
+            </table></Exibicao>
           </div>
           <div className="px-4 pb-3"><Pagination page={paginaAtual} totalPages={totalPaginas} total={filtrados.length} pageSize={POR_PAGINA} onPageChange={setPagina} itemLabel="pedido" /></div>
         </SecaoCard>

@@ -13,6 +13,7 @@ import { supabase } from "../../lib/supabase";
 import { useImobiliariaConfig } from "../../lib/modules/imobiliariaConfig";
 
 import { HelpTip } from "../../components/ui/help-tip";
+import { Exibicao } from "../../components/ui/exibicao";
 type Comissao = {
   id: string;
   imovel: string;
@@ -239,7 +240,7 @@ export default function ImobiliarioComissoes() {
       {/* Table */}
       <div className="bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <Exibicao id="imobiliario-imobiliariocomissoes" natural="lista"><table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/60 text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                 <th className="px-5 py-3">Imóvel Negociado</th>
@@ -314,7 +315,7 @@ export default function ImobiliarioComissoes() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></Exibicao>
         </div>
       </div>
 

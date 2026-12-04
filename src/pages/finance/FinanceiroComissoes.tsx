@@ -17,6 +17,7 @@ import { FinanceKpiFilter } from "./components/FinanceKpiFilter";
 import { SecaoCard } from "./components/SecaoCard";
 import { hojeISO } from "./hooks/useFinanceEntriesResumo";
 import { categoriaDespesaId } from "./lib/categoriaFinanceira";
+import { Exibicao } from "../../components/ui/exibicao";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
@@ -222,7 +223,7 @@ export default function FinanceiroComissoes() {
                 <p className="p-4 text-sm text-[var(--color-text-muted)]">Nenhuma venda aceita neste mês e nenhum vendedor com regra. Cadastre as regras abaixo ou escolha outro mês.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <Exibicao id="finance-financeirocomissoes" natural="lista"><table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]/60 text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                         <th className="px-4 py-2.5 font-semibold">Vendedor</th><th className="px-3 py-2.5 font-semibold">Vendas</th>
@@ -251,7 +252,7 @@ export default function FinanceiroComissoes() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></Exibicao>
                 </div>
               )}
             </SecaoCard>
@@ -267,7 +268,7 @@ export default function FinanceiroComissoes() {
                 <p className="p-4 text-sm text-[var(--color-text-muted)]">Nenhuma comissão neste mês. Use "Gerar comissões do mês" para criar a partir das vendas aceitas.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <Exibicao id="finance-financeirocomissoes-2" natural="lista"><table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-[var(--color-border-default)] text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                         <th className="px-4 py-2 font-semibold">Vendedor</th><th className="px-3 py-2 font-semibold">Venda</th>
@@ -294,14 +295,14 @@ export default function FinanceiroComissoes() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></Exibicao>
                 </div>
               )}
             </SecaoCard>
 
             <SecaoCard titulo="Regras de comissão — percentual e meta por vendedor" icon={Target} semPadding>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <Exibicao id="finance-financeirocomissoes-3" natural="lista"><table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[var(--color-border-default)] text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
                       <th className="px-4 py-2 font-semibold">Vendedor</th><th className="px-3 py-2 text-right font-semibold">% de comissão</th><th className="px-3 py-2 text-right font-semibold">Meta mensal</th><th className="px-4 py-2" />
@@ -323,7 +324,7 @@ export default function FinanceiroComissoes() {
                       <td className="px-4 py-2 text-right"><Button size="sm" onClick={() => adicionarRegra(novo.vendedor, paraNumero(novo.percentual), paraNumero(novo.meta))}><Plus className="mr-1 h-4 w-4" />Adicionar</Button></td>
                     </tr>
                   </tbody>
-                </table>
+                </table></Exibicao>
                 <datalist id="vendedores-sugeridos">{sugeridos.map((n) => <option key={n} value={n} />)}</datalist>
               </div>
               {sugeridos.length > 0 && (

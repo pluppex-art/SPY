@@ -15,6 +15,7 @@ import { FileText, Edit2, Trash2, Download } from "lucide-react";
 import { useLocalization } from "../../../../contexts/LocalizationContext";
 
 import { HelpTip } from "../../../../components/ui/help-tip";
+import { Exibicao } from "../../../../components/ui/exibicao";
 interface Contract {
   id: string;
   client: string;
@@ -83,7 +84,7 @@ export function ContractsTable({
         />
       ) : (
         <div className="overflow-x-auto">
-        <Table className="whitespace-nowrap">
+        <Exibicao id="crm-contracts-contractstable" natural="lista"><Table className="whitespace-nowrap">
           <TableHeader>
             <TableRow>
               <TableHead>Cliente</TableHead>
@@ -178,7 +179,7 @@ export function ContractsTable({
               </TableRow>
             );})}
           </TableBody>
-        </Table>
+        </Table></Exibicao>
         </div>
       )}
       <div className="p-4 border-t border-[var(--color-border-subtle)]">
