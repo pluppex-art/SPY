@@ -74,7 +74,7 @@ export default function Treinamento() {
     <div className="sp-root sv ck ck-claro">
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
-          <span className="sp-brand"><img className="sp-brand__img" src="/logo-topbar-claro.webp" alt="SPY" width={720} height={320} /></span>
+          <span className="sp-brand"><img src="/logo-spy-inteligencia-comercial.svg" alt="SPY · Inteligência Comercial" width={175} height={64} /></span>
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> Pagamento seguro</span>
         </div>
       </header>
