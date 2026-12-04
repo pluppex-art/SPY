@@ -25,6 +25,7 @@ import { createGoogleCalendarRouter } from "./server/googleCalendar.js";
 import { createGoogleIntegrationsRouter, makeInitialSync } from "./server/googleIntegrations.js";
 import { createSaas, aiContext } from "./server/saas.js";
 import { createCheckoutRouter } from "./server/checkout.js";
+import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
@@ -681,6 +682,8 @@ const checkoutRouter = createCheckoutRouter({
   publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""),
 });
 app.use("/api/checkout", checkoutRouter);
+// Checkout do treinamento (fora de /api/checkout: limites próprios).
+app.use("/api/evento", createEventoRouter({ db: supabaseService, base: checkoutRouter.baseDoEvento, publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, "") }));
 // HeroSpark: vendas e carrinhos entram no funil da empresa; vendas do SPY feitas lá liberam o acesso.
 app.use("/api/herospark", createHeroSparkRouter({
   db: supabaseService, requireUser, requireMaster, requireTenantAdmin, empresaSelecionada: criarEmpresaSelecionada(resolveRequestedTenantId),

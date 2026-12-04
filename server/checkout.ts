@@ -282,7 +282,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
    * o que ja foi criado. Se este passe criou algo e falhar antes de concluir, desfaz TUDO que ele criou (sem orfaos).
    * `by` = quem confirmou (null = venda automatica pelo comprovante, so com CHECKOUT_AUTO_FULFILL=true).
    */
-  async function fulfill(o: any, by: string | null, res: any, opts: { recover?: boolean } = {}): Promise<any> {
+  async function fulfill(o: any, by: string | null, res: any, opts: { recover?: boolean; senha?: string; semEmail?: boolean } = {}): Promise<any> {
     if (o.kind === "addon") return liberarAdicionais(o, by, res, opts);
     const agora = new Date().toISOString();
     // Reserva o pedido (evita confirmar em duplicidade com dois cliques ao mesmo tempo).
@@ -330,6 +330,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       }
       if (!tenantId) {
         const { data: existente } = await db!.from("users").select("*").ilike("email", likeEsc(o.email)).limit(1).maybeSingle();
+        // Com senha escolhida pela pessoa, nunca se mexe em conta que já existe.
+        if (existente && opts.senha) throw new FulfillError("Este e-mail já tem acesso ao SPY. Use outro e-mail.", 409);
         if (existente) {
           if (usuarioInativo(existente)) {
             await avisarEquipe("checkout_atencao", "warning", `Atenção no checkout: acesso desativado (${o.empresa})`,
@@ -353,11 +355,15 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
 
       if (!reuse) {
         const { data: u } = await db!.from("users").select("id").eq("tenant_id", tenantId).ilike("email", likeEsc(o.email)).limit(1).maybeSingle();
-        if (u) userId = u.id;
+        if (u) { userId = u.id; if (opts.senha) await db!.auth.admin.updateUserById(u.id, { password: opts.senha }); }
         else {
           let authId: string | null = o.created_user_id || (await authIdByEmail(o.email));
+          if (authId && opts.senha) {
+            if (authId !== o.created_user_id) throw new FulfillError("Este e-mail já tem acesso ao SPY. Use outro e-mail.", 409);
+            await db!.auth.admin.updateUserById(authId, { password: opts.senha });
+          }
           if (!authId) {
-            const senha = randomBytes(18).toString("base64url");
+            const senha = opts.senha || randomBytes(18).toString("base64url");
             const c = await db!.auth.admin.createUser({ email: o.email, password: senha, email_confirm: true });
             if (!c.data?.user) throw new FulfillError("Não foi possível criar o acesso: o e-mail pode já ter um login no sistema.", 409);
             authId = c.data.user.id; criado.authUser = true;
@@ -419,6 +425,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
 
       // 4) E-mail ao cliente e agentes n8n, em paralelo (cada um com seu proprio tratamento de erro).
       const enviarEmail = async (): Promise<boolean> => {
+        if (opts.semEmail) return true; // a pessoa acabou de criar a própria senha
         try {
           let mail;
           if (!reuse) {
@@ -638,6 +645,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
 
   // ── Publico ────────────────────────────────────────────────────────────────
   // Prova social: só vendas reais (pedido pago, cliente novo, últimos 30 dias), sem dado pessoal. Sem vendas
+  // Usado pelo checkout do treinamento (server/evento.ts).
+  const baseDoEvento = { config, fulfill, avisarEquipe, authIdByEmail };
+
   // recentes devolve lista vazia e o popup do site/checkout simplesmente não aparece.
   let socialCache: { at: number; items: SocialProofItem[] } | null = null;
   router.get("/social-proof", pub, async (_req, res) => {
@@ -1303,5 +1313,5 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const chamarEquipe = (titulo: string, texto: string, detalhes: { label: string; value: string }[], telefone?: string) =>
     avisarEquipe("checkout_atencao", "warning", titulo, texto, detalhes, telefone);
 
-  return Object.assign(router, { receberDoAsaas, venderPorFora, chamarEquipe });
+  return Object.assign(router, { receberDoAsaas, venderPorFora, chamarEquipe, baseDoEvento });
 }
