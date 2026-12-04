@@ -13,7 +13,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { formatPhone, normalizeText } from "../../lib/utils";
 import { useIndicacoes } from "../../lib/useIndicacoes";
-import { gerarCodigo, linkDoIndicador, situacaoDaVenda, type Parceiro } from "../../lib/indicacoes";
+import { buscarContatos, gerarCodigo, linkDoIndicador, situacaoDaVenda, type Parceiro } from "../../lib/indicacoes";
 
 const dataBR = (d?: string | null) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
 const COR_SITUACAO: Record<string, string> = { "Virou cliente": "bg-success/10 text-success", "Em negociação": "bg-warning/10 text-warning", "Não fechou": "bg-danger/10 text-danger", "Sem lead": "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)]" };
@@ -21,8 +21,8 @@ const VAZIO = { name: "", phone: "", email: "", pix_key: "", commission_type: "f
 
 /** Vendas › Parcerias e Indicações: o vendedor cadastra o parceiro, envia o link e acompanha quem foi indicado. */
 export default function IndicacoesVendas() {
-  const { parceiros, indicacoes, leadPorId, carregando, erro, recarregar, tenantId, restritoPorCargo, sellerRestricted } = useIndicacoes();
-  const { colaboradores, appSettings } = useData() as any;
+  const { parceiros, indicacoes, leads, leadPorId, carregando, erro, recarregar, tenantId, restritoPorCargo, sellerRestricted } = useIndicacoes();
+  const { colaboradores, appSettings, clienteBase } = useData() as any;
   const { user } = useAuth();
   const [aba, setAba] = useState<"parceiros" | "indicacoes">("parceiros");
   const [busca, setBusca] = useState("");
@@ -33,6 +33,10 @@ export default function IndicacoesVendas() {
   const [indicando, setIndicando] = useState<Parceiro | null>(null);
   const [indicado, setIndicado] = useState({ nome: "", telefone: "", email: "", empresa: "" });
   const [modo, setModo] = useModo("crm-indicacoes-parceiros", "card");
+
+  const [sugerindo, setSugerindo] = useState(false);
+  // Vendedor restrito aos próprios dados só vê sugestões dos leads dele (a base de clientes é da empresa toda).
+  const sugestoes = useMemo(() => (indicando && sugerindo ? buscarContatos(sellerRestricted ? [] : clienteBase, leads, indicado.nome) : []), [indicando, sugerindo, sellerRestricted, clienteBase, leads, indicado.nome]);
 
   const nomesEquipe = useMemo(() => {
     const nomes = ((colaboradores || []) as any[]).filter((c) => (c.status || "Ativo") === "Ativo").map((c) => c.nome as string);
@@ -278,7 +282,28 @@ export default function IndicacoesVendas() {
       <Modal isOpen={indicando !== null} onClose={() => !salvando && setIndicando(null)} maxWidth="max-w-xl"
         title={<ModalTitle icon={Plus} title="Registrar indicado" subtitle={indicando ? `Indicado por ${indicando.name}` : ""} />}>
         <form onSubmit={registrar} className="space-y-4">
-          <Field label="Nome" icon={User} required><input autoFocus required className={inputCls()} value={indicado.nome} onChange={(e) => setIndicado({ ...indicado, nome: e.target.value })} /></Field>
+          <div>
+            <Field label="Nome" icon={User} required hint="digite ou escolha quem já está no SPY">
+              <input autoFocus required autoComplete="off" className={inputCls()} value={indicado.nome}
+                onChange={(e) => { setIndicado({ ...indicado, nome: e.target.value }); setSugerindo(true); }}
+                onBlur={() => setSugerindo(false)}
+                onKeyDown={(e) => { if (e.key === "Escape" && sugestoes.length) { e.stopPropagation(); setSugerindo(false); } }} />
+            </Field>
+            {sugestoes.length > 0 && (
+              <ul aria-label="Já estão no SPY" onMouseDown={(e) => e.preventDefault()} className="mt-1 max-h-56 overflow-y-auto list-none p-1 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-surface)] shadow-md">
+                {sugestoes.map((c) => (
+                  <li key={c.chave}>
+                    <button type="button" onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => { setIndicado({ nome: c.nome, telefone: c.telefone ? formatPhone(c.telefone) : "", email: c.email, empresa: c.empresa }); setSugerindo(false); }}
+                      className="w-full text-left rounded-md px-3 py-2 bg-transparent border-none cursor-pointer hover:bg-[var(--color-surface-sunken)]">
+                      <span className="flex items-center justify-between gap-2"><b className="text-xs truncate">{c.nome}</b><span className="shrink-0 text-[10px] font-bold uppercase text-[var(--color-primary-blue)]">{c.tipo}</span></span>
+                      <span className="block text-[11px] text-[var(--color-text-muted)] truncate">{[c.telefone && formatPhone(c.telefone), c.email, c.empresa].filter(Boolean).join(" · ") || "Sem contato cadastrado"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="WhatsApp com DDD" icon={Phone} required><input required className={inputCls()} inputMode="tel" value={indicado.telefone} onChange={(e) => setIndicado({ ...indicado, telefone: formatPhone(e.target.value) })} /></Field>
             <Field label="E-mail" icon={Mail}><input className={inputCls()} type="email" value={indicado.email} onChange={(e) => setIndicado({ ...indicado, email: e.target.value })} /></Field>

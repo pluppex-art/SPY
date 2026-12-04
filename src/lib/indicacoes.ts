@@ -104,3 +104,35 @@ export function quadroPorVendedor(indicacoes: IndicacaoLinha[], leads: any[], de
   for (const v of vendedores) v.indicadores.sort((a, b) => ordem(a, b) || b.indicados.length - a.indicados.length);
   return vendedores.sort((a, b) => ordem(a, b) || b.indicados - a.indicados);
 }
+
+export type ContatoDoSpy = { chave: string; tipo: "Lead" | "Cliente"; nome: string; telefone: string; email: string; empresa: string };
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Quem já está no SPY e combina com o que foi digitado (nome, empresa, e-mail ou telefone), para preencher o indicado.
+ * A mesma pessoa como cliente e como lead aparece uma vez só (vale o cliente).
+ */
+export function buscarContatos(clientes: any[], leads: any[], texto: string, maximo = 6): ContatoDoSpy[] {
+  const q = semAcento(texto.trim());
+  if (q.length < 2) return [];
+  const digitos = /^[\d\s()+.-]+$/.test(q) ? q.replace(/\D/g, "") : "";
+  const vistos = new Set<string>();
+  const achados: ContatoDoSpy[] = [];
+  for (const [tipo, lista] of [["Cliente", clientes], ["Lead", leads]] as const) {
+    for (const r of lista || []) {
+      const nome = String(r?.name ?? "").trim();
+      const email = String(r?.email ?? "").trim();
+      const empresa = String(r?.company ?? "").trim();
+      let fone = String(r?.phone || r?.mobile_wa || "").replace(/\D/g, "");
+      if (fone.length >= 12 && fone.startsWith("55")) fone = fone.slice(2);
+      if (!nome || !(semAcento(`${nome} ${empresa} ${email}`).includes(q) || (digitos.length >= 4 && fone.includes(digitos)))) continue;
+      const pessoa = fone || email.toLowerCase() || semAcento(nome);
+      if (vistos.has(pessoa)) continue;
+      vistos.add(pessoa);
+      achados.push({ chave: `${tipo}:${r.id}`, tipo, nome, telefone: fone, email, empresa });
+      if (achados.length >= maximo) return achados;
+    }
+  }
+  return achados;
+}
