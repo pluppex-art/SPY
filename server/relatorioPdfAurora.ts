@@ -5,6 +5,7 @@
  */
 import type { Express } from "express";
 import { pdfDoRelatorio } from "../src/lib/relatorioPdf.js";
+import { recortarRelatorio } from "../src/lib/recorteRelatorio.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,10 +24,12 @@ export function registerRelatorioPdfRoutes(app: Express, { supabaseService, hasS
       });
       if (erroDoRelatorio) throw new Error(erroDoRelatorio.message);
       const { data: empresa } = await supabaseService.from("tenants").select("primary_color").eq("id", link.tenant_id).maybeSingle();
+      // "?tipo=" só reduz o que aparece; empresa, áreas e período continuam vindo da linha gravada.
+      const recorte = recortarRelatorio(data, typeof req.query.tipo === "string" ? req.query.tipo.slice(0, 80) : "");
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `inline; filename="relatorio-spy-${link.fim}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      res.send(Buffer.from(pdfDoRelatorio(data, empresa?.primary_color).output("arraybuffer")));
+      res.send(Buffer.from(pdfDoRelatorio(recorte.relatorio, empresa?.primary_color, recorte.titulo).output("arraybuffer")));
     } catch (err: any) {
       console.error("[relatorio pdf]", err?.message);
       res.status(500).json({ error: "Não foi possível gerar o PDF." });

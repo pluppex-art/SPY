@@ -10,7 +10,7 @@ const VERMELHO: Cor = [225, 29, 72];
 const CORES_CARTAO: Cor[] = [[59, 130, 246], [147, 51, 234], [34, 160, 107], [99, 102, 241]];
 const SINAL: Record<string, string> = { moeda: "R$", percentual: "%", data: "D", texto: "T", numero: "#" };
 
-export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null): jsPDF {
+export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null, titulo?: string): jsPDF {
   const COR = corDe(corDaEmpresa || "");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const largura = pdf.internal.pageSize.getWidth();
@@ -156,7 +156,7 @@ export function pdfDoRelatorio(r: Relatorio, corDaEmpresa?: string | null): jsPD
   pdf.setPage(1);
   capa(pdf, COR, {
     titulo: "Relatório",
-    destaque: r.areas.length === 1 ? `de ${r.areas[0].titulo}` : "geral",
+    destaque: titulo || (r.areas.length === 1 ? `de ${r.areas[0].titulo}` : "geral"),
     dados: [
       { rotulo: "Empresa", valor: [r.empresa, r.filial].filter(Boolean).join(" · ") },
       { rotulo: "Período", valor: `${dataBR(r.periodo.inicio)} a ${dataBR(r.periodo.fim)}` },
