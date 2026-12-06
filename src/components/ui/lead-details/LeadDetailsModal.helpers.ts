@@ -72,6 +72,8 @@ export function leadInterestEstimate(lead: any, proposals: any[], products: any[
   if ((proposals || []).some((p: any) => p.lead_id === lead.id)) return null;
   // Venda ganha com valor lançado: o valor pago manda, o produto vinculado não o substitui.
   if (isLeadWon(lead.status) && lerValorPositivo(lead.value) > 0) return null;
+  // Valor digitado à mão no negócio (sem proposta): vale ele, não a soma dos produtos de interesse.
+  if (lead.customFields?.valorManual && lerValorPositivo(lead.value) > 0) return null;
   const ids = lead.customFields?.produtosInteresseIds;
   if (!Array.isArray(ids)) return null;
   return ids.reduce((sum: number, id: string) => sum + (Number((products || []).find((p: any) => p.id === id)?.price) || 0), 0);

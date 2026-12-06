@@ -8,6 +8,7 @@ import { useLocalization } from "../../../contexts/LocalizationContext";
 import { supabase } from "../../../lib/supabase";
 import { toast } from "sonner";
 import { aoGanharNegocio } from "../../../lib/implementationAutoStart";
+import { lerValorPositivo } from "../../../lib/dinheiro";
 import { useAuth } from "../../../contexts/AuthContext";
 import { getStageId, findWonStage } from "../../../lib/funilStages";
 import { FUNIS_DEFAULT } from "../../../pages/settings/sections/crm/funisTypes";
@@ -52,7 +53,7 @@ function buildStages(funis: any[], isSDR: boolean, preferredFunilId?: string | n
 
 export function useLeadDetails(lead: any, onClose: () => void) {
   const { activeTenantId } = useAuth();
-  const { leads: leadsDoSistema, leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase, reunioes, tasks } = useData();
+  const { leads: leadsDoSistema, leadActivities, addLeadActivity, updateLead, deleteLead, customLeadFields, products, addProduct, turmas, addTurma, funis: funisDb, students, addStudent, proposals, appSettings, clienteBase, addImplementation, updateClienteBase, reunioes, tasks, financeEntries, updateFinanceEntry } = useData() as any;
   const { formatCurrency } = useLocalization();
   // Empresa sem funil gravado usa os funis padrão (mesma regra do Pipeline, Radar e Configurações).
   const funis = funisDb.length > 0 ? funisDb : (FUNIS_DEFAULT as any[]);
@@ -87,6 +88,9 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   const [email, setEmail]             = useState("");
   const [title, setTitle]             = useState("");
   const [value, setValue]             = useState("");
+  // Só vale gravar o valor quando a pessoa digitou (o campo também é preenchido sozinho pela soma dos produtos).
+  const [valorMexido, setValorMexido] = useState(false);
+  const setValueDoUsuario = (v: string) => { setValorMexido(true); setValue(v); };
   const [seller, setSeller]           = useState("");
   const [priority, setPriority]       = useState<"Alta" | "Média" | "Baixa">("Média");
 
@@ -162,12 +166,13 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   // Sincroniza o campo value com o total dos produtos vinculados (view e edição);
   // se não há productIds mas existe proposta vinculada, usa o valor dela.
   useEffect(() => {
+    if (valorMexido) return;
     if (linkedProductIds.length > 0) {
       setValue(formatCurrency(estimatedSum));
     } else if (linkedProposal?.valor && Number(linkedProposal.valor) > 0) {
       setValue(formatCurrency(Number(linkedProposal.valor)));
     }
-  }, [linkedProductIds, estimatedSum, linkedProposal, formatCurrency]);
+  }, [linkedProductIds, estimatedSum, linkedProposal, formatCurrency, valorMexido]);
 
   // ── Estágios do funil ─────────────────────────────────────────────────────────
   // Funis vêm do Supabase (crm_funis, via DataContext) — nada de localStorage.
@@ -201,6 +206,7 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     setEmail(lead.email || "");
     setTitle(lead.title || "");
     setValue(lead.value || "");
+    setValorMexido(false);
     setSeller(lead.seller || "");
     setPriority(lead.priority || "Média");
     setCustomFieldsState(lead.customFields || {});
@@ -377,16 +383,24 @@ export function useLeadDetails(lead: any, onClose: () => void) {
   };
 
   const handleSaveAll = async () => {
-    // `value` NÃO entra aqui de propósito: o valor do lead é derivado (soma das
-    // propostas vinculadas, recalculado em DataContext.tsx) e só pode ser
-    // alterado editando a proposta em si — ver ProfileDataForm ("Valor da
-    // Proposta", campo trancado).
+    // O valor só é gravado quando a pessoa o digitou e o negócio NÃO tem proposta: com proposta, o valor é a soma
+    // dela (recalculada em DataContext.tsx) e só muda editando a proposta — ver ProfileDataForm.
+    const semProposta = !(proposals || []).some((p: any) => p.lead_id === lead.id);
+    const novoValor = lerValorPositivo(value);
+    const gravaValor = valorMexido && semProposta && novoValor > 0;
     const salvou = await updateLead(lead.id, {
       name: leadName, company: companyName, cnpj, phone, email, title, seller, priority,
-      customFields: customFieldsState, productIds: linkedProductIds,
+      customFields: gravaValor ? { ...customFieldsState, valorManual: true } : customFieldsState, productIds: linkedProductIds,
+      ...(gravaValor ? { value: novoValor } : {}),
     });
     // Se o banco recusou, o updateLead já avisou o erro e desfez a tela: não mostra "salvo".
     if (!salvou) return;
+    if (gravaValor) {
+      setValorMexido(false);
+      // a venda já lançada no Financeiro acompanha o novo valor
+      const lancamento = (financeEntries as any[] | undefined)?.find((f) => f.id === `ganho_${lead.id}`);
+      if (lancamento && Number(lancamento.value) !== novoValor) await updateFinanceEntry?.(lancamento.id, { value: novoValor });
+    }
     setAlterationLogs(prev => [
       { id: Date.now().toString(), author: seller || "Sistema", desc: "Informações do lead atualizadas", time: "Agora" },
       ...prev,
@@ -608,7 +622,7 @@ export function useLeadDetails(lead: any, onClose: () => void) {
     phone, setPhone,
     email, setEmail,
     title, setTitle,
-    value, setValue,
+    value, setValue: setValueDoUsuario,
     seller, setSeller,
     priority, setPriority,
     // Intelligence

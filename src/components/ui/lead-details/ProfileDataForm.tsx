@@ -23,6 +23,8 @@ interface ProfileDataFormProps {
   value: string;
   setValue: (val: string) => void;
   displayValue: string;
+  /** Sem proposta vinculada, o valor é livre para editar; com proposta, só pela proposta. */
+  valorEditavel?: boolean;
   /** Referência de catálogo dos produtos vinculados (null quando nenhum) —
    * exibida ao lado do valor da proposta, mas sem ser o número principal. */
   productValue: string | null;
@@ -57,6 +59,7 @@ function viewSelectCls(colorCls = "text-[var(--color-text-primary)] font-bold") 
 export function ProfileDataForm({
   isEditingInline,
   setIsEditingInline,
+  valorEditavel,
   companyName, setCompanyName,
   leadName, setLeadName,
   phone, setPhone,
@@ -270,15 +273,25 @@ export function ProfileDataForm({
         <div className="p-3.5 bg-[var(--color-surface-sunken)]/60">
           <div
             className="text-[10px] font-bold text-[var(--color-text-faint)] mb-1.5 uppercase tracking-wider flex items-center gap-1"
-            title="Editável só pela proposta vinculada — evita que o valor real do negócio (usado no financeiro) divirja do que foi de fato proposto ao cliente."
+            title={valorEditavel ? "Sem proposta vinculada: o valor pode ser digitado aqui." : "Editável só pela proposta vinculada — evita que o valor real do negócio (usado no financeiro) divirja do que foi de fato proposto ao cliente."}
           >
-            <DollarSign className="w-3 h-3 text-[var(--color-text-muted)]" /> Valor da Proposta
-            <Lock className="w-2.5 h-2.5 text-[var(--color-text-faint)]" />
+            <DollarSign className="w-3 h-3 text-[var(--color-text-muted)]" /> {valorEditavel ? "Valor do Negócio" : "Valor da Proposta"}
+            {!valorEditavel && <Lock className="w-2.5 h-2.5 text-[var(--color-text-faint)]" />}
           </div>
           <div className="flex items-center flex-wrap gap-2">
-            <span className="text-xl font-display font-black font-mono text-[var(--color-primary-blue)] tracking-tight">
-              {displayValue}
-            </span>
+            {valorEditavel ? (
+              <input
+                type="text" inputMode="decimal" aria-label="Valor do negócio" placeholder="0,00"
+                value={isEditingInline ? value : displayValue}
+                onFocus={() => setIsEditingInline(true)}
+                onChange={(e) => setValue(e.target.value)}
+                className="w-48 max-w-full bg-transparent border-b border-dashed border-[var(--color-border-default)] focus:border-[var(--color-primary-blue)] outline-none text-xl font-display font-black font-mono text-[var(--color-primary-blue)] tracking-tight"
+              />
+            ) : (
+              <span className="text-xl font-display font-black font-mono text-[var(--color-primary-blue)] tracking-tight">
+                {displayValue}
+              </span>
+            )}
             {productValue && (
               <span className="flex items-center gap-1 text-[10px] font-mono font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-full pl-2 pr-2.5 py-1">
                 <Package className="w-2.5 h-2.5 text-[var(--color-text-faint)]" /> Catálogo: {productValue}

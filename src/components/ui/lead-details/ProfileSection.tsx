@@ -235,6 +235,7 @@ export function ProfileSection({
         title={title} setTitle={setTitle}
         value={value} setValue={setValue}
         displayValue={displayValue}
+        valorEditavel={!(proposals as any[]).some((p: any) => p.lead_id === lead?.id)}
         productValue={productValue}
         leadMRR={leadMRR}
         seller={seller} setSeller={setSeller}
