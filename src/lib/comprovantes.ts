@@ -32,3 +32,13 @@ export function lerComprovantes(customFields: unknown): Comprovante[] {
       };
     });
 }
+
+/** Acrescenta um comprovante enviado à mão (ex.: recebido pelo WhatsApp), sem tocar nos demais campos do negócio. */
+export function comComprovante(customFields: unknown, novo: { path: string; valor?: number | null; nome?: string }, agora = new Date()): Record<string, unknown> {
+  const base = customFields && typeof customFields === "object" && !Array.isArray(customFields) ? (customFields as Record<string, unknown>) : {};
+  const lista = Array.isArray(base.comprovantes) ? base.comprovantes : [];
+  const item: Record<string, unknown> = { path: novo.path, criado_em: agora.toISOString(), manual: true };
+  if (novo.valor && novo.valor > 0) item.valor = novo.valor;
+  if (novo.nome) item.nome = novo.nome;
+  return { ...base, comprovantes: [...lista, item] };
+}
