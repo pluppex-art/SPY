@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { CheckCircle2, ExternalLink, Loader2, Paperclip, Receipt, Sparkles } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2, Paperclip, Pencil, Receipt, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "../card";
 import { supabase } from "../../../lib/supabase";
 import { apiFetch } from "../../../lib/apiClient";
 import { formatBRL, lerValorPositivo } from "../../../lib/dinheiro";
-import { comComprovante, conferirComVenda, lerComprovantes } from "../../../lib/comprovantes";
+import { comComprovante, conferirComVenda, editarComprovante, lerComprovantes, semComprovante, type Comprovante } from "../../../lib/comprovantes";
 import { idLancamentoDoGanho } from "../../../pages/finance/lib/ganho";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useData } from "../../../contexts/DataContext";
@@ -38,7 +38,10 @@ export function ComprovantesSection({ lead, seller, updateLead }: { lead: any; s
   const [passo, setPasso] = useState<"" | "lendo" | "guardando">("");
   const entrada = useRef<HTMLInputElement>(null);
   const { activeTenantId } = useAuth();
-  const { leads, financeEntries, addFinanceAttachment, addLeadActivity } = useData() as any;
+  const { leads, financeEntries, financeAttachments, addFinanceAttachment, deleteFinanceAttachment, addLeadActivity } = useData() as any;
+  const [editando, setEditando] = useState<number | null>(null);
+  const [form, setForm] = useState({ valor: "", pagador: "", quando: "" });
+  const [ocupado, setOcupado] = useState(false);
   const atual = (leads as any[]).find((l) => l.id === lead?.id) ?? lead;
   const lista = lerComprovantes(atual?.customFields);
   const valorVenda = lerValorPositivo(atual?.value);
@@ -53,6 +56,48 @@ export function ComprovantesSection({ lead, seller, updateLead }: { lead: any; s
     setAbrindo("");
     if (error || !data?.signedUrl) { aba?.close(); toast.error("Não foi possível abrir o comprovante."); return; }
     if (aba) aba.location.href = data.signedUrl; else window.location.assign(data.signedUrl);
+  };
+
+  /** Lê o que está no banco agora (o Assessor Secreto também grava aqui), aplica a mudança e salva. */
+  const mudar = async (aplicar: (atuais: unknown) => Record<string, unknown>) => {
+    if (!supabase || !lead?.id) return false;
+    const { data, error } = await supabase.from("leads").select("customFields").eq("id", lead.id).maybeSingle();
+    if (error || !data) { toast.error("Não foi possível salvar agora."); return false; }
+    await updateLead(lead.id, { customFields: aplicar((data as any).customFields) });
+    return true;
+  };
+
+  const comecarEdicao = (c: Comprovante) => {
+    setEditando(c.indice);
+    setForm({ valor: c.valor === null ? "" : c.valor.toFixed(2).replace(".", ","), pagador: c.pagador, quando: c.quando });
+  };
+
+  const salvarEdicao = async (c: Comprovante) => {
+    setOcupado(true);
+    const v = lerValorPositivo(form.valor);
+    const ok = await mudar((atuais) => editarComprovante(atuais, c.indice, { valor: v > 0 ? v : null, pagador: form.pagador, quando: form.quando }));
+    if (ok) {
+      await addLeadActivity?.(lead.id, "Outro", "Comprovante editado", `${v > 0 ? formatBRL(v) : "valor não informado"}${form.pagador.trim() ? ` · ${form.pagador.trim()}` : ""}`, seller || "");
+      setEditando(null);
+      toast.success("Comprovante atualizado.");
+    }
+    setOcupado(false);
+  };
+
+  const apagar = async (c: Comprovante) => {
+    if (!window.confirm(`Apagar este comprovante${c.valor ? ` (${formatBRL(c.valor)})` : ""}? Ele também sai do anexo da venda no Financeiro.`)) return;
+    setOcupado(true);
+    const ok = await mudar((atuais) => semComprovante(atuais, c.indice));
+    if (ok) {
+      if (c.caminho) {
+        // anexo da venda no Financeiro e o arquivo guardado
+        for (const a of ((financeAttachments as any[]) || []).filter((x) => x.storage_key === c.caminho)) await deleteFinanceAttachment?.(a.id);
+        try { await supabase?.storage.from("finance").remove([c.caminho]); } catch { /* o registro já saiu; o arquivo solto não aparece em lugar nenhum */ }
+      }
+      await addLeadActivity?.(lead.id, "Outro", "Comprovante apagado", `${c.valor ? formatBRL(c.valor) : "valor não lido"}${c.pagador ? ` · ${c.pagador}` : ""}`, seller || "");
+      toast.success("Comprovante apagado.");
+    }
+    setOcupado(false);
   };
 
   const enviar = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -136,19 +181,43 @@ export function ComprovantesSection({ lead, seller, updateLead }: { lead: any; s
       ) : (
         <Card className="p-3.5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-sm">
           <ul className="divide-y divide-[var(--color-border-default)]">
-            {lista.map((c, i) => (
-              <li key={`${c.caminho}-${i}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className={`text-sm font-bold text-[var(--color-text-primary)] ${c.estornado ? "line-through opacity-60" : ""}`}>
-                    {c.valor === null ? "Valor não lido" : formatBRL(c.valor)}
-                  </p>
-                  <p className="text-[11px] text-[var(--color-text-muted)] truncate">{[c.estornado && "Estornado", c.quando, c.pagador].filter(Boolean).join(" · ")}</p>
-                </div>
-                {c.caminho ? (
-                  <button type="button" disabled={abrindo === c.caminho} onClick={() => abrir(c.caminho)} className="shrink-0 text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer disabled:opacity-60 flex items-center gap-1">
-                    <ExternalLink className="w-3 h-3" /> Abrir
-                  </button>
-                ) : <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">Arquivo não guardado</span>}
+            {lista.map((c) => (
+              <li key={`${c.caminho}-${c.indice}`} className="py-2 first:pt-0 last:pb-0">
+                {editando === c.indice ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {([["valor", "Valor (R$)"], ["pagador", "Quem pagou"], ["quando", "Data e hora"]] as const).map(([campo, rotulo]) => (
+                        <label key={campo} className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] space-y-1">
+                          {rotulo}
+                          <input value={form[campo]} onChange={(ev) => setForm((f) => ({ ...f, [campo]: ev.target.value }))} inputMode={campo === "valor" ? "decimal" : undefined}
+                            className="w-full h-8 px-2 rounded-md text-xs normal-case font-normal bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-primary)]" />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" disabled={ocupado} onClick={() => setEditando(null)} className="h-8 px-3 rounded-md text-[11px] font-bold border border-[var(--color-border-default)] text-[var(--color-text-secondary)] cursor-pointer">Cancelar</button>
+                      <button type="button" disabled={ocupado} onClick={() => salvarEdicao(c)} className="h-8 px-3 rounded-md text-[11px] font-bold bg-[var(--color-primary-blue)] text-white cursor-pointer disabled:opacity-60">{ocupado ? "Salvando…" : "Salvar"}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`text-sm font-bold text-[var(--color-text-primary)] ${c.estornado ? "line-through opacity-60" : ""}`}>
+                        {c.valor === null ? "Valor não lido" : formatBRL(c.valor)}
+                      </p>
+                      <p className="text-[11px] text-[var(--color-text-muted)] truncate">{[c.estornado && "Estornado", c.quando, c.pagador].filter(Boolean).join(" · ")}</p>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-3">
+                      {c.caminho ? (
+                        <button type="button" disabled={abrindo === c.caminho} onClick={() => abrir(c.caminho)} className="text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer disabled:opacity-60 flex items-center gap-1">
+                          <ExternalLink className="w-3 h-3" /> Abrir
+                        </button>
+                      ) : <span className="text-[11px] text-[var(--color-text-muted)]">Arquivo não guardado</span>}
+                      <button type="button" disabled={ocupado} onClick={() => comecarEdicao(c)} aria-label="Editar comprovante" title="Editar" className="text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] cursor-pointer"><Pencil className="w-3.5 h-3.5" /></button>
+                      <button type="button" disabled={ocupado} onClick={() => apagar(c)} aria-label="Apagar comprovante" title="Apagar" className="text-[var(--color-text-muted)] hover:text-error cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

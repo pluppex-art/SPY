@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comComprovante, conferirComVenda, lerComprovantes } from "../../src/lib/comprovantes";
+import { comComprovante, conferirComVenda, editarComprovante, lerComprovantes, semComprovante } from "../../src/lib/comprovantes";
 
 describe("comComprovante", () => {
   it("acrescenta sem apagar os do agente nem os outros campos", () => {
@@ -20,5 +20,16 @@ describe("comComprovante", () => {
     expect(c[2]).toMatchObject({ valor: 200, pagador: "Ana", quando: "06/12/2026 17:14" });
     expect(conferirComVenda(c, 300)).toEqual({ comprovado: 300, falta: 0, confere: true });
     expect(conferirComVenda(c, 500)).toMatchObject({ falta: 200, confere: false });
+  });
+
+  it("edita e apaga só o comprovante escolhido", () => {
+    const cf = { x: 1, comprovantes: [{ path: "a" }, { path: "b", valor: 10, pagador: "Zé" }, { path: "c", valor: 5 }] };
+    const e = lerComprovantes(editarComprovante(cf, 0, { valor: 300, pagador: " Ana ", quando: "06/12 17:14" }));
+    expect(e[0]).toMatchObject({ valor: 300, pagador: "Ana", quando: "06/12 17:14" });
+    expect(e[1].valor).toBe(10);
+    expect(lerComprovantes(editarComprovante(cf, 1, { valor: null, pagador: "", quando: "" }))[1]).toMatchObject({ valor: null, pagador: "" });
+    const s = semComprovante(cf, 1) as any;
+    expect(s.x).toBe(1);
+    expect(s.comprovantes.map((c: any) => c.path)).toEqual(["a", "c"]);
   });
 });
