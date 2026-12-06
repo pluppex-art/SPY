@@ -36,6 +36,7 @@ import { cacheGet, cacheSet, redisHealthCheck } from "./server/redisClient.js";
 import { assertSafeHttpUrl, assertSafeSmtpTarget, ssrfSafeAgents } from "./server/ssrfGuard.js";
 import { sendTenantEmail, sendPlatformEmail } from "./server/mailer.js";
 import { emailNotifyTenant } from "./server/emailNotify.js";
+import { emailDeVendasRecebidas } from "./server/vendaPorEmail.js";
 import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { cronAutorizado } from "./server/cronAuth.js";
@@ -7271,7 +7272,8 @@ app.get("/api/push/cron", async (req: any, res) => {
   // primeiro os avisos que nasceram no banco; depois os lembretes de reunião e tarefa (que já enviam o próprio push)
   const push = await enviarPushDosAvisos(supabaseService);
   const lembretes = await lembretesNoSino(supabaseService).catch((e: any) => { console.error("[lembretes-no-sino]", e?.message); return { criados: 0 }; });
-  res.json({ ok: true, ...push, ...lembretes });
+  const vendas = await emailDeVendasRecebidas(supabaseService, PUBLIC_APP_URL).catch((e: any) => { console.error("[venda-por-email]", e?.message); return { vendas: 0, emails: 0 }; });
+  res.json({ ok: true, ...push, ...lembretes, vendasPorEmail: vendas.emails });
 });
 
 // Rotina diária do Radar: grava o retrato do dia (negócios esfriando e esquentando) de cada empresa, para o
