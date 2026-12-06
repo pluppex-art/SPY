@@ -24,6 +24,7 @@ import { ProfileSection } from "./lead-details/ProfileSection";
 import { TimelineSection } from "./lead-details/TimelineSection";
 import { EmailsMarketingSection } from "./lead-details/EmailsMarketingSection";
 import { ProductsSection } from "./lead-details/ProductsSection";
+import { ComprovantesSection } from "./lead-details/ComprovantesSection";
 import { LogsSection } from "./lead-details/LogsSection";
 import { NotasSection } from "./lead-details/NotasSection";
 import { TarefasSection } from "./lead-details/TarefasSection";
@@ -348,6 +349,12 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
                       companyName={companyName}
                       leadId={lead.id}
                     />
+                  </div>
+                )}
+
+                {currentTab === "comprovantes" && (
+                  <div className="px-5 py-4">
+                    <ComprovantesSection lead={lead} seller={seller} updateLead={updateLead} />
                   </div>
                 )}
 

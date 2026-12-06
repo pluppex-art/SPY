@@ -1,4 +1,4 @@
-import { Trophy, Clock, Flame, MessageSquare, Info, Package, ScrollText, Sun, StickyNote, ListTodo } from "lucide-react";
+import { Trophy, Clock, Flame, MessageSquare, Info, Package, ScrollText, Sun, StickyNote, ListTodo, Receipt } from "lucide-react";
 
 // Removidas as abas "Chat" (mensagens — composição de template pra copiar/colar
 // manualmente, nunca teve envio real de WhatsApp/e-mail/Instagram) e "Relatório
@@ -12,6 +12,7 @@ export const LeadDetailsModalTabs = [
   { id: "conversas",   label: "Conversas",    short: "CONV.",    icon: MessageSquare },
   { id: "historico",   label: "Histórico",    short: "HIST.",    icon: Clock         },
   { id: "produtos",    label: "Produtos",     short: "PROD.",    icon: Package       },
+  { id: "comprovantes", label: "Comprovantes", short: "COMPR.", icon: Receipt },
   { id: "logs",        label: "Logs",         short: "LOGS",     icon: ScrollText    },
 ] as const;
 

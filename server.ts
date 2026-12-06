@@ -7335,6 +7335,47 @@ app.post("/api/notifications/email", requireUser, notifyEmailLimiter, async (req
   res.json({ ok: true, ...r });
 });
 
+// Comprovante de pagamento anexado à mão no negócio: a IA lê o valor, quem pagou e quando (consome o saldo de IA da empresa).
+const comprovanteLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
+app.post("/api/ai/ler-comprovante", requireUser, comprovanteLimiter, async (req: any, res) => {
+  const { base64, mimeType } = req.body || {};
+  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: "A leitura automática está indisponível agora." });
+  if (typeof base64 !== "string" || !base64 || base64.length > 4_800_000) return res.status(400).json({ error: "Arquivo grande demais para ler." });
+  if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mimeType)) return res.status(400).json({ error: "Formato não suportado." });
+  const tenantId = await resolveRequestedTenantId(req, res);
+  if (!tenantId) return;
+  if (!(await saas.isAiAllowed(tenantId))) return res.status(429).json({ error: "sem_saldo" });
+  try {
+    const resposta = await aiContext.run({ tenantId }, () => ai.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: base64 } }, { text: `Este arquivo deve ser um comprovante de pagamento brasileiro (Pix, transferência, boleto, cartão, recibo). Extraia os campos. Se um campo não estiver legível, devolva null: nunca invente.
+- ehComprovante: true só se for mesmo um comprovante de pagamento
+- valor: valor pago em reais, como número (sem "R$")
+- pagador: nome de quem pagou
+- quando: data e hora do pagamento como aparecem no documento (ex.: "06/12/2026 17:14")
+- estornado: true se o documento indicar estorno, devolução ou pagamento cancelado` }] }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: { type: Type.OBJECT, properties: {
+          ehComprovante: { type: Type.BOOLEAN }, valor: { type: Type.NUMBER, nullable: true }, pagador: { type: Type.STRING, nullable: true },
+          quando: { type: Type.STRING, nullable: true }, estornado: { type: Type.BOOLEAN, nullable: true },
+        } },
+      },
+    }));
+    const x = JSON.parse(String((resposta as any).text ?? "{}"));
+    res.json({
+      ehComprovante: x.ehComprovante !== false,
+      valor: typeof x.valor === "number" && x.valor > 0 ? x.valor : null,
+      pagador: typeof x.pagador === "string" ? x.pagador.slice(0, 120) : "",
+      quando: typeof x.quando === "string" ? x.quando.slice(0, 40) : "",
+      estornado: x.estornado === true,
+    });
+  } catch (err: any) {
+    console.error("[ler-comprovante]", err?.message);
+    res.status(502).json({ error: "Não foi possível ler o comprovante." });
+  }
+});
+
 // Web Push (notificação do sistema com o app fechado): inscrever/cancelar o aparelho. O envio acontece
 // dentro de emailNotifyTenant, junto do e-mail do mesmo aviso (mesmos destinatários e preferências).
 const pushLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });

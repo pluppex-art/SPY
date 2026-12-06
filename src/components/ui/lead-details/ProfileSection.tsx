@@ -14,7 +14,6 @@ import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
 import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
-import { ComprovantesCard } from "./ComprovantesCard";
 import { ContatoPessoalCard } from "./ContatoPessoalCard";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
 
@@ -220,8 +219,6 @@ export function ProfileSection({
       {/* ── O que o Assessor Secreto entendeu da conversa (só aparece quando há resumo) ── */}
       <ResumoAtendimentoCard key={lead?.id} texto={textoDoResumo} />
 
-      {/* ── Comprovantes de pagamento do negócio: os do Assessor Secreto e os anexados à mão ── */}
-      <ComprovantesCard customFields={leadAtual?.customFields} leadId={lead?.id} updateLead={updateLead} />
 
       {/* ── Etiqueta "Pessoal": o Assessor Secreto ignora o número ── */}
       {lead?.id && <ContatoPessoalCard key={`pessoal-${lead.id}`} leadId={lead.id} customFields={leadAtual?.customFields} updateLead={updateLead} />}

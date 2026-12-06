@@ -1,7 +1,7 @@
 // Para onde cada aviso leva. Sem React: o servidor usa as mesmas funções ao montar os lembretes.
 
-export type AbaDoLead = "informacoes" | "notas" | "tarefas" | "conversas" | "historico" | "produtos" | "logs";
-export const ABAS_DO_LEAD: AbaDoLead[] = ["informacoes", "notas", "tarefas", "conversas", "historico", "produtos", "logs"];
+export type AbaDoLead = "informacoes" | "notas" | "tarefas" | "conversas" | "historico" | "produtos" | "comprovantes" | "logs";
+export const ABAS_DO_LEAD: AbaDoLead[] = ["informacoes", "notas", "tarefas", "conversas", "historico", "produtos", "comprovantes", "logs"];
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const assuntoDoAviso = (titulo: string): "tarefa" | "reuniao" | null => {
