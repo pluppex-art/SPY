@@ -8,10 +8,10 @@ test("sem comprovantes devolve lista vazia", () => {
 
 test("lê valor, data, pagador e caminho do arquivo", () => {
   const [c] = lerComprovantes({ comprovantes: [{ valor: 399.9, quando: "30/11/2026 13:59", pagador: " maria ", path: "t/comprovantes/a.pdf" }] });
-  assert.deepEqual(c, { valor: 399.9, quando: "30/11/2026 13:59", pagador: "maria", caminho: "t/comprovantes/a.pdf", estornado: false });
+  assert.deepEqual(c, { indice: 0, valor: 399.9, quando: "30/11/2026 13:59", pagador: "maria", caminho: "t/comprovantes/a.pdf", estornado: false });
 });
 
 test("registro sem arquivo, sem valor e estornado", () => {
   const [c] = lerComprovantes({ comprovantes: [{ valor: null, path: "-", estornado: true, criado_em: "data ruim" }] });
-  assert.deepEqual(c, { valor: null, quando: "", pagador: "", caminho: "", estornado: true });
+  assert.deepEqual(c, { indice: 0, valor: null, quando: "", pagador: "", caminho: "", estornado: true });
 });
