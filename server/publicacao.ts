@@ -49,6 +49,8 @@ export function registerPublicacaoRoutes(app: express.Express, deps: { requireUs
       if (r.status === 201) { console.info("[publicacao] subiu", versao.slice(0, 8), "por", req.user?.id); return res.json({ ok: true }); }
       if (r.status === 204) return res.json({ ok: true, jaEstava: true });
       if (r.status === 409) return res.status(409).json({ error: "O teste e a produção mudaram o mesmo trecho. Peça para o desenvolvedor juntar." });
+      console.error("[publicacao/subir] GitHub", r.status);
+      if (r.status === 401 || r.status === 403) return res.status(502).json({ error: "A chave de publicação não tem permissão para publicar. No GitHub, deixe Contents como Read and write (ou gere uma chave nova)." });
       res.status(502).json({ error: `O GitHub recusou a publicação (${r.status}).` });
     } catch (err: any) {
       console.error("[publicacao/subir]", err?.message);

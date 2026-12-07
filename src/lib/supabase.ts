@@ -433,7 +433,7 @@ export async function fetchTenants() {
     console.log(`[Tenants] 📦 Rows retornadas pelo Supabase: ${data?.length ?? 0}`, data?.map((t: any) => t.name));
 
     if (!data || data.length === 0) {
-      console.warn('[Tenants] ⚠️ Supabase retornou array vazio — verifique RLS na tabela tenants. Execute no SQL Editor: CREATE POLICY "anon_read_tenants" ON public.tenants FOR SELECT TO anon USING (true);');
+      console.warn('[Tenants] Nenhuma empresa retornada: sessão ainda não iniciada, expirada ou sem acesso.');
       return {};
     }
 
