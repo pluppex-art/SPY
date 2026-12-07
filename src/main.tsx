@@ -7,6 +7,7 @@ import { applyThemeColor, DEFAULT_BRAND_COLOR } from './lib/theme';
 import { iniciarRelatorDeErros } from './lib/errorReporter';
 import { initBotId } from 'botid/client/core';
 import { instalarAvisos } from "./lib/avisos";
+import { recarregarParaVersaoNova } from "./lib/versaoNova";
 
 instalarAvisos(); // todos os avisos do sistema saem no cartão do SPY
 
@@ -14,6 +15,9 @@ instalarAvisos(); // todos os avisos do sistema saem no cartão do SPY
 // do tenant chega depois, assim que o Supabase resolver (ver useLoginTheme /
 // DataContext), sem depender de nenhum cache local.
 applyThemeColor(DEFAULT_BRAND_COLOR);
+
+// Aba aberta desde antes de uma publicação: o Vite avisa que o arquivo sumiu e a página recarrega sozinha.
+window.addEventListener('vite:preloadError', () => { recarregarParaVersaoNova(); });
 
 // Registro de erros próprio (só em produção; em desenvolvimento o console já mostra).
 if (import.meta.env.PROD) iniciarRelatorDeErros();

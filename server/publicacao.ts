@@ -5,7 +5,7 @@ import type express from "express";
 const REPO = process.env.GITHUB_PUBLICACAO_REPO || "pluppex-art/SPY";
 const TESTE = "homologacao";
 const PRODUCAO = "main";
-export const ENDERECO_TESTE = "https://spy-git-homologacao-pluppex-performance-e-lancamento.vercel.app";
+export const ENDERECO_TESTE = "https://teste.spycrm.com.br";
 
 export interface Pendencia { titulo: string; quando: string }
 

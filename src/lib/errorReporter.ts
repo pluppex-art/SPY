@@ -1,16 +1,19 @@
 import { supabase } from "./supabase";
+import { acabouDeRecarregar, erroDeArquivoVelho } from "./versaoNova";
 
 /**
  * Relata erros de JavaScript do navegador ao próprio servidor (POST /api/client-error → tabela app_error_log,
  * que o master lê em Admin > Operação > Erros do app). Sem serviço externo.
  * Limites para nunca virar problema: no máximo 8 relatos por aba, o mesmo erro só uma vez e ruído conhecido ignorado.
  */
-const IGNORAR = /ResizeObserver loop|Script error\.?$|insertBefore|removeChild|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|NetworkError|Load failed|Failed to fetch|AbortError/i;
+const IGNORAR = /ResizeObserver loop|Script error\.?$|insertBefore|removeChild|NetworkError|Load failed|Failed to fetch|AbortError/i;
 const vistos = new Set<string>();
 let enviados = 0;
 
 async function enviar(mensagem: string, stack?: string) {
-  if (!mensagem || IGNORAR.test(mensagem)) return;
+  if (!mensagem) return;
+  // Arquivo de versão antiga se resolve recarregando; só vira relato se continuar depois de recarregar.
+  if (erroDeArquivoVelho(mensagem) ? !acabouDeRecarregar() : IGNORAR.test(mensagem)) return;
   const chave = mensagem.slice(0, 160);
   if (vistos.has(chave) || enviados >= 8) return;
   vistos.add(chave);
