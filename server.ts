@@ -37,6 +37,7 @@ import { assertSafeHttpUrl, assertSafeSmtpTarget, ssrfSafeAgents } from "./serve
 import { sendTenantEmail, sendPlatformEmail } from "./server/mailer.js";
 import { emailNotifyTenant } from "./server/emailNotify.js";
 import { emailDeVendasRecebidas } from "./server/vendaPorEmail.js";
+import { registerPublicacaoRoutes } from "./server/publicacao.js";
 import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { cronAutorizado } from "./server/cronAuth.js";
@@ -657,6 +658,9 @@ app.use("/api/v1/leads", apiKeyLimiter);
 app.use("/api/v1/lead-activities", apiKeyLimiter);
 app.use("/api/v1/finance-entries", apiKeyLimiter);
 app.use("/api/leads", aiLimiter);
+
+// Botão "Subir para produção" (Administração Master › Publicação) — ver server/publicacao.ts.
+registerPublicacaoRoutes(app, { requireUser, requireMaster, limiter: rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }) });
 
 // SaaS (cobrança, teto de IA, LGPD) — ver server/saas.ts. O gate roda antes das rotas de IA:
 // tenant suspenso => 402; teto mensal de tokens estourado => 429; tokens consumidos são

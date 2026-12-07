@@ -21,6 +21,7 @@ import { ModulePlansMatrix } from "./components/ModulePlansMatrix";
 import { AdminLogsTab } from "./components/AdminLogsTab";
 import { AdminHealthTab } from "./components/AdminHealthTab";
 import { AdminErrosTab } from "./components/AdminErrosTab";
+import { AdminPublicacaoTab } from "./components/AdminPublicacaoTab";
 import { NovoTenantModal } from "./components/NovoTenantModal";
 import { SystemAlertsModal } from "./components/SystemAlertsModal";
 
@@ -55,6 +56,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
     { id: "logs", label: "Logs & Auditoria" },
     { id: "erros", label: "Erros do app" },
     { id: "health", label: "Saúde & Diagnóstico" },
+    { id: "publicacao", label: "Publicação" },
   ],
 };
 
@@ -275,6 +277,7 @@ export default function AdminSaaS() {
       {activeTab === "ops" && activeSub === "logs" && <AdminLogsTab />}
       {activeTab === "ops" && activeSub === "erros" && <AdminErrosTab />}
       {activeTab === "ops" && activeSub === "health" && <AdminHealthTab />}
+      {activeTab === "ops" && activeSub === "publicacao" && <AdminPublicacaoTab />}
 
       {/* Modals */}
       <NovoTenantModal
