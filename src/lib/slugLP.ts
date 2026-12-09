@@ -1,7 +1,8 @@
-/** Endereço próprio de uma landing page: <empresa>.<domínio>/<página>, ex.: negocio-fora-da-curva.lp.spycrm.com.br/convencao. */
-export const DOMINIO_LP = "lp.spycrm.com.br";
+/** Endereço próprio de uma landing page: <empresa>.<domínio>/<página>, ex.: negocio-fora-da-curva.spycrm.com.br/convencao. */
+export const DOMINIO_LP = "spycrm.com.br";
 /** Domínios que abrem páginas de empresas. O primeiro é o que o sistema mostra; os outros também funcionam se o DNS apontar para cá. */
-export const DOMINIOS_PAGINAS = [DOMINIO_LP, "spycrm.com.br"];
+// "lp." vem antes para não ser lido como se "x.lp" fosse o nome da empresa.
+export const DOMINIOS_PAGINAS = ["lp.spycrm.com.br", DOMINIO_LP];
 const RESERVADOS = new Set(["www", "app", "api", "teste", "mail", "webmail", "smtp", "imap", "pop", "ns1", "ns2", "admin", "spy", "lp", "ftp", "blog", "docs", "status", "checkout", "login", "treinamento", "waha", "n8n", "cdn", "static", "assets", "painel", "suporte", "pagamento", "pagamentos"]);
 
 export function gerarSlug(texto: string): string {

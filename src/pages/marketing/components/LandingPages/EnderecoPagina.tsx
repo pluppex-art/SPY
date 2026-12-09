@@ -7,7 +7,7 @@ import { campoInput } from "../Formularios/CamposLista";
 export type EstadoEndereco = "vazio" | "conferindo" | "livre" | "ocupado" | "invalido";
 
 /**
- * Endereço próprio da página: <empresa>.lp.spycrm.com.br/<página>. O nome da empresa é automático e igual em todas as
+ * Endereço próprio da página: <empresa>.spycrm.com.br/<página>. O nome da empresa é automático e igual em todas as
  * páginas dela; a pessoa escolhe só o nome da página, e o sistema confere na hora se está livre.
  */
 export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, onEstado }: {

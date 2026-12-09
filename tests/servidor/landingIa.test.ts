@@ -39,6 +39,7 @@ test("endereço próprio: gera, valida e reconhece o slug", () => {
   assert.equal(slugValido("-ruim-"), false);
   assert.equal(chaveDoEndereco("negocio-fora-da-curva.lp.spycrm.com.br", "/convencao"), "negocio-fora-da-curva.convencao");
   assert.equal(chaveDoEndereco("negocio-fora-da-curva.spycrm.com.br", "/convencao/"), "negocio-fora-da-curva.convencao");
+  assert.equal(chaveDoEndereco("negocio-fora-da-curva.spycrm.com.br", "/convencao"), "negocio-fora-da-curva.convencao");
   assert.equal(chaveDoEndereco("www.spycrm.com.br", "/convencao"), "");
   assert.equal(chaveDoEndereco("teste.spycrm.com.br", "/convencao"), "");
   assert.equal(chaveDoEndereco("spycrm.com.br", "/convencao"), "");
