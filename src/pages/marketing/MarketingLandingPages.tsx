@@ -1,4 +1,5 @@
 import { LandingPageEditorModal } from "./components/LandingPages/LandingPageEditorModal";
+import { enderecoDaPagina } from "../../lib/slugLP";
 import { LandingPageHtmlModal } from "./components/LandingPages/LandingPageHtmlModal";
 import { formatBRL } from "../../lib/dinheiro";
 import { friendlyError } from "../../lib/friendlyError";
@@ -42,6 +43,10 @@ export default function MarketingLandingPages() {
     updateMarketingLandingPage,
     deleteMarketingLandingPage,
     clienteBase,
+    marketingForms,
+    addMarketingForm,
+    updateMarketingForm,
+    deleteMarketingForm,
   } = useData();
 
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
@@ -208,19 +213,33 @@ export default function MarketingLandingPages() {
     setClientSelected("");
   };
 
+  /** Toda página com formulário de captação aparece também em Marketing › Formulários (os leads já chegam com a mesma origem). */
+  const sincronizarFormulario = async (id: string, nome: string, conteudo: any, endereco: string) => {
+    const temForm = conteudo.html ? /<form[\s>]/i.test(conteudo.html) : (conteudo.campos?.length ?? 0) > 0;
+    const formId = `lp_${id}`;
+    const existe = (marketingForms || []).some((f: any) => f.id === formId);
+    if (!temForm) { if (existe) await deleteMarketingForm(formId); return; }
+    const dados = { name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true, hospedado: false };
+    if (existe) await updateMarketingForm(formId, dados);
+    else await addMarketingForm({ id: formId, ...dados, campos: [], layout_mode: "scroll" });
+  };
+
   /** Cria ou atualiza uma landing page hospedada no sistema (link próprio, conteúdo editável). */
   const salvarPaginaHospedada = async ({ id, nome, conteudo }: { id: string; nome: string; conteudo: any }): Promise<boolean> => {
     if (paginaEditor) {
-      const { error } = supabase ? await supabase.from("marketing_landing_pages").update({ name: nome, conteudo }).eq("id", id) : { error: { message: "sem conexão" } as any };
+      const endereco = conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`;
+      const { error } = supabase ? await supabase.from("marketing_landing_pages").update({ name: nome, conteudo, url: endereco }).eq("id", id) : { error: { message: "sem conexão" } as any };
       if (error) { toast.error(/conteudo|hospedada/i.test(error.message) ? "O banco ainda não tem as colunas das páginas próprias (migração 20261128). Peça para a equipe técnica aplicar." : `Não foi possível salvar: ${friendlyError(error)}`); return false; }
-      setMarketingLandingPages((rawPages || []).map((p: any) => (p.id === id ? { ...p, name: nome, conteudo } : p)));
+      setMarketingLandingPages((rawPages || []).map((p: any) => (p.id === id ? { ...p, name: nome, conteudo, url: endereco } : p)));
+      await sincronizarFormulario(id, nome, conteudo, endereco);
       toast.success("Página atualizada.");
       return true;
     }
     const criada: any = await addMarketingLandingPage({
-      id, name: nome, url: `${window.location.host}/p/${id}`, status: "published", views: 0, clicks: 0, conversions: 0, revenue: 0, conversion_rate: 0, hospedada: true, conteudo,
+      id, name: nome, url: conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`, status: "published", views: 0, clicks: 0, conversions: 0, revenue: 0, conversion_rate: 0, hospedada: true, conteudo,
     });
     if (!criada) return false;
+    await sincronizarFormulario(id, nome, conteudo, conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`);
     toast.success("Página criada e no ar. Copie o link e divulgue.");
     return true;
   };
@@ -235,6 +254,7 @@ export default function MarketingLandingPages() {
     )
       return;
     deleteMarketingLandingPage(id);
+    if ((marketingForms || []).some((f: any) => f.id === `lp_${id}`)) void deleteMarketingForm(`lp_${id}`);
     toast.success("Página excluída com sucesso.");
   };
 

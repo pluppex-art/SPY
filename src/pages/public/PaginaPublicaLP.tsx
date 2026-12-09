@@ -6,7 +6,7 @@ import { type ConteudoLP } from "../../lib/paginaLP";
 import { type CampoForm } from "../../lib/formularioCampos";
 import { montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
 
-type Cfg = ConteudoLP & { nome: string; empresa: string };
+type Cfg = ConteudoLP & { id: string; nome: string; empresa: string };
 
 const INPUT = "w-full h-12 px-4 rounded-xl text-base border border-[#D9DCE5] bg-[#ffffff] text-[#14162B] outline-none focus:border-[#14162B] focus:ring-2 focus:ring-[#14162B]/10";
 
@@ -26,8 +26,9 @@ async function api(caminho: string, init?: RequestInit) {
 }
 
 /** Landing page criada no sistema (/p/:id): conta visita e clique, e cada envio vira lead no CRM da empresa. */
-export default function PaginaPublicaLP() {
-  const { id = "" } = useParams();
+export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
+  const { id: idDaUrl = "" } = useParams();
+  const busca = (chave || idDaUrl).toLowerCase();
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [resp, setResp] = useState<Record<string, string>>({});
@@ -39,14 +40,15 @@ export default function PaginaPublicaLP() {
 
   useEffect(() => {
     let contar = "0";
-    try { const k = `spy_lpv_${id}`; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); contar = "1"; } } catch { contar = "1"; }
-    api(`/api/public/lp/${encodeURIComponent(id)}?contar=${contar}`).then(setCfg).catch((e) => setFalha(e.message));
-  }, [id]);
+    try { const k = `spy_lpv_${busca}`; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); contar = "1"; } } catch { contar = "1"; }
+    api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}`).then(setCfg).catch((e) => setFalha(e.message));
+  }, [busca]);
   useEffect(() => { if (cfg) document.title = cfg.titulo; }, [cfg]);
 
   if (falha) return <Fundo><div className="text-center py-24"><XCircle className="w-12 h-12 mx-auto text-[#B5B8C7] mb-3" /><p className="font-bold text-[#14162B]">{falha}</p></div></Fundo>;
   if (!cfg) return <Fundo><div className="flex justify-center py-32"><Loader2 className="w-8 h-8 animate-spin text-[#8A8CA0]" /></div></Fundo>;
 
+  const id = cfg.id;
   if (cfg.html) return <PaginaHtml id={id} cfg={cfg} />;
 
   const cor = cfg.cor;
@@ -117,7 +119,7 @@ function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
   const [tela, setTela] = useState<"inicio" | "obrigado">("inicio");
   const frame = useRef<HTMLIFrameElement>(null);
   const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
-  const doc = montarDocumento(html);
+  const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl });
   useEffect(() => { document.title = tituloDoHtml(cfg.html) || cfg.titulo; }, [cfg]);
 
   useEffect(() => {

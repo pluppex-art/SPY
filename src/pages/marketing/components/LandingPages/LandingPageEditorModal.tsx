@@ -8,6 +8,8 @@ import { useAuth } from "../../../../contexts/AuthContext";
 import { CONTEUDO_LP_PADRAO, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
 import { erroDosCampos, normalizarCampos } from "../../../../lib/formularioCampos";
 import { CamposLista, campoInput } from "../Formularios/CamposLista";
+import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
+import { gerarSlug } from "../../../../lib/slugLP";
 
 const rotulo = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
 const CORES = ["#2563EB", "#7C3AED", "#059669", "#D6303B", "#EA580C", "#0F172A"];
@@ -28,6 +30,9 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
   const [c, setC] = useState<ConteudoLP>(CONTEUDO_LP_PADRAO);
   const [campos, setCampos] = useState(CONTEUDO_LP_PADRAO.campos);
   const [bullets, setBullets] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugAuto, setSlugAuto] = useState(true);
+  const [estadoSlug, setEstadoSlug] = useState<EstadoEndereco>("vazio");
   const [salvando, setSalvando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const arq = useRef<HTMLInputElement>(null);
@@ -40,6 +45,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
     setC(pagina ? cont : CONTEUDO_LP_PADRAO);
     setCampos(cont.campos);
     setBullets((pagina ? cont : CONTEUDO_LP_PADRAO).bullets.join("\n"));
+    setSlug(cont.slug); setSlugAuto(!cont.slug);
     setSalvando(false);
   }, [isOpen, pagina]);
 
@@ -65,8 +71,9 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
     if (!c.titulo.trim()) { toast.error("Escreva o título da página."); return; }
     const erro = erroDosCampos(campos);
     if (erro) { toast.error(erro); return; }
+    if (slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
     setSalvando(true);
-    const ok = await onSalvar({ id, nome: nome.trim() || c.titulo.trim(), conteudo: normalizarConteudoLP({ ...c, campos: normalizarCampos(campos), bullets: bullets.split("\n") }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || c.titulo.trim(), conteudo: normalizarConteudoLP({ ...c, slug, campos: normalizarCampos(campos), bullets: bullets.split("\n") }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -81,7 +88,8 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
         <div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Criar página"}</Button></div>
       </div>}>
       <div className="space-y-4">
-        <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} placeholder="Ex.: Black Friday — captação" /></div>
+        <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Black Friday — captação" /></div>
+        <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} onEstado={setEstadoSlug} />
         <div><label className={rotulo}>Título da página *</label><input className={campoInput + " mt-1"} value={c.titulo} onChange={(e) => set("titulo", e.target.value)} maxLength={140} /></div>
         <div><label className={rotulo}>Subtítulo</label><input className={campoInput + " mt-1"} value={c.subtitulo} onChange={(e) => set("subtitulo", e.target.value)} maxLength={300} /></div>
         <div><label className={rotulo}>Vantagens (uma por linha)</label><textarea className={campoInput + " mt-1"} rows={4} value={bullets} onChange={(e) => setBullets(e.target.value)} /></div>

@@ -15,6 +15,12 @@ export interface ConteudoLP {
   html: string;
   /** Página mostrada depois do envio do formulário (opcional). */
   htmlObrigado: string;
+  /** Endereço próprio: <slug>.lp.spycrm.com.br (vazio = só o link /p/<id>). */
+  slug: string;
+  /** Link do vídeo (YouTube, Vimeo ou .mp4) que entra no espaço de vídeo da página. */
+  videoUrl: string;
+  /** Link do PDF/arquivo que o botão de download da página de obrigado entrega. */
+  pdfUrl: string;
 }
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
@@ -32,6 +38,9 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   rodape: "",
   html: "",
   htmlObrigado: "",
+  slug: "",
+  videoUrl: "",
+  pdfUrl: "",
 };
 
 const texto = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
@@ -54,5 +63,8 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     rodape: texto(raw?.rodape, 300),
     html: typeof raw?.html === "string" ? raw.html.slice(0, HTML_LP_MAX) : "",
     htmlObrigado: typeof raw?.htmlObrigado === "string" ? raw.htmlObrigado.slice(0, HTML_LP_MAX) : "",
+    slug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.slug ?? "")) ? String(raw.slug) : "",
+    videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
+    pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",
   };
 }

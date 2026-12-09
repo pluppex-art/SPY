@@ -233,6 +233,7 @@ const Checkout = lazy(() => import("./pages/public/Checkout"));
 const Treinamento = lazy(() => import("./pages/public/Treinamento"));
 const PrimeiroAcesso = lazy(() => import("./pages/public/PrimeiroAcesso"));
 const CatalogoPublico = lazy(() => import("./pages/public/CatalogoPublico"));
+import { slugDoEndereco } from "./lib/slugLP";
 const PaginaPublicaLP = lazy(() => import("./pages/public/PaginaPublicaLP"));
 const FormularioPublico = lazy(() => import("./pages/public/FormularioPublico"));
 const AgendarPublico = lazy(() => import("./pages/public/AgendarPublico"));
@@ -721,6 +722,9 @@ function AppContent() {
 }
 
 export default function App() {
+  // Página no endereço próprio (<nome>.lp.spycrm.com.br): abre só a página, sem carregar login nem dados do sistema.
+  const slugPagina = slugDoEndereco(window.location.hostname);
+  if (slugPagina) return <Suspense fallback={null}><Router><PaginaPublicaLP chave={slugPagina} /></Router></Suspense>;
   return (
     <AuthProvider>
       <LocalizationProvider>

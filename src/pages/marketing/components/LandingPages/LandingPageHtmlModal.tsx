@@ -7,6 +7,9 @@ import { apiFetch } from "../../../../lib/apiClient";
 import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
 import { tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
+import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
+import { gerarSlug } from "../../../../lib/slugLP";
+import { montarDocumento } from "../../../../lib/paginaHtml";
 
 const rotulo = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
 
@@ -29,6 +32,11 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
   const [ajuste, setAjuste] = useState("");
   const [html, setHtml] = useState("");
   const [obrigado, setObrigado] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugAuto, setSlugAuto] = useState(true);
+  const [estadoSlug, setEstadoSlug] = useState<EstadoEndereco>("vazio");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [pdfUrl, setPdfUrl] = useState("");
   const [gerando, setGerando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const arqPagina = useRef<HTMLInputElement>(null);
@@ -40,6 +48,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
     setId(pagina?.id ?? crypto.randomUUID());
     setNome(pagina?.name ?? "");
     setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
+    setSlug(c.slug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
   }, [isOpen, pagina]);
@@ -69,8 +78,11 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
 
   const salvar = async () => {
     if (!html.trim()) { toast.error("Crie ou envie a página antes de publicar."); return; }
+    if (slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
+    if (videoUrl.trim() && !/^https:\/\//i.test(videoUrl.trim())) { toast.error("O link do vídeo precisa começar com https://"); return; }
+    if (pdfUrl.trim() && !/^https:\/\//i.test(pdfUrl.trim())) { toast.error("O link do PDF precisa começar com https://"); return; }
     setSalvando(true);
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim() }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -80,7 +92,8 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
       description="A página fica no ar em um link do sistema, conta visitas e cliques e cada formulário enviado vira lead em Vendas."
       footer={<div className="flex justify-end gap-2 w-full"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div>}>
       <div className="space-y-4">
-        <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
+        <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
+        <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} onEstado={setEstadoSlug} />
 
         <div className="flex gap-2">
           {([["ia", "Criar com IA", Sparkles], ["arquivo", "Enviar arquivo HTML", FileUp]] as const).map(([k, t, Ic]) => (
@@ -113,10 +126,18 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
         )}
 
         {html && (
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><label className={rotulo}>Link do vídeo (YouTube, Vimeo ou .mp4)</label><input className={campoInput + " mt-1"} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." /></div>
+            <div><label className={rotulo}>Link do PDF para baixar (página de obrigado)</label><input className={campoInput + " mt-1"} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://..." /></div>
+            <p className="sm:col-span-2 text-[11px] text-slate-500">Entram sozinhos no espaço do vídeo e no botão de download da página. Pode deixar vazio e preencher depois.</p>
+          </div>
+        )}
+
+        {html && (
           <div className="space-y-2">
             <p className={rotulo}>Prévia</p>
-            <iframe title="Prévia da página" srcDoc={html} sandbox="allow-scripts" className="w-full h-[420px] rounded-xl border border-white/10 bg-white" />
-            {obrigado && <details><summary className="text-xs text-slate-400 cursor-pointer">Ver página de obrigado</summary><iframe title="Prévia do obrigado" srcDoc={obrigado} sandbox="allow-scripts" className="mt-2 w-full h-[300px] rounded-xl border border-white/10 bg-white" /></details>}
+            <iframe title="Prévia da página" srcDoc={montarDocumento(html, { videoUrl, pdfUrl })} sandbox="allow-scripts" className="w-full h-[420px] rounded-xl border border-white/10 bg-white" />
+            {obrigado && <details><summary className="text-xs text-slate-400 cursor-pointer">Ver página de obrigado</summary><iframe title="Prévia do obrigado" srcDoc={montarDocumento(obrigado, { videoUrl, pdfUrl })} sandbox="allow-scripts" className="mt-2 w-full h-[300px] rounded-xl border border-white/10 bg-white" /></details>}
             <div className="flex gap-2">
               <input className={campoInput} value={ajuste} onChange={(e) => setAjuste(e.target.value)} maxLength={2000} placeholder="Peça um ajuste: ex. deixe o botão maior e troque o título por…" onKeyDown={(e) => { if (e.key === "Enter" && ajuste.trim().length > 3 && !gerando) void gerar(true); }} />
               <Button type="button" variant="outline" onClick={() => void gerar(true)} disabled={gerando || ajuste.trim().length < 4}>{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1.5" />}Ajustar</Button>

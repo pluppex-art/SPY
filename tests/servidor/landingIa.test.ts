@@ -28,3 +28,31 @@ test("conteúdo em HTML é normalizado e limitado", () => {
   assert.equal(c.html.length, 300_000);
   assert.equal(c.htmlObrigado, "");
 });
+
+import { gerarSlug, slugDoEndereco, slugValido, videoParaIncorporar } from "../../src/lib/slugLP.js";
+
+test("endereço próprio: gera, valida e reconhece o slug", () => {
+  assert.equal(gerarSlug("Convenção Empresarial — captação do PDF!"), "convencao-empresarial-captacao-do-pdf");
+  assert.equal(slugValido("convencao"), true);
+  assert.equal(slugValido("www"), false);
+  assert.equal(slugValido("a"), false);
+  assert.equal(slugValido("-ruim-"), false);
+  assert.equal(slugDoEndereco("convencao.lp.spycrm.com.br"), "convencao");
+  assert.equal(slugDoEndereco("www.spycrm.com.br"), "");
+  assert.equal(slugDoEndereco("x.lp.spycrm.com.br.evil.com"), "");
+});
+
+test("vídeo: YouTube, Vimeo e mp4 viram incorporação; o resto é recusado", () => {
+  assert.deepEqual(videoParaIncorporar("https://youtu.be/dQw4w9WgXcQ"), { tipo: "iframe", src: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" });
+  assert.equal(videoParaIncorporar("https://www.youtube.com/watch?v=dQw4w9WgXcQ")?.src, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  assert.equal(videoParaIncorporar("https://vimeo.com/123456789")?.src, "https://player.vimeo.com/video/123456789");
+  assert.equal(videoParaIncorporar("https://site.com/v.mp4")?.tipo, "video");
+  assert.equal(videoParaIncorporar("http://youtu.be/dQw4w9WgXcQ"), null);
+  assert.equal(videoParaIncorporar("https://evil.com/x"), null);
+});
+
+test("a ponte leva o vídeo e o PDF configurados", () => {
+  const d = montarDocumento("<html><body></body></html>", { videoUrl: "https://youtu.be/dQw4w9WgXcQ", pdfUrl: "https://x.com/a.pdf" });
+  assert.match(d, /window\.__SPY=.*youtube-nocookie/);
+  assert.match(d, /a\.pdf/);
+});

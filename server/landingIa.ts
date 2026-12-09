@@ -31,7 +31,7 @@ Regras:
 - Layout moderno, responsivo (celular primeiro), contraste bom, botão de chamada claro e rolagem leve. Siga as cores e o tom do pedido.
 - Inclua UM formulário <form> com <button type="submit">. Os campos devem ter o atributo name: "nome" (obrigatório), "whatsapp" (obrigatório) e "email" quando fizer sentido; pode somar campos que o pedido pedir (empresa, cidade etc.) com name em minúsculas sem acento. Não coloque action nem JavaScript no formulário.
 - Nunca invente fatos: depoimentos, números, prêmios, clientes, preços ou prazos que não estejam no pedido. Na dúvida, escreva de forma genérica ou deixe de fora.
-- Se o pedido falar de vídeo, deixe um espaço de vídeo com o aviso "Vídeo em breve" (a pessoa troca depois).
+- Se o pedido falar de vídeo, crie um espaço de vídeo 16:9 com o atributo data-spy-video e o texto "Vídeo em breve" dentro (o sistema coloca o vídeo quando a pessoa informar o link). Na página de obrigado, se houver material para baixar (PDF, e-book), use um link <a data-spy-pdf class="botão">Material disponível em breve</a> (o sistema coloca o link do arquivo).
 - Também devolva "htmlObrigado": uma página de agradecimento no mesmo estilo (sem formulário), dizendo o que acontece depois do envio.
 - "titulo" é o título curto da página (até 80 caracteres).`;
 

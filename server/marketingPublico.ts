@@ -14,6 +14,7 @@ import { registrarAprovacaoConteudo } from "./aprovacaoConteudo.js";
 import { CAMPOS_PADRAO, normalizarCampos, telefoneBrValido, validarRespostas } from "../src/lib/formularioCampos.js";
 import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
+import { slugValido } from "../src/lib/slugLP.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -127,6 +128,26 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     res.send();
   });
 
+  /** Acha a página pelo id (/p/<id>) ou pelo endereço próprio (<slug>.lp.spycrm.com.br). */
+  const acharPagina = async (chave: string) => {
+    if (UUID.test(chave)) return (await db!.from("marketing_landing_pages").select("*").eq("id", chave).is("deleted_at", null).maybeSingle()).data;
+    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(chave)) return null;
+    const { data } = await db!.from("marketing_landing_pages").select("*").eq("conteudo->>slug", chave).eq("hospedada", true).is("deleted_at", null).order("created_at", { ascending: true }).limit(1);
+    return data?.[0] ?? null;
+  };
+
+  /** O endereço <slug>.lp.spycrm.com.br está livre? (vale para todas as empresas; `daPagina` é a própria página em edição). */
+  app.get("/api/public/lp-slug/:slug", limiter, async (req, res) => {
+    try {
+      if (!db) return res.status(503).json({ error: "Indisponível no momento." });
+      const slug = String(req.params.slug ?? "").toLowerCase();
+      if (!slugValido(slug)) return res.json({ livre: false, motivo: "Use de 3 a 40 letras minúsculas, números ou hífen." });
+      const { data } = await db.from("marketing_landing_pages").select("id").eq("conteudo->>slug", slug).is("deleted_at", null).limit(1);
+      const dona = data?.[0]?.id;
+      res.json({ livre: !dona || dona === String(req.query.daPagina ?? ""), motivo: dona && dona !== String(req.query.daPagina ?? "") ? "Este endereço já está em uso." : "" });
+    } catch { res.status(500).json({ error: "Não foi possível conferir agora." }); }
+  });
+
   /** Dados para desenhar um formulário hospedado no sistema (só o necessário para a pessoa preencher). */
   app.get("/api/public/forms/:formId/config", limiter, async (req, res) => {
     try {
@@ -147,13 +168,12 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
   app.get("/api/public/lp/:id", limiter, async (req, res) => {
     try {
       if (!db) return res.status(503).json({ error: "Indisponível no momento." });
-      const id = String(req.params.id ?? "");
-      if (!UUID.test(id)) return res.status(404).json({ error: "Página não encontrada." });
-      const { data: lp } = await db.from("marketing_landing_pages").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+      const lp: any = await acharPagina(String(req.params.id ?? "").toLowerCase());
       if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
+      const id = lp.id as string;
       const { data: tn } = await db.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
       if (req.query.contar === "1") await somar(id, "views");
-      res.json({ nome: lp.name, empresa: tn?.name || "", ...normalizarConteudoLP(lp.conteudo) });
+      res.json({ id, nome: lp.name, empresa: tn?.name || "", ...normalizarConteudoLP(lp.conteudo) });
     } catch (e: any) {
       console.error("[lp/config]", e?.message);
       res.status(500).json({ error: "Não foi possível abrir a página agora." });
@@ -165,10 +185,9 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       if (!db) return res.status(503).json({ error: "Indisponível no momento." });
       const b = lerCorpo(req);
       if (b.website) return res.json({ success: true });
-      const id = String(req.params.id ?? "");
-      if (!UUID.test(id)) return res.status(404).json({ error: "Página não encontrada." });
-      const { data: lp } = await db.from("marketing_landing_pages").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+      const lp: any = await acharPagina(String(req.params.id ?? "").toLowerCase());
       if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
+      const id = lp.id as string;
       const conteudo = normalizarConteudoLP(lp.conteudo);
       // Página em HTML próprio: os campos são os que a página desenhou (nome, whatsapp, e-mail...); o resto vira a nota do lead.
       const r = conteudo.html
