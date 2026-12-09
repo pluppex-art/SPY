@@ -78,7 +78,7 @@ export function LandingPageCreateModal({
           {onPaginaDeCliente && <button type="button" onClick={onPaginaDeCliente} className="text-xs font-bold text-blue-400 hover:underline text-left">É a página de um cliente seu? Conectar como página de cliente</button>}
 
           <div className="flex gap-3 mt-4">
-            <Button type="button" onClick={onClose} className="flex-1 bg-white/5 hover:bg-white/10 text-white h-11 rounded-xl border border-white/5 uppercase text-xs font-black tracking-widest">
+            <Button type="button" variant="outline" onClick={onClose} className="flex-1 h-11 rounded-xl uppercase text-xs font-black tracking-widest">
               Cancelar
             </Button>
             <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-11 rounded-xl uppercase text-xs font-black tracking-widest">
