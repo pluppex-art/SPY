@@ -63,3 +63,13 @@ test("a ponte leva o vídeo e o PDF configurados", () => {
   assert.match(d, /window\.__SPY=.*youtube-nocookie/);
   assert.match(d, /a\.pdf/);
 });
+
+import { faviconDoHtml } from "../../src/lib/paginaHtml.js";
+
+test("ícone da aba: lê o do HTML da página e só aceita https", () => {
+  assert.equal(faviconDoHtml('<head><link rel="icon" href="https://x.com/favicon.svg"></head>'), "https://x.com/favicon.svg");
+  assert.equal(faviconDoHtml("<link href='https://x.com/i.png' rel='shortcut icon'>"), "https://x.com/i.png");
+  assert.equal(faviconDoHtml('<link rel="stylesheet" href="https://x.com/a.css">'), "");
+  assert.equal(faviconDoHtml('<link rel="icon" href="/favicon.svg">'), "");
+  assert.equal(normalizarConteudoLP({ favicon: "http://x.com/a.png" }).favicon, "");
+});

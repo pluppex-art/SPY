@@ -39,3 +39,14 @@ export function tituloDoHtml(html: string): string {
   const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   return m ? m[1].replace(/\s+/g, " ").trim().slice(0, 140) : "";
 }
+
+/** Ícone da aba declarado no HTML da página (<link rel="icon" href="https://...">), se houver. */
+export function faviconDoHtml(html: string): string {
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/\brel\s*=\s*["'][^"']*\bicon\b[^"']*["']/i.test(tag)) continue;
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? "";
+    if (/^https:\/\//i.test(href)) return href.slice(0, 600);
+  }
+  return "";
+}

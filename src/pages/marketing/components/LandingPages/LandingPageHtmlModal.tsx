@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { FileUp, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { FileUp, ImagePlus, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "../../../../components/ui/modal";
 import { Button } from "../../../../components/ui/button";
 import { apiFetch } from "../../../../lib/apiClient";
+import { supabase } from "../../../../lib/supabase";
+import { useAuth } from "../../../../contexts/AuthContext";
 import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
-import { tituloDoHtml } from "../../../../lib/paginaHtml";
+import { faviconDoHtml, tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
@@ -40,6 +42,10 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [estadoSlug, setEstadoSlug] = useState<EstadoEndereco>("vazio");
   const [videoUrl, setVideoUrl] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [favicon, setFavicon] = useState("");
+  const [enviandoIcone, setEnviandoIcone] = useState(false);
+  const { activeTenantId } = useAuth();
+  const arqIcone = useRef<HTMLInputElement>(null);
   const [gerando, setGerando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const arqPagina = useRef<HTMLInputElement>(null);
@@ -51,7 +57,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setId(pagina?.id ?? crypto.randomUUID());
     setNome(pagina?.name ?? "");
     setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
-    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl);
+    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setFavicon(c.favicon);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
   }, [isOpen, pagina]);
@@ -79,13 +85,29 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const enviarIcone = async (file: File) => {
+    if (!supabase || !activeTenantId) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(file.type)) { toast.error("Use PNG, JPG, WebP ou SVG."); return; }
+    if (file.size > 1024 * 1024) { toast.error("O ícone passa de 1 MB."); return; }
+    setEnviandoIcone(true);
+    try {
+      const seguro = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-60);
+      const path = `${activeTenantId}/lp/${id}/icone-${Date.now()}-${seguro}`;
+      const { error } = await supabase.storage.from("products").upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      setFavicon(supabase.storage.from("products").getPublicUrl(path).data.publicUrl);
+    } catch (e: any) { toast.error(`Não foi possível enviar o ícone: ${e?.message || "erro"}`); }
+    setEnviandoIcone(false);
+    if (arqIcone.current) arqIcone.current.value = "";
+  };
+
   const salvar = async () => {
     if (!html.trim()) { toast.error("Crie ou envie a página antes de publicar."); return; }
     if (slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
     if (videoUrl.trim() && !/^https:\/\//i.test(videoUrl.trim())) { toast.error("O link do vídeo precisa começar com https://"); return; }
     if (pdfUrl.trim() && !/^https:\/\//i.test(pdfUrl.trim())) { toast.error("O link do PDF precisa começar com https://"); return; }
     setSalvando(true);
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim() }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim() }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -134,6 +156,15 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
           <div className="grid sm:grid-cols-2 gap-3">
             <div><label className={rotulo}>Link do vídeo (YouTube, Vimeo ou .mp4)</label><input className={campoInput + " mt-1"} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." /></div>
             <div><label className={rotulo}>Link do PDF para baixar (página de obrigado)</label><input className={campoInput + " mt-1"} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://..." /></div>
+            <div className="sm:col-span-2">
+              <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
+              <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
+              <div className="mt-1 flex items-center gap-2">
+                {(favicon || faviconDoHtml(html)) ? <img src={favicon || faviconDoHtml(html)} alt="" className="h-8 w-8 rounded object-contain bg-white border border-white/10" /> : <div className="h-8 w-8 rounded border border-dashed border-white/15" />}
+                <input className={campoInput} value={favicon} onChange={(e) => setFavicon(e.target.value)} maxLength={600} placeholder={faviconDoHtml(html) ? "Usando o ícone que a página já declara (cole um link para trocar)" : "https://… ou envie a logo"} />
+                <Button type="button" variant="outline" size="sm" disabled={enviandoIcone} onClick={() => arqIcone.current?.click()}>{enviandoIcone ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
             <p className="sm:col-span-2 text-[11px] text-slate-500">Entram sozinhos no espaço do vídeo e no botão de download da página. Pode deixar vazio e preencher depois.</p>
           </div>
         )}

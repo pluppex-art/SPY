@@ -4,7 +4,8 @@ import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { type ConteudoLP } from "../../lib/paginaLP";
 import { type CampoForm } from "../../lib/formularioCampos";
-import { montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
+import { faviconDoHtml, montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
+import { definirFavicon } from "../../lib/theme";
 
 type Cfg = ConteudoLP & { id: string; nome: string; empresa: string };
 
@@ -44,6 +45,8 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
     api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}`).then(setCfg).catch((e) => setFalha(e.message));
   }, [busca]);
   useEffect(() => { if (cfg) document.title = cfg.titulo; }, [cfg]);
+  // Ícone da aba = logo do cliente (campo da página ou o declarado no HTML); nunca o do SPY numa página de cliente.
+  useEffect(() => { if (cfg) definirFavicon(cfg.favicon || (cfg.html ? faviconDoHtml(cfg.html) : "")); }, [cfg]);
 
   if (falha) return <Fundo><div className="text-center py-24"><XCircle className="w-12 h-12 mx-auto text-[#B5B8C7] mb-3" /><p className="font-bold text-[#14162B]">{falha}</p></div></Fundo>;
   if (!cfg) return <Fundo><div className="flex justify-center py-32"><Loader2 className="w-8 h-8 animate-spin text-[#8A8CA0]" /></div></Fundo>;

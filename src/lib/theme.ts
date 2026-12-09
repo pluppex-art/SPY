@@ -106,6 +106,21 @@ export function corDaEmpresaAtual(): string | null {
   return isValidBrandHex(v) ? v : null;
 }
 
+/** Troca o ícone da aba por uma imagem (ex.: a logo do cliente numa landing page). Sem imagem, tira o ícone do SPY. Cancela uma pintura do ícone do SPY que ainda esteja a caminho. */
+export function definirFavicon(href: string | null) {
+  if (typeof document === "undefined") return;
+  faviconSeq++;
+  document.querySelectorAll('link[rel~="icon"]').forEach((el) => el.remove());
+  if (!href || !/^https:\/\//i.test(href)) return;
+  const link = document.createElement("link");
+  link.rel = "icon";
+  const ext = /\.(svg|png|jpe?g|webp|gif|ico)(\?|$)/i.exec(href)?.[1]?.toLowerCase();
+  const tipo: Record<string, string> = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", ico: "image/x-icon" };
+  if (ext) link.type = tipo[ext];
+  link.href = href;
+  document.head.appendChild(link);
+}
+
 /** Favicon = ícone oficial do espião, pintado com a cor da empresa (a mesma dos botões), sobre um disco escuro. */
 export async function updateFaviconColor(hex: string) {
   if (typeof document === "undefined" || !isValidBrandHex(hex)) return;
