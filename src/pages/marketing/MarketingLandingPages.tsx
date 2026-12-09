@@ -1,5 +1,7 @@
 import { LandingPageEditorModal } from "./components/LandingPages/LandingPageEditorModal";
 import { enderecoDaPagina } from "../../lib/slugLP";
+import { camposDoHtml } from "../../lib/paginaHtml";
+import { normalizarCampos } from "../../lib/formularioCampos";
 import { LandingPageHtmlModal } from "./components/LandingPages/LandingPageHtmlModal";
 import { formatBRL } from "../../lib/dinheiro";
 import { friendlyError } from "../../lib/friendlyError";
@@ -219,9 +221,10 @@ export default function MarketingLandingPages() {
     const formId = `lp_${id}`;
     const existe = (marketingForms || []).some((f: any) => f.id === formId);
     if (!temForm) { if (existe) await deleteMarketingForm(formId); return; }
-    const dados = { name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true, hospedado: false };
+    const camposReais = normalizarCampos(conteudo.html ? camposDoHtml(conteudo.html) : conteudo.campos);
+    const dados = { campos: camposReais, name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true, hospedado: false };
     if (existe) await updateMarketingForm(formId, dados);
-    else await addMarketingForm({ id: formId, ...dados, campos: [], layout_mode: "scroll" });
+    else await addMarketingForm({ id: formId, ...dados, layout_mode: "scroll" });
   };
 
   /** Cria ou atualiza uma landing page hospedada no sistema (link próprio, conteúdo editável). */

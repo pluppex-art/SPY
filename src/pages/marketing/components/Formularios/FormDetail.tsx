@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { FormStepsEditor } from "./FormStepsEditor";
 import { FormCamposEditor } from "./FormCamposEditor";
+import { FormularioDaPagina } from "./FormularioDaPagina";
 import { normalizarCampos } from "../../../../lib/formularioCampos";
 
 export interface FormDefinition {
@@ -33,6 +34,8 @@ interface LeadStat { total: number; today: number; thisWeek: number; }
 type Tab = "visualizar" | "rodizio" | "leads" | "perguntas" | "campos";
 
 export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId: string }) {
+  // Formulário de uma landing page (id lp_<página>): mostra a página e os campos reais, não a tela de exemplo.
+  const daPagina = form.id.startsWith("lp_");
   const [tab,         setTab]       = useState<Tab>("visualizar");
   const [sdrs,        setSdrs]      = useState<SdrInfo[]>([]);
   const [config,      setConfig]    = useState<FormRodizioConfig>({ current_index: 0, active_sdr_ids: null });
@@ -174,7 +177,9 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
 
-          {tab === "visualizar" && (
+          {tab === "visualizar" && daPagina && <FormularioDaPagina form={form} />}
+
+          {tab === "visualizar" && !daPagina && (
             <div className="space-y-4">
               {/* Formato Switcher */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 bg-slate-900/90 border border-slate-700/80 rounded-2xl">

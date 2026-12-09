@@ -1,4 +1,5 @@
 import { videoParaIncorporar } from "./slugLP";
+import type { CampoForm } from "./formularioCampos";
 
 /**
  * Landing page em HTML próprio (gerada pela IA ou importada). Roda dentro de um iframe isolado (sandbox, sem acesso ao
@@ -49,4 +50,40 @@ export function faviconDoHtml(html: string): string {
     if (/^https:\/\//i.test(href)) return href.slice(0, 600);
   }
   return "";
+}
+
+/**
+ * Campos do formulário que a página realmente mostra (nome, tipo, se é obrigatório e as opções), lidos do HTML.
+ * É o que aparece em Marketing › Formulários, para o formulário refletir a página e não um exemplo.
+ */
+export function camposDoHtml(html: string): CampoForm[] {
+  if (typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const form = doc.querySelector("form");
+  if (!form) return [];
+  const limpar = (t: string | null | undefined) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const rotuloDe = (el: Element): string => {
+    const dentro = el.closest("label");
+    if (dentro) { const c = dentro.cloneNode(true) as Element; c.querySelectorAll("input,select,textarea,span.chip").forEach((n) => n.remove()); const t = limpar(c.textContent); if (t) return t; }
+    const id = el.getAttribute("id"); const por = id ? doc.querySelector(`label[for="${id}"]`) : null;
+    return limpar(por?.textContent) || limpar(el.getAttribute("aria-label")) || limpar(el.getAttribute("placeholder")) || limpar(el.getAttribute("name"));
+  };
+  const out: CampoForm[] = []; const vistos = new Set<string>();
+  for (const el of Array.from(form.querySelectorAll("input,select,textarea"))) {
+    const name = el.getAttribute("name"); const type = (el.getAttribute("type") || "text").toLowerCase();
+    if (!name || vistos.has(name) || ["hidden", "submit", "button", "password", "file", "checkbox"].includes(type) || name === "website") continue;
+    vistos.add(name);
+    const obrigatorio = el.hasAttribute("required");
+    if (type === "radio" || el.tagName === "SELECT") {
+      const opcoes = type === "radio"
+        ? Array.from(form.querySelectorAll(`input[type=radio][name="${name}"]`)).map((r) => r.getAttribute("value") || "")
+        : Array.from(el.querySelectorAll("option")).map((o) => limpar(o.getAttribute("value") || o.textContent)).filter(Boolean);
+      const grupo = el.closest("fieldset")?.querySelector("legend");
+      out.push({ id: name, label: limpar(grupo?.textContent) || rotuloDe(el), tipo: "opcoes", obrigatorio, opcoes: Array.from(new Set(opcoes.filter(Boolean))) });
+      continue;
+    }
+    const tipo: CampoForm["tipo"] = el.tagName === "TEXTAREA" ? "longo" : type === "email" ? "email" : (type === "tel" || /whats|telefone|celular|phone/i.test(name)) ? "telefone" : type === "number" ? "numero" : "texto";
+    out.push({ id: name, label: rotuloDe(el), tipo, obrigatorio });
+  }
+  return out;
 }
