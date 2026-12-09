@@ -30,6 +30,8 @@ async function api(caminho: string, init?: RequestInit) {
 export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
   const { id: idDaUrl = "" } = useParams();
   const busca = (chave || idDaUrl).toLowerCase();
+  // Modo prévia (?previa=1): quem monta a página confere como ela fica sem mexer em visitas, cliques, envios nem leads.
+  const previa = typeof location !== "undefined" && new URLSearchParams(location.search).get("previa") === "1";
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [resp, setResp] = useState<Record<string, string>>({});
@@ -41,9 +43,10 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
 
   useEffect(() => {
     let contar = "0";
+    if (previa) { api(`/api/public/lp/${encodeURIComponent(busca)}?contar=0`).then(setCfg).catch((e) => setFalha(e.message)); return; }
     try { const k = `spy_lpv_${busca}`; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); contar = "1"; } } catch { contar = "1"; }
     api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}`).then(setCfg).catch((e) => setFalha(e.message));
-  }, [busca]);
+  }, [busca, previa]);
   useEffect(() => { if (cfg) document.title = cfg.titulo; }, [cfg]);
   // Ícone da aba = logo do cliente (campo da página ou o declarado no HTML); nunca o do SPY numa página de cliente.
   useEffect(() => { if (cfg) definirFavicon(cfg.favicon || (cfg.html ? faviconDoHtml(cfg.html) : "")); }, [cfg]);
@@ -52,12 +55,13 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
   if (!cfg) return <Fundo><div className="flex justify-center py-32"><Loader2 className="w-8 h-8 animate-spin text-[#8A8CA0]" /></div></Fundo>;
 
   const id = cfg.id;
-  if (cfg.html) return <PaginaHtml id={id} cfg={cfg} />;
+  const faixa = previa ? <FaixaPrevia /> : null;
+  if (cfg.html) return <>{faixa}<PaginaHtml id={id} cfg={cfg} previa={previa} /></>;
 
   const cor = cfg.cor;
   const irParaForm = () => {
     // conta o clique no botão de chamada para ação (mesma contagem do script de rastreio)
-    try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ }
+    if (!previa) { try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
@@ -67,7 +71,7 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
     const falta = cfg.campos.find((c) => c.obrigatorio && !(resp[c.id] ?? "").trim());
     if (falta) { setErro(`Preencha: ${falta.label}.`); return; }
     setEnviando(true);
-    try { await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...resp, website: isca, utm: lerUtm() }) }); setFeito(true); }
+    try { await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...resp, website: isca, utm: lerUtm(), previa }) }); setFeito(true); }
     catch (er: any) { setErro(er.message); }
     setEnviando(false);
   };
@@ -84,6 +88,7 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
 
   return (
     <Fundo>
+      {faixa}
       <div className="h-1.5" style={{ background: cor }} />
       <main className="max-w-5xl mx-auto px-4 py-10 md:py-16">
         <div className="grid md:grid-cols-2 gap-10 items-start">
@@ -118,7 +123,7 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
 const Fundo = ({ children }: { children: React.ReactNode }) => <div className="min-h-dvh" style={{ background: "#F6F7FB", color: "#14162B", colorScheme: "light" }}>{children}</div>;
 
 /** Página em HTML próprio (IA ou importada): roda isolada num iframe; o envio do formulário passa por aqui e vira lead. */
-function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
+function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean }) {
   const [tela, setTela] = useState<"inicio" | "obrigado">("inicio");
   const frame = useRef<HTMLIFrameElement>(null);
   const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
@@ -130,11 +135,11 @@ function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
     const ouvir = async (ev: MessageEvent) => {
       if (ev.source !== frame.current?.contentWindow || ev.data?.spyLP !== 1) return;
       const m = ev.data;
-      if (m.tipo === "clique") { try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
+      if (m.tipo === "clique") { if (!previa) try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
       else if (m.tipo === "inicio") setTela("inicio");
       else if (m.tipo === "envio") {
         try {
-          await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm() }) });
+          await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm(), previa }) });
           if (cfg.htmlObrigado) { setTela("obrigado"); window.scrollTo(0, 0); }
           else responder({ tipo: "erro", mensagem: cfg.mensagemSucesso });
         } catch (e: any) { responder({ tipo: "erro", mensagem: e.message }); }
@@ -142,7 +147,12 @@ function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
     };
     window.addEventListener("message", ouvir);
     return () => window.removeEventListener("message", ouvir);
-  }, [id, cfg]);
+  }, [id, cfg, previa]);
 
   return <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />;
+}
+
+/** Aviso fixo no modo prévia: deixa claro que nada do que acontece aqui é contado. */
+function FaixaPrevia() {
+  return <div role="status" className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[2147483000] pointer-events-none px-3.5 py-1.5 rounded-full text-[12px] font-bold shadow-lg" style={{ background: "#14162B", color: "#ffffff", border: "1px solid #ffffff33" }}>Modo prévia: visitas, cliques e envios não são contados</div>;
 }

@@ -13,6 +13,7 @@ interface LandingPage {
   conversion_rate?: number;
   meta_pixel_id?: string;
   google_analytics_id?: string;
+  hospedada?: boolean;
 }
 
 interface LandingPageCardProps {
@@ -78,6 +79,12 @@ export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, o
               <p className="text-xs text-emerald-400 font-semibold">• {page.meta_pixel_id ? 'Ativo' : 'Inativo'}</p>
             </div>
           </div>
+          {page.hospedada && (
+            <a href={`https://${page.url}?previa=1`} target="_blank" rel="noreferrer" title="Abre a página em modo de teste: não conta visita, clique nem lead"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/10 text-xs font-bold text-slate-300 hover:text-blue-400 hover:bg-blue-500/10 transition-colors">
+              <Eye className="w-4 h-4" /> Prévia
+            </a>
+          )}
           <Button variant="ghost" size="icon" onClick={() => onOpenTracking(page)} className="hover:bg-blue-500/10 text-slate-400 hover:text-blue-400" title="Configurações de Rastreamento">
             <Settings className="w-4 h-4" />
           </Button>

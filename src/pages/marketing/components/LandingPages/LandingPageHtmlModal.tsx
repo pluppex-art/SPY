@@ -115,7 +115,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   return (
     <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl" title={pagina ? "Editar página em HTML" : "Nova página com IA ou HTML"}
       description="A página fica no ar em um link do sistema, conta visitas e cliques e cada formulário enviado vira lead em Vendas."
-      footer={<div className="flex justify-end gap-2 w-full"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div>}>
+      footer={<div className="flex items-center justify-between gap-2 w-full">{pagina ? <a href={`${window.location.origin}/p/${id}?previa=1`} target="_blank" rel="noreferrer" title="Modo de teste: não conta visita, clique nem lead" className="text-xs font-bold text-blue-400 hover:underline">Ver prévia (não conta visita)</a> : <span />}<div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div></div>}>
       <div className="space-y-4">
         <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
         <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} empresa={empresaSlug} onEmpresa={setEmpresaSlug} onEstado={setEstadoSlug} />

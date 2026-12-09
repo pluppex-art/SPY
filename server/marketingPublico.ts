@@ -182,6 +182,8 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
         ? (() => { const v = validarContatoPublico(b); return v.ok === true ? { ok: true as const, contato: v.contato, nota: notaDosCampos(b) } : { ok: false as const, erro: v.erro }; })()
         : validarRespostas(conteudo.campos, b);
       if (r.ok === false) return res.status(400).json({ error: r.erro });
+      // Modo prévia (?previa=1): confere o formulário e mostra o resultado, sem criar lead nem contar conversão.
+      if (b.previa === true || b.previa === "1") return res.json({ success: true, previa: true });
       await upsertLead(db, lp.tenant_id, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
       await somar(id, "conversions");
       res.json({ success: true });
