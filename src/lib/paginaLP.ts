@@ -19,6 +19,8 @@ export interface ConteudoLP {
   slug: string;
   /** Nome da empresa no endereço (o mesmo em todas as páginas dela). */
   empresaSlug: string;
+  /** O formulário da página é controlado pelo sistema (campos e formato editados em Marketing › Formulários), no lugar do que veio no HTML. */
+  formSistema: boolean;
   /** Ícone da aba do navegador (a logo do cliente). Vazio = o ícone declarado no próprio HTML da página. */
   favicon: string;
   /** Link do vídeo (YouTube, Vimeo ou .mp4) que entra no espaço de vídeo da página. */
@@ -45,6 +47,7 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   slug: "",
   empresaSlug: "",
   favicon: "",
+  formSistema: false,
   videoUrl: "",
   pdfUrl: "",
 };
@@ -71,6 +74,7 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     htmlObrigado: typeof raw?.htmlObrigado === "string" ? raw.htmlObrigado.slice(0, HTML_LP_MAX) : "",
     slug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.slug ?? "")) ? String(raw.slug) : "",
     empresaSlug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.empresaSlug ?? "")) ? String(raw.empresaSlug) : "",
+    formSistema: raw?.formSistema === true,
     favicon: /^https:\/\//i.test(texto(raw?.favicon, 600)) ? texto(raw.favicon, 600) : "",
     videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
     pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",

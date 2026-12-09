@@ -136,6 +136,15 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     return data?.[0] ?? null;
   };
 
+  /** Formulário da página controlado pelo sistema (campos e formato editados em Marketing › Formulários); null se a página usa o próprio. */
+  const formularioDaPagina = async (lp: any) => {
+    if (normalizarConteudoLP(lp.conteudo).formSistema !== true) return null;
+    const { data: f } = await db!.from("marketing_forms").select("campos,layout_mode,mensagem_sucesso,active").eq("id", `lp_${lp.id}`).eq("tenant_id", lp.tenant_id).maybeSingle();
+    const campos = normalizarCampos(f?.campos);
+    if (!f || f.active === false || !campos.length) return null;
+    return { campos, passoAPasso: f.layout_mode === "passo_a_passo", mensagemSucesso: String(f.mensagem_sucesso || "") };
+  };
+
   /** Dados para desenhar um formulário hospedado no sistema (só o necessário para a pessoa preencher). */
   app.get("/api/public/forms/:formId/config", limiter, async (req, res) => {
     try {
@@ -161,7 +170,9 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const id = lp.id as string;
       const { data: tn } = await db.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
       if (req.query.contar === "1") await somar(id, "views");
-      res.json({ id, nome: lp.name, empresa: tn?.name || "", ...normalizarConteudoLP(lp.conteudo) });
+      const conteudo = normalizarConteudoLP(lp.conteudo);
+      const formulario = await formularioDaPagina(lp);
+      res.json({ id, nome: lp.name, empresa: tn?.name || "", ...conteudo, ...(formulario?.mensagemSucesso ? { mensagemSucesso: formulario.mensagemSucesso } : {}), formulario });
     } catch (e: any) {
       console.error("[lp/config]", e?.message);
       res.status(500).json({ error: "Não foi possível abrir a página agora." });
@@ -178,7 +189,10 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const id = lp.id as string;
       const conteudo = normalizarConteudoLP(lp.conteudo);
       // Página em HTML próprio: os campos são os que a página desenhou (nome, whatsapp, e-mail...); o resto vira a nota do lead.
-      const r = conteudo.html
+      const formulario = conteudo.html ? await formularioDaPagina(lp) : null;
+      const r = formulario
+        ? validarRespostas(formulario.campos, b)
+        : conteudo.html
         ? (() => { const v = validarContatoPublico(b); return v.ok === true ? { ok: true as const, contato: v.contato, nota: notaDosCampos(b) } : { ok: false as const, erro: v.erro }; })()
         : validarRespostas(conteudo.campos, b);
       if (r.ok === false) return res.status(400).json({ error: r.erro });

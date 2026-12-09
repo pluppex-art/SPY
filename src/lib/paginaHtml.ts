@@ -15,7 +15,7 @@ if(c.video.tipo==="video")e.controls=true;else{e.title="Vídeo";e.allow="fullscr
 e.style.cssText="width:100%;height:100%;border:0";t.replaceChildren(e)}}
 if(c.pdf){var a=document.querySelector("[data-spy-pdf],#baixar");if(a){a.href=c.pdf;a.target="_blank";a.rel="noopener";a.textContent=a.getAttribute("data-spy-texto")||"Baixar PDF";a.style.opacity=1;a.style.cursor="pointer"}}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cfg);else cfg();
-document.addEventListener("submit",function(e){var f=e.target;if(!f||!f.elements)return;e.preventDefault();e.stopImmediatePropagation();
+document.addEventListener("submit",function(e){var f=e.target;if(!f||!f.elements||(f.getAttribute&&f.getAttribute("data-spy-sistema")))return;e.preventDefault();e.stopImmediatePropagation();
 var d={};for(var i=0;i<f.elements.length;i++){var el=f.elements[i];if(!el.name||el.disabled)continue;
 if((el.type==="radio"||el.type==="checkbox")&&!el.checked)continue;if(el.type==="password"||el.type==="file")continue;
 d[el.name]=String(el.value).slice(0,500)}
@@ -27,10 +27,59 @@ window.addEventListener("message",function(e){var d=e.data;if(!d||d.spyLP!==1||d
 if(window.__spyBtn)window.__spyBtn.disabled=false;alert(d.mensagem||"Não foi possível enviar. Tente novamente.")});
 })();</script>`;
 
+const FORM_SISTEMA = String.raw`<script>(function(){
+function parse(c){var m=/(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(c||"");return m?[+m[1],+m[2],+m[3]]:null}
+function lum(a){return(0.2126*a[0]+0.7152*a[1]+0.0722*a[2])/255}
+function el(t,cls,txt){var e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function montar(){
+var cfg=window.__SPY&&window.__SPY.form;if(!cfg||!cfg.campos||!cfg.campos.length)return;
+var orig=document.querySelector("form");if(!orig)return;
+var btn=orig.querySelector("button[type=submit],button:not([type]),input[type=submit]");var bs=btn?getComputedStyle(btn):null;
+var fundoBtn=bs&&bs.backgroundImage&&bs.backgroundImage!=="none"?bs.backgroundImage:(bs&&bs.backgroundColor&&bs.backgroundColor!=="rgba(0, 0, 0, 0)"?bs.backgroundColor:"#2563EB");
+var textoBtn=bs?bs.color:"#fff",raio=bs&&bs.borderRadius&&bs.borderRadius!=="0px"?bs.borderRadius:"12px",fonte=bs&&bs.fontFamily?bs.fontFamily:"inherit";
+var cs=getComputedStyle(document.body),tc=parse(cs.color)||[0,0,0],escuro=lum(tc)>0.5,txt=cs.color;
+var borda=escuro?"rgba(255,255,255,.18)":"#d9dce5",campoBg=escuro?"rgba(255,255,255,.08)":"#ffffff",suave=escuro?"rgba(255,255,255,.65)":"#555";
+var st=el("style");st.textContent=".spyf{display:block;text-align:left}.spyf *{box-sizing:border-box}.spyf-c{margin:0 0 14px}.spyf label,.spyf .spyf-l{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px;color:"+txt+"}.spyf input,.spyf textarea{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid "+borda+";background:"+campoBg+";color:"+txt+"}.spyf input:focus,.spyf textarea:focus{outline:2px solid "+textoBtn+"44;border-color:"+borda+"}.spyf-o{display:flex;flex-wrap:wrap;gap:8px}.spyf-o button{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid "+borda+";background:"+campoBg+";color:"+txt+";cursor:pointer}.spyf-o button[aria-pressed=true]{background:"+fundoBtn+";color:"+textoBtn+";border-color:transparent}.spyf-e{color:#e5484d;font-size:.82rem;margin-top:6px}.spyf-b{display:block;width:100%;font:inherit;font-weight:700;padding:14px 18px;border:0;border-radius:"+raio+";background:"+fundoBtn+";color:"+textoBtn+";cursor:pointer;font-family:"+fonte+"}.spyf-b:disabled{opacity:.6;cursor:default}.spyf-v{background:transparent;color:"+suave+";border:1px solid "+borda+";margin-top:8px}.spyf-p{height:6px;border-radius:99px;background:"+borda+";overflow:hidden;margin:0 0 16px}.spyf-p i{display:block;height:100%;background:"+fundoBtn+";transition:width .25s}.spyf-s{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:"+suave+";margin-bottom:8px}";
+document.head.appendChild(st);
+var f=el("form","spyf");f.setAttribute("data-spy-sistema","1");f.noValidate=true;
+var h=orig.querySelector("h1,h2,h3");if(h){f.appendChild(h.cloneNode(true))}
+var v={},blocos=[],erroEl=[];
+cfg.campos.forEach(function(c){
+var b=el("div","spyf-c"),lab=el("label",c.tipo==="opcoes"?"spyf-l":"",c.label+(c.obrigatorio?" *":""));b.appendChild(lab);
+if(c.tipo==="opcoes"){var o=el("div","spyf-o");(c.opcoes||[]).forEach(function(op){var bt=el("button","",op);bt.type="button";bt.setAttribute("aria-pressed","false");bt.onclick=function(){v[c.id]=op;Array.prototype.forEach.call(o.children,function(x){x.setAttribute("aria-pressed",x===bt?"true":"false")})};o.appendChild(bt)});b.appendChild(o)}
+else{var i=c.tipo==="longo"?el("textarea"):el("input");if(c.tipo==="longo")i.rows=3;else i.type=c.tipo==="email"?"email":(c.tipo==="telefone"?"tel":"text");
+if(c.tipo==="telefone")i.placeholder="(00) 00000-0000";if(c.tipo==="numero")i.inputMode="decimal";i.maxLength=c.tipo==="longo"?2000:300;i.name=c.id;
+i.oninput=function(){v[c.id]=i.value};lab.appendChild(document.createElement("span"));b.appendChild(i)}
+var er=el("div","spyf-e");er.style.display="none";b.appendChild(er);erroEl.push(er);blocos.push(b);f.appendChild(b)});
+var passo=!!cfg.passoAPasso&&blocos.length>1,atual=0,prog,rot;
+if(passo){prog=el("div","spyf-p");var pi=el("i");prog.appendChild(pi);f.insertBefore(prog,blocos[0]);rot=el("div","spyf-s");f.insertBefore(rot,prog)}
+var ok=el("button","spyf-b");ok.type="submit";var volta=el("button","spyf-b spyf-v","Voltar");volta.type="button";
+function valida(i){var c=cfg.campos[i],x=String(v[c.id]==null?"":v[c.id]).trim(),m="";
+if(!x){if(c.obrigatorio)m="Preencha este campo."}
+else if(c.tipo==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x))m="E-mail inválido.";
+else if(c.tipo==="telefone"){var d=x.replace(/\D/g,"");if(!(d.length===10||d.length===11||((d.length===12||d.length===13)&&d.indexOf("55")===0)))m="Telefone inválido."}
+else if(c.tipo==="numero"&&isNaN(Number(x.replace(",","."))))m="Informe um número.";
+erroEl[i].textContent=m;erroEl[i].style.display=m?"block":"none";return!m}
+function mostra(){if(!passo){ok.textContent=cfg.botao||"Enviar";return}
+blocos.forEach(function(b,i){b.style.display=i===atual?"block":"none"});rot.textContent="Pergunta "+(atual+1)+" de "+blocos.length;
+prog.firstChild.style.width=((atual+1)/blocos.length*100)+"%";volta.style.display=atual>0?"block":"none";ok.textContent=atual<blocos.length-1?"Continuar":(cfg.botao||"Enviar")}
+f.onsubmit=function(e){e.preventDefault();
+if(passo&&atual<blocos.length-1){if(valida(atual)){atual++;mostra()}return}
+var todos=true,primeiro=-1;cfg.campos.forEach(function(c,i){if(!valida(i)){todos=false;if(primeiro<0)primeiro=i}});
+if(!todos){if(passo){atual=primeiro;mostra()}return}
+cfg.campos.forEach(function(c){if(v[c.id]==null)v[c.id]=""});
+ok.disabled=true;window.__spyBtn=ok;window.parent.postMessage({spyLP:1,tipo:"envio",dados:v},"*")};
+volta.onclick=function(){if(atual>0){atual--;mostra()}};
+f.appendChild(ok);if(passo)f.appendChild(volta);
+orig.parentNode.replaceChild(f,orig);mostra();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",montar);else montar();
+})();</script>`;
+
 /** Documento final do iframe: o HTML da página + a ponte (antes do </body>, ou no fim se a página não tiver). */
-export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string } = {}): string {
-  const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "" }).replace(/</g, "\\u003c");
-  const ponte = `<script>window.__SPY=${cfg}</script>${PONTE}`;
+export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null } = {}): string {
+  const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "", form: extras.formulario?.campos?.length ? extras.formulario : null }).replace(/</g, "\\u003c");
+  const ponte = `<script>window.__SPY=${cfg}</script>${PONTE}${extras.formulario?.campos?.length ? FORM_SISTEMA : ""}`;
   const base = /<html[\s>]/i.test(html) ? html : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`;
   return /<\/body>/i.test(base) ? base.replace(/<\/body>/i, () => `${ponte}</body>`) : base + ponte;
 }

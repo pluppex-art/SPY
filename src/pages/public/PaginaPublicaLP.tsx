@@ -7,7 +7,7 @@ import { type CampoForm } from "../../lib/formularioCampos";
 import { faviconDoHtml, montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
 import { definirFavicon } from "../../lib/theme";
 
-type Cfg = ConteudoLP & { id: string; nome: string; empresa: string };
+type Cfg = ConteudoLP & { id: string; nome: string; empresa: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null };
 
 const INPUT = "w-full h-12 px-4 rounded-xl text-base border border-[#D9DCE5] bg-[#ffffff] text-[#14162B] outline-none focus:border-[#14162B] focus:ring-2 focus:ring-[#14162B]/10";
 
@@ -127,7 +127,7 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
   const [tela, setTela] = useState<"inicio" | "obrigado">("inicio");
   const frame = useRef<HTMLIFrameElement>(null);
   const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
-  const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl });
+  const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl, formulario: tela === "inicio" ? cfg.formulario : null });
   useEffect(() => { document.title = tituloDoHtml(cfg.html) || cfg.titulo; }, [cfg]);
 
   useEffect(() => {

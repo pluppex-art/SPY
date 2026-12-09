@@ -222,7 +222,8 @@ export default function MarketingLandingPages() {
     const existe = (marketingForms || []).some((f: any) => f.id === formId);
     if (!temForm) { if (existe) await deleteMarketingForm(formId); return; }
     const camposReais = normalizarCampos(conteudo.html ? camposDoHtml(conteudo.html) : conteudo.campos);
-    const dados = { campos: camposReais, name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true, hospedado: false };
+    // Se o formulário é controlado pelo sistema, os campos e o formato são os editados em Formulários: aqui só o nome/endereço acompanham a página.
+    const dados: any = conteudo.formSistema ? { name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true } : { campos: camposReais, name: `Formulário — ${nome}`, description: `Formulário da landing page "${nome}".`, preview_url: `https://${endereco}`, source: `Landing page: ${nome}`, active: true, hospedado: false };
     if (existe) await updateMarketingForm(formId, dados);
     else await addMarketingForm({ id: formId, ...dados, layout_mode: "scroll" });
   };
