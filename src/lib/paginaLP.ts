@@ -11,7 +11,14 @@ export interface ConteudoLP {
   campos: CampoForm[];
   mensagemSucesso: string;
   rodape: string;
+  /** Página feita em HTML próprio (gerada pela IA ou importada). Quando preenchido, substitui o modelo padrão. */
+  html: string;
+  /** Página mostrada depois do envio do formulário (opcional). */
+  htmlObrigado: string;
 }
+
+/** Tamanho máximo de uma página em HTML guardada no banco. */
+export const HTML_LP_MAX = 300_000;
 
 export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   titulo: "Receba uma proposta sem compromisso",
@@ -23,6 +30,8 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   campos: CAMPOS_PADRAO,
   mensagemSucesso: "Recebemos suas informações! Em breve entraremos em contato.",
   rodape: "",
+  html: "",
+  htmlObrigado: "",
 };
 
 const texto = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
@@ -43,5 +52,7 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     campos: campos.length ? campos : base.campos,
     mensagemSucesso: texto(raw?.mensagemSucesso, 300) || base.mensagemSucesso,
     rodape: texto(raw?.rodape, 300),
+    html: typeof raw?.html === "string" ? raw.html.slice(0, HTML_LP_MAX) : "",
+    htmlObrigado: typeof raw?.htmlObrigado === "string" ? raw.htmlObrigado.slice(0, HTML_LP_MAX) : "",
   };
 }

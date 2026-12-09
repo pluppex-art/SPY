@@ -1,11 +1,12 @@
 import { LandingPageEditorModal } from "./components/LandingPages/LandingPageEditorModal";
+import { LandingPageHtmlModal } from "./components/LandingPages/LandingPageHtmlModal";
 import { formatBRL } from "../../lib/dinheiro";
 import { friendlyError } from "../../lib/friendlyError";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
-import { Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
+import { Sparkles, Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -53,6 +54,7 @@ export default function MarketingLandingPages() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editorAberto, setEditorAberto] = useState(false);
   const [paginaEditor, setPaginaEditor] = useState<any | null>(null);
+  const [htmlAberto, setHtmlAberto] = useState(false);
   const [pixelId, setPixelId] = useState("");
   const [gtagId, setGtagId] = useState("");
 
@@ -260,6 +262,13 @@ export default function MarketingLandingPages() {
           </Button>
 
           <Button
+            onClick={() => { setPaginaEditor(null); setHtmlAberto(true); }}
+            className="bg-violet-600 hover:bg-violet-500 text-white font-black text-xs gap-1.5 h-10 px-4 rounded-xl shadow-md shadow-violet-600/20 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" /> Criar com IA / HTML
+          </Button>
+
+          <Button
             onClick={() => setIsConnectModalOpen(true)}
             className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs gap-1.5 h-10 px-4 rounded-xl shadow-md shadow-emerald-600/20 cursor-pointer"
           >
@@ -456,7 +465,7 @@ export default function MarketingLandingPages() {
               onToggleStatus={toggleStatus}
               onOpenTracking={openTrackingModal}
               onEdit={(p) => {
-                if ((p as any).hospedada) { setPaginaEditor(p); setEditorAberto(true); return; }
+                if ((p as any).hospedada) { setPaginaEditor(p); if ((p as any).conteudo?.html) setHtmlAberto(true); else setEditorAberto(true); return; }
                 setEditId(p.id);
                 setNewName(p.name);
                 setNewSlug(p.url || "");
@@ -543,6 +552,7 @@ export default function MarketingLandingPages() {
         </form>
       </Modal>
 
+      <LandingPageHtmlModal isOpen={htmlAberto} onClose={() => setHtmlAberto(false)} pagina={paginaEditor} onSalvar={salvarPaginaHospedada} />
       <LandingPageEditorModal isOpen={editorAberto} onClose={() => setEditorAberto(false)} pagina={paginaEditor} onSalvar={salvarPaginaHospedada} />
 
       {/* Modais Originais */}

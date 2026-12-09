@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { type ConteudoLP } from "../../lib/paginaLP";
 import { type CampoForm } from "../../lib/formularioCampos";
+import { montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
 
 type Cfg = ConteudoLP & { nome: string; empresa: string };
 
@@ -45,6 +46,8 @@ export default function PaginaPublicaLP() {
 
   if (falha) return <Fundo><div className="text-center py-24"><XCircle className="w-12 h-12 mx-auto text-[#B5B8C7] mb-3" /><p className="font-bold text-[#14162B]">{falha}</p></div></Fundo>;
   if (!cfg) return <Fundo><div className="flex justify-center py-32"><Loader2 className="w-8 h-8 animate-spin text-[#8A8CA0]" /></div></Fundo>;
+
+  if (cfg.html) return <PaginaHtml id={id} cfg={cfg} />;
 
   const cor = cfg.cor;
   const irParaForm = () => {
@@ -108,3 +111,33 @@ export default function PaginaPublicaLP() {
 }
 
 const Fundo = ({ children }: { children: React.ReactNode }) => <div className="min-h-dvh" style={{ background: "#F6F7FB", color: "#14162B", colorScheme: "light" }}>{children}</div>;
+
+/** Página em HTML próprio (IA ou importada): roda isolada num iframe; o envio do formulário passa por aqui e vira lead. */
+function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
+  const [tela, setTela] = useState<"inicio" | "obrigado">("inicio");
+  const frame = useRef<HTMLIFrameElement>(null);
+  const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
+  const doc = montarDocumento(html);
+  useEffect(() => { document.title = tituloDoHtml(cfg.html) || cfg.titulo; }, [cfg]);
+
+  useEffect(() => {
+    const responder = (o: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ spyLP: 1, ...o }, "*");
+    const ouvir = async (ev: MessageEvent) => {
+      if (ev.source !== frame.current?.contentWindow || ev.data?.spyLP !== 1) return;
+      const m = ev.data;
+      if (m.tipo === "clique") { try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
+      else if (m.tipo === "inicio") setTela("inicio");
+      else if (m.tipo === "envio") {
+        try {
+          await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm() }) });
+          if (cfg.htmlObrigado) { setTela("obrigado"); window.scrollTo(0, 0); }
+          else responder({ tipo: "erro", mensagem: cfg.mensagemSucesso });
+        } catch (e: any) { responder({ tipo: "erro", mensagem: e.message }); }
+      }
+    };
+    window.addEventListener("message", ouvir);
+    return () => window.removeEventListener("message", ouvir);
+  }, [id, cfg]);
+
+  return <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />;
+}

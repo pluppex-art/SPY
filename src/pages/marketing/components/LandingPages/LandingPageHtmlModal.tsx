@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from "react";
+import { FileUp, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+import { Modal } from "../../../../components/ui/modal";
+import { Button } from "../../../../components/ui/button";
+import { apiFetch } from "../../../../lib/apiClient";
+import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
+import { tituloDoHtml } from "../../../../lib/paginaHtml";
+import { campoInput } from "../Formularios/CamposLista";
+
+const rotulo = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Página em edição (já em HTML); null = criar nova. */
+  pagina: { id: string; name: string; conteudo?: any } | null;
+  onSalvar: (dados: { id: string; nome: string; conteudo: ConteudoLP }) => Promise<boolean>;
+}
+
+const lerArquivo = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = () => no(new Error("Não foi possível ler o arquivo.")); r.readAsText(f); });
+
+/** Landing page em HTML próprio: criada pela IA a partir de uma descrição ou importada de arquivo. Fica no ar em /p/<id>, isolada, e cada envio vira lead. */
+export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Props) {
+  const [id, setId] = useState("");
+  const [nome, setNome] = useState("");
+  const [modo, setModo] = useState<"ia" | "arquivo">("ia");
+  const [pedido, setPedido] = useState("");
+  const [ajuste, setAjuste] = useState("");
+  const [html, setHtml] = useState("");
+  const [obrigado, setObrigado] = useState("");
+  const [gerando, setGerando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const arqPagina = useRef<HTMLInputElement>(null);
+  const arqObrigado = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const c = normalizarConteudoLP(pagina?.conteudo);
+    setId(pagina?.id ?? crypto.randomUUID());
+    setNome(pagina?.name ?? "");
+    setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
+    setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
+    setModo(pagina ? "arquivo" : "ia");
+  }, [isOpen, pagina]);
+
+  const gerar = async (comAjuste: boolean) => {
+    setGerando(true);
+    try {
+      const r = await apiFetch("/api/ai/gerar-landing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(comAjuste ? { prompt: pedido || nome || "Página de captação", htmlAnterior: html, ajuste } : { prompt: pedido }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast.error(j?.mensagem || (j?.error === "sem_saldo" ? "O saldo de IA da empresa acabou." : j?.error) || "Não foi possível criar a página agora."); setGerando(false); return; }
+      setHtml(j.html); if (j.htmlObrigado) setObrigado(j.htmlObrigado); else if (!comAjuste) setObrigado("");
+      if (!nome.trim() && j.titulo) setNome(j.titulo);
+      if (comAjuste) setAjuste("");
+    } catch { toast.error("Sem conexão. Tente de novo."); }
+    setGerando(false);
+  };
+
+  const importar = async (f: File | undefined, destino: "pagina" | "obrigado") => {
+    if (!f) return;
+    if (f.size > HTML_LP_MAX) { toast.error("O arquivo passa de 300 KB. Tire imagens embutidas e use endereços https."); return; }
+    try {
+      const t = await lerArquivo(f);
+      if (destino === "pagina") { if (!/<form[\s>]/i.test(t)) { toast.error("Esta página não tem formulário, então não captaria nenhum contato."); return; } setHtml(t); if (!nome.trim()) setNome(tituloDoHtml(t)); }
+      else setObrigado(t);
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const salvar = async () => {
+    if (!html.trim()) { toast.error("Crie ou envie a página antes de publicar."); return; }
+    setSalvando(true);
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado }) });
+    setSalvando(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl" title={pagina ? "Editar página em HTML" : "Nova página com IA ou HTML"}
+      description="A página fica no ar em um link do sistema, conta visitas e cliques e cada formulário enviado vira lead em Vendas."
+      footer={<div className="flex justify-end gap-2 w-full"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div>}>
+      <div className="space-y-4">
+        <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
+
+        <div className="flex gap-2">
+          {([["ia", "Criar com IA", Sparkles], ["arquivo", "Enviar arquivo HTML", FileUp]] as const).map(([k, t, Ic]) => (
+            <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k} className={`px-3 h-9 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${modo === k ? "bg-blue-600 border-blue-600 text-white" : "border-white/10 text-slate-300 hover:bg-white/5"}`}><Ic className="w-3.5 h-3.5" />{t}</button>
+          ))}
+        </div>
+
+        {modo === "ia" ? (
+          <div className="space-y-2">
+            <label className={rotulo}>Descreva a página</label>
+            <textarea className={campoInput + " mt-1"} rows={5} value={pedido} onChange={(e) => setPedido(e.target.value)} maxLength={4000}
+              placeholder="Ex.: Página para captar leads de empresários que querem o PDF de como fazer a convenção de fim de ano. Fundo escuro com laranja, vídeo no topo, formulário com nome, WhatsApp e nome da empresa." />
+            <Button type="button" onClick={() => void gerar(false)} disabled={gerando || pedido.trim().length < 15}>{gerando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}{html ? "Gerar de novo" : "Criar página"}</Button>
+            <p className="text-[11px] text-slate-500">A IA não inventa depoimentos nem números: o que não estiver na descrição fica de fora. Confira tudo antes de publicar.</p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className={rotulo}>Página principal (.html) *</label>
+              <input ref={arqPagina} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(e) => { void importar(e.target.files?.[0], "pagina"); e.target.value = ""; }} />
+              <Button type="button" variant="outline" className="mt-1 w-full" onClick={() => arqPagina.current?.click()}><FileUp className="w-4 h-4 mr-2" />{html ? "Trocar arquivo" : "Escolher arquivo"}</Button>
+            </div>
+            <div>
+              <label className={rotulo}>Página de obrigado (.html, opcional)</label>
+              <input ref={arqObrigado} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(e) => { void importar(e.target.files?.[0], "obrigado"); e.target.value = ""; }} />
+              <Button type="button" variant="outline" className="mt-1 w-full" onClick={() => arqObrigado.current?.click()}><FileUp className="w-4 h-4 mr-2" />{obrigado ? "Trocar arquivo" : "Escolher arquivo"}</Button>
+            </div>
+            <p className="sm:col-span-2 text-[11px] text-slate-500">O formulário da página precisa ter os campos com os nomes <b>nome</b>, <b>whatsapp</b> e/ou <b>email</b>. Os outros campos vão para a nota do lead. A página roda isolada: ela não acessa o sistema.</p>
+          </div>
+        )}
+
+        {html && (
+          <div className="space-y-2">
+            <p className={rotulo}>Prévia</p>
+            <iframe title="Prévia da página" srcDoc={html} sandbox="allow-scripts" className="w-full h-[420px] rounded-xl border border-white/10 bg-white" />
+            {obrigado && <details><summary className="text-xs text-slate-400 cursor-pointer">Ver página de obrigado</summary><iframe title="Prévia do obrigado" srcDoc={obrigado} sandbox="allow-scripts" className="mt-2 w-full h-[300px] rounded-xl border border-white/10 bg-white" /></details>}
+            <div className="flex gap-2">
+              <input className={campoInput} value={ajuste} onChange={(e) => setAjuste(e.target.value)} maxLength={2000} placeholder="Peça um ajuste: ex. deixe o botão maior e troque o título por…" onKeyDown={(e) => { if (e.key === "Enter" && ajuste.trim().length > 3 && !gerando) void gerar(true); }} />
+              <Button type="button" variant="outline" onClick={() => void gerar(true)} disabled={gerando || ajuste.trim().length < 4}>{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1.5" />}Ajustar</Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

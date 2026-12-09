@@ -170,7 +170,10 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const { data: lp } = await db.from("marketing_landing_pages").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
       if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
       const conteudo = normalizarConteudoLP(lp.conteudo);
-      const r = validarRespostas(conteudo.campos, b);
+      // Página em HTML próprio: os campos são os que a página desenhou (nome, whatsapp, e-mail...); o resto vira a nota do lead.
+      const r = conteudo.html
+        ? (() => { const v = validarContatoPublico(b); return v.ok === true ? { ok: true as const, contato: v.contato, nota: notaDosCampos(b) } : { ok: false as const, erro: v.erro }; })()
+        : validarRespostas(conteudo.campos, b);
       if (r.ok === false) return res.status(400).json({ error: r.erro });
       await upsertLead(db, lp.tenant_id, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
       await somar(id, "conversions");
