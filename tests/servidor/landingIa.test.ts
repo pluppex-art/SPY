@@ -29,7 +29,7 @@ test("conteúdo em HTML é normalizado e limitado", () => {
   assert.equal(c.htmlObrigado, "");
 });
 
-import { gerarSlug, slugDoEndereco, slugValido, videoParaIncorporar } from "../../src/lib/slugLP.js";
+import { chaveDoEndereco, gerarSlug, hostDeEmpresa, slugValido, videoParaIncorporar } from "../../src/lib/slugLP.js";
 
 test("endereço próprio: gera, valida e reconhece o slug", () => {
   assert.equal(gerarSlug("Convenção Empresarial — captação do PDF!"), "convencao-empresarial-captacao-do-pdf");
@@ -37,9 +37,15 @@ test("endereço próprio: gera, valida e reconhece o slug", () => {
   assert.equal(slugValido("www"), false);
   assert.equal(slugValido("a"), false);
   assert.equal(slugValido("-ruim-"), false);
-  assert.equal(slugDoEndereco("convencao.lp.spycrm.com.br"), "convencao");
-  assert.equal(slugDoEndereco("www.spycrm.com.br"), "");
-  assert.equal(slugDoEndereco("x.lp.spycrm.com.br.evil.com"), "");
+  assert.equal(chaveDoEndereco("negocio-fora-da-curva.lp.spycrm.com.br", "/convencao"), "negocio-fora-da-curva.convencao");
+  assert.equal(chaveDoEndereco("negocio-fora-da-curva.spycrm.com.br", "/convencao/"), "negocio-fora-da-curva.convencao");
+  assert.equal(chaveDoEndereco("www.spycrm.com.br", "/convencao"), "");
+  assert.equal(chaveDoEndereco("teste.spycrm.com.br", "/convencao"), "");
+  assert.equal(chaveDoEndereco("spycrm.com.br", "/convencao"), "");
+  assert.equal(chaveDoEndereco("x.lp.spycrm.com.br.evil.com", "/convencao"), "");
+  assert.equal(chaveDoEndereco("minha-empresa.lp.spycrm.com.br", "/"), "");
+  assert.equal(hostDeEmpresa("minha-empresa.lp.spycrm.com.br"), true);
+  assert.equal(hostDeEmpresa("www.spycrm.com.br"), false);
 });
 
 test("vídeo: YouTube, Vimeo e mp4 viram incorporação; o resto é recusado", () => {

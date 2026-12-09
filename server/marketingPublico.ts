@@ -14,7 +14,6 @@ import { registrarAprovacaoConteudo } from "./aprovacaoConteudo.js";
 import { CAMPOS_PADRAO, normalizarCampos, telefoneBrValido, validarRespostas } from "../src/lib/formularioCampos.js";
 import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
-import { slugValido } from "../src/lib/slugLP.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -128,25 +127,14 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     res.send();
   });
 
-  /** Acha a página pelo id (/p/<id>) ou pelo endereço próprio (<slug>.lp.spycrm.com.br). */
+  /** Acha a página pelo id (/p/<id>) ou pelo endereço próprio ("empresa.pagina", de <empresa>.<domínio>/<página>). */
   const acharPagina = async (chave: string) => {
     if (UUID.test(chave)) return (await db!.from("marketing_landing_pages").select("*").eq("id", chave).is("deleted_at", null).maybeSingle()).data;
-    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(chave)) return null;
-    const { data } = await db!.from("marketing_landing_pages").select("*").eq("conteudo->>slug", chave).eq("hospedada", true).is("deleted_at", null).order("created_at", { ascending: true }).limit(1);
+    const m = /^([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\.([a-z0-9][a-z0-9-]{1,38}[a-z0-9])$/.exec(chave);
+    if (!m) return null;
+    const { data } = await db!.from("marketing_landing_pages").select("*").eq("conteudo->>empresaSlug", m[1]).eq("conteudo->>slug", m[2]).eq("hospedada", true).is("deleted_at", null).order("created_at", { ascending: true }).limit(1);
     return data?.[0] ?? null;
   };
-
-  /** O endereço <slug>.lp.spycrm.com.br está livre? (vale para todas as empresas; `daPagina` é a própria página em edição). */
-  app.get("/api/public/lp-slug/:slug", limiter, async (req, res) => {
-    try {
-      if (!db) return res.status(503).json({ error: "Indisponível no momento." });
-      const slug = String(req.params.slug ?? "").toLowerCase();
-      if (!slugValido(slug)) return res.json({ livre: false, motivo: "Use de 3 a 40 letras minúsculas, números ou hífen." });
-      const { data } = await db.from("marketing_landing_pages").select("id").eq("conteudo->>slug", slug).is("deleted_at", null).limit(1);
-      const dona = data?.[0]?.id;
-      res.json({ livre: !dona || dona === String(req.query.daPagina ?? ""), motivo: dona && dona !== String(req.query.daPagina ?? "") ? "Este endereço já está em uso." : "" });
-    } catch { res.status(500).json({ error: "Não foi possível conferir agora." }); }
-  });
 
   /** Dados para desenhar um formulário hospedado no sistema (só o necessário para a pessoa preencher). */
   app.get("/api/public/forms/:formId/config", limiter, async (req, res) => {

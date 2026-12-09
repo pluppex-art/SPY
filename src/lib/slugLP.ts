@@ -1,23 +1,38 @@
-/** Endereço próprio de uma landing page: <slug>.lp.spycrm.com.br (o nome antes do primeiro ponto). */
+/** Endereço próprio de uma landing page: <empresa>.<domínio>/<página>, ex.: negocio-fora-da-curva.lp.spycrm.com.br/convencao. */
 export const DOMINIO_LP = "lp.spycrm.com.br";
-const RESERVADOS = new Set(["www", "app", "api", "teste", "mail", "smtp", "admin", "spy", "lp", "ftp", "blog", "docs", "status", "checkout", "login", "treinamento"]);
+/** Domínios que abrem páginas de empresas. O primeiro é o que o sistema mostra; os outros também funcionam se o DNS apontar para cá. */
+export const DOMINIOS_PAGINAS = [DOMINIO_LP, "spycrm.com.br"];
+const RESERVADOS = new Set(["www", "app", "api", "teste", "mail", "webmail", "smtp", "imap", "pop", "ns1", "ns2", "admin", "spy", "lp", "ftp", "blog", "docs", "status", "checkout", "login", "treinamento", "waha", "n8n", "cdn", "static", "assets", "painel", "suporte", "pagamento", "pagamentos"]);
 
 export function gerarSlug(texto: string): string {
-  return String(texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
 }
 
-/** Slug aceito: 3 a 40 caracteres (letras minúsculas, números e hífen no meio), fora os nomes reservados. */
+/** Nome aceito (empresa ou página): 3 a 40 caracteres (minúsculas, números e hífen no meio), fora os nomes reservados. */
 export function slugValido(slug: string): boolean {
   return /^[a-z0-9]([a-z0-9-]{1,38})[a-z0-9]$/.test(slug) && !RESERVADOS.has(slug);
 }
 
-export const enderecoDaPagina = (slug: string) => `${slug}.${DOMINIO_LP}`;
+export const enderecoDaPagina = (empresa: string, pagina: string) => `${empresa}.${DOMINIO_LP}/${pagina}`;
 
-/** Se a página está sendo aberta por um endereço <slug>.lp.spycrm.com.br, devolve o slug. */
-export function slugDoEndereco(host: string): string {
-  const m = new RegExp(`^([a-z0-9-]+)\\.${DOMINIO_LP.replace(/\./g, "\\.")}$`, "i").exec(String(host || "").trim());
-  return m && slugValido(m[1].toLowerCase()) ? m[1].toLowerCase() : "";
+/** Aberto por <empresa>.<domínio>/<página>? Devolve a chave "empresa.pagina" que a API entende (ou "" se não for uma página de empresa). */
+export function chaveDoEndereco(host: string, caminho: string): string {
+  const h = String(host || "").trim().toLowerCase();
+  for (const d of DOMINIOS_PAGINAS) {
+    if (!h.endsWith("." + d)) continue;
+    const empresa = h.slice(0, -(d.length + 1));
+    const pagina = String(caminho || "").replace(/^\/+|\/+$/g, "").toLowerCase();
+    if (slugValido(empresa) && slugValido(pagina)) return `${empresa}.${pagina}`;
+    return "";
+  }
+  return "";
+}
+
+/** O endereço (host) é de uma empresa? Para mostrar "página não encontrada" em vez do sistema quando o caminho não existe. */
+export function hostDeEmpresa(host: string): boolean {
+  const h = String(host || "").trim().toLowerCase();
+  return DOMINIOS_PAGINAS.some((d) => h.endsWith("." + d) && slugValido(h.slice(0, -(d.length + 1))));
 }
 
 /** Link de vídeo (YouTube, Vimeo ou arquivo .mp4/.webm) → endereço para incorporar. Só https. Vazio se não reconhecer. */

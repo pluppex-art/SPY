@@ -32,6 +32,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
   const [bullets, setBullets] = useState("");
   const [slug, setSlug] = useState("");
   const [slugAuto, setSlugAuto] = useState(true);
+  const [empresaSlug, setEmpresaSlug] = useState("");
   const [estadoSlug, setEstadoSlug] = useState<EstadoEndereco>("vazio");
   const [salvando, setSalvando] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -45,7 +46,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
     setC(pagina ? cont : CONTEUDO_LP_PADRAO);
     setCampos(cont.campos);
     setBullets((pagina ? cont : CONTEUDO_LP_PADRAO).bullets.join("\n"));
-    setSlug(cont.slug); setSlugAuto(!cont.slug);
+    setSlug(cont.slug); setEmpresaSlug(cont.empresaSlug); setSlugAuto(!cont.slug);
     setSalvando(false);
   }, [isOpen, pagina]);
 
@@ -73,7 +74,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
     if (erro) { toast.error(erro); return; }
     if (slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
     setSalvando(true);
-    const ok = await onSalvar({ id, nome: nome.trim() || c.titulo.trim(), conteudo: normalizarConteudoLP({ ...c, slug, campos: normalizarCampos(campos), bullets: bullets.split("\n") }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || c.titulo.trim(), conteudo: normalizarConteudoLP({ ...c, slug, empresaSlug, campos: normalizarCampos(campos), bullets: bullets.split("\n") }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -89,7 +90,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
       </div>}>
       <div className="space-y-4">
         <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Black Friday — captação" /></div>
-        <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} onEstado={setEstadoSlug} />
+        <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} empresa={empresaSlug} onEmpresa={setEmpresaSlug} onEstado={setEstadoSlug} />
         <div><label className={rotulo}>Título da página *</label><input className={campoInput + " mt-1"} value={c.titulo} onChange={(e) => set("titulo", e.target.value)} maxLength={140} /></div>
         <div><label className={rotulo}>Subtítulo</label><input className={campoInput + " mt-1"} value={c.subtitulo} onChange={(e) => set("subtitulo", e.target.value)} maxLength={300} /></div>
         <div><label className={rotulo}>Vantagens (uma por linha)</label><textarea className={campoInput + " mt-1"} rows={4} value={bullets} onChange={(e) => setBullets(e.target.value)} /></div>

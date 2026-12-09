@@ -17,6 +17,8 @@ export interface ConteudoLP {
   htmlObrigado: string;
   /** Endereço próprio: <slug>.lp.spycrm.com.br (vazio = só o link /p/<id>). */
   slug: string;
+  /** Nome da empresa no endereço (o mesmo em todas as páginas dela). */
+  empresaSlug: string;
   /** Link do vídeo (YouTube, Vimeo ou .mp4) que entra no espaço de vídeo da página. */
   videoUrl: string;
   /** Link do PDF/arquivo que o botão de download da página de obrigado entrega. */
@@ -39,6 +41,7 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   html: "",
   htmlObrigado: "",
   slug: "",
+  empresaSlug: "",
   videoUrl: "",
   pdfUrl: "",
 };
@@ -64,6 +67,7 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     html: typeof raw?.html === "string" ? raw.html.slice(0, HTML_LP_MAX) : "",
     htmlObrigado: typeof raw?.htmlObrigado === "string" ? raw.htmlObrigado.slice(0, HTML_LP_MAX) : "",
     slug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.slug ?? "")) ? String(raw.slug) : "",
+    empresaSlug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.empresaSlug ?? "")) ? String(raw.empresaSlug) : "",
     videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
     pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",
   };

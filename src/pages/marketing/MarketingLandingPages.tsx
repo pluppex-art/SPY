@@ -227,7 +227,7 @@ export default function MarketingLandingPages() {
   /** Cria ou atualiza uma landing page hospedada no sistema (link próprio, conteúdo editável). */
   const salvarPaginaHospedada = async ({ id, nome, conteudo }: { id: string; nome: string; conteudo: any }): Promise<boolean> => {
     if (paginaEditor) {
-      const endereco = conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`;
+      const endereco = (conteudo.slug && conteudo.empresaSlug) ? enderecoDaPagina(conteudo.empresaSlug, conteudo.slug) : `${window.location.host}/p/${id}`;
       const { error } = supabase ? await supabase.from("marketing_landing_pages").update({ name: nome, conteudo, url: endereco }).eq("id", id) : { error: { message: "sem conexão" } as any };
       if (error) { toast.error(/conteudo|hospedada/i.test(error.message) ? "O banco ainda não tem as colunas das páginas próprias (migração 20261128). Peça para a equipe técnica aplicar." : `Não foi possível salvar: ${friendlyError(error)}`); return false; }
       setMarketingLandingPages((rawPages || []).map((p: any) => (p.id === id ? { ...p, name: nome, conteudo, url: endereco } : p)));
@@ -236,10 +236,10 @@ export default function MarketingLandingPages() {
       return true;
     }
     const criada: any = await addMarketingLandingPage({
-      id, name: nome, url: conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`, status: "published", views: 0, clicks: 0, conversions: 0, revenue: 0, conversion_rate: 0, hospedada: true, conteudo,
+      id, name: nome, url: (conteudo.slug && conteudo.empresaSlug) ? enderecoDaPagina(conteudo.empresaSlug, conteudo.slug) : `${window.location.host}/p/${id}`, status: "published", views: 0, clicks: 0, conversions: 0, revenue: 0, conversion_rate: 0, hospedada: true, conteudo,
     });
     if (!criada) return false;
-    await sincronizarFormulario(id, nome, conteudo, conteudo.slug ? enderecoDaPagina(conteudo.slug) : `${window.location.host}/p/${id}`);
+    await sincronizarFormulario(id, nome, conteudo, (conteudo.slug && conteudo.empresaSlug) ? enderecoDaPagina(conteudo.empresaSlug, conteudo.slug) : `${window.location.host}/p/${id}`);
     toast.success("Página criada e no ar. Copie o link e divulgue.");
     return true;
   };
