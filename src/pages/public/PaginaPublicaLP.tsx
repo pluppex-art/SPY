@@ -141,5 +141,5 @@ function PaginaHtml({ id, cfg }: { id: string; cfg: Cfg }) {
     return () => window.removeEventListener("message", ouvir);
   }, [id, cfg]);
 
-  return <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />;
+  return <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />;
 }
