@@ -7,7 +7,7 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
-import { Sparkles, Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
+import { Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -275,24 +275,10 @@ export default function MarketingLandingPages() {
       actions={
         <div className="flex items-center gap-2 flex-wrap">
           <Button
-            onClick={() => { setPaginaEditor(null); setEditorAberto(true); }}
+            onClick={() => { setPaginaEditor(null); setHtmlAberto(true); }}
             className="bg-[#2563EB] hover:bg-blue-600 text-white font-black text-xs gap-1.5 h-10 px-5 rounded-xl shadow-md shadow-blue-600/20 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Criar Página Aqui
-          </Button>
-
-          <Button
-            onClick={() => { setPaginaEditor(null); setHtmlAberto(true); }}
-            className="bg-violet-600 hover:bg-violet-500 text-white font-black text-xs gap-1.5 h-10 px-4 rounded-xl shadow-md shadow-violet-600/20 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4" /> Criar com IA / HTML
-          </Button>
-
-          <Button
-            onClick={() => setIsConnectModalOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs gap-1.5 h-10 px-4 rounded-xl shadow-md shadow-emerald-600/20 cursor-pointer"
-          >
-            <LinkIcon className="w-4 h-4" /> Conectar LP do Cliente
+            <Plus className="w-4 h-4" /> Criar página
           </Button>
 
           <Button
@@ -300,7 +286,7 @@ export default function MarketingLandingPages() {
             variant="outline"
             className="font-black text-xs gap-1.5 h-10 px-5 rounded-xl cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Cadastrar Página Existente
+            <LinkIcon className="w-4 h-4" /> Conectar página existente
           </Button>
         </div>
       }
@@ -572,12 +558,13 @@ export default function MarketingLandingPages() {
         </form>
       </Modal>
 
-      <LandingPageHtmlModal isOpen={htmlAberto} onClose={() => setHtmlAberto(false)} pagina={paginaEditor} onSalvar={salvarPaginaHospedada} />
+      <LandingPageHtmlModal isOpen={htmlAberto} onClose={() => setHtmlAberto(false)} pagina={paginaEditor} onSalvar={salvarPaginaHospedada} onModeloPronto={() => { setHtmlAberto(false); setPaginaEditor(null); setEditorAberto(true); }} />
       <LandingPageEditorModal isOpen={editorAberto} onClose={() => setEditorAberto(false)} pagina={paginaEditor} onSalvar={salvarPaginaHospedada} />
 
       {/* Modais Originais */}
       <LandingPageCreateModal
         isOpen={isCreateModalOpen}
+        onPaginaDeCliente={editId ? undefined : () => { setIsCreateModalOpen(false); setIsConnectModalOpen(true); }}
         onClose={() => setIsCreateModalOpen(false)}
         newName={newName}
         setNewName={setNewName}

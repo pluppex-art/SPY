@@ -37,6 +37,8 @@ import { assertSafeHttpUrl, assertSafeSmtpTarget, ssrfSafeAgents } from "./serve
 import { sendTenantEmail, sendPlatformEmail } from "./server/mailer.js";
 import { emailNotifyTenant } from "./server/emailNotify.js";
 import { emailDeVendasRecebidas } from "./server/vendaPorEmail.js";
+import { conferirEndereco } from "./server/enderecoPaginas.js";
+import { INSTRUCAO_LP, limparHtmlGerado, lpIaLiberada, montarPedidoLP } from "./server/landingIa.js";
 import { registerPublicacaoRoutes } from "./server/publicacao.js";
 import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
@@ -7377,6 +7379,45 @@ app.post("/api/ai/ler-comprovante", requireUser, comprovanteLimiter, async (req:
   } catch (err: any) {
     console.error("[ler-comprovante]", err?.message);
     res.status(502).json({ error: "Não foi possível ler o comprovante." });
+  }
+});
+
+// Endereço das landing pages (<empresa>.<domínio>/<página>): nome da empresa + conferência do nome da página.
+app.get("/api/lp/endereco", requireUser, async (req: any, res) => {
+  const tenantId = await resolveRequestedTenantId(req, res);
+  if (!tenantId) return;
+  try { res.json(await conferirEndereco(supabaseService, tenantId, String(req.query.pagina ?? "").toLowerCase().slice(0, 60), String(req.query.daPagina ?? ""))); }
+  catch (e: any) { console.error("[lp/endereco]", e?.message); res.status(500).json({ error: "Não foi possível conferir agora." }); }
+});
+
+// Criar landing page com IA (HTML pronto). Gratuito só para as empresas liberadas em server/landingIa.ts; as demais ainda não.
+const landingIaLimiter = rateLimit({ windowMs: 60_000, limit: 6, standardHeaders: true, legacyHeaders: false });
+app.post("/api/ai/gerar-landing", requireUser, landingIaLimiter, async (req: any, res) => {
+  const { prompt, htmlAnterior, ajuste } = req.body || {};
+  if (typeof prompt !== "string" || prompt.trim().length < 15) return res.status(400).json({ error: "Descreva a página com um pouco mais de detalhe (para quem é, o que oferece, o que a pessoa recebe)." });
+  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: "A criação com IA está indisponível agora." });
+  const tenantId = await resolveRequestedTenantId(req, res);
+  if (!tenantId) return;
+  if (!lpIaLiberada(tenantId)) return res.status(402).json({ error: "pago", mensagem: "Criar página com IA será um recurso pago. Em breve você poderá contratar." });
+  if (!(await saas.isAiAllowed(tenantId))) return res.status(429).json({ error: "sem_saldo" });
+  try {
+    const resposta = await aiContext.run({ tenantId }, () => ai.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: [{ role: "user", parts: [{ text: montarPedidoLP(prompt, typeof htmlAnterior === "string" ? htmlAnterior : undefined, typeof ajuste === "string" ? ajuste : undefined) }] }],
+      config: {
+        systemInstruction: INSTRUCAO_LP,
+        responseMimeType: "application/json",
+        maxOutputTokens: 32000,
+        responseSchema: { type: Type.OBJECT, properties: { titulo: { type: Type.STRING }, html: { type: Type.STRING }, htmlObrigado: { type: Type.STRING } }, required: ["titulo", "html"] },
+      },
+    }));
+    const x = JSON.parse(String((resposta as any).text ?? "{}"));
+    const html = limparHtmlGerado(x.html);
+    if (!/<form[\s>]/i.test(html)) return res.status(502).json({ error: "A IA não montou o formulário. Tente de novo." });
+    res.json({ titulo: String(x.titulo || "").slice(0, 140), html, htmlObrigado: limparHtmlGerado(x.htmlObrigado || "") });
+  } catch (err: any) {
+    console.error("[gerar-landing]", err?.message);
+    res.status(502).json({ error: "Não foi possível criar a página agora. Tente de novo." });
   }
 });
 

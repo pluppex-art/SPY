@@ -13,11 +13,13 @@ interface LandingPageCreateModalProps {
   gtagId: string;
   setGtagId: (v: string) => void;
   onSubmit: (e: { preventDefault(): void }) => void;
+  /** Abre o cadastro de página de um cliente seu (agência). */
+  onPaginaDeCliente?: () => void;
 }
 
 export function LandingPageCreateModal({
   isOpen, onClose, newName, setNewName, newSlug, setNewSlug,
-  pixelId, setPixelId, gtagId, setGtagId, onSubmit,
+  pixelId, setPixelId, gtagId, setGtagId, onSubmit, onPaginaDeCliente,
 }: LandingPageCreateModalProps) {
   if (!isOpen) return null;
   return (
@@ -72,6 +74,8 @@ export function LandingPageCreateModal({
                 className="w-full bg-[var(--color-surface-elevated)] text-white border border-white/10 rounded-xl h-11 px-4 text-sm focus:outline-none focus:border-blue-500 transition-colors" />
             </div>
           </div>
+
+          {onPaginaDeCliente && <button type="button" onClick={onPaginaDeCliente} className="text-xs font-bold text-blue-400 hover:underline text-left">É a página de um cliente seu? Conectar como página de cliente</button>}
 
           <div className="flex gap-3 mt-4">
             <Button type="button" onClick={onClose} className="flex-1 bg-white/5 hover:bg-white/10 text-white h-11 rounded-xl border border-white/5 uppercase text-xs font-black tracking-widest">

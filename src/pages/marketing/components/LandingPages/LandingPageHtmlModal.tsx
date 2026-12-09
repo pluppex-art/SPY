@@ -19,12 +19,14 @@ interface Props {
   /** Página em edição (já em HTML); null = criar nova. */
   pagina: { id: string; name: string; conteudo?: any } | null;
   onSalvar: (dados: { id: string; nome: string; conteudo: ConteudoLP }) => Promise<boolean>;
+  /** Usar o modelo simples já pronto (título, vantagens e formulário) em vez de IA ou HTML. */
+  onModeloPronto?: () => void;
 }
 
 const lerArquivo = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = () => no(new Error("Não foi possível ler o arquivo.")); r.readAsText(f); });
 
 /** Landing page em HTML próprio: criada pela IA a partir de uma descrição ou importada de arquivo. Fica no ar em /p/<id>, isolada, e cada envio vira lead. */
-export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Props) {
+export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onModeloPronto }: Props) {
   const [id, setId] = useState("");
   const [nome, setNome] = useState("");
   const [modo, setModo] = useState<"ia" | "arquivo">("ia");
@@ -101,6 +103,8 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar }: Prop
             <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k} className={`px-3 h-9 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${modo === k ? "bg-blue-600 border-blue-600 text-white" : "border-white/10 text-slate-300 hover:bg-white/5"}`}><Ic className="w-3.5 h-3.5" />{t}</button>
           ))}
         </div>
+
+        {!pagina && onModeloPronto && <button type="button" onClick={onModeloPronto} className="text-xs font-bold text-blue-400 hover:underline">Prefere começar de um modelo simples já pronto? Usar modelo pronto</button>}
 
         {modo === "ia" ? (
           <div className="space-y-2">
