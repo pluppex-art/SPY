@@ -99,6 +99,7 @@ import { gravarRetratosRadar } from "./server/radarSnapshots.js";
 import { registerAgendamentoRoutes } from "./server/agendamento.js";
 import { ehGastoMarketing } from "./src/lib/gastoMarketing.js";
 import { registerMarketingAdsRoutes } from "./server/marketingAds.js";
+import { registerMarketingAdsGestaoRoutes } from "./server/marketingAdsGestao.js";
 import { registerMarketingPublicRoutes, corsPublicoMarketing } from "./server/marketingPublico.js";
 import { registrarRotasIndicacaoPublica } from "./server/indicacoesPublico.js";
 import { registerAgentFlowRoutes } from "./server/agentFlow.js";
@@ -625,6 +626,7 @@ registerMessageTriggerRoutes(app, { requireUser, supabaseService });
 // Chatbot por regras (sem IA): conexão de WhatsApp dedicada por bot — ver server/chatbot.ts.
 // Módulo Agendamento (reservas por hora, página pública e pagamento online). Ver server/agendamento.ts.
 registerMarketingAdsRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService });
+registerMarketingAdsGestaoRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }) });
 registerMarketingPublicRoutes(app, { supabaseService, limiter: publicFormsLimiter, trackLimiter: publicTrackLimiter });
 registrarRotasIndicacaoPublica(app, { supabaseService, limiter: publicFormsLimiter });
 registerAgendamentoRoutes(app, {

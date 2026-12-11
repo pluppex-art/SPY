@@ -1,6 +1,6 @@
 /**
  * Gasto real do Meta Ads (Facebook/Instagram) para a tela de Campanhas: lê o Gerenciador de Anúncios da própria empresa
- * com o token de leitura (ads_read) que ela cadastrou em Integrações. Nada é gravado; resposta guardada por 10 minutos.
+ * com o token que ela cadastrou em Integrações. Aqui só se lê; resposta guardada por 10 minutos. Criar e alterar campanhas fica em marketingAdsGestao.ts.
  * (Google Ads exige credenciais de desenvolvedor e OAuth próprios e não é lido por aqui.)
  */
 import type { Express } from "express";
@@ -8,6 +8,11 @@ import type { Express } from "express";
 const GRAPH = "https://graph.facebook.com/v22.0";
 const CACHE_MS = 10 * 60_000;
 const cache = new Map<string, { em: number; dados: unknown }>();
+
+/** Depois de criar ou mudar uma campanha, a lista guardada da empresa deixa de valer. */
+export function limparCacheMeta(tenantId: string) {
+  for (const k of [...cache.keys()]) if (k.startsWith(`${tenantId}:`) || k.startsWith(`camp:${tenantId}:`) || k.startsWith(`det:${tenantId}:`)) cache.delete(k);
+}
 
 export interface InsightsDia { data: string; gasto: number; impressoes: number; cliques: number }
 

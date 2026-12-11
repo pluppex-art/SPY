@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ChevronRight, Facebook, Globe, Loader2, RefreshCw, Search, Settings } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Facebook, Globe, Loader2, Plus, RefreshCw, Search, Settings } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -8,6 +8,8 @@ import { EmptyState } from "../../components/ui/empty-state";
 import { useAuth } from "../../contexts/AuthContext";
 import { apiFetch } from "../../lib/apiClient";
 import { CampanhaDetalhe } from "./CampanhaDetalhe";
+import { AcoesDaCampanha } from "./CampanhaAcoes";
+import { NovaCampanhaModal } from "./NovaCampanhaModal";
 import { type Campanha, formatadores, grupoStatus, varianteStatus } from "./campanhasComum";
 import { Exibicao } from "../../components/ui/exibicao";
 import { Busca, Paginas, normal } from "../dashboard/components/ListaLonga";
@@ -40,6 +42,7 @@ export function CampanhasLista() {
   const [desempenho, setDesempenho] = useState<(typeof DESEMPENHOS)[number]["id"]>("todos");
   const [ordem, setOrdem] = useState<{ k: Chave; asc: boolean }>({ k: "gasto", asc: false });
   const [aberta, setAberta] = useState<Campanha | null>(null);
+  const [criando, setCriando] = useState(false);
 
   const carregar = useCallback(async (forcar = false) => {
     if (!activeTenantId) return;
@@ -110,6 +113,7 @@ export function CampanhasLista() {
             <select value={dias} onChange={(e) => setDias(Number(e.target.value))} aria-label="Período" className="h-9 px-2 rounded-lg text-xs font-bold border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]">
               {PERIODOS.map((p) => <option key={p} value={p}>Últimos {p} dias</option>)}
             </select>
+            <Button onClick={() => setCriando(true)} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Nova campanha</Button>
             <Button variant="outline" onClick={() => void carregar(true)} disabled={carregando} className="h-9 px-3 text-xs gap-1.5" aria-label="Atualizar campanhas">{carregando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Atualizar</Button>
           </div>)}
       </div>
@@ -118,7 +122,7 @@ export function CampanhasLista() {
         <Card className="p-6"><EmptyState icon={Globe} title="Nenhuma campanha do Google Ads por aqui ainda" description="Para listar as campanhas do Google Ads o SPY precisa de credenciais de desenvolvedor e da autorização (OAuth) do Google. Quando isso estiver conectado, a lista aparece neste mesmo lugar." className="py-6" /></Card>
       ) : naoConectado ? (
         <Card className="p-6 border-dashed">
-          <EmptyState icon={Facebook} title="Conecte o Meta Ads para ver suas campanhas" description="Cadastre o ID da conta de anúncios e um token de leitura (ads_read) em Integrações. O SPY só lê os dados: não cria, altera nem pausa nada." className="py-6" />
+          <EmptyState icon={Facebook} title="Conecte o Meta Ads para ver suas campanhas" description="Cadastre o ID da conta de anúncios e o token em Integrações. Com ads_read o SPY lê os números; com ads_management ele também cria, pausa, liga e duplica campanhas, sempre com a sua confirmação." className="py-6" />
           <div className="flex justify-center"><Button onClick={() => navigate("/app/configuracoes/integracoes/apps")} className="h-9 px-4 text-xs font-bold gap-1.5"><Settings className="w-3.5 h-3.5" /> Abrir Integrações</Button></div>
         </Card>
       ) : !dados ? <div className="py-16 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-faint)]" /></div>
@@ -154,8 +158,8 @@ export function CampanhasLista() {
           {lista.length === 0 ? <EmptyState icon={Facebook} title={(dados.campanhas || []).length ? "Nenhuma campanha com esse filtro" : "Nenhuma campanha nessa conta"} description={(dados.campanhas || []).length ? "Mude o filtro ou a busca." : "Quando houver campanhas no Gerenciador de Anúncios, elas aparecem aqui."} className="py-10 border-none rounded-none" /> : (
             <div className="pb-3 [&>nav]:px-4"><Paginas itens={lista} tamanho={10} chave={`${filtro}|${busca}|${objetivo}|${desempenho}|${ordem.k}${ordem.asc}|${dias}`}>{(pagina) => (<>
             <div className="overflow-x-auto">
-              <Exibicao id="marketing-campanhaslista" natural="lista"><table className="w-full text-xs min-w-[920px]">
-                <thead className="bg-[var(--color-surface-sunken)]"><tr><Th k="nome" dir="left">Campanha</Th><Th k="status" dir="left">Status</Th><Th k="orcamento">Orçamento</Th><Th k="resultados">Resultados</Th><Th k="custoPorResultado">Custo/resultado</Th><Th k="gasto">Valor usado</Th><Th k="impressoes">Impressões</Th><Th k="cliques">Cliques</Th><Th k="ctr">CTR</Th><Th k="cpc">CPC</Th><th className="w-8" /></tr></thead>
+              <Exibicao id="marketing-campanhaslista" natural="lista"><table className="w-full text-xs min-w-[1040px]">
+                <thead className="bg-[var(--color-surface-sunken)]"><tr><Th k="nome" dir="left">Campanha</Th><Th k="status" dir="left">Status</Th><Th k="orcamento">Orçamento</Th><Th k="resultados">Resultados</Th><Th k="custoPorResultado">Custo/resultado</Th><Th k="gasto">Valor usado</Th><Th k="impressoes">Impressões</Th><Th k="cliques">Cliques</Th><Th k="ctr">CTR</Th><Th k="cpc">CPC</Th><th className="py-2.5 px-3 text-right text-[10px] uppercase tracking-wider font-black text-[var(--color-text-faint)]">Ações</th><th className="w-8" /></tr></thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
                   {pagina.map((c) => (
                     <tr key={c.id} onClick={() => setAberta(c)} className="cursor-pointer hover:bg-[var(--color-surface-sunken)]/70">
@@ -172,6 +176,7 @@ export function CampanhasLista() {
                       <td className="py-3 px-3 text-right tabular-nums text-[var(--color-text-muted)]">{num(c.cliques)}</td>
                       <td className="py-3 px-3 text-right tabular-nums text-[var(--color-text-muted)]">{pct(c.ctr)}</td>
                       <td className="py-3 px-3 text-right tabular-nums text-[var(--color-text-muted)]">{c.cpc > 0 ? brl(c.cpc) : "—"}</td>
+                      <td className="py-3 px-2"><AcoesDaCampanha c={c} aoMudar={() => void carregar(true)} /></td>
                       <td className="py-3 pr-3 text-[var(--color-text-faint)]"><ChevronRight className="w-4 h-4" /></td>
                     </tr>))}
                 </tbody>
@@ -181,6 +186,7 @@ export function CampanhasLista() {
         </Card>
       </>)}
 
+      <NovaCampanhaModal isOpen={criando} onClose={() => setCriando(false)} onCriada={() => void carregar(true)} />
       {aberta && <CampanhaDetalhe campanha={aberta} dias={dias} onFechar={() => setAberta(null)} />}
     </div>
   );

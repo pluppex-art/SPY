@@ -1528,8 +1528,8 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
                     />
                   </FormField>
                   <FormField
-                    label="Token de leitura de anúncios (ads_read)"
-                    hint="Traz o gasto real, impressões e cliques para a tela de Campanhas"
+                    label="Token de anúncios (ads_read e ads_management)"
+                    hint="Com ads_read o SPY lê gasto, impressões e cliques. Para criar, ligar, pausar e duplicar campanhas pelo SPY, o token também precisa de ads_management e de acesso à página do Facebook."
                   >
                     <Input
                       type="password"
