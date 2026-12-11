@@ -1,6 +1,6 @@
 -- Vídeos das landing pages (botão "Enviar" no editor). Público para o visitante assistir; cada empresa só grava na própria pasta.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('paginas', 'paginas', true, 52428800, array['video/mp4','video/webm'])
+values ('paginas', 'paginas', true, 209715200, array['video/mp4','video/webm'])
 on conflict (id) do nothing;
 
 create policy "paginas_bucket_write" on storage.objects for insert to authenticated

@@ -26,7 +26,7 @@ interface Props {
 }
 
 const REGRA_MIDIA = {
-  video: { pasta: "paginas", tipos: ["video/mp4", "video/webm"], maxMb: 50, formato: "Envie o vídeo em MP4 ou WebM.", grande: "Para vídeos maiores, publique no YouTube ou Vimeo e cole o link." },
+  video: { pasta: "paginas", tipos: ["video/mp4", "video/webm"], maxMb: 200, formato: "Envie o vídeo em MP4 ou WebM.", grande: "Para vídeos maiores, publique no YouTube ou Vimeo e cole o link." },
   pdf: { pasta: "products", tipos: ["application/pdf"], maxMb: 25, formato: "Envie um arquivo PDF.", grande: "Reduza o PDF ou cole o link de onde ele está." },
 };
 
@@ -124,7 +124,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
       const url = supabase.storage.from(regra.pasta).getPublicUrl(path).data.publicUrl;
       (tipo === "video" ? setVideoUrl : setPdfUrl)(url);
       toast.success(`${tipo === "video" ? "Vídeo" : "PDF"} enviado. Salve a página para ele aparecer no site.`);
-    } catch (e: any) { toast.error(`Não foi possível enviar: ${e?.message || "erro"}`); }
+    } catch (e: any) { toast.error(/maximum allowed size|too large/i.test(e?.message || "") ? "O armazenamento recusou o tamanho: o limite geral do Supabase precisa ser aumentado (Storage › Settings)." : `Não foi possível enviar: ${e?.message || "erro"}`); }
     setEnviando("");
   };
 
