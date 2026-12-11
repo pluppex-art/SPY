@@ -55,6 +55,7 @@ test("vídeo: YouTube, Vimeo e mp4 viram incorporação; o resto é recusado", (
   assert.equal(videoParaIncorporar("https://vimeo.com/123456789")?.src, "https://player.vimeo.com/video/123456789");
   assert.equal(videoParaIncorporar("https://site.com/v.mp4")?.tipo, "video");
   assert.equal(videoParaIncorporar("http://youtu.be/dQw4w9WgXcQ"), null);
+  assert.equal(videoParaIncorporar("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing")?.src, "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/preview");
   assert.equal(videoParaIncorporar("https://evil.com/x"), null);
 });
 

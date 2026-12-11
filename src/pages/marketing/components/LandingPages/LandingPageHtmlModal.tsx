@@ -182,7 +182,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
         {html && (
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className={rotulo}>Vídeo (link do YouTube, Vimeo ou arquivo)</label>
+              <label className={rotulo}>Vídeo (YouTube, Vimeo, Drive ou arquivo)</label>
               <input ref={arqVideo} type="file" accept={REGRA_MIDIA.video.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "video"); e.target.value = ""; }} />
               <div className="mt-1 flex items-center gap-2">
                 <input className={campoInput} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { videoParaIncorporar } from "../../lib/slugLP";
 import { useParams } from "react-router-dom";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -126,6 +127,9 @@ const Fundo = ({ children }: { children: React.ReactNode }) => <div className="m
 function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean }) {
   const [tela, setTela] = useState<"inicio" | "obrigado">("inicio");
   const frame = useRef<HTMLIFrameElement>(null);
+  const [verVideo, setVerVideo] = useState(false);
+  // O endereço do player sai da configuração da página, nunca da mensagem que vem do HTML isolado.
+  const video = videoParaIncorporar(cfg.videoUrl || "");
   const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
   const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl, formulario: tela === "inicio" ? cfg.formulario : null });
   useEffect(() => { document.title = tituloDoHtml(cfg.html) || cfg.titulo; }, [cfg]);
@@ -137,6 +141,7 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
       const m = ev.data;
       if (m.tipo === "clique") { if (!previa) try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
       else if (m.tipo === "inicio") setTela("inicio");
+      else if (m.tipo === "video") setVerVideo(true);
       else if (m.tipo === "envio") {
         try {
           await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm(), previa }) });
@@ -149,7 +154,20 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
     return () => window.removeEventListener("message", ouvir);
   }, [id, cfg, previa]);
 
-  return <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />;
+  return (
+    <>
+      <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />
+      {/* YouTube, Vimeo e Drive não tocam dentro do iframe isolado: o player abre aqui, por cima da página. */}
+      {verVideo && video?.tipo === "iframe" && (
+        <div role="dialog" aria-modal="true" aria-label="Vídeo" onClick={() => setVerVideo(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+          <button type="button" autoFocus onClick={() => setVerVideo(false)} className="absolute right-4 top-4 h-10 px-4 rounded-full bg-white/15 text-sm font-bold text-white">Fechar</button>
+          <div className="w-full max-w-4xl aspect-video" onClick={(e) => e.stopPropagation()}>
+            <iframe title="Vídeo" src={video.tipo === "iframe" && /youtube|vimeo/.test(video.src) ? `${video.src}?autoplay=1` : video.src} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full border-0 rounded-lg" />
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 /** Aviso fixo no modo prévia: deixa claro que nada do que acontece aqui é contado. */

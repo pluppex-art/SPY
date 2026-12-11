@@ -10,9 +10,15 @@ import type { CampoForm } from "./formularioCampos";
 const PONTE = `<script>(function(){
 var P=window.parent;function m(o){o.spyLP=1;P.postMessage(o,"*")}
 function cfg(){var c=window.__SPY||{};
-if(c.video){var t=document.querySelector("[data-spy-video],#tela");if(t){var e=document.createElement(c.video.tipo==="video"?"video":"iframe");e.src=c.video.src;
-if(c.video.tipo==="video")e.controls=true;else{e.title="Vídeo";e.allow="fullscreen; picture-in-picture";e.setAttribute("allowfullscreen","")}
-e.style.cssText="width:100%;height:100%;border:0";t.replaceChildren(e)}}
+if(c.video){var t=document.querySelector("[data-spy-video],#tela");if(t){var e;
+if(c.video.tipo==="video"){e=document.createElement("video");e.src=c.video.src;e.controls=true;e.playsInline=true;e.preload="metadata";e.style.cssText="width:100%;height:100%;border:0"}
+else{e=document.createElement("button");e.type="button";e.setAttribute("aria-label","Assistir ao vídeo");
+var y=/\/embed\/([\w-]+)$/.exec(c.video.src);
+e.style.cssText="width:100%;height:100%;min-height:200px;border:0;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#0b0b0c center/cover no-repeat";
+if(y&&/youtube/.test(c.video.src))e.style.backgroundImage="url(https://i.ytimg.com/vi/"+y[1]+"/hqdefault.jpg)";
+var s=document.createElement("span");s.textContent="\u25B6";s.style.cssText="width:76px;height:76px;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;font-size:30px;line-height:76px;padding-left:6px;box-sizing:border-box;text-align:center";e.appendChild(s);
+e.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();m({tipo:"video"})})}
+t.replaceChildren(e)}}
 if(c.pdf){var a=document.querySelector("[data-spy-pdf],#baixar");if(a){a.href=c.pdf;a.target="_blank";a.rel="noopener";a.textContent=a.getAttribute("data-spy-texto")||"Baixar PDF";a.style.opacity=1;a.style.cursor="pointer"}}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cfg);else cfg();
 document.addEventListener("submit",function(e){var f=e.target;if(!f||!f.elements||(f.getAttribute&&f.getAttribute("data-spy-sistema")))return;e.preventDefault();e.stopImmediatePropagation();

@@ -36,7 +36,7 @@ export function hostDeEmpresa(host: string): boolean {
   return DOMINIOS_PAGINAS.some((d) => h.endsWith("." + d) && slugValido(h.slice(0, -(d.length + 1))));
 }
 
-/** Link de vídeo (YouTube, Vimeo ou arquivo .mp4/.webm) → endereço para incorporar. Só https. Vazio se não reconhecer. */
+/** Link de vídeo (YouTube, Vimeo, Google Drive ou arquivo .mp4/.webm) → endereço para incorporar. Só https. Vazio se não reconhecer. */
 export function videoParaIncorporar(url: string): { tipo: "iframe" | "video"; src: string } | null {
   let u: URL; try { u = new URL(String(url || "").trim()); } catch { return null; }
   if (u.protocol !== "https:") return null;
@@ -46,6 +46,7 @@ export function videoParaIncorporar(url: string): { tipo: "iframe" | "video"; sr
   else if (h === "youtube.com" || h === "m.youtube.com" || h === "youtube-nocookie.com") id = u.searchParams.get("v") || (/^\/(embed|shorts|live)\/([\w-]{6,})/.exec(u.pathname)?.[2] ?? "");
   if (/^[\w-]{6,20}$/.test(id)) return { tipo: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}` };
   if (h === "vimeo.com" || h === "player.vimeo.com") { const v = /(\d{5,})/.exec(u.pathname)?.[1]; if (v) return { tipo: "iframe", src: `https://player.vimeo.com/video/${v}` }; }
+  if (h === "drive.google.com") { const d = /\/file\/d\/([\w-]{10,})/.exec(u.pathname)?.[1] || u.searchParams.get("id") || ""; if (/^[\w-]{10,}$/.test(d)) return { tipo: "iframe", src: `https://drive.google.com/file/d/${d}/preview` }; }
   if (/\.(mp4|webm)$/i.test(u.pathname)) return { tipo: "video", src: u.href };
   return null;
 }
