@@ -23,9 +23,11 @@ interface LandingPageCardProps {
   onOpenTracking: (page: LandingPage) => void;
   onEdit: (page: LandingPage) => void;
   onDelete: (id: string) => void;
+  /** Abre a lista de quem virou lead ou das visitas. */
+  onVerPessoas?: (page: LandingPage, aba: "leads" | "visitas") => void;
 }
 
-export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, onEdit, onDelete }: LandingPageCardProps) {
+export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, onEdit, onDelete, onVerPessoas }: LandingPageCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -58,14 +60,16 @@ export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, o
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6 lg:gap-12 flex-1 lg:flex-none border-t lg:border-t-0 border-white/10 pt-4 lg:pt-0 overflow-x-auto pb-2 lg:pb-0">
-          <div className="flex flex-col items-center lg:items-start shrink-0">
+          <button type="button" onClick={() => onVerPessoas?.(page, "visitas")} title="Ver as visitas" className="flex flex-col items-center lg:items-start shrink-0 rounded-lg px-2 -mx-2 hover:bg-white/5 cursor-pointer">
             <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest flex items-center gap-1 mb-1"><Eye className="w-3" /> Visitas</span>
             <span className="text-lg font-bold text-white">{page.views > 0 ? page.views.toLocaleString() : "—"}</span>
-          </div>
-          <div className="flex flex-col items-center lg:items-start shrink-0">
+          <span className="text-[9px] font-bold text-blue-400">ver lista</span>
+          </button>
+          <button type="button" onClick={() => onVerPessoas?.(page, "leads")} title="Ver quem virou lead" className="flex flex-col items-center lg:items-start shrink-0 rounded-lg px-2 -mx-2 hover:bg-white/5 cursor-pointer">
             <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest flex items-center gap-1 mb-1"><MousePointerClick className="w-3 text-purple-400" /> Leads</span>
             <span className="text-lg font-bold text-white">{page.conversions > 0 ? page.conversions.toLocaleString() : "—"}</span>
-          </div>
+          <span className="text-[9px] font-bold text-blue-400">ver lista</span>
+          </button>
           <div className="flex flex-col items-center lg:items-start shrink-0">
             <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest flex items-center gap-1 mb-1"><TrendingUp className="w-3 text-emerald-400" /> Tx Conv</span>
             <span className="text-lg font-bold text-emerald-400">{page.views > 0 ? `${page.conversion_rate ?? 0}%` : "—"}</span>

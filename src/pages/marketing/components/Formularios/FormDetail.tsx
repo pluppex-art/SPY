@@ -13,6 +13,8 @@ import { FormStepsEditor } from "./FormStepsEditor";
 import { FormCamposEditor } from "./FormCamposEditor";
 import { FormularioDaPagina } from "./FormularioDaPagina";
 import { normalizarCampos } from "../../../../lib/formularioCampos";
+import { chaveDeOrigem, leadsDaOrigem } from "../../../../lib/origemLead";
+import { equipeDoRodizio } from "../../../../lib/rodizio";
 
 export interface FormDefinition {
   id: string;
@@ -38,6 +40,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
   const daPagina = form.id.startsWith("lp_");
   const [tab,         setTab]       = useState<Tab>("visualizar");
   const [sdrs,        setSdrs]      = useState<SdrInfo[]>([]);
+  const [tipoEquipe,  setTipoEquipe] = useState<"SDR" | "Vendedor">("SDR");
   const [config,      setConfig]    = useState<FormRodizioConfig>({ current_index: 0, active_sdr_ids: null });
   const [stats,       setStats]     = useState<LeadStat>({ total: 0, today: 0, thisWeek: 0 });
   const [recentLeads, setRecent]    = useState<any[]>([]);
@@ -88,26 +91,18 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
     const today   = new Date(); today.setHours(0, 0, 0, 0);
     const weekAgo = new Date(today); weekAgo.setDate(weekAgo.getDate() - 7);
 
-    const [sdrRes, cfgRes, totalRes, todayRes, weekRes, recentRes] = await Promise.all([
-      supabase.from("colaboradores").select("id, nome, phone")
-        .eq("tenant_id", tenantId).eq("cargo", "SDR").eq("status", "Ativo").order("nome"),
-      supabase.from("app_settings").select("value")
-        .eq("tenant_id", tenantId).eq("key", `form_rodizio_${form.id}`).maybeSingle(),
-      supabase.from("leads").select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId).eq("source", form.source),
-      supabase.from("leads").select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId).eq("source", form.source).gte("created_at", today.toISOString()),
-      supabase.from("leads").select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId).eq("source", form.source).gte("created_at", weekAgo.toISOString()),
-      supabase.from("leads").select("name, email, created_at")
-        .eq("tenant_id", tenantId).eq("source", form.source)
-        .order("created_at", { ascending: false }).limit(10),
+    const [colabRes, cfgRes, leads] = await Promise.all([
+      supabase.from("colaboradores").select("id, nome, phone, cargo, cargos, departamento, status").eq("tenant_id", tenantId),
+      supabase.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", `form_rodizio_${form.id}`).maybeSingle(),
+      leadsDaOrigem(supabase, tenantId, chaveDeOrigem({ form: form.id }), form.source),
     ]);
 
-    if (sdrRes.data)        setSdrs(sdrRes.data as SdrInfo[]);
+    const equipe = equipeDoRodizio(colabRes.data || []);
+    setTipoEquipe(equipe.tipo);
+    setSdrs(equipe.pessoas.map((c: any) => ({ id: c.id, nome: c.nome, phone: c.phone || "" })));
     if (cfgRes.data?.value) setConfig(cfgRes.data.value as FormRodizioConfig);
-    setStats({ total: totalRes.count ?? 0, today: todayRes.count ?? 0, thisWeek: weekRes.count ?? 0 });
-    if (recentRes.data)     setRecent(recentRes.data);
+    setStats({ total: leads.length, today: leads.filter((l) => new Date(l.quando) >= today).length, thisWeek: leads.filter((l) => new Date(l.quando) >= weekAgo).length });
+    setRecent(leads.slice(0, 20).map((l) => ({ name: l.name, email: [l.phone, l.email].filter(Boolean).join(" · "), seller: l.seller, created_at: l.quando })));
     setLoading(false);
   }
 
@@ -145,7 +140,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
     { key: "visualizar", label: "Visualizar",      icon: <Eye        className="w-3.5 h-3.5" /> },
     ...(supportsStepsEditor ? [{ key: "perguntas" as Tab, label: "Editar Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
     ...(form.hospedado || daPagina ? [{ key: "campos" as Tab, label: "Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
-    { key: "rodizio",    label: "Rodízio SDR",     icon: <Users      className="w-3.5 h-3.5" /> },
+    { key: "rodizio",    label: "Rodízio",         icon: <Users      className="w-3.5 h-3.5" /> },
     { key: "leads",      label: "Leads",           icon: <TrendingUp className="w-3.5 h-3.5" /> },
   ];
 
@@ -549,7 +544,7 @@ Content-Type: application/json
                   <div className="flex-1">
                     <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mb-0.5">Próximo na fila</p>
                     <p className="text-sm font-black text-white">{nextSdr.nome}</p>
-                    <p className="text-[10px] text-slate-500">{nextSdr.phone} · Lead #{config.current_index + 1}</p>
+                    <p className="text-[10px] text-slate-500">{nextSdr.phone ? `${nextSdr.phone} · ` : ""}Lead #{config.current_index + 1}</p>
                   </div>
                   <button onClick={() => saveConfig({ ...config, current_index: 0 })} disabled={saving}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-black text-slate-400 hover:text-white hover:bg-white/10 transition-all uppercase tracking-widest disabled:opacity-50">
@@ -564,8 +559,8 @@ Content-Type: application/json
                     <Users className="w-3.5 h-3.5 text-orange-400" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-[11px] font-black text-white uppercase tracking-widest">SDRs no Rodízio</h3>
-                    <p className="text-[10px] text-slate-500 mt-0.5">Revezamento entre os SDRs ativos abaixo.</p>
+                    <h3 className="text-[11px] font-black text-white uppercase tracking-widest">{tipoEquipe === "SDR" ? "SDRs no Rodízio" : "Vendedores no Rodízio"}</h3>
+                    <p className="text-[10px] text-slate-500 mt-0.5">{tipoEquipe === "SDR" ? "Cada lead novo vai para o próximo SDR ligado abaixo." : "Sem SDR cadastrado: cada lead novo vai para o próximo vendedor ligado abaixo."}</p>
                   </div>
                   {saving && <RefreshCw className="w-4 h-4 text-slate-500 animate-spin" />}
                 </div>
@@ -574,7 +569,7 @@ Content-Type: application/json
                 ) : sdrs.length === 0 ? (
                   <div className="p-10 flex flex-col items-center gap-2 opacity-40">
                     <Users className="w-8 h-8 text-slate-600" />
-                    <p className="text-xs font-black text-slate-500 uppercase">Nenhum SDR ativo</p>
+                    <p className="text-xs font-black text-slate-500 uppercase">Nenhum SDR ou vendedor ativo</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.04]">
@@ -625,7 +620,7 @@ Content-Type: application/json
                   </div>
                   <div className="flex-1">
                     <h3 className="text-[11px] font-black text-white uppercase tracking-widest">Últimas Inscrições</h3>
-                    <p className="text-[10px] text-slate-500 mt-0.5">source = {form.source}</p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">Quem preencheu este formulário</p>
                   </div>
                   <button onClick={loadAll} disabled={loading} className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/5 transition-colors">
                     <RefreshCw className={`w-4 h-4 text-slate-500 ${loading ? "animate-spin" : ""}`} />
@@ -648,7 +643,7 @@ Content-Type: application/json
                           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-[10px] font-black text-white shrink-0">{initials}</div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-black text-white truncate">{lead.name}</p>
-                            <p className="text-[10px] text-slate-500 truncate">{lead.email}</p>
+                            <p className="text-[10px] text-slate-500 truncate">{lead.email}{lead.seller ? ` · com ${lead.seller}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-[11px] font-bold text-white">{dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</p>

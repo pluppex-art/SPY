@@ -46,7 +46,11 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
     let contar = "0";
     if (previa) { api(`/api/public/lp/${encodeURIComponent(busca)}?contar=0`).then(setCfg).catch((e) => setFalha(e.message)); return; }
     try { const k = `spy_lpv_${busca}`; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); contar = "1"; } } catch { contar = "1"; }
-    api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}`).then(setCfg).catch((e) => setFalha(e.message));
+    // De onde a pessoa veio (link com utm ou o site anterior), para a lista de visitas.
+    const q = new URLSearchParams(location.search), de = new URLSearchParams();
+    for (const k of ["utm_source", "utm_campaign"]) { const v = q.get(k); if (v) de.set(k, v); }
+    try { const h = document.referrer ? new URL(document.referrer).hostname : ""; if (h && h !== location.hostname) de.set("ref", h); } catch { /* sem referência */ }
+    api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}&${de}`).then(setCfg).catch((e) => setFalha(e.message));
   }, [busca, previa]);
   useEffect(() => { if (cfg) document.title = cfg.titulo; }, [cfg]);
   // Ícone da aba = logo do cliente (campo da página ou o declarado no HTML); nunca o do SPY numa página de cliente.

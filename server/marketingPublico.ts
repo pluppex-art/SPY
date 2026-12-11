@@ -14,6 +14,8 @@ import { registrarAprovacaoConteudo } from "./aprovacaoConteudo.js";
 import { CAMPOS_PADRAO, normalizarCampos, telefoneBrValido, validarRespostas } from "../src/lib/formularioCampos.js";
 import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
+import { chaveDeOrigem } from "../src/lib/origemLead.js";
+import { distribuirLead } from "./rodizioLeads.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,6 +106,21 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     }
   };
 
+  /** Grava o lead marcado com a página/formulário (aparece na lista de quem preencheu) e entrega a alguém da equipe. */
+  const entrou = async (tenantId: string, formId: string, e: Parameters<typeof upsertLead>[2]) => {
+    const lead = await upsertLead(db!, tenantId, { ...e, customFields: { ...e.customFields, [chaveDeOrigem({ form: formId })]: new Date().toISOString() } });
+    await distribuirLead(db, tenantId, formId, lead.id);
+  };
+
+  /** Registro de cada visita (para a lista de visitas). Nunca atrapalha a página: se falhar, só não aparece na lista. */
+  const registrarVisita = async (req: any, lp: any) => {
+    try {
+      const ua = String(req.headers?.["user-agent"] || "");
+      const texto = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 80) || null;
+      await db!.from("marketing_lp_visitas").insert({ tenant_id: lp.tenant_id, pagina_id: lp.id, aparelho: /Mobi|Android|iPhone|iPad/i.test(ua) ? "Celular" : "Computador", origem: texto(req.query.utm_source) || texto(req.query.ref), campanha: texto(req.query.utm_campaign) });
+    } catch (e: any) { console.warn("[lp/visita]", e?.message); }
+  };
+
   app.post("/api/public/lp-track", trackLimiter ?? limiter, express.text({ type: "*/*", limit: "16kb" }), async (req, res) => {
     res.status(204);
     try {
@@ -120,7 +137,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
         const v = validarContatoPublico(b);
         if (v.ok === true && !b.website) {
           await somar(id, "conversions");
-          await upsertLead(db, lp.tenant_id, { name: v.contato.nome, email: v.contato.email, phone: v.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: notaDosCampos(b) || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
+          await entrou(lp.tenant_id, `lp_${id}`, { name: v.contato.nome, email: v.contato.email, phone: v.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: notaDosCampos(b) || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
         }
       }
     } catch (e: any) { console.warn("[lp-track]", e?.message); }
@@ -169,7 +186,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
       const id = lp.id as string;
       const { data: tn } = await db.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
-      if (req.query.contar === "1") await somar(id, "views");
+      if (req.query.contar === "1") { await somar(id, "views"); await registrarVisita(req, lp); }
       const conteudo = normalizarConteudoLP(lp.conteudo);
       const formulario = await formularioDaPagina(lp);
       res.json({ id, nome: lp.name, empresa: tn?.name || "", ...conteudo, ...(formulario?.mensagemSucesso ? { mensagemSucesso: formulario.mensagemSucesso } : {}), formulario });
@@ -198,7 +215,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       if (r.ok === false) return res.status(400).json({ error: r.erro });
       // Modo prévia (?previa=1): confere o formulário e mostra o resultado, sem criar lead nem contar conversão.
       if (b.previa === true || b.previa === "1") return res.json({ success: true, previa: true });
-      await upsertLead(db, lp.tenant_id, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
+      await entrou(lp.tenant_id, `lp_${id}`, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
       await somar(id, "conversions");
       res.json({ success: true });
     } catch (e: any) {
@@ -227,7 +244,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
         if (v.ok === false) return res.status(400).json({ error: v.erro });
         contato = v.contato; nota = notaDosCampos(b);
       }
-      await upsertLead(db, form.tenant_id, { name: contato.nome, email: contato.email, phone: contato.telefone, source: form.source || `Formulário: ${form.name}`, papel: "entrada", publico: true, nota: nota || `Preencheu o formulário "${form.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: form.name } });
+      await entrou(form.tenant_id, form.id, { name: contato.nome, email: contato.email, phone: contato.telefone, source: form.source || `Formulário: ${form.name}`, papel: "entrada", publico: true, nota: nota || `Preencheu o formulário "${form.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: form.name } });
       res.json({ success: true });
     } catch (e: any) {
       console.error("[forms/submit]", e?.message);

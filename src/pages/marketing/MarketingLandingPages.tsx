@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterChips } from "../../components/ui/kpi-filter-card";
 import { LandingPageCard } from "./components/LandingPages/LandingPageCard";
+import { PessoasDaPaginaModal } from "./components/LandingPages/PessoasDaPaginaModal";
 import { LandingPageCreateModal } from "./components/LandingPages/LandingPageCreateModal";
 import { LandingPageTrackingModal } from "./components/LandingPages/LandingPageTrackingModal";
 
@@ -51,6 +52,7 @@ export default function MarketingLandingPages() {
     deleteMarketingForm,
   } = useData();
 
+  const [verPessoas, setVerPessoas] = useState<{ pagina: any; aba: "leads" | "visitas" } | null>(null);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
@@ -469,6 +471,7 @@ export default function MarketingLandingPages() {
         <div className="grid grid-cols-1 gap-4">
           {pagesFiltradas.map((page: any, index: number) => (
             <LandingPageCard
+              onVerPessoas={(pg, aba) => setVerPessoas({ pagina: pg, aba })}
               key={page.id}
               page={page}
               index={index}
@@ -590,6 +593,7 @@ export default function MarketingLandingPages() {
         setGtagId={setGtagId}
         onSave={handleSaveTracking}
       />
+      <PessoasDaPaginaModal pagina={verPessoas?.pagina ?? null} abaInicial={verPessoas?.aba ?? "leads"} tenantId={activeTenantId || ""} onClose={() => setVerPessoas(null)} />
     </PageContainer>
   );
 }
