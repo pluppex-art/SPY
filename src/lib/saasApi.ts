@@ -23,6 +23,14 @@ export type BillingStatus = {
   ai: { used: number; limit: number | null; warnPct: number; hardStop: boolean };
 };
 
+export type SomaDeUso = { respostas: number; tokens: number };
+export type ConsumoDoMes = {
+  mes: string;
+  total: SomaDeUso;
+  porQuem: Record<"aurora" | "agente_secreto" | "sistema" | "outros", SomaDeUso>;
+  porDia: Array<{ dia: string; aurora: SomaDeUso } & SomaDeUso>;
+};
+
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body?.error || `Erro ${res.status}`);
@@ -35,6 +43,7 @@ const tq = (tenantId?: string) => (tenantId ? `?tenantId=${encodeURIComponent(te
 export const saasApi = {
   plans: () => apiFetch("/api/billing/plans").then(json<Plan[]>),
   status: (tenantId?: string) => apiFetch(`/api/billing/status${tq(tenantId)}`).then(json<BillingStatus>),
+  consumo: (mes: string, tenantId?: string) => apiFetch(`/api/billing/consumo?mes=${mes}${tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : ""}`).then(json<ConsumoDoMes>),
   savePlan: (plan: Record<string, any>) => send("POST", "/api/billing/plans", plan).then(json<Plan>),
   creditTiers: () => apiFetch("/api/billing/credit-tiers").then(json<CreditTier[]>),
   saveCreditTier: (t: Record<string, any>) => send("POST", "/api/billing/credit-tiers", t).then(json<CreditTier>),

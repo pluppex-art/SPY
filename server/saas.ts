@@ -20,6 +20,7 @@ import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, asaasDoAmbiente, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
+import { limitesDoMes, mesValido, resumirConsumo, type LinhaDeUso } from "./consumoIa.js";
 
 // ── Contexto de IA por requisição (quem está gastando) ──────────────────────
 export const aiContext = new AsyncLocalStorage<{ tenantId: string }>();
@@ -210,6 +211,26 @@ export function createSaas(deps: Deps) {
       situacao,
       ai: { used: st.used, limit: st.limit, warnPct: st.warnPct, hardStop: st.hardStop },
     });
+  });
+
+  // Detalhe do consumo de IA do mês: quem gastou e em quais dias (tela "Plano & Uso").
+  router.get("/consumo", requireUser, async (req: any, res) => {
+    const tenantId = await activeTenantOf(req);
+    if (!tenantId) return res.status(403).json({ error: "Tenant inválido." });
+    const mes = mesValido(req.query.mes);
+    const { de, ate } = limitesDoMes(mes);
+    // Lê com o token de quem pediu: a regra do banco já limita à empresa que a pessoa pode ver.
+    const linhas: LinhaDeUso[] = [];
+    for (let inicio = 0; inicio < 60_000; inicio += 1000) {
+      const { data, error } = await req.supabase.from("ai_usage_log")
+        .select("created_at, workflow_name, source, total_tokens")
+        .eq("tenant_id", tenantId).gte("created_at", de).lt("created_at", ate)
+        .order("created_at").order("id").range(inicio, inicio + 999);
+      if (error) return res.status(500).json({ error: "Erro ao carregar o consumo de IA." });
+      linhas.push(...((data || []) as LinhaDeUso[]));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    res.json(resumirConsumo(mes, linhas));
   });
 
   // Planos (CRUD) — RLS limita a escrita a super admin; requireMaster dá erro claro antes.

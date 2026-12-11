@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CreditCard, Sparkles, CalendarClock } from "lucide-react";
+import { CreditCard, CalendarClock } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
 import { PageContainer } from "../../../components/PageContainer";
 import { supabase } from "../../../lib/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useBillingStatus } from "../../../hooks/useBillingStatus";
+import { ConsumoIA } from "./ConsumoIA";
 import { brl, fmtDate, STATUS_LABEL } from "../../../lib/saasApi";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive" | "info" | "neutral"> = {
@@ -26,9 +27,6 @@ export default function ConfigPlanoUso() {
   }, [activeTenantId]);
 
   const sub = status?.subscription;
-  const ai = status?.ai;
-  const pct = ai?.limit ? Math.min(100, Math.round((ai.used / ai.limit) * 100)) : null;
-  const barColor = pct === null ? "bg-info" : pct >= 100 ? "bg-danger" : pct >= (ai?.warnPct ?? 80) ? "bg-warning" : "bg-success";
 
   return (
     <PageContainer title="Plano & Uso" subtitle="Sua assinatura e o consumo de IA deste mês.">
@@ -81,16 +79,7 @@ export default function ConfigPlanoUso() {
             </Card>
           )}
 
-          <Card className="p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold"><Sparkles className="w-4 h-4" /> Consumo de IA (mês)</div>
-            <p className="text-2xl font-black">{(ai?.used ?? 0).toLocaleString("pt-BR")} <span className="text-sm font-medium text-[var(--color-text-muted)]">tokens{ai?.limit ? ` de ${ai.limit.toLocaleString("pt-BR")}` : " · sem limite"}</span></p>
-            {pct !== null && (
-              <>
-                <div className="h-2 rounded-full bg-[var(--color-surface-sunken)] overflow-hidden"><div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} /></div>
-                <p className="text-xs text-[var(--color-text-muted)]">{pct}% usado{ai?.hardStop ? " · a IA pausa ao atingir o limite" : " · apenas aviso ao atingir o limite"}</p>
-              </>
-            )}
-          </Card>
+          <ConsumoIA limite={status?.ai} />
 
           <Card className="p-5 md:col-span-2 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold"><CalendarClock className="w-4 h-4" /> Histórico</div>
