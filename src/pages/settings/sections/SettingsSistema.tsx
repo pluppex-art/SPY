@@ -1,10 +1,6 @@
 import { PageContainer } from "../../../components/PageContainer";
-import { useState } from "react";
-import { ShieldCheck, HardDrive, ExternalLink, RefreshCw, Gauge, Activity, Wallet, CalendarClock, BadgeCheck } from "lucide-react";
-import { KpiTiles } from "../../../components/ui/kpi-filter-card";
+import { ShieldCheck, HardDrive, ExternalLink } from "lucide-react";
 import { Card } from "../../../components/ui/card";
-import { Button } from "../../../components/ui/button";
-import { useAuroraTokenUsage } from "../../../hooks/useAuroraTokenUsage";
 import { useAuth } from "../../../contexts/AuthContext";
 import { ConfigSistemaAuroraAgentes } from "./SettingsSistemaAuroraAgentes";
 
@@ -43,107 +39,17 @@ export function ConfigSistemaBackups() {
   );
 }
 
-function daysLeftInCycle(): number {
-  const now = new Date();
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return lastDay - now.getDate();
-}
-
-function formatFull(n: number): string {
-  return n.toLocaleString("pt-BR");
-}
-
-// Todo plano vende um pacote fixo de 10 mil créditos por ciclo — o número de
-// tokens por trás (tenant_token_limits.monthly_limit) varia por plano, mas o
-// cliente nunca vê "tokens" na tela, só créditos. Os créditos são sempre
-// proporcionais ao % de consumo real (mesma base que já trava a Aurora no
-// backend), então não existe conversão fixa tokens→créditos por plano: é
-// sempre "% consumido do ciclo" aplicado sobre os 10 mil créditos do pacote.
-const CREDITS_PER_CYCLE = 10000;
-
 /**
- * Configurações → Sistema → Aurora — página única (era duas: "Aurora" em Inteligência
- * Artificial e "Aurora — Consumo & Agentes" em Sistema; unificadas a pedido, já que o
- * conteúdo é o mesmo tema e a divisão só confundia). Reúne: controle liga/desliga +
- * instruções específicas do tenant + prompts base por agente (tenant_ai_config +
- * ai_agent_prompts, ver useTenantAiConfig/useAgentPrompts), consumo de créditos do ciclo
- * (tenant_token_limits/tenant_token_usage_current_month, ver useAuroraTokenUsage) e o
- * catálogo de agentes/personas vinculados à Aurora (aurora_agents, ver
- * SettingsSistemaAuroraAgentes). Acesso: mesmo de antes, só pelo módulo "aurora" contratado
- * (isModuleEnabled em SettingsLayout.tsx) — nenhum gate extra de master/admin, disponível
- * pra qualquer tenant e qualquer usuário dele, igual em todo o sistema.
- *
- * O liga/desliga geral da Aurora e os toggles de execução (radar/sdr/closer, antes num card
- * "Agentes que a Aurora pode acionar" separado) foram consolidados dentro de
- * ConfigSistemaAuroraAgentes — o card "Aurora" vira só mais uma entrada da lista de agentes,
- * e os 3 agentes de execução ganham o toggle Liberado/Bloqueado junto do resto. Menos telas
- * fazendo a mesma coisa de jeitos diferentes.
- *
- * Dois mecanismos complementares de prompt, não redundantes: `ai_agent_prompts` é o texto
- * BASE de cada agente (Aurora/Radar/Júlia-SDR/Closer); `tenant_ai_config.custom_prompt`
- * (card "Instruções específicas deste tenant") é um contexto de negócio ANEXADO por cima,
- * um por tenant, sem variante padrão/override — já é isolado por tenant desde a origem.
- * Ambos já são lidos ao vivo pelo n8n (Helper - Checar Config Aurora Tenant + AURORA CORE),
- * cada um isolado por tenant/execução — salvar aqui já reflete na Aurora, sem passo manual.
+ * Configurações → Inteligência Artificial → Agentes. Só os agentes: quem está ligado e o que cada um faz.
+ * O consumo fica em "Consumo de IA" (ConfigConsumoIA) e o treinamento em "Treinamento dos agentes".
  */
 export function ConfigSistemaAuroraUso() {
-  const { usage, loading: usageLoading, refresh } = useAuroraTokenUsage();
-  const { activeTenantName, user } = useAuth();
-  const isMaster = !!user?.isMaster;
-  const [refreshing, setRefreshing] = useState(false);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await refresh();
-    setRefreshing(false);
-  };
-
-  const percent = usage?.percentUsed ?? 0;
-  const creditsUsed = Math.round((percent / 100) * CREDITS_PER_CYCLE);
-  const creditsLeft = Math.max(0, CREDITS_PER_CYCLE - creditsUsed);
-  const barColor = usage?.limitReached ? "bg-danger" : percent >= 90 ? "bg-warning" : "bg-success";
-  const textColor = usage?.limitReached ? "text-danger" : percent >= 90 ? "text-warning" : "text-success";
-
-  const semLimite = !usage || usage.tokensLimit === null;
+  const { activeTenantName } = useAuth();
   return (
-    <PageContainer
-      title="Aurora: consumo e agentes"
-      description={`Quanto da Aurora já foi usado neste ciclo e quais agentes estão ligados para ${activeTenantName ?? "sua empresa"}.`}
-      actions={<Button type="button" variant="outline" onClick={handleRefresh} disabled={refreshing} className="h-9 px-4 text-xs font-medium gap-1.5"><RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} /> Atualizar</Button>}
-    >
-    <div className="space-y-6 pb-12">
-
-      {/* Consumo */}
-      {usageLoading ? (
-        <p className="text-xs text-[var(--color-text-muted)]">Carregando consumo...</p>
-      ) : semLimite ? (
-        <Card className="p-5 text-sm text-[var(--color-text-muted)]">Nenhum limite configurado para esta empresa ainda: a Aurora está liberada, sem restrição de consumo.</Card>
-      ) : (
-        <>
-          <KpiTiles items={[
-            { label: "Uso do ciclo", value: `${percent.toFixed(1)}%`, icon: Gauge, tone: usage!.limitReached ? "danger" : percent >= 90 ? "warning" : "success", hint: "Percentual do limite mensal já usado" },
-            { label: "Créditos usados", value: formatFull(creditsUsed), icon: Activity, tone: "primary", hint: `de ${formatFull(CREDITS_PER_CYCLE)} no ciclo` },
-            { label: "Créditos restantes", value: formatFull(creditsLeft), icon: Wallet, tone: "info", hint: "Até o fim deste ciclo" },
-            { label: "Renova em", value: `${daysLeftInCycle()} dias`, icon: CalendarClock, tone: "neutral", hint: "Quando o consumo volta a zero" },
-            { label: "Plano", value: usage!.planName ?? "—", icon: BadgeCheck, tone: "accent" },
-          ]} />
-          <Card className="p-5 space-y-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">Consumo do ciclo atual</span>
-              <span className="text-xs text-[var(--color-text-muted)] tabular-nums">{formatFull(creditsUsed)} / {formatFull(CREDITS_PER_CYCLE)} créditos</span>
-            </div>
-            <div className="h-3 w-full rounded-full bg-[var(--color-surface-sunken)] overflow-hidden">
-              <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${Math.max(1, Math.min(100, percent))}%` }} />
-            </div>
-            {usage!.limitReached && <p className="text-xs text-danger rounded-lg bg-danger/10 border border-danger/20 p-3 leading-relaxed">Limite atingido: a Aurora está bloqueada até o próximo ciclo ou até um upgrade de plano.</p>}
-            {!usage!.limitReached && percent >= 90 && <p className="text-xs text-warning rounded-lg bg-warning/10 border border-warning/20 p-3 leading-relaxed">Consumo perto do limite deste ciclo: a Aurora bloqueia automaticamente ao atingir 100%.</p>}
-          </Card>
-        </>
-      )}
-
-      {/* Agentes (só leitura: ligar e desligar é da equipe interna) */}
-      <ConfigSistemaAuroraAgentes />
-    </div>
+    <PageContainer title="Agentes" description={`Os agentes de ${activeTenantName ?? "sua empresa"}: o que cada um faz e quais estão ligados.`}>
+      <div className="pb-12">
+        <ConfigSistemaAuroraAgentes />
+      </div>
     </PageContainer>
   );
 }

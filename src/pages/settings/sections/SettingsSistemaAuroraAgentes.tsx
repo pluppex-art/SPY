@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Bot, Info, X, UserSearch, Eye, Radar, Handshake, Briefcase, LineChart, Search, Headset, Wallet, Megaphone, ClipboardList, Sunrise, Workflow, Loader2 } from "lucide-react";
+import { Bot, UserSearch, Eye, Radar, Handshake, Briefcase, LineChart, Search, Headset, Wallet, Megaphone, ClipboardList, Sunrise, Workflow, Loader2 } from "lucide-react";
 import { AgentFlowViewerModal } from "./AgentFlowViewer";
 import { useAgentFlow } from "../../../hooks/useAgentFlow";
 import { Card } from "../../../components/ui/card";
@@ -161,7 +161,6 @@ export function ConfigSistemaAuroraAgentes() {
   const { auroraAgents, addAuroraAgent, updateAuroraAgent, deleteAuroraAgent, toggleAuroraAgent, ensureNicheModulesLoaded, appSettings, saveAppSetting } = useData();
   useEffect(() => { ensureNicheModulesLoaded(); }, [ensureNicheModulesLoaded]);
   const [flowViewerAgentId, setFlowViewerAgentId] = useState<string | null>(null);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const { prompts } = useAgentPrompts();
   const promptByKey = new Map(prompts.map((p) => [p.agentKey, p]));
   // Apelido do Agente de Pré-venda = nome com que ele se apresenta aos clientes (empresa_dados.ia_nome_agente).
@@ -246,107 +245,70 @@ export function ConfigSistemaAuroraAgentes() {
 
 
   const activeCount = displayList.filter((a) => a.active).length;
+  const grupos = [
+    { titulo: "Assistente principal", itens: displayList.filter((a) => a.id === AURORA_CORE_ID) },
+    { titulo: "Vendas", itens: displayList.filter((a) => a.id !== AURORA_CORE_ID && !!MODULE_BY_AGENT[a.name]) },
+    { titulo: "Gestão da empresa", itens: displayList.filter((a) => a.id !== AURORA_CORE_ID && !MODULE_BY_AGENT[a.name]) },
+  ].filter((g) => g.itens.length > 0);
+
+  const linha = (agent: AuroraAgent) => {
+    const executeKey = EXECUTE_MODULE_BY_NAME[agent.name];
+    // Pros 3 agentes de execução, o switch reflete allowed_execute_modules (a permissão
+    // real), não aurora_agents.active — pra qualquer outro agente, active mesmo.
+    const isActive = executeKey ? isExecuteActive(executeKey) : agent.active;
+    const nome = displayNameForAgent(agent, promptByKey);
+    const catalogo = agent.name.replace("Agente Secreto", "Assessor Secreto");
+    return (
+      <div key={agent.id} className="flex items-center gap-3 px-4 py-3">
+        <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${toneFor(agent.role).box}`}>
+          <RoleIcon role={agent.role} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-[var(--color-text-primary)]">
+            {nome}
+            {nome !== catalogo && agent.id !== AURORA_CORE_ID && <span className="ml-1.5 text-xs font-normal text-[var(--color-text-faint)]">{catalogo}</span>}
+          </p>
+          {agent.description && <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">{agent.description}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={() => setFlowViewerAgentId(agent.id)}
+          className="hidden sm:flex shrink-0 items-center gap-1.5 px-2.5 h-8 border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)] rounded-lg cursor-pointer text-xs font-bold bg-transparent"
+          title="Ver como esse agente funciona"
+        >
+          <Workflow className="w-3.5 h-3.5" /> Ver fluxo
+        </button>
+        {isMaster ? (
+          <div className="flex items-center gap-2 shrink-0">
+            <Switch
+              checked={isActive}
+              disabled={(agent.id === AURORA_CORE_ID && savingAuroraCore) || (!!executeKey && pendingExecuteKey === executeKey)}
+              onCheckedChange={() => handleToggle(agent)}
+            />
+            <span className="text-xs font-medium text-[var(--color-text-muted)] w-10">{isActive ? "Ativo" : "Inativo"}</span>
+          </div>
+        ) : (
+          <span className={`shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full border ${isActive ? "text-success border-success/30 bg-success/10" : "text-[var(--color-text-faint)] border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]"}`}>
+            {isActive ? "Ativo" : "Inativo"}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-start gap-4 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0">
-            <Bot className="w-6 h-6 text-orange-500" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)]">Agentes vinculados à Aurora</h2>
-            <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-3xl">
-              {isMaster
-                ? "Cada agente pode ser ativado ou desativado — a Aurora não age em nome de um agente inativo quando ele é citado diretamente na conversa."
-                : "Estes são os agentes contratados pela sua empresa e o que cada um faz. O funcionamento de cada um é cuidado pela Pluppex. Ativação e treinamento ficam com a equipe da plataforma."}
-            </p>
-          </div>
-        </div>
-        <span className="shrink-0 inline-flex items-center gap-2 text-xs font-bold text-[var(--color-text-primary)] bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-xl px-3.5 py-2 whitespace-nowrap shadow-xs">
-          <span className={`w-2 h-2 rounded-full ${activeCount > 0 ? "bg-emerald-500" : "bg-[var(--color-text-faint)]"}`} />
-          {activeCount}/{displayList.length} ativos
-        </span>
-      </div>
+    <div className="space-y-5">
+      <p className="text-sm text-[var(--color-text-muted)]">
+        <strong className="text-[var(--color-text-primary)]">{activeCount} de {displayList.length} ligados.</strong>{" "}
+        {isMaster ? "Agente desligado não é acionado pela Aurora." : "Ligar, desligar e treinar é feito pela equipe do SPY."}
+      </p>
 
-      {isMaster && !hasCustomAgents && !bannerDismissed && (
-        <div className="px-4 py-3 bg-orange-500/10 border border-orange-500/25 rounded-xl flex items-center gap-3">
-          <Info className="w-4 h-4 text-orange-500 shrink-0" />
-          <p className="flex-1 text-xs text-[var(--color-text-muted)] leading-relaxed">
-            <strong className="text-[var(--color-text-primary)]">Nenhum agente foi salvo ainda</strong> — mostrando o catálogo padrão. Ative/desative ou edite algum pra começar a personalizar por sua empresa.
-          </p>
-          <button type="button" onClick={() => setBannerDismissed(true)} className="shrink-0 p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] bg-transparent border-none cursor-pointer" aria-label="Fechar aviso">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {displayList.map((agent) => {
-          const executeKey = EXECUTE_MODULE_BY_NAME[agent.name];
-          // Pros 3 agentes de execução, o switch reflete allowed_execute_modules (a permissão
-          // real), não aurora_agents.active — pra qualquer outro agente, active mesmo.
-          const isActive = executeKey ? isExecuteActive(executeKey) : agent.active;
-          return (
-            <Card
-              key={agent.id}
-              className={`p-5 rounded-2xl bg-[var(--color-surface-elevated)] border transition-all hover:shadow-md ${
-                isActive ? "border-[var(--color-border-default)]" : "border-[var(--color-border-subtle)] opacity-60"
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${toneFor(agent.role).box}`}>
-                  <RoleIcon role={agent.role} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-base font-bold text-[var(--color-text-primary)] truncate">{displayNameForAgent(agent, promptByKey)}</p>
-                      {displayNameForAgent(agent, promptByKey) !== agent.name && agent.id !== AURORA_CORE_ID && (
-                        <p className="text-[11px] text-[var(--color-text-faint)] truncate">{agent.name.replace("Agente Secreto", "Assessor Secreto")}</p>
-                      )}
-                      {agent.role && (
-                        <span className={`inline-block mt-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${toneFor(agent.role).pill}`}>
-                          {agent.role}
-                        </span>
-                      )}
-                    </div>
-                    {isMaster ? (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Switch
-                          checked={isActive}
-                          disabled={
-                            (agent.id === AURORA_CORE_ID && savingAuroraCore) ||
-                            (!!executeKey && pendingExecuteKey === executeKey)
-                          }
-                          onCheckedChange={() => handleToggle(agent)}
-                        />
-                        <span className="text-xs font-medium text-[var(--color-text-muted)] w-10">{isActive ? "Ativo" : "Inativo"}</span>
-                      </div>
-                    ) : (
-                      <span className={`shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full border ${isActive ? "text-success border-success/30 bg-success/10" : "text-[var(--color-text-faint)] border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]"}`}>
-                        {isActive ? "Ativo" : "Inativo"}
-                      </span>
-                    )}
-                  </div>
-                  {agent.description && <p className="text-xs text-[var(--color-text-muted)] mt-2 leading-relaxed">{agent.description}</p>}
-
-                  <div className="flex items-center gap-2 mt-3.5 pt-3.5 border-t border-[var(--color-border-subtle)] flex-wrap">
-                    <button
-                      onClick={() => setFlowViewerAgentId(agent.id)}
-                      className="flex items-center gap-1.5 px-3 h-8 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-elevated)] rounded-lg cursor-pointer transition-colors text-xs font-bold"
-                      title="Ver como esse agente funciona"
-                    >
-                      <Workflow className="w-3.5 h-3.5" /> Ver fluxo
-                    </button>
-                  </div>
-
-                </div>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+      {grupos.map((g) => (
+        <section key={g.titulo} className="space-y-2">
+          <h2 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-faint)]">{g.titulo}</h2>
+          <Card className="divide-y divide-[var(--color-border-subtle)]">{g.itens.map(linha)}</Card>
+        </section>
+      ))}
 
       {flowAgent && flowDiagram && (
         <AgentFlowViewerModal

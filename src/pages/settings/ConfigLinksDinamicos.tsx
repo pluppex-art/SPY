@@ -6,7 +6,7 @@ import { Input } from "../../components/ui/input";
 import { FormField } from "../../components/ui/form-field";
 import { Badge } from "../../components/ui/badge";
 import { EmptyState } from "../../components/ui/empty-state";
-import { Link2, X, ShieldAlert } from "lucide-react";
+import { Link2, X } from "lucide-react";
 import { toast } from "sonner";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { useTenantDynamicLinks, type DynamicLinkType } from "../../hooks/useTenantDynamicLinks";
@@ -60,21 +60,12 @@ export function ConfigLinksDinamicos() {
 
   return (
     <PageContainer
-      title="Links para os assistentes"
-      description="Cadastre os links reais que a sua empresa já usa (pagamento, agendamento, checkout, contrato). A Aurora e a IA consultam esta lista na hora de responder, em vez de inventar um link."
+      title="Links dos assistentes"
+      description="Cadastre os links que a sua empresa já usa (pagamento, agenda, contrato). A IA envia o link certo ao cliente. O SPY não cria o link nem processa o pagamento."
     >
-    <div className="space-y-4 pb-12">
-      <Card className="p-4 bg-warning/5 border border-warning/20 flex gap-3">
-        <ShieldAlert className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Isto NÃO gera um link de pagamento ou checkout novo — o SPY ainda não processa pagamentos diretamente. Cadastre
-          aqui o link que você já tem hoje (ex.: o link de cobrança da sua conta Asaas/Mercado Pago/Stripe, ou o seu
-          Calendly) só para centralizá-lo num único lugar que a IA consulta.
-        </p>
-      </Card>
-
+    <div className="max-w-4xl space-y-4 pb-12">
       <Card className="p-6 space-y-4 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-sm">
-        <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Novo Link</h3>
+        <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Novo link</h3>
         <div className="grid md:grid-cols-3 gap-4">
           <FormField label="Tipo">
             <select
@@ -87,10 +78,10 @@ export function ConfigLinksDinamicos() {
               ))}
             </select>
           </FormField>
-          <FormField label="Nome (rótulo)">
+          <FormField label="Nome">
             <Input value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))} placeholder="Ex.: Link de pagamento padrão" />
           </FormField>
-          <FormField label="URL" required error={!isUrlValid ? "A URL deve usar HTTPS." : undefined}>
+          <FormField label="Endereço (https://)" required error={!isUrlValid ? "A URL deve usar HTTPS." : undefined}>
             <Input
               type="url"
               value={form.url}
@@ -101,13 +92,13 @@ export function ConfigLinksDinamicos() {
           </FormField>
         </div>
         <Button onClick={handleCreate} disabled={saving || !isUrlValid} className="font-bold text-xs h-10">
-          Cadastrar Link
+          Cadastrar link
         </Button>
       </Card>
 
       <Card className="p-5 space-y-4 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-sm">
         <h3 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center justify-between">
-          <span>Links Cadastrados</span>
+          <span>Links cadastrados</span>
           <Badge variant="secondary">{links.length}</Badge>
         </h3>
         <div className="space-y-2.5">

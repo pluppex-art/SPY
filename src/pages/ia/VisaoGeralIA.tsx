@@ -1,33 +1,16 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Workflow, Zap, Settings2, ChevronRight, Clock, Power, Activity, BookOpen, Lightbulb, AlertTriangle, Gauge } from "lucide-react";
+import { Bot, Workflow, Zap, ChevronRight, Activity, BookOpen, Lightbulb, AlertTriangle, Gauge, Link2 } from "lucide-react";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
-import { useData } from "../../contexts/DataContext";
-import { buildStagesForFunil } from "../../lib/funilStages";
 import { useIAOverview } from "../../hooks/useIAOverview";
-import { useAuroraTokenUsage } from "../../hooks/useAuroraTokenUsage";
 
-const DIAS = ["", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-
-function ago(iso?: string | null): string {
-  if (!iso) return "nunca executou";
-  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (min < 1) return "agora";
-  if (min < 60) return `há ${min} min`;
-  if (min < 1440) return `há ${Math.round(min / 60)} h`;
-  return `há ${Math.round(min / 1440)} d`;
-}
-
-type Aba = "resumo" | "atividade" | "funil" | "agentes" | "conhecimento" | "gatilhos";
+type Aba = "resumo" | "atividade" | "conhecimento";
 const ABAS: { id: Aba; label: string }[] = [
   { id: "resumo", label: "Resumo" },
   { id: "atividade", label: "Atividade" },
-  { id: "funil", label: "Funil & etapas" },
-  { id: "agentes", label: "Agentes" },
   { id: "conhecimento", label: "Conhecimento" },
-  { id: "gatilhos", label: "Gatilhos" },
 ];
 
 const fmtData = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -43,27 +26,17 @@ function Kpi({ icon: Icon, label, value, hint, tone }: { icon: any; label: strin
 }
 
 const SHORTCUTS = [
-  { to: "/app/configuracoes/sistema/aurora", icon: Bot, title: "Agentes & consumo", desc: "Ligar/desligar agentes, prompts e uso da Aurora" },
-  { to: "/app/configuracoes/crm/funis", icon: Workflow, title: "Funis & etapas", desc: "Etapas do funil SDR IA e do comercial" },
-  { to: "/app/configuracoes/crm/gatilhos-ia", icon: Zap, title: "Gatilhos da IA", desc: "Quando a IA entra em ação" },
+  { to: "/app/configuracoes/sistema/consumo-ia", icon: Gauge, title: "Consumo de IA", desc: "Quanto foi usado, por quem e quando" },
+  { to: "/app/configuracoes/sistema/aurora", icon: Bot, title: "Agentes", desc: "Quem está ligado e o que cada um faz" },
+  { to: "/app/configuracoes/crm/gatilhos-ia", icon: Zap, title: "Gatilhos da IA", desc: "O que acontece sozinho pela nota do lead" },
+  { to: "/app/configuracoes/integracoes/links-dinamicos", icon: Link2, title: "Links dos assistentes", desc: "Pagamento, agenda e contrato que a IA envia" },
+  { to: "/app/configuracoes/crm/funis", icon: Workflow, title: "Funis & etapas", desc: "As etapas por onde o lead passa" },
 ];
 
-/** Tudo da IA (Aurora) numa tela só: agentes, funil SDR IA com etapas e um atalho pra cada configuração. */
+/** Resumo do que a IA fez, com um atalho para cada configuração. */
 export default function VisaoGeralIA() {
-  const { funis, leads, auroraAgents, leadScoreTriggers } = useData();
   const { data: ia, loading } = useIAOverview();
-  const { usage } = useAuroraTokenUsage(120000);
   const [aba, setAba] = useState<Aba>("resumo");
-
-  const funisIA = useMemo(() => ((funis as any[]) || []).filter((f) => f.tipo === "sdr_ia"), [funis]);
-  const agentes = (auroraAgents as any[]) || [];
-  const ativos = agentes.filter((a) => a.active).length;
-
-  const contagem = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const l of (leads as any[]) || []) if (l.stageId) map.set(l.stageId, (map.get(l.stageId) || 0) + 1);
-    return map;
-  }, [leads]);
 
   const baixa = (ia?.erros7d ?? 0) > 0 || (ia?.falhasModelo7d ?? 0) > 0;
   const aviso = (txt: string) => <Card className="p-5 text-sm text-[var(--color-text-muted)]">{txt}</Card>;
@@ -72,25 +45,19 @@ export default function VisaoGeralIA() {
   return (
     <PageContainer
       title="Inteligência Artificial"
-      description="Tudo da Aurora num lugar só: consumo, atividade, funil, agentes e conhecimento."
-      actions={
-        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${ativos > 0 ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] border-[var(--color-border-default)]"}`}>
-          <Power className="w-3 h-3" /> {ativos > 0 ? `${ativos} agente${ativos > 1 ? "s" : ""} ativo${ativos > 1 ? "s" : ""}` : "Nenhum agente ativo"}
-        </span>
-      }
+      description="O que a inteligência artificial fez nos últimos dias e onde configurar cada coisa."
     >
      <div className="space-y-5">
       <AbasPagina<Aba> abas={ABAS} value={aba} onChange={setAba} ariaLabel="Visão geral da IA" />
 
       {aba === "resumo" && (
         <>
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Kpi icon={Gauge} label="Consumo do ciclo" value={usage?.percentUsed != null ? `${usage.percentUsed.toFixed(1)}%` : "Sem limite"} hint={usage?.planName ? `Plano ${usage.planName}` : undefined} tone={usage?.limitReached ? "bad" : (usage?.percentUsed ?? 0) >= 90 ? "warn" : undefined} />
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Kpi icon={Activity} label="Interações (7 dias)" value={loading ? "…" : ia?.interacoes7d ?? 0} hint={`${ia?.handoffs7d ?? 0} passaram para humano`} />
             <Kpi icon={AlertTriangle} label="Erros (7 dias)" value={loading ? "…" : (ia?.erros7d ?? 0) + (ia?.falhasModelo7d ?? 0)} hint={`${ia?.falhasModelo7d ?? 0} falhas de modelo`} tone={baixa ? "warn" : undefined} />
             <Kpi icon={BookOpen} label="Conhecimento" value={loading ? "…" : ia?.conhecimentoTotal ?? 0} hint={`${ia?.aprendizados ?? 0} aprendizados ativos`} />
           </section>
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {SHORTCUTS.map((s) => (
               <Link key={s.to} to={s.to} className="group">
                 <Card className="p-4 h-full flex items-start gap-3 hover:border-[var(--color-primary-blue)]/40 transition-colors">
@@ -145,83 +112,6 @@ export default function VisaoGeralIA() {
         </section>
       )}
 
-      {aba === "funil" && (
-      <section className="space-y-3">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[var(--color-text-faint)]">Funil SDR IA</h2>
-        {funisIA.length === 0 ? (
-          <Card className="p-5 text-sm text-[var(--color-text-muted)]">
-            Nenhum funil SDR IA configurado ainda. <Link to="/app/configuracoes/crm/funis" className="text-[var(--color-primary-blue)] font-bold">Configurar em Funis & etapas</Link>
-          </Card>
-        ) : funisIA.map((f) => {
-          const etapas = buildStagesForFunil(f);
-          const dias = (f.diasSemana || []).map((d: number) => DIAS[d]).filter(Boolean).join(", ");
-          return (
-            <Card key={f.id} className="p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-bold truncate">{f.nome}</div>
-                  <div className="text-xs text-[var(--color-text-muted)]">{f.ativo === false ? "Desativado" : "Ativo"} · {etapas.length} etapas</div>
-                </div>
-                <Link to="/app/configuracoes/crm/funis" className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary-blue)]"><Settings2 className="w-3.5 h-3.5" /> Editar</Link>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {etapas.map((e) => (
-                  <span key={e.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)]">
-                    <span className="w-2 h-2 rounded-full" style={{ background: e.color }} />
-                    {e.name}
-                    <span className="text-[var(--color-text-faint)]">{contagem.get(e.id) || 0}</span>
-                  </span>
-                ))}
-              </div>
-
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
-                <div><dt className="text-[var(--color-text-faint)]">Etapa de entrada</dt><dd className="font-bold">{f.sdrEtapaEntrada || "—"}</dd></div>
-                <div><dt className="text-[var(--color-text-faint)]">Passa para humano em</dt><dd className="font-bold">{f.sdrEtapaHandoff || "—"}</dd></div>
-                <div><dt className="text-[var(--color-text-faint)]">Score mínimo</dt><dd className="font-bold">{f.sdrScoreMinimo ?? "—"}</dd></div>
-                <div><dt className="text-[var(--color-text-faint)]">Atraso da resposta</dt><dd className="font-bold">{f.sdrDelayResposta != null ? `${f.sdrDelayResposta} s` : "—"}</dd></div>
-                <div className="col-span-2"><dt className="text-[var(--color-text-faint)] flex items-center gap-1"><Clock className="w-3 h-3" /> Horário</dt><dd className="font-bold">{f.horarioInicio && f.horarioFim ? `${f.horarioInicio}–${f.horarioFim}` : "24 h"}{dias ? ` · ${dias}` : ""}</dd></div>
-                <div className="col-span-2"><dt className="text-[var(--color-text-faint)]">Mensagem de boas-vindas</dt><dd className="font-medium line-clamp-2">{f.sdrMsgBoasVindas || "—"}</dd></div>
-              </dl>
-            </Card>
-          );
-        })}
-      </section>
-
-      )}
-
-      {aba === "agentes" && (
-        <>
-      <section className="space-y-3">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[var(--color-text-faint)]">Agentes</h2>
-        {agentes.length === 0 ? (
-          <Card className="p-5 text-sm text-[var(--color-text-muted)]">Nenhum agente cadastrado para esta empresa.</Card>
-        ) : (
-          <Card className="divide-y divide-[var(--color-border-subtle)]">
-            {agentes.map((a) => (
-              <div key={a.id} className="flex items-center gap-3 px-5 py-3">
-                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${a.active ? "bg-emerald-500" : "bg-[var(--color-border-default)]"}`} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold truncate">{a.name}</div>
-                  {(a.role || a.description) && <div className="text-xs text-[var(--color-text-muted)] truncate">{a.role || a.description}</div>}
-                </div>
-                <div className="text-xs text-[var(--color-text-faint)] shrink-0">{a.active ? "Ativo" : "Desligado"} · {ago(a.last_execution_at)}</div>
-              </div>
-            ))}
-          </Card>
-        )}
-      </section>
-          <section className="space-y-3">
-            <Titulo>Configuração da empresa</Titulo>
-            <Card className="p-5 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 text-xs">
-              <div><div className="text-[var(--color-text-faint)]">Aurora</div><div className="font-bold">{ia?.config?.aurora_enabled === false ? "Desligada" : "Ligada"}</div></div>
-              <div><div className="text-[var(--color-text-faint)]">Prompts personalizados</div><div className="font-bold">{ia?.promptsPersonalizados ?? 0}</div></div>
-              <div><div className="text-[var(--color-text-faint)]">Instruções da empresa</div><div className="font-bold">{ia?.config?.custom_prompt ? "Definidas" : "Padrão"}</div></div>
-            </Card>
-          </section>
-        </>
-      )}
-
       {aba === "conhecimento" && (
         <section className="space-y-3">
           <Titulo>Base de conhecimento ({ia?.conhecimentoTotal ?? 0})</Titulo>
@@ -240,26 +130,6 @@ export default function VisaoGeralIA() {
         </section>
       )}
 
-      {aba === "gatilhos" && (
-        <section className="space-y-3">
-          <Titulo>Gatilhos de mensagem</Titulo>
-          {!ia || ia.gatilhos.length === 0 ? aviso("Nenhum gatilho de mensagem criado ainda.") : (
-            <Card className="divide-y divide-[var(--color-border-subtle)]">
-              {ia.gatilhos.map((g) => (
-                <div key={g.id} className="flex items-center gap-3 px-5 py-3">
-                  <Zap className="w-4 h-4 text-[var(--color-text-faint)] shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold truncate">{g.descricao}</div>
-                    <div className="text-[11px] text-[var(--color-text-muted)]">{g.leads_encontrados != null ? `${g.leads_encontrados} leads encontrados · ` : ""}{fmtData(g.created_at)}</div>
-                  </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] shrink-0">{g.status}</span>
-                </div>
-              ))}
-            </Card>
-          )}
-          <p className="text-xs text-[var(--color-text-muted)]">{((leadScoreTriggers as any[]) || []).length} regra(s) de pontuação de lead configurada(s). <Link to="/app/configuracoes/crm/gatilhos-ia" className="text-[var(--color-primary-blue)] font-bold">Editar gatilhos</Link></p>
-        </section>
-      )}
      </div>
     </PageContainer>
   );

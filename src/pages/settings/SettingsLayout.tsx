@@ -14,7 +14,7 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/usuario/preferencias": "Como o SPY aparece para você: tema (escuro, claro ou o mesmo do seu aparelho), idioma e moeda.",
   "/app/configuracoes/usuario/notificacoes": "Escolha como você quer ser avisado dos eventos da operação comercial: no painel, por e-mail, por WhatsApp ou no navegador. Marque só os canais que você realmente olha.",
   "/app/configuracoes/empresa/dados": "Os dados cadastrais, fiscais e de contato da sua empresa. Também é aqui que você escreve o perfil da empresa que a IA usa para falar com os clientes.",
-  "/app/configuracoes/empresa/plano": "Sua assinatura e quanto da inteligência artificial você já usou neste mês.",
+  "/app/configuracoes/empresa/plano": "Sua assinatura e o uso do plano.",
   "/app/configuracoes/empresa/lgpd": "Atenda pedidos dos titulares dos dados, como exportar, anonimizar e registrar consentimento. Tudo fica registrado para auditoria.",
   "/app/configuracoes/empresa/filiais": "Cadastre as filiais da empresa e os clientes que você atende. No seletor da barra lateral, a visão consolidada mostra tudo, e escolher um mostra só os dados dele.",
   "/app/configuracoes/empresa/nichos": "Os nichos são os segmentos de negócio da sua empresa e servem para classificar leads e clientes. Cada empresa tem os seus próprios.",
@@ -46,8 +46,9 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/integracoes/sdr-webhooks": "Cadastre os endereços de integração das automações de pré-vendas e teste a conexão com o botão Disparar Teste.",
   "/app/configuracoes/integracoes/conectores-externos": "Ligue o sistema que a sua empresa já usa (um sistema próprio ou outro) ao SPY, de forma segura e autenticada. Depois, ative os eventos que devem ser enviados automaticamente para ele.",
   "/app/configuracoes/integracoes/links-dinamicos": "Cadastre os links reais que a sua empresa já usa (pagamento, agendamento, checkout, contrato). A Aurora e a IA consultam esta lista na hora de responder, e a mudança vale imediatamente.",
-  "/app/ia": "Tudo da Aurora num lugar só: consumo, atividade, funil, agentes e conhecimento.",
-  "/app/configuracoes/sistema/aurora": "Controle da Aurora: o consumo de IA do mês, os agentes ligados a ela, e quais estão ativos para a sua empresa.",
+  "/app/configuracoes/sistema/consumo-ia": "Quanto a inteligência artificial foi usada neste mês e nos anteriores, por agente e por dia.",
+  "/app/ia": "O que a inteligência artificial fez nos últimos dias e atalhos para configurar.",
+  "/app/configuracoes/sistema/aurora": "Os agentes da sua empresa, o que cada um faz e quais estão ligados.",
   "/app/configuracoes/sistema/treinamento": "Cada agente tem uma instrução-base igual para todas as empresas, que se edita aqui. Os outros 20%, específicos de cada empresa, vêm de Empresa → Dados e de Produtos.",
   "/app/configuracoes/sistema/backups": "Como os backups do banco de dados são feitos. Eles são automáticos e gerenciados pelo Supabase, de acordo com o plano contratado do projeto.",
 };
@@ -154,8 +155,8 @@ export default function SettingsLayout() {
       icon: Brain,
       items: [
         ...(aurora ? [{ title: "Visão geral", path: "/app/ia" }] : []),
-        // Página única de Aurora (controle, prompts, consumo e agentes).
-        ...(aurora ? [{ title: "Aurora", path: "/app/configuracoes/sistema/aurora" }] : []),
+        { title: "Consumo de IA", path: "/app/configuracoes/sistema/consumo-ia" },
+        ...(aurora ? [{ title: "Agentes", path: "/app/configuracoes/sistema/aurora" }] : []),
         ...(activeModules.crm ? [{ title: "Gatilhos da IA", path: "/app/configuracoes/crm/gatilhos-ia" }] : []),
         { title: "Links dos assistentes", path: "/app/configuracoes/integracoes/links-dinamicos" },
         ...(user?.isMaster && aurora ? [{ title: "Treinamento dos agentes", path: "/app/configuracoes/sistema/treinamento" }] : []),

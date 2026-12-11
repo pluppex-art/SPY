@@ -31,6 +31,11 @@ export type ConsumoDoMes = {
   porDia: Array<{ dia: string; aurora: SomaDeUso } & SomaDeUso>;
 };
 
+export type ConsumoDaEmpresa = {
+  id: string | null; nome: string; limite: number | null;
+  total: SomaDeUso; porQuem: ConsumoDoMes["porQuem"];
+};
+
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body?.error || `Erro ${res.status}`);
@@ -44,6 +49,7 @@ export const saasApi = {
   plans: () => apiFetch("/api/billing/plans").then(json<Plan[]>),
   status: (tenantId?: string) => apiFetch(`/api/billing/status${tq(tenantId)}`).then(json<BillingStatus>),
   consumo: (mes: string, tenantId?: string) => apiFetch(`/api/billing/consumo?mes=${mes}${tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : ""}`).then(json<ConsumoDoMes>),
+  consumoDosClientes: (mes: string) => apiFetch(`/api/billing/consumo-clientes?mes=${mes}`).then(json<{ mes: string; empresas: ConsumoDaEmpresa[] }>),
   savePlan: (plan: Record<string, any>) => send("POST", "/api/billing/plans", plan).then(json<Plan>),
   creditTiers: () => apiFetch("/api/billing/credit-tiers").then(json<CreditTier[]>),
   saveCreditTier: (t: Record<string, any>) => send("POST", "/api/billing/credit-tiers", t).then(json<CreditTier>),

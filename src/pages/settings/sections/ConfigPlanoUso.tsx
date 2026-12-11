@@ -7,7 +7,6 @@ import { PageContainer } from "../../../components/PageContainer";
 import { supabase } from "../../../lib/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useBillingStatus } from "../../../hooks/useBillingStatus";
-import { ConsumoIA } from "./ConsumoIA";
 import { brl, fmtDate, STATUS_LABEL } from "../../../lib/saasApi";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive" | "info" | "neutral"> = {
@@ -29,7 +28,7 @@ export default function ConfigPlanoUso() {
   const sub = status?.subscription;
 
   return (
-    <PageContainer title="Plano & Uso" subtitle="Sua assinatura e o consumo de IA deste mês.">
+    <PageContainer title="Plano & Uso" subtitle="Sua assinatura e o uso do plano.">
       {loading ? <p className="text-sm text-[var(--color-text-muted)]">Carregando…</p> : (
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-5 space-y-3">
@@ -78,8 +77,6 @@ export default function ConfigPlanoUso() {
               </div>
             </Card>
           )}
-
-          <ConsumoIA limite={status?.ai} />
 
           <Card className="p-5 md:col-span-2 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold"><CalendarClock className="w-4 h-4" /> Histórico</div>

@@ -20,7 +20,7 @@ import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, asaasDoAmbiente, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
-import { limitesDoMes, mesValido, resumirConsumo, type LinhaDeUso } from "./consumoIa.js";
+import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa, type LinhaDeUso, type LinhaDeUsoComEmpresa } from "./consumoIa.js";
 
 // ── Contexto de IA por requisição (quem está gastando) ──────────────────────
 export const aiContext = new AsyncLocalStorage<{ tenantId: string }>();
@@ -231,6 +231,31 @@ export function createSaas(deps: Deps) {
       if ((data?.length ?? 0) < 1000) break;
     }
     res.json(resumirConsumo(mes, linhas));
+  });
+
+  // Consumo de IA de TODAS as empresas no mês. Exclusivo do master (SPY).
+  router.get("/consumo-clientes", requireUser, requireMaster, async (req: any, res) => {
+    const mes = mesValido(req.query.mes);
+    const { de, ate } = limitesDoMes(mes);
+    const linhas: LinhaDeUsoComEmpresa[] = [];
+    for (let inicio = 0; inicio < 200_000; inicio += 1000) {
+      const { data, error } = await req.supabase.from("ai_usage_log")
+        .select("tenant_id, created_at, workflow_name, source, total_tokens")
+        .gte("created_at", de).lt("created_at", ate)
+        .order("created_at").order("id").range(inicio, inicio + 999);
+      if (error) return res.status(500).json({ error: "Erro ao carregar o consumo das empresas." });
+      linhas.push(...((data || []) as LinhaDeUsoComEmpresa[]));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    const [{ data: tenants }, { data: limites }] = await Promise.all([
+      req.supabase.from("tenants").select("id, name"),
+      req.supabase.from("tenant_ai_budget").select("tenant_id, monthly_token_limit"),
+    ]);
+    const empresas = (tenants || []).map((t: any) => ({
+      id: t.id, nome: t.name,
+      limite: (limites || []).find((l: any) => l.tenant_id === t.id)?.monthly_token_limit ?? null,
+    }));
+    res.json({ mes, empresas: resumirPorEmpresa(mes, linhas, empresas) });
   });
 
   // Planos (CRUD) — RLS limita a escrita a super admin; requireMaster dá erro claro antes.

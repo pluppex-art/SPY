@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limitesDoMes, mesValido, resumirConsumo } from "../../server/consumoIa.js";
+import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa } from "../../server/consumoIa.js";
 
 test("separa por quem gastou e agrupa pelo dia de Brasília", () => {
   const r = resumirConsumo("2026-12", [
@@ -21,4 +21,10 @@ test("mês pedido e limites no horário de Brasília", () => {
   assert.equal(mesValido("2026-11"), "2026-11");
   assert.equal(mesValido("2026-13", new Date("2027-01-01T01:00:00Z")), "2026-12");
   assert.deepEqual(limitesDoMes("2026-12"), { de: "2026-12-01T03:00:00.000Z", ate: "2027-01-01T03:00:00.000Z" });
+});
+
+test("separa por empresa e mostra o que veio sem empresa", () => {
+  const linha = (tenant_id: string | null, total_tokens: number) => ({ tenant_id, total_tokens, created_at: "2026-12-02T15:00:00Z", workflow_name: "Aurora", source: "count_tokens" });
+  const r = resumirPorEmpresa("2026-12", [linha("a", 10), linha("b", 90), linha(null, 5), linha("a", 20)], [{ id: "a", nome: "Alfa", limite: 100 }, { id: "b", nome: "Beta", limite: null }]);
+  assert.deepEqual(r.map((e) => [e.nome, e.total.tokens, e.limite]), [["Beta", 90, null], ["Alfa", 30, 100], ["Sem empresa identificada", 5, null]]);
 });

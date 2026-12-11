@@ -1,7 +1,7 @@
 import { PageContainer } from "../../../components/PageContainer";
 import { AbasPagina } from "../../../components/ui/abas-pagina";
 import { useEffect, useState } from "react";
-import { Save, Loader2, Lock } from "lucide-react";
+import { Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
@@ -178,30 +178,43 @@ function EscopoVendas() {
  */
 export function ConfigSistemaTreinamento() {
   const { user, activeTenantName } = useAuth();
-  const [aba, setAba] = useState<string>(AGENTES[0].key);
-  const agente = AGENTES.find((a) => a.key === aba);
+  const [aba, setAba] = useState<"agentes" | "conhecimento" | "licoes">("agentes");
+  const [chave, setChave] = useState<string>(AGENTES[0].key);
+  const agente = AGENTES.find((a) => a.key === chave)!;
 
   if (!user?.isMaster) return null;
-
-  const abas = [...AGENTES.map((a) => ({ key: a.key as string, nome: a.nome })), { key: "conhecimento", nome: "Conhecimento extra" }, { key: "licoes", nome: "Lições aprendidas" }];
 
   return (
     <PageContainer
       title="Treinamento dos agentes"
-      description="Cada agente tem uma instrução-base (80%) igual para todas as empresas, que você edita aqui. Os outros 20%, específicos de cada empresa, vêm de Empresa › Dados e de Produtos."
+      description="Só o SPY vê esta tela. O que você mudar na instrução-base vale para todas as empresas; o que é de cada uma vem de Empresa › Dados e de Produtos."
     >
-    <div className="space-y-4 pb-12">
-      <Card className="p-3 bg-warning/10 border border-warning/30 text-xs text-[var(--color-text-primary)] flex items-start gap-2">
-        <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-        <span>
-          Tela interna (só master). Alterar o prompt base muda o agente em <b>todas</b> as empresas, na próxima execução.
-        </span>
-      </Card>
+    <div className="max-w-4xl space-y-4 pb-12">
+      <AbasPagina
+        abas={[{ id: "agentes", label: "Instruções dos agentes" }, { id: "conhecimento", label: "Conhecimento extra" }, { id: "licoes", label: "Lições aprendidas" }]}
+        value={aba}
+        onChange={(v) => setAba(v as typeof aba)}
+      />
 
-      <AbasPagina abas={abas.map((a) => ({ id: a.key, label: a.nome }))} value={aba} onChange={setAba} />
-
-      {(aba === "sdr" || aba === "closer") && <EscopoVendas />}
-      {agente && <AgenteTreino key={agente.key} agente={agente} />}
+      {aba === "agentes" && (
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Escolha o agente">
+            {AGENTES.map((a) => (
+              <button
+                key={a.key}
+                type="button"
+                aria-pressed={a.key === chave}
+                onClick={() => setChave(a.key)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer ${a.key === chave ? "border-[var(--color-primary-blue)] bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)]" : "border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)]"}`}
+              >
+                {a.nome}
+              </button>
+            ))}
+          </div>
+          <AgenteTreino key={agente.key} agente={agente} />
+          {(chave === "sdr" || chave === "closer") && <EscopoVendas />}
+        </>
+      )}
       {aba === "conhecimento" && <ConfigSistemaConhecimentoIA embedded />}
       {aba === "licoes" && <ConfigSistemaAprendizados embedded />}
     </div>

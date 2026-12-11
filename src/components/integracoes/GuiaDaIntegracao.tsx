@@ -17,9 +17,9 @@ export function GuiaDaIntegracao() {
   const { appSettings, globalWebhooks } = useData();
   const item = integracaoPorRota(pathname);
   const [aberto, setAberto] = useState(() => {
-    try { return localStorage.getItem("spy_integ_guia_fechado") !== "1"; } catch { return true; }
+    try { return localStorage.getItem("spy_integ_guia_fechado") === "0"; } catch { return false; }
   });
-  if (!item || item.id === "apps") return null; // a Central já é a página principal
+  if (!item || item.id === "apps" || item.id === "links") return null; // a Central é a página principal; "links" já se explica sozinha
   const situacao = situacaoDe(item.id, { appSettings, globalWebhooks });
 
   const alternar = () => {

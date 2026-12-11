@@ -117,6 +117,7 @@ const AgendaConfiguracoes = lazy(() => import("./pages/agenda/AgendaConfiguracoe
 const VisaoGeralIA = lazy(() => import("./pages/ia/VisaoGeralIA"));
 const SettingsLayout = lazy(() => import("./pages/settings/SettingsLayout"));
 const ConfigEmpresaDados = lazy(() => import("./pages/settings/ConfigEmpresaDados"));
+const ConfigConsumoIA = lazy(() => import("./pages/settings/sections/ConfigConsumoIA"));
 const ConfigPlanoUso = lazy(() => import("./pages/settings/sections/ConfigPlanoUso"));
 const ConfigLGPD = lazy(() => import("./pages/settings/sections/ConfigLGPD"));
 const Radar = lazy(() => import("./pages/crm/Radar"));
@@ -645,6 +646,7 @@ function AppContent() {
             <Route path="integracoes/links-dinamicos" element={<ConfigLinksDinamicos />} />
 
             <Route path="sistema/backups" element={<ConfigSistemaBackups />} />
+            <Route path="sistema/consumo-ia" element={<ProtectedRoute requireTenantAdmin><ConfigConsumoIA /></ProtectedRoute>} />
             <Route path="sistema/aurora" element={<ProtectedRoute requireTenantAdmin><ConfigSistemaAuroraUso /></ProtectedRoute>} />
             <Route path="sistema/treinamento" element={<ProtectedRoute requireMaster><ConfigSistemaTreinamento /></ProtectedRoute>} />
             <Route path="sistema/conhecimento" element={<Navigate to="/app/configuracoes/sistema/treinamento" replace />} />

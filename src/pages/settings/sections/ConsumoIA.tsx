@@ -15,7 +15,7 @@ const numero = (n: number) => n.toLocaleString("pt-BR");
 const vezes = (n: number) => `${numero(n)} ${n === 1 ? "vez" : "vezes"}`;
 
 /** Mês atual e os cinco anteriores, no formato "2026-12". */
-function ultimosMeses() {
+export function ultimosMeses() {
   const hoje = new Date();
   return Array.from({ length: 6 }, (_, i) => {
     const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
@@ -25,10 +25,10 @@ function ultimosMeses() {
   });
 }
 
-export function ConsumoIA({ limite }: { limite?: BillingStatus["ai"] }) {
-  const { activeTenantId } = useAuth();
-  const [meses] = useState(ultimosMeses);
-  const [mes, setMes] = useState(meses[0].valor);
+type Meses = ReturnType<typeof ultimosMeses>;
+
+export function ConsumoIA({ limite, meses, mes, onMes }: { limite?: BillingStatus["ai"]; meses: Meses; mes: string; onMes: (m: string) => void }) {
+  const { activeTenantId, activeTenantName } = useAuth();
   const [dados, setDados] = useState<ConsumoDoMes | null>(null);
   const [erro, setErro] = useState("");
 
@@ -49,13 +49,13 @@ export function ConsumoIA({ limite }: { limite?: BillingStatus["ai"] }) {
   const maiorDia = Math.max(1, ...(dados?.porDia.map((d) => d.tokens) ?? []));
 
   return (
-    <Card className="p-5 md:col-span-2 space-y-4">
+    <Card className="p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-bold"><Sparkles className="w-4 h-4" /> Consumo de IA</div>
+        <div className="flex items-center gap-2 text-sm font-bold"><Sparkles className="w-4 h-4" /> {activeTenantName ?? "Sua empresa"}</div>
         <select
           aria-label="Mês"
           value={mes}
-          onChange={(e) => setMes(e.target.value)}
+          onChange={(e) => onMes(e.target.value)}
           className="rounded-lg border border-[var(--color-border-default)] bg-transparent px-3 py-1.5 text-sm"
         >
           {meses.map((m) => <option key={m.valor} value={m.valor}>{m.nome}</option>)}

@@ -57,3 +57,26 @@ export function resumirConsumo(mes: string, linhas: LinhaDeUso[]): ResumoDoMes {
 
   return { mes, total, porQuem, porDia: [...dias.values()].sort((a, b) => b.dia.localeCompare(a.dia)) };
 }
+
+export type LinhaDeUsoComEmpresa = LinhaDeUso & { tenant_id: string | null };
+
+export type ConsumoDaEmpresa = { id: string | null; nome: string; total: Soma; porQuem: Record<QuemGastou, Soma>; limite: number | null };
+
+/** Um resumo por empresa, da que mais gastou para a que menos gastou. Linhas sem empresa viram um item próprio. */
+export function resumirPorEmpresa(
+  mes: string,
+  linhas: LinhaDeUsoComEmpresa[],
+  empresas: Array<{ id: string; nome: string; limite: number | null }>,
+): ConsumoDaEmpresa[] {
+  const grupos = new Map<string | null, LinhaDeUso[]>();
+  for (const l of linhas) {
+    const g = grupos.get(l.tenant_id);
+    if (g) g.push(l);
+    else grupos.set(l.tenant_id, [l]);
+  }
+  return [...grupos].map(([id, doGrupo]) => {
+    const { total, porQuem } = resumirConsumo(mes, doGrupo);
+    const empresa = empresas.find((e) => e.id === id);
+    return { id, nome: id ? empresa?.nome ?? "Empresa removida" : "Sem empresa identificada", total, porQuem, limite: empresa?.limite ?? null };
+  }).sort((a, b) => b.total.tokens - a.total.tokens);
+}
