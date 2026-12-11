@@ -5,6 +5,7 @@ import { Bot, Workflow, Zap, ChevronRight, Activity, BookOpen, Lightbulb, AlertT
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
 import { useIAOverview } from "../../hooks/useIAOverview";
+import { ConsumoOpenAI } from "../../components/ai/ConsumoOpenAI";
 
 type Aba = "resumo" | "atividade" | "conhecimento";
 const ABAS: { id: Aba; label: string }[] = [
@@ -57,6 +58,7 @@ export default function VisaoGeralIA() {
             <Kpi icon={AlertTriangle} label="Erros (7 dias)" value={loading ? "…" : (ia?.erros7d ?? 0) + (ia?.falhasModelo7d ?? 0)} hint={`${ia?.falhasModelo7d ?? 0} falhas de modelo`} tone={baixa ? "warn" : undefined} />
             <Kpi icon={BookOpen} label="Conhecimento" value={loading ? "…" : ia?.conhecimentoTotal ?? 0} hint={`${ia?.aprendizados ?? 0} aprendizados ativos`} />
           </section>
+          <ConsumoOpenAI />
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {SHORTCUTS.map((s) => (
               <Link key={s.to} to={s.to} className="group">
