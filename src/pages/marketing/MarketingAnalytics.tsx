@@ -16,67 +16,49 @@ import { parseCurrencyBR } from "../../lib/utils";
 import { AquisicaoPanel } from "./AquisicaoPanel";
 import { GeradorLinkUtm } from "./GeradorLinkUtm";
 import { EmailResumoPanel } from "./EmailResumoPanel";
-import { apiFetch } from "../../lib/apiClient";
+import { DateRangeFilter, thisMonthRange } from "../../components/ui/DateRangeFilter";
 import { BotaoRelatorio } from "../../components/relatorio/BotaoRelatorio";
 
 const COLORS = ['#3b82f6', '#f43f5e', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4'];
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-interface AnalyticsServerSummary {
-  totalRevenue: number; totalSpent: number; totalLeads: number; closedLeads: number;
-  cac: number; avgDeal: number; roi: number;
-  sourceData: { name: string; revenue: number }[];
-}
 
 export default function MarketingAnalytics() {
   const { leads, financeEntries } = useData();
   const { activeTenantId } = useAuth();
   const { formatCurrency } = useLocalization();
 
-  // KPIs + receita por canal vêm de um cache no Redis-SPY quando disponível
-  // (GET /api/marketing/analytics-summary), mesma fórmula. O gráfico de
-  // evolução mensal (performanceData, abaixo) continua 100% client-side —
-  // agrupa só por nome do mês sem determinismo de ordem, não dá pra
-  // replicar fielmente no servidor.
-  const [serverSummary, setServerSummary] = useState<AnalyticsServerSummary | null>(null);
-  useEffect(() => {
-    setServerSummary(null);
-    if (!activeTenantId) return;
-    let cancelled = false;
-    apiFetch(`/api/marketing/analytics-summary?tenantId=${encodeURIComponent(activeTenantId)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { if (!cancelled && data) setServerSummary(data); })
-      .catch(() => { /* silencioso — cálculo client-side abaixo já cobre */ });
-    return () => { cancelled = true; };
-  }, [activeTenantId]);
+  // Período: tudo na tela (indicadores, canais, gasto) respeita o mesmo filtro. Padrão: este mês.
+  const [de, setDe] = useState<string | null>(() => thisMonthRange().from);
+  const [ate, setAte] = useState<string | null>(() => thisMonthRange().to);
+  const noPeriodo = (valor: unknown) => {
+    if (!de && !ate) return true;
+    const t = new Date(String(valor || "")).getTime();
+    if (Number.isNaN(t)) return false;
+    if (de && t < new Date(`${de}T00:00:00`).getTime()) return false;
+    if (ate && t > new Date(`${ate}T23:59:59`).getTime()) return false;
+    return true;
+  };
 
   // Gastos lançados à mão por canal (Marketing → Aquisição), para mostrar custo por lead em cada canal.
-  const [gastosLancados, setGastosLancados] = useState<{ source: string; amount: number }[]>([]);
+  const [gastosLancados, setGastosLancados] = useState<{ source: string; amount: number; month: string }[]>([]);
   useEffect(() => {
     if (!supabase || !activeTenantId) return;
     let cancelled = false;
-    supabase.from("marketing_spend").select("source, amount").eq("tenant_id", activeTenantId).limit(5000)
-      .then(({ data }) => { if (!cancelled) setGastosLancados((data || []).map((r: any) => ({ source: String(r.source || ""), amount: Number(r.amount) || 0 }))); });
+    supabase.from("marketing_spend").select("source, amount, month").eq("tenant_id", activeTenantId).limit(5000)
+      .then(({ data }) => { if (!cancelled) setGastosLancados((data || []).map((r: any) => ({ source: String(r.source || ""), amount: Number(r.amount) || 0, month: String(r.month || "") }))); });
     return () => { cancelled = true; };
   }, [activeTenantId]);
 
-  // Receita vinda de Marketing (simplificado como Total Recebido ou leads com status Fechado * valor)
-  // Como as despesas de marketing também não têm flag clara, pegamos tudo do tipo Pagar/Receber ou usamos apenas baseados em leads
-  const clientTotalRevenue = leads.filter(l => l.status === 'Fechado').reduce((s, l) => s + parseCurrencyBR(l.value), 0);
-  const clientTotalSpent = financeEntries.filter(f => f.type === 'Pagar' && ehGastoMarketing(f.category) && f.status === 'Pago').reduce((s, f) => s + f.value, 0);
-
-  const clientTotalLeads = leads.length;
-  const clientClosedLeads = leads.filter(l => l.status === 'Fechado').length;
-
-  const clientCac = clientTotalLeads > 0 ? (clientTotalSpent / clientTotalLeads) : 0;
-  const clientAvgDeal = clientClosedLeads > 0 ? (clientTotalRevenue / clientClosedLeads) : 0;
-  const clientRoi = clientTotalSpent > 0 ? (clientTotalRevenue / clientTotalSpent) : 0;
-
-  const totalRevenue = serverSummary?.totalRevenue ?? clientTotalRevenue;
-  const totalSpent = serverSummary?.totalSpent ?? clientTotalSpent;
-  const cac = serverSummary?.cac ?? clientCac;
-  const avgDeal = serverSummary?.avgDeal ?? clientAvgDeal;
-  const roi = serverSummary?.roi ?? clientRoi;
+  const leadsFiltro = useMemo(() => leads.filter((l) => noPeriodo(l.date || (l as any).createdAt)), [leads, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gastoFiltro = useMemo(() => financeEntries.filter((f) => f.type === 'Pagar' && ehGastoMarketing(f.category) && f.status === 'Pago' && noPeriodo(f.date)).reduce((s, f) => s + f.value, 0), [financeEntries, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fechadosLista = leadsFiltro.filter((l) => l.status === 'Fechado');
+  const totalRevenue = fechadosLista.reduce((s, l) => s + parseCurrencyBR(l.value), 0);
+  const totalSpent = gastoFiltro;
+  const totalLeads = leadsFiltro.length;
+  const fechados = fechadosLista.length;
+  const cac = totalLeads > 0 ? totalSpent / totalLeads : 0;
+  const avgDeal = fechados > 0 ? totalRevenue / fechados : 0;
+  const roi = totalSpent > 0 ? totalRevenue / totalSpent : 0;
 
   // Evolução mensal (agrupado por mês)
   const performanceData = useMemo(() => {
@@ -120,26 +102,22 @@ export default function MarketingAnalytics() {
     }));
   }, [leads, financeEntries]);
 
-  // Receita por Origem (Canais)
+  // Receita por origem (canal), no período.
   const clientSourceData = useMemo(() => {
     const srcMap: Record<string, number> = {};
-    leads.forEach(l => {
+    leadsFiltro.forEach(l => {
       if (l.status === 'Fechado') {
-        const src = l.source || 'Orgânico';
+        const src = canalDoLead(l as any);
         srcMap[src] = (srcMap[src] || 0) + parseCurrencyBR(l.value);
       }
     });
-
-    return Object.entries(srcMap)
-      .filter(([, revenue]) => revenue > 0)
-      .map(([name, revenue]) => ({ name, revenue }))
-      .sort((a, b) => b.revenue - a.revenue);
-  }, [leads]);
+    return Object.entries(srcMap).filter(([, revenue]) => revenue > 0).map(([name, revenue]) => ({ name, revenue })).sort((a, b) => b.revenue - a.revenue);
+  }, [leadsFiltro]);
 
   // Desempenho por canal de aquisição: de onde os leads vêm (UTM da campanha quando existe, senão a origem cadastrada) e quanto viram venda.
   const canais = useMemo(() => {
     const m = new Map<string, { leads: number; fechados: number; receita: number }>();
-    for (const l of leads) {
+    for (const l of leadsFiltro) {
       const c = canalDoLead(l as any);
       const x = m.get(c) ?? { leads: 0, fechados: 0, receita: 0 };
       x.leads++;
@@ -147,16 +125,16 @@ export default function MarketingAnalytics() {
       m.set(c, x);
     }
     const gasto = new Map<string, number>();
-    for (const g of gastosLancados) { const c = normalizarCanal(g.source); if (c) gasto.set(c, (gasto.get(c) ?? 0) + g.amount); }
+    const mesIni = de ? de.slice(0, 7) : "";
+    const mesFim = ate ? ate.slice(0, 7) : "";
+    for (const g of gastosLancados.filter((g) => (!mesIni || g.month.slice(0, 7) >= mesIni) && (!mesFim || g.month.slice(0, 7) <= mesFim))) { const c = normalizarCanal(g.source); if (c) gasto.set(c, (gasto.get(c) ?? 0) + g.amount); }
     for (const c of gasto.keys()) if (!m.has(c)) m.set(c, { leads: 0, fechados: 0, receita: 0 });
     return [...m.entries()].map(([nome, x]) => ({ nome, ...x, gasto: gasto.get(nome) ?? 0, cpl: x.leads > 0 && (gasto.get(nome) ?? 0) > 0 ? (gasto.get(nome)! / x.leads) : 0, cac: x.fechados > 0 && (gasto.get(nome) ?? 0) > 0 ? (gasto.get(nome)! / x.fechados) : 0, taxa: x.leads > 0 ? (x.fechados / x.leads) * 100 : 0, ticket: x.fechados > 0 ? x.receita / x.fechados : 0 }))
       .sort((a, b) => b.receita - a.receita || b.leads - a.leads).slice(0, 12);
-  }, [leads, gastosLancados]);
+  }, [leadsFiltro, gastosLancados, de, ate]);
 
-  const sourceData = (serverSummary?.sourceData ?? clientSourceData).map((s, i) => ({ ...s, color: COLORS[i % COLORS.length] }));
+  const sourceData = clientSourceData.map((s, i) => ({ ...s, color: COLORS[i % COLORS.length] }));
   const receitaCanais = sourceData.reduce((a, x) => a + x.revenue, 0);
-  const totalLeads = serverSummary?.totalLeads ?? clientTotalLeads;
-  const fechados = serverSummary?.closedLeads ?? clientClosedLeads;
   const maxLeadsCanal = Math.max(1, ...canais.map((c) => c.leads));
   const melhorCanal = canais.filter((c) => c.fechados > 0).sort((a, b) => b.taxa - a.taxa)[0];
   const [aba, setAba] = useState("geral");
@@ -170,6 +148,11 @@ export default function MarketingAnalytics() {
       actions={<BotaoRelatorio area="marketing" />}
       subtitle="De onde vêm seus leads, quanto custam e quanto viram venda. CPL = custo por lead · CAC = custo para conquistar um cliente · ROAS/ROI = retorno sobre o investimento."
     >
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <DateRangeFilter dateFrom={de} setDateFrom={setDe} dateTo={ate} setDateTo={setAte} />
+        <span className="text-xs text-[var(--color-text-muted)]">{totalLeads} lead(s) · {fechados} venda(s) no período. A evolução mês a mês mostra todo o histórico.</span>
+      </div>
+
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
           <TabsTrigger value="geral" className="gap-1.5"><LayoutDashboard className="w-3.5 h-3.5" /> Visão geral</TabsTrigger>
@@ -181,10 +164,10 @@ export default function MarketingAnalytics() {
 
         <TabsContent value="geral" className="space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <StatCard icon={DollarSign} color="#10b981" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={`${fechados} venda(s) fechada(s)`} hint="Soma dos leads com status Fechado." />
-            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={formatCurrency(cac)} sub={`${totalLeads} lead(s) · gasto ${formatCurrency(totalSpent)}`} hint="Investimento em marketing dividido pelo total de leads." />
+            <StatCard icon={DollarSign} color="#10b981" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={`${fechados} venda(s) fechada(s)`} hint="Soma dos leads com status Fechado no período." />
+            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={formatCurrency(cac)} sub={`${totalLeads} lead(s) · gasto ${formatCurrency(totalSpent)}`} hint="Investimento em marketing pago no período dividido pelo total de leads do período." />
             <StatCard icon={Target} color="#6366f1" label="Ticket médio" value={formatCurrency(avgDeal)} sub={fechados > 0 ? "por venda fechada" : "sem vendas ainda"} hint="Receita dividida pelo número de vendas fechadas." />
-            <StatCard icon={Activity} color="#3b82f6" label="Retorno (ROI)" value={<>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></>} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento em marketing." />
+            <StatCard icon={Activity} color="#3b82f6" label="Retorno (ROI)" value={<>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></>} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento em marketing, no período." />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
@@ -217,7 +200,7 @@ export default function MarketingAnalytics() {
 
             <Card className="p-4 sm:p-6 lg:col-span-2 min-w-0">
               <h3 className="text-sm font-bold text-[var(--color-text-primary)] mb-1 flex items-center gap-2"><PieChartIcon className="w-4 h-4 text-[var(--color-primary-blue)]" /> Receita por canal</h3>
-              <p className="text-[11px] text-[var(--color-text-muted)] mb-4">Vendas fechadas, por origem do lead.</p>
+              <p className="text-[11px] text-[var(--color-text-muted)] mb-4">Vendas fechadas no período, por canal do lead.</p>
               {sourceData.length === 0 ? (
                 <EmptyState icon={PieChartIcon} title="Nenhuma venda por canal" description="Quando um lead for fechado, a origem dele aparece aqui." className="py-10" />
               ) : (
