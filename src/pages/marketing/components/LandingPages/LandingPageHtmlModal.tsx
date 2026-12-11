@@ -25,6 +25,11 @@ interface Props {
   onModeloPronto?: () => void;
 }
 
+const REGRA_MIDIA = {
+  video: { pasta: "paginas", tipos: ["video/mp4", "video/webm"], maxMb: 50, formato: "Envie o vídeo em MP4 ou WebM.", grande: "Para vídeos maiores, publique no YouTube ou Vimeo e cole o link." },
+  pdf: { pasta: "products", tipos: ["application/pdf"], maxMb: 25, formato: "Envie um arquivo PDF.", grande: "Reduza o PDF ou cole o link de onde ele está." },
+};
+
 const lerArquivo = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = () => no(new Error("Não foi possível ler o arquivo.")); r.readAsText(f); });
 
 /** Landing page em HTML próprio: criada pela IA a partir de uma descrição ou importada de arquivo. Fica no ar em /p/<id>, isolada, e cada envio vira lead. */
@@ -46,6 +51,9 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [enviandoIcone, setEnviandoIcone] = useState(false);
   const { activeTenantId } = useAuth();
   const arqIcone = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState<"" | "video" | "pdf">("");
+  const arqVideo = useRef<HTMLInputElement>(null);
+  const arqPdf = useRef<HTMLInputElement>(null);
   const [gerando, setGerando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const arqPagina = useRef<HTMLInputElement>(null);
@@ -87,7 +95,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
 
   const enviarIcone = async (file: File) => {
     if (!supabase || !activeTenantId) return;
-    if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(file.type)) { toast.error("Use PNG, JPG, WebP ou SVG."); return; }
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Use PNG, JPG ou WebP."); return; }
     if (file.size > 1024 * 1024) { toast.error("O ícone passa de 1 MB."); return; }
     setEnviandoIcone(true);
     try {
@@ -99,6 +107,25 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     } catch (e: any) { toast.error(`Não foi possível enviar o ícone: ${e?.message || "erro"}`); }
     setEnviandoIcone(false);
     if (arqIcone.current) arqIcone.current.value = "";
+  };
+
+  /** Sobe o vídeo ou o PDF do computador e coloca o link público no campo. Vale depois de salvar a página. */
+  const enviarMidia = async (file: File | undefined, tipo: "video" | "pdf") => {
+    if (!file || !supabase || !activeTenantId) return;
+    const regra = REGRA_MIDIA[tipo];
+    if (!regra.tipos.includes(file.type)) { toast.error(regra.formato); return; }
+    if (file.size > regra.maxMb * 1024 * 1024) { toast.error(`O arquivo passa de ${regra.maxMb} MB. ${regra.grande}`); return; }
+    setEnviando(tipo);
+    try {
+      const seguro = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-60);
+      const path = `${activeTenantId}/lp/${id}/${Date.now()}-${seguro}`;
+      const { error } = await supabase.storage.from(regra.pasta).upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      const url = supabase.storage.from(regra.pasta).getPublicUrl(path).data.publicUrl;
+      (tipo === "video" ? setVideoUrl : setPdfUrl)(url);
+      toast.success(`${tipo === "video" ? "Vídeo" : "PDF"} enviado. Salve a página para ele aparecer no site.`);
+    } catch (e: any) { toast.error(`Não foi possível enviar: ${e?.message || "erro"}`); }
+    setEnviando("");
   };
 
   const salvar = async () => {
@@ -115,7 +142,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   return (
     <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl" title={pagina ? "Editar página em HTML" : "Nova página com IA ou HTML"}
       description="A página fica no ar em um link do sistema, conta visitas e cliques e cada formulário enviado vira lead em Vendas."
-      footer={<div className="flex items-center justify-between gap-2 w-full">{pagina ? <a href={`${window.location.origin}/p/${id}?previa=1`} target="_blank" rel="noreferrer" title="Modo de teste: não conta visita, clique nem lead" className="text-xs font-bold text-blue-400 hover:underline">Ver prévia (não conta visita)</a> : <span />}<div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div></div>}>
+      footer={<div className="flex items-center justify-between gap-2 w-full">{pagina ? <a href={`${window.location.origin}/p/${id}?previa=1`} target="_blank" rel="noreferrer" title="Modo de teste: não conta visita, clique nem lead" className="text-xs font-bold text-blue-400 hover:underline">Ver prévia (não conta visita)</a> : <span />}<div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !!enviando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div></div>}>
       <div className="space-y-4">
         <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
         <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} empresa={empresaSlug} onEmpresa={setEmpresaSlug} onEstado={setEstadoSlug} />
@@ -154,11 +181,25 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
 
         {html && (
           <div className="grid sm:grid-cols-2 gap-3">
-            <div><label className={rotulo}>Link do vídeo (YouTube, Vimeo ou .mp4)</label><input className={campoInput + " mt-1"} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." /></div>
-            <div><label className={rotulo}>Link do PDF para baixar (página de obrigado)</label><input className={campoInput + " mt-1"} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://..." /></div>
+            <div>
+              <label className={rotulo}>Vídeo (link do YouTube, Vimeo ou arquivo)</label>
+              <input ref={arqVideo} type="file" accept={REGRA_MIDIA.video.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "video"); e.target.value = ""; }} />
+              <div className="mt-1 flex items-center gap-2">
+                <input className={campoInput} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." />
+                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqVideo.current?.click()}>{enviando === "video" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
+            <div>
+              <label className={rotulo}>PDF para baixar (página de obrigado)</label>
+              <input ref={arqPdf} type="file" accept={REGRA_MIDIA.pdf.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "pdf"); e.target.value = ""; }} />
+              <div className="mt-1 flex items-center gap-2">
+                <input className={campoInput} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://... ou envie o arquivo" />
+                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqPdf.current?.click()}>{enviando === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
             <div className="sm:col-span-2">
               <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
-              <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
+              <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
               <div className="mt-1 flex items-center gap-2">
                 {(favicon || faviconDoHtml(html)) ? <img src={favicon || faviconDoHtml(html)} alt="" className="h-8 w-8 rounded object-contain bg-white border border-white/10" /> : <div className="h-8 w-8 rounded border border-dashed border-white/15" />}
                 <input className={campoInput} value={favicon} onChange={(e) => setFavicon(e.target.value)} maxLength={600} placeholder={faviconDoHtml(html) ? "Usando o ícone que a página já declara (cole um link para trocar)" : "https://… ou envie a logo"} />
