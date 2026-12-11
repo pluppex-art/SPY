@@ -10,11 +10,19 @@ import { apiFetch } from "../../lib/apiClient";
 import { CampanhaDetalhe } from "./CampanhaDetalhe";
 import { type Campanha, formatadores, grupoStatus, varianteStatus } from "./campanhasComum";
 import { Exibicao } from "../../components/ui/exibicao";
+import { Busca, Paginas, normal } from "../dashboard/components/ListaLonga";
 
 interface Resposta { configurado: boolean; campanhas?: Campanha[]; moeda?: string; conta?: string; parcial?: boolean; atualizadoEm?: string; error?: string }
 type Chave = "nome" | "status" | "orcamento" | "resultados" | "custoPorResultado" | "gasto" | "impressoes" | "cliques" | "ctr" | "cpc";
 
 const PERIODOS = [7, 14, 30, 90];
+const DESEMPENHOS = [{ id: "todos", l: "Todos os desempenhos" }, { id: "com", l: "Com resultados" }, { id: "sem", l: "Sem resultados" }, { id: "semGasto", l: "Gastando sem resultado" }] as const;
+const ORDENS: { v: string; l: string; k: Chave; asc: boolean }[] = [
+  { v: "gasto:desc", l: "Maior valor usado", k: "gasto", asc: false }, { v: "resultados:desc", l: "Mais resultados", k: "resultados", asc: false },
+  { v: "custoPorResultado:asc", l: "Menor custo por resultado", k: "custoPorResultado", asc: true }, { v: "ctr:desc", l: "Maior CTR", k: "ctr", asc: false },
+  { v: "impressoes:desc", l: "Mais impressões", k: "impressoes", asc: false }, { v: "cliques:desc", l: "Mais cliques", k: "cliques", asc: false },
+  { v: "nome:asc", l: "Nome (A a Z)", k: "nome", asc: true },
+];
 const FILTROS = [{ id: "todas", l: "Todas" }, { id: "ativas", l: "Ativas" }, { id: "pausadas", l: "Pausadas" }, { id: "outras", l: "Outras" }] as const;
 
 /** Lista de campanhas dos canais de anúncio (Meta Ads hoje) com resumo no topo. Clicar numa campanha abre o detalhe dela. */
@@ -23,11 +31,13 @@ export function CampanhasLista() {
   const navigate = useNavigate();
   const [dias, setDias] = useState(30);
   const [canal, setCanal] = useState<"meta" | "google">("meta");
-  const [iniciado, setIniciado] = useState(false); // nada é buscado no Meta até a pessoa clicar em "Carregar campanhas"
+  const iniciado = true; // abre já buscando (o servidor guarda a resposta por 10 minutos)
   const [dados, setDados] = useState<Resposta | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("todas");
   const [busca, setBusca] = useState("");
+  const [objetivo, setObjetivo] = useState("todos");
+  const [desempenho, setDesempenho] = useState<(typeof DESEMPENHOS)[number]["id"]>("todos");
   const [ordem, setOrdem] = useState<{ k: Chave; asc: boolean }>({ k: "gasto", asc: false });
   const [aberta, setAberta] = useState<Campanha | null>(null);
 
@@ -47,10 +57,18 @@ export function CampanhasLista() {
 
   const lista = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    const f = (dados?.campanhas || []).filter((c) => (filtro === "todas" || grupoStatus(c.status) === filtro) && (!t || c.nome.toLowerCase().includes(t) || c.id.includes(t)));
-    const v = (c: Campanha): string | number => (ordem.k === "nome" ? c.nome.toLowerCase() : ordem.k === "status" ? c.statusRotulo : ordem.k === "orcamento" ? c.orcamento.valor : c[ordem.k]);
+    const f = (dados?.campanhas || []).filter((c) => (filtro === "todas" || grupoStatus(c.status) === filtro)
+      && (objetivo === "todos" || c.objetivoRotulo === objetivo)
+      && (desempenho === "todos" || (desempenho === "com" ? c.resultados > 0 : desempenho === "sem" ? c.resultados === 0 : c.resultados === 0 && c.gasto > 0))
+      && (!t || normal(c.nome).includes(normal(t)) || c.id.includes(t)));
+    // custo por resultado 0 = sem resultado: vai sempre para o fim, para "menor custo" não começar pelas que não converteram
+    const v = (c: Campanha): string | number => (ordem.k === "nome" ? normal(c.nome) : ordem.k === "status" ? c.statusRotulo : ordem.k === "orcamento" ? c.orcamento.valor : ordem.k === "custoPorResultado" && c.custoPorResultado === 0 ? (ordem.asc ? 1e15 : -1) : c[ordem.k]);
     return [...f].sort((a, b) => { const x = v(a), y = v(b); const d = x > y ? 1 : x < y ? -1 : 0; return ordem.asc ? d : -d; });
-  }, [dados, filtro, busca, ordem]);
+  }, [dados, filtro, busca, ordem, objetivo, desempenho]);
+  const objetivos = useMemo(() => [...new Set((dados?.campanhas || []).map((c) => c.objetivoRotulo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [dados]);
+  const filtrando = filtro !== "todas" || objetivo !== "todos" || desempenho !== "todos" || busca.trim() !== "";
+  const limpar = () => { setFiltro("todas"); setObjetivo("todos"); setDesempenho("todos"); setBusca(""); };
+  const select = "h-9 px-2.5 rounded-lg text-xs font-bold border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)] cursor-pointer";
 
   const resumo = useMemo(() => {
     const t = lista.reduce((a, c) => ({ gasto: a.gasto + c.gasto, impressoes: a.impressoes + c.impressoes, cliques: a.cliques + c.cliques, resultados: a.resultados + c.resultados }), { gasto: 0, impressoes: 0, cliques: 0, resultados: 0 });
@@ -92,16 +110,12 @@ export function CampanhasLista() {
             <select value={dias} onChange={(e) => setDias(Number(e.target.value))} aria-label="Período" className="h-9 px-2 rounded-lg text-xs font-bold border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]">
               {PERIODOS.map((p) => <option key={p} value={p}>Últimos {p} dias</option>)}
             </select>
-            {iniciado
-              ? <Button variant="outline" onClick={() => void carregar(true)} disabled={carregando} className="h-9 px-3 text-xs gap-1.5" aria-label="Atualizar">{carregando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}</Button>
-              : <Button onClick={() => setIniciado(true)} className="h-9 px-4 text-xs font-bold gap-1.5"><Facebook className="w-3.5 h-3.5" /> Carregar campanhas</Button>}
+            <Button variant="outline" onClick={() => void carregar(true)} disabled={carregando} className="h-9 px-3 text-xs gap-1.5" aria-label="Atualizar campanhas">{carregando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Atualizar</Button>
           </div>)}
       </div>
 
       {canal === "google" ? (
         <Card className="p-6"><EmptyState icon={Globe} title="Nenhuma campanha do Google Ads por aqui ainda" description="Para listar as campanhas do Google Ads o SPY precisa de credenciais de desenvolvedor e da autorização (OAuth) do Google. Quando isso estiver conectado, a lista aparece neste mesmo lugar." className="py-6" /></Card>
-      ) : !iniciado ? (
-        <Card className="p-6"><EmptyState icon={Facebook} title="Nenhuma campanha carregada" description="Clique em “Carregar campanhas” para buscar as campanhas do Meta Ads no período escolhido. Os dados só são buscados quando você clicar." className="py-6" /></Card>
       ) : naoConectado ? (
         <Card className="p-6 border-dashed">
           <EmptyState icon={Facebook} title="Conecte o Meta Ads para ver suas campanhas" description="Cadastre o ID da conta de anúncios e um token de leitura (ads_read) em Integrações. O SPY só lê os dados: não cria, altera nem pausa nada." className="py-6" />
@@ -117,24 +131,33 @@ export function CampanhasLista() {
         </div>
 
         <Card className="overflow-hidden">
-          <div className="p-3 sm:p-4 flex flex-wrap items-center gap-2 border-b border-[var(--color-border-default)]">
-            <div className="relative flex-1 min-w-[180px] max-w-sm">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-faint)]" />
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar campanha por nome ou ID…" className="w-full h-9 pl-8 pr-2 rounded-lg text-xs font-medium border border-[var(--color-border-default)] bg-[var(--color-surface)] text-[var(--color-text-primary)]" />
+          <div className="p-3 sm:p-4 space-y-3 border-b border-[var(--color-border-default)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <Busca value={busca} onChange={setBusca} placeholder="Buscar campanha por nome ou ID…" />
+              <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Status">{FILTROS.map((f) => {
+                const n = (dados.campanhas || []).filter((c) => f.id === "todas" || grupoStatus(c.status) === f.id).length;
+                return <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border cursor-pointer ${filtro === f.id ? "bg-[var(--color-primary-blue)] !text-white border-transparent" : "bg-transparent text-[var(--color-text-muted)] border-[var(--color-border-default)]"}`}>{f.l} · {n}</button>;
+              })}</div>
             </div>
-            <div className="flex gap-1.5 flex-wrap">{FILTROS.map((f) => {
-              const n = (dados.campanhas || []).filter((c) => f.id === "todas" || grupoStatus(c.status) === f.id).length;
-              return <button key={f.id} type="button" onClick={() => setFiltro(f.id)} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${filtro === f.id ? "bg-[var(--color-primary-blue)] text-white border-transparent" : "bg-transparent text-[var(--color-text-muted)] border-[var(--color-border-default)]"}`}>{f.l} · {n}</button>;
-            })}</div>
-            <span className="ml-auto text-[11px] text-[var(--color-text-faint)] hidden md:inline">{dados.conta ? `${dados.conta} · ` : ""}{dados.atualizadoEm ? `atualizado às ${new Date(dados.atualizadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={objetivo} onChange={(e) => setObjetivo(e.target.value)} aria-label="Objetivo" className={select}><option value="todos">Todos os objetivos</option>{objetivos.map((o) => <option key={o} value={o}>{o}</option>)}</select>
+              <select value={desempenho} onChange={(e) => setDesempenho(e.target.value as typeof desempenho)} aria-label="Desempenho" className={select}>{DESEMPENHOS.map((d) => <option key={d.id} value={d.id}>{d.l}</option>)}</select>
+              <select value={`${ordem.k}:${ordem.asc ? "asc" : "desc"}`} onChange={(e) => { const o = ORDENS.find((x) => x.v === e.target.value); if (o) setOrdem({ k: o.k, asc: o.asc }); }} aria-label="Ordenar por" className={select}>
+                {!ORDENS.some((o) => o.v === `${ordem.k}:${ordem.asc ? "asc" : "desc"}`) && <option value={`${ordem.k}:${ordem.asc ? "asc" : "desc"}`}>Ordem da tabela</option>}
+                {ORDENS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+              {filtrando && <button type="button" onClick={limpar} className="h-9 px-3 rounded-lg text-xs font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer">Limpar filtros</button>}
+              <span className="ml-auto text-[11px] text-[var(--color-text-faint)] hidden md:inline">{dados.conta ? `${dados.conta} · ` : ""}{dados.atualizadoEm ? `atualizado às ${new Date(dados.atualizadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
+            </div>
           </div>
           {dados.parcial && <p className="px-4 py-2 text-[11px] text-[var(--color-warning,#b45309)]">⚠ O Meta respondeu só parte dos dados. Alguns números podem estar incompletos; tente atualizar.</p>}
           {lista.length === 0 ? <EmptyState icon={Facebook} title={(dados.campanhas || []).length ? "Nenhuma campanha com esse filtro" : "Nenhuma campanha nessa conta"} description={(dados.campanhas || []).length ? "Mude o filtro ou a busca." : "Quando houver campanhas no Gerenciador de Anúncios, elas aparecem aqui."} className="py-10 border-none rounded-none" /> : (
+            <div className="pb-3 [&>nav]:px-4"><Paginas itens={lista} tamanho={10} chave={`${filtro}|${busca}|${objetivo}|${desempenho}|${ordem.k}${ordem.asc}|${dias}`}>{(pagina) => (<>
             <div className="overflow-x-auto">
               <Exibicao id="marketing-campanhaslista" natural="lista"><table className="w-full text-xs min-w-[920px]">
                 <thead className="bg-[var(--color-surface-sunken)]"><tr><Th k="nome" dir="left">Campanha</Th><Th k="status" dir="left">Status</Th><Th k="orcamento">Orçamento</Th><Th k="resultados">Resultados</Th><Th k="custoPorResultado">Custo/resultado</Th><Th k="gasto">Valor usado</Th><Th k="impressoes">Impressões</Th><Th k="cliques">Cliques</Th><Th k="ctr">CTR</Th><Th k="cpc">CPC</Th><th className="w-8" /></tr></thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
-                  {lista.map((c) => (
+                  {pagina.map((c) => (
                     <tr key={c.id} onClick={() => setAberta(c)} className="cursor-pointer hover:bg-[var(--color-surface-sunken)]/70">
                       <td className="py-3 px-3 max-w-[300px]">
                         <div className="flex items-center gap-2.5 min-w-0"><span className="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-500 flex items-center justify-center shrink-0"><Facebook className="w-3.5 h-3.5" /></span>
@@ -153,7 +176,7 @@ export function CampanhasLista() {
                     </tr>))}
                 </tbody>
               </table></Exibicao>
-            </div>
+            </div></>)}</Paginas></div>
           )}
         </Card>
       </>)}

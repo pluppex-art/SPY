@@ -260,7 +260,7 @@ export default function MarketingCampanhas() {
         ))}
       </div>
 
-      {/* Campanhas do Meta Ads: só busca no Meta quando a pessoa clica no botão */}
+      {/* Campanhas do Meta Ads: abre já buscando; o servidor guarda a resposta por 10 minutos */}
       <div className="mb-8"><CampanhasLista /></div>
 
     </PageContainer>
