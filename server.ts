@@ -12,7 +12,7 @@ import { diaDoGanhoISO } from "./src/lib/vendasDiretas.js";
 import { mapaPapelPorEtapa, statusPelaEtapa } from "./src/lib/statusPelaEtapa.js";
 import express from "express";
 import rateLimit from "express-rate-limit";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID, randomBytes, createHash, timingSafeEqual } from "crypto";
 import axios from "axios";
@@ -38,7 +38,7 @@ import { sendTenantEmail, sendPlatformEmail } from "./server/mailer.js";
 import { emailNotifyTenant } from "./server/emailNotify.js";
 import { emailDeVendasRecebidas } from "./server/vendaPorEmail.js";
 import { conferirEndereco } from "./server/enderecoPaginas.js";
-import { INSTRUCAO_LP, limparHtmlGerado, lpIaLiberada, montarPedidoLP } from "./server/landingIa.js";
+import { INSTRUCAO_LP, limparHtmlGerado, lpIaLiberada, montarPedidoLP, INSTRUCAO_AJUSTE_LP, aplicarTrocas } from "./server/landingIa.js";
 import { registerPublicacaoRoutes } from "./server/publicacao.js";
 import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
@@ -7408,7 +7408,22 @@ app.post("/api/ai/gerar-landing", requireUser, landingIaLimiter, async (req: any
   if (!tenantId) return;
   if (!lpIaLiberada(tenantId)) return res.status(402).json({ error: "pago", mensagem: "Criar página com IA será um recurso pago. Em breve você poderá contratar." });
   if (!(await saas.isAiAllowed(tenantId))) return res.status(429).json({ error: "sem_saldo" });
+  // Pensar pouco: escrever uma página não pede raciocínio longo, e a resposta precisa caber no tempo do servidor.
+  const pensar = { thinkingLevel: ThinkingLevel.LOW };
   try {
+    if (typeof htmlAnterior === "string" && htmlAnterior && typeof ajuste === "string" && ajuste.trim()) {
+      const r = await aiContext.run({ tenantId }, () => ai.models.generateContent({
+        model: "gemini-3.1-flash-lite", // ajuste é tarefa curta; nos testes foi o de resposta mais estável (5 a 15 s)
+        contents: [{ role: "user", parts: [{ text: montarPedidoLP(prompt, htmlAnterior, ajuste) }] }],
+        config: {
+          systemInstruction: INSTRUCAO_AJUSTE_LP, responseMimeType: "application/json", maxOutputTokens: 16000, thinkingConfig: pensar,
+          responseSchema: { type: Type.OBJECT, properties: { trocas: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { antes: { type: Type.STRING }, depois: { type: Type.STRING } }, required: ["antes", "depois"] } } }, required: ["trocas"] },
+        },
+      }));
+      let trocado: string | null = null;
+      try { trocado = aplicarTrocas(htmlAnterior, JSON.parse(String((r as any).text ?? "{}")).trocas); } catch { /* resposta cortada: cai na reescrita */ }
+      if (trocado && /<form[\s>]/i.test(trocado)) return res.json({ titulo: "", html: trocado, htmlObrigado: "" });
+    }
     const resposta = await aiContext.run({ tenantId }, () => ai.models.generateContent({
       model: "gemini-3.6-flash",
       contents: [{ role: "user", parts: [{ text: montarPedidoLP(prompt, typeof htmlAnterior === "string" ? htmlAnterior : undefined, typeof ajuste === "string" ? ajuste : undefined) }] }],
@@ -7416,6 +7431,7 @@ app.post("/api/ai/gerar-landing", requireUser, landingIaLimiter, async (req: any
         systemInstruction: INSTRUCAO_LP,
         responseMimeType: "application/json",
         maxOutputTokens: 32000,
+        thinkingConfig: pensar,
         responseSchema: { type: Type.OBJECT, properties: { titulo: { type: Type.STRING }, html: { type: Type.STRING }, htmlObrigado: { type: Type.STRING } }, required: ["titulo", "html"] },
       },
     }));

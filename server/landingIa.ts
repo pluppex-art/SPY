@@ -24,6 +24,26 @@ export function limparHtmlGerado(html: string): string {
     .slice(0, HTML_LP_MAX);
 }
 
+/** Ajuste em página pronta: a IA devolve só os trechos que mudam (bem mais rápido que reescrever tudo). */
+export const INSTRUCAO_AJUSTE_LP = `Você ajusta uma landing page em HTML já pronta, em português do Brasil.
+Devolva em "trocas" a lista de substituições, cada uma com "antes" (trecho copiado EXATAMENTE da página atual, caractere por caractere, curto mas único) e "depois" (o texto que entra no lugar). Para inserir algo, repita o trecho vizinho em "antes" e devolva ele junto com o novo em "depois". Para apagar, "depois" vazio.
+Mexa só no que foi pedido. Não adicione JavaScript. Não remova o formulário nem os atributos name, data-spy-video e data-spy-pdf. Não invente depoimentos, números, prêmios, preços ou prazos.`;
+
+/** Aplica as substituições da IA. Devolve null se alguma não casar exatamente uma vez (aí vale reescrever a página). */
+export function aplicarTrocas(html: string, trocas: unknown): string | null {
+  if (!Array.isArray(trocas) || !trocas.length) return null;
+  let saida = html;
+  for (const t of trocas) {
+    const antes = String(t?.antes ?? "");
+    if (!antes) return null;
+    const em = saida.indexOf(antes);
+    if (em < 0 || saida.indexOf(antes, em + 1) >= 0) return null;
+    // Só o trecho novo passa pela limpeza: o resto é a página como a pessoa a enviou.
+    saida = saida.slice(0, em) + limparHtmlGerado(String(t?.depois ?? "")) + saida.slice(em + antes.length);
+  }
+  return saida.slice(0, HTML_LP_MAX);
+}
+
 export const INSTRUCAO_LP = `Você cria landing pages de captação de leads em HTML para pequenas e médias empresas brasileiras.
 Regras:
 - Devolva UMA página HTML completa e autossuficiente (<!DOCTYPE html>, <head> com meta viewport e <title>, CSS dentro de <style>). Português do Brasil.

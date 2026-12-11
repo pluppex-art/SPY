@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { limparHtmlGerado, lpIaLiberada } from "../../server/landingIa.js";
+import { limparHtmlGerado, lpIaLiberada, aplicarTrocas } from "../../server/landingIa.js";
 import { montarDocumento } from "../../src/lib/paginaHtml.js";
 import { normalizarConteudoLP } from "../../src/lib/paginaLP.js";
 
@@ -73,4 +73,12 @@ test("ícone da aba: lê o do HTML da página e só aceita https", () => {
   assert.equal(faviconDoHtml('<link rel="stylesheet" href="https://x.com/a.css">'), "");
   assert.equal(faviconDoHtml('<link rel="icon" href="/favicon.svg">'), "");
   assert.equal(normalizarConteudoLP({ favicon: "http://x.com/a.png" }).favicon, "");
+});
+
+test("ajuste: aplica só os trechos trocados e recusa trecho que não existe ou repete", () => {
+  const html = "<h1>Oi</h1><form><input name=nome></form><p>a</p><p>a</p>";
+  assert.equal(aplicarTrocas(html, [{ antes: "<h1>Oi</h1>", depois: "<h1 onclick=x()>Olá</h1>" }]), "<h1>Olá</h1><form><input name=nome></form><p>a</p><p>a</p>");
+  assert.equal(aplicarTrocas(html, [{ antes: "<p>a</p>", depois: "" }]), null);
+  assert.equal(aplicarTrocas(html, [{ antes: "não existe", depois: "x" }]), null);
+  assert.equal(aplicarTrocas(html, []), null);
 });

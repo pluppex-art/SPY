@@ -75,6 +75,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     try {
       const r = await apiFetch("/api/ai/gerar-landing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(comAjuste ? { prompt: pedido || nome || "Página de captação", htmlAnterior: html, ajuste } : { prompt: pedido }) });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 504) { toast.error("A IA demorou demais para responder. Peça um ajuste menor ou tente de novo."); setGerando(false); return; }
       if (!r.ok) { toast.error(j?.mensagem || (j?.error === "sem_saldo" ? "O saldo de IA da empresa acabou." : j?.error) || "Não foi possível criar a página agora."); setGerando(false); return; }
       setHtml(j.html); if (j.htmlObrigado) setObrigado(j.htmlObrigado); else if (!comAjuste) setObrigado("");
       if (!nome.trim() && j.titulo) setNome(j.titulo);
