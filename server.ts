@@ -7384,9 +7384,17 @@ app.post("/api/ai/ler-comprovante", requireUser, comprovanteLimiter, async (req:
 
 // Endereço das landing pages (<empresa>.<domínio>/<página>): nome da empresa + conferência do nome da página.
 app.get("/api/lp/endereco", requireUser, async (req: any, res) => {
-  const tenantId = await resolveRequestedTenantId(req, res);
+  let tenantId = await resolveRequestedTenantId(req, res);
   if (!tenantId) return;
-  try { res.json(await conferirEndereco(supabaseService, tenantId, String(req.query.pagina ?? "").toLowerCase().slice(0, 60), String(req.query.daPagina ?? ""))); }
+  try {
+    // Página que já existe: o endereço é o da empresa DONA dela, não o de quem está logado (um administrador edita página de cliente).
+    // A leitura passa pelas regras de acesso do usuário, então só acha página que ele pode ver.
+    const daPagina = String(req.query.daPagina ?? "");
+    if (/^[0-9a-f-]{36}$/i.test(daPagina)) {
+      const { data: dona } = await req.supabase.from("marketing_landing_pages").select("tenant_id").eq("id", daPagina).maybeSingle();
+      if (dona?.tenant_id) tenantId = dona.tenant_id as string;
+    }
+    res.json(await conferirEndereco(supabaseService, tenantId, String(req.query.pagina ?? "").toLowerCase().slice(0, 60), String(req.query.daPagina ?? ""))); }
   catch (e: any) { console.error("[lp/endereco]", e?.message); res.status(500).json({ error: "Não foi possível conferir agora." }); }
 });
 

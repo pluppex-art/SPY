@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { apiFetch } from "../../../../lib/apiClient";
+import { useAuth } from "../../../../contexts/AuthContext";
 import { DOMINIO_LP, gerarSlug, slugValido } from "../../../../lib/slugLP";
 import { campoInput } from "../Formularios/CamposLista";
 
@@ -15,13 +16,14 @@ export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, on
 }) {
   const [estado, setEstado] = useState<EstadoEndereco>("vazio");
   const [motivo, setMotivo] = useState("");
+  const { activeTenantId } = useAuth();
 
   useEffect(() => {
     if (slug && !slugValido(slug)) { setEstado("invalido"); setMotivo("Use de 3 a 40 letras minúsculas, números ou hífen."); return; }
     setEstado(slug ? "conferindo" : "vazio");
     const t = setTimeout(async () => {
       try {
-        const r = await apiFetch(`/api/lp/endereco?pagina=${encodeURIComponent(slug)}&daPagina=${encodeURIComponent(idPagina)}`);
+        const r = await apiFetch(`/api/lp/endereco?pagina=${encodeURIComponent(slug)}&daPagina=${encodeURIComponent(idPagina)}${activeTenantId ? `&tenantId=${encodeURIComponent(activeTenantId)}` : ""}`);
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error);
         if (j.empresa) onEmpresa(j.empresa);
@@ -29,7 +31,7 @@ export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, on
       } catch { setEstado("invalido"); setMotivo("Não foi possível conferir agora."); }
     }, 350);
     return () => clearTimeout(t);
-  }, [slug, idPagina]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slug, idPagina, activeTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onEstado?.(estado); }, [estado, onEstado]);
 
   return (

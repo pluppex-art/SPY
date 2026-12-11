@@ -80,7 +80,7 @@ export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, o
             </div>
           </div>
           {page.hospedada && (
-            <a href={`https://${page.url}?previa=1`} target="_blank" rel="noreferrer" title="Abre a página em modo de teste: não conta visita, clique nem lead"
+            <a href={`${window.location.origin}/p/${page.id}?previa=1`} target="_blank" rel="noreferrer" title="Abre a página em modo de teste: não conta visita, clique nem lead"
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/10 text-xs font-bold text-slate-300 hover:text-blue-400 hover:bg-blue-500/10 transition-colors">
               <Eye className="w-4 h-4" /> Prévia
             </a>
