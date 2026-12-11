@@ -1,5 +1,6 @@
 import { CAMPOS_PADRAO } from "../../lib/formularioCampos";
 import { useState, useMemo, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { FileText, ChevronRight, Plus, Trash2, Sparkles, CheckCircle2, PauseCircle, Globe } from "lucide-react";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, FilterChips, usePeriodoIndicadores } from "../../components/ui/kpi-filter-card";
@@ -27,7 +28,10 @@ export default function MarketingFormularios() {
   const { activeTenantId } = useAuth();
   const { marketingForms, addMarketingForm, deleteMarketingForm, ensureNicheModulesLoaded } = useData();
   useEffect(() => { ensureNicheModulesLoaded(); }, [ensureNicheModulesLoaded]);
-  const [selected, setSelected] = useState<FormDefinition | null>(null);
+  // Guarda só o id: o formulário aberto é sempre o da lista atual, então o que for salvo aparece na hora.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { key: visita } = useLocation();
+  useEffect(() => { setSelectedId(null); }, [visita]); // clicar em "Formulários" no menu volta para a lista
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [busca, setBusca] = useState("");
   const [statusFiltro, setStatusFiltro] = useState("");
@@ -65,6 +69,8 @@ export default function MarketingFormularios() {
     return list;
   }, [marketingForms, activeTenantId]);
 
+  const selected = forms.find((f) => f.id === selectedId) ?? null;
+
   const origens = useMemo(() => Array.from(new Set(forms.map(f => f.source).filter(Boolean))).sort() as string[], [forms]);
   const formsFiltrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -89,6 +95,7 @@ export default function MarketingFormularios() {
       if (!criado) return; // o erro já foi mostrado
       toast.success("Formulário criado. Edite os campos e divulgue o link.");
       setIsModalOpen(false);
+      setSelectedId(id); // abre o formulário novo para já editar as perguntas
       return;
     }
     const criado: any = await addMarketingForm({
@@ -121,7 +128,7 @@ export default function MarketingFormularios() {
     <PageContainer
       title="Formulários"
       subtitle="Gerencie os formulários de captação de leads ligados a Vendas."
-      actions={!selected && (
+      actions={(
         <button
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-2 px-4 py-2.5 bg-orange-500/10 border border-orange-500/20 rounded-xl text-[11px] font-black text-orange-400 hover:bg-orange-500/20 uppercase tracking-widest transition-colors"
@@ -134,7 +141,7 @@ export default function MarketingFormularios() {
         {selected ? (
           <motion.div key="detail" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
             <div className="flex items-center gap-2 mb-4 sm:mb-6 min-w-0">
-              <button onClick={() => setSelected(null)}
+              <button onClick={() => setSelectedId(null)}
                 className="text-[11px] font-black text-slate-500 hover:text-white uppercase tracking-widest transition-colors">
                 Formulários
               </button>
@@ -178,7 +185,7 @@ export default function MarketingFormularios() {
             ) : (
               <div className="grid gap-4">
                 {formsFiltrados.map(form => (
-                  <div key={form.id} onClick={() => setSelected(form)} role="button" tabIndex={0}
+                  <div key={form.id} onClick={() => setSelectedId(form.id)} role="button" tabIndex={0}
                     className="group text-left w-full flex items-center gap-3 sm:gap-5 p-3.5 sm:p-5 bg-[var(--color-surface-elevated)]/80 border border-white/5 rounded-2xl hover:border-white/15 hover:bg-white/[0.04] transition-all cursor-pointer">
                     <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0">
                       <FileText className="w-5 h-5 text-orange-400" />

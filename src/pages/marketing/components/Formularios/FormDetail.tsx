@@ -144,7 +144,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
   const TABS: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "visualizar", label: "Visualizar",      icon: <Eye        className="w-3.5 h-3.5" /> },
     ...(supportsStepsEditor ? [{ key: "perguntas" as Tab, label: "Editar Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
-    ...(form.hospedado ? [{ key: "campos" as Tab, label: "Campos", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
+    ...(form.hospedado || daPagina ? [{ key: "campos" as Tab, label: "Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
     { key: "rodizio",    label: "Rodízio SDR",     icon: <Users      className="w-3.5 h-3.5" /> },
     { key: "leads",      label: "Leads",           icon: <TrendingUp className="w-3.5 h-3.5" /> },
   ];
@@ -177,9 +177,33 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
 
+          {tab === "visualizar" && (daPagina || form.hospedado) && (
+            <div className="flex justify-end mb-4">
+              <button type="button" onClick={() => setTab("campos")} className="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-2"><Pencil className="w-4 h-4" /> Editar perguntas</button>
+            </div>
+          )}
+
           {tab === "visualizar" && daPagina && <FormularioDaPagina form={form} />}
 
-          {tab === "visualizar" && !daPagina && (
+          {/* Formulário criado no sistema: mostra as perguntas de verdade (o link público não pode ser embutido aqui). */}
+          {tab === "visualizar" && !daPagina && form.hospedado && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-white/10 bg-white/[0.03]">
+                <p className="text-xs text-slate-300">{form.passoAPasso !== false ? "Passo a passo: uma pergunta por vez." : "Todas as perguntas na mesma tela."}</p>
+                <a href={form.previewUrl} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-orange-400 hover:underline inline-flex items-center gap-1 break-all">Abrir formulário <ExternalLink className="w-3 h-3" /></a>
+              </div>
+              <ol className="space-y-2">
+                {normalizarCampos(form.campos).map((c, i) => (
+                  <li key={c.id} className="rounded-2xl border border-white/10 bg-[var(--color-surface-elevated)] p-3.5">
+                    <p className="text-sm font-bold text-[var(--color-text-primary)]">{i + 1}. {c.label}{c.obrigatorio ? " *" : ""}</p>
+                    {c.opcoes?.length ? <p className="text-xs text-slate-400 mt-1">{c.opcoes.join(" · ")}</p> : null}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {tab === "visualizar" && !daPagina && !form.hospedado && (
             <div className="space-y-4">
               {/* Formato Switcher */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 bg-slate-900/90 border border-slate-700/80 rounded-2xl">
@@ -507,8 +531,8 @@ Content-Type: application/json
             </div>
           )}
 
-          {tab === "campos" && form.hospedado && (
-            <FormCamposEditor key={form.id} formId={form.id} link={form.previewUrl} camposIniciais={normalizarCampos(form.campos)} mensagemInicial={form.mensagemSucesso || ""} passoAPassoInicial={form.passoAPasso !== false} />
+          {tab === "campos" && (form.hospedado || daPagina) && (
+            <FormCamposEditor key={form.id} idPagina={daPagina ? form.id.slice(3) : undefined} controlado={form.hospedado === true} formId={form.id} link={form.previewUrl} camposIniciais={normalizarCampos(form.campos)} mensagemInicial={form.mensagemSucesso || ""} passoAPassoInicial={form.passoAPasso !== false} />
           )}
 
           {tab === "perguntas" && supportsStepsEditor && (

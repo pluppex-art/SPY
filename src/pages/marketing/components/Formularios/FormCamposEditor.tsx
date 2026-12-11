@@ -9,11 +9,13 @@ import { CAMPOS_PADRAO, normalizarCampos, type CampoForm } from "../../../../lib
 
 import { campoInput as input } from "./CamposLista";
 
-interface Props { formId: string; link: string; camposIniciais: CampoForm[]; mensagemInicial: string; passoAPassoInicial: boolean }
+interface Props { formId: string; link: string; camposIniciais: CampoForm[]; mensagemInicial: string; passoAPassoInicial: boolean;
+  /** Formulário de uma landing page: salvar passa a valer no lugar do formulário que veio no HTML. */
+  idPagina?: string; controlado?: boolean }
 
 /** Editor dos campos de um formulário hospedado no sistema (nome, tipo, obrigatório, opções, mensagem final). */
-export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial, passoAPassoInicial }: Props) {
-  const { marketingForms, setMarketingForms } = useData();
+export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial, passoAPassoInicial, idPagina, controlado }: Props) {
+  const { marketingForms, setMarketingForms, marketingLandingPages, setMarketingLandingPages } = useData();
   const [campos, setCampos] = useState<CampoForm[]>(camposIniciais.length ? camposIniciais : CAMPOS_PADRAO);
   const [mensagem, setMensagem] = useState(mensagemInicial);
   const [passoAPasso, setPassoAPasso] = useState(passoAPassoInicial);
@@ -27,12 +29,20 @@ export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial
     if (!temContato) { toast.error("Inclua pelo menos um campo de WhatsApp/telefone ou de e-mail, senão o lead chega sem contato."); return; }
     if (!limpos.some((c) => c.id === "nome" || (c.tipo === "texto" && /nome/i.test(c.label)))) { toast.error("Inclua um campo de nome (com a palavra “nome” no título)."); return; }
     setSalvando(true);
-    const patch = { campos: limpos, mensagem_sucesso: mensagem.trim() || null, layout_mode: passoAPasso ? "passo_a_passo" : "scroll" };
+    const patch = { ...(idPagina ? { hospedado: true } : {}), campos: limpos, mensagem_sucesso: mensagem.trim() || null, layout_mode: passoAPasso ? "passo_a_passo" : "scroll" };
     const { error } = supabase ? await supabase.from("marketing_forms").update(patch).eq("id", formId) : { error: { message: "sem conexão" } as any };
+    if (!error && idPagina && supabase) {
+      // Avisa a página para usar estas perguntas.
+      const { data: atual, error: e1 } = await supabase.from("marketing_landing_pages").select("conteudo").eq("id", idPagina).maybeSingle();
+      const conteudo = { ...(atual?.conteudo || {}), formSistema: true };
+      const { error: e2 } = atual ? await supabase.from("marketing_landing_pages").update({ conteudo }).eq("id", idPagina) : { error: e1 };
+      if (!atual || e2) { setSalvando(false); toast.error(`As perguntas foram salvas, mas a página não foi atualizada: ${e2?.message || e1?.message || "página não encontrada"}`); return; }
+      setMarketingLandingPages((marketingLandingPages || []).map((p: any) => (p.id === idPagina ? { ...p, conteudo } : p)));
+    }
     setSalvando(false);
     if (error) { toast.error(/campos|mensagem_sucesso|hospedado/i.test(error.message) ? "O banco ainda não tem as colunas dos formulários próprios (migração 20261127). Peça para a equipe técnica aplicar." : `Não foi possível salvar: ${friendlyError(error)}`); return; }
     setMarketingForms((marketingForms || []).map((f: any) => (f.id === formId ? { ...f, ...patch } : f)));
-    toast.success("Formulário atualizado. O link já mostra a nova versão.");
+    toast.success(idPagina ? "Perguntas salvas. A página já mostra a nova versão." : "Formulário atualizado. O link já mostra a nova versão.");
   };
 
   return (
@@ -42,6 +52,8 @@ export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial
         <code className="text-[11px] text-orange-300 break-all">{link}</code>
         <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado."))} className="text-[11px] font-bold text-slate-300 hover:text-white flex items-center gap-1"><Copy className="w-3.5 h-3.5" />Copiar</button>
       </div>
+
+      {idPagina && !controlado && <p className="text-xs text-slate-300 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3">Hoje a página usa o formulário que veio dentro dela. Ao <b>salvar</b>, passa a usar estas perguntas e este formato, com o mesmo visual.</p>}
 
       <CamposLista campos={campos} setCampos={setCampos} />
 
