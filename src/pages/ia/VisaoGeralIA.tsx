@@ -8,6 +8,7 @@ import { useData } from "../../contexts/DataContext";
 import { buildStagesForFunil } from "../../lib/funilStages";
 import { useIAOverview } from "../../hooks/useIAOverview";
 import { useAuroraTokenUsage } from "../../hooks/useAuroraTokenUsage";
+import { ConsumoOpenAI } from "../../components/ai/ConsumoOpenAI";
 
 const DIAS = ["", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
@@ -90,6 +91,7 @@ export default function VisaoGeralIA() {
             <Kpi icon={AlertTriangle} label="Erros (7 dias)" value={loading ? "…" : (ia?.erros7d ?? 0) + (ia?.falhasModelo7d ?? 0)} hint={`${ia?.falhasModelo7d ?? 0} falhas de modelo`} tone={baixa ? "warn" : undefined} />
             <Kpi icon={BookOpen} label="Conhecimento" value={loading ? "…" : ia?.conhecimentoTotal ?? 0} hint={`${ia?.aprendizados ?? 0} aprendizados ativos`} />
           </section>
+          <ConsumoOpenAI />
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {SHORTCUTS.map((s) => (
               <Link key={s.to} to={s.to} className="group">
