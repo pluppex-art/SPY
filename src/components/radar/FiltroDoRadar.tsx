@@ -4,6 +4,7 @@ import { Loader2, Search, X } from "lucide-react";
 import { Button } from "../ui/button";
 import { cn } from "../../lib/utils";
 import { ATIVIDADES, MAX_ATIVIDADES, mascaraCnae, nomeDaAtividade, type CidadeEscolhida, type FiltroRadar } from "../../lib/buscaRadar";
+import { municipiosDaUf } from "../../lib/municipios";
 
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 const TIPOS = ["clínicas odontológicas", "academias", "escritórios de contabilidade", "pet shops", "restaurantes", "materiais de construção", "imobiliárias", "oficinas mecânicas"];
@@ -40,7 +41,7 @@ export function FiltroDoRadar({ api, ocupado, restante, onSaldo, onBuscar }: {
     setLista([]); setFalha(false);
     if (!uf) return;
     let vale = true;
-    chamar.current(`/api/prospeccao/municipios?uf=${uf}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { if (vale) setLista(j.municipios ?? []); }).catch(() => { if (vale) setFalha(true); });
+    municipiosDaUf(uf).then((l) => { if (vale) setLista(l); }).catch(() => { if (vale) setFalha(true); });
     return () => { vale = false; };
   }, [uf]);
 

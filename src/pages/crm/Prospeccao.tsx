@@ -9,6 +9,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { apiFetch } from "../../lib/apiClient";
 import { getStageId } from "../../lib/funilStages";
 import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes";
+import { municipiosDaUf } from "../../lib/municipios";
 
 type Empresa = {
   cnpj: string; nome: string; fantasia: string; cnae: string; cnaeDescricao: string; porte: string; abertura: string;
@@ -50,9 +51,8 @@ export default function Prospeccao() {
   useEffect(() => {
     let vivo = true;
     setCidades([]); setMunicipio("");
-    apiFetch(`/api/prospeccao/municipios?uf=${uf}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => { if (vivo) setCidades(j.municipios ?? []); })
+    municipiosDaUf(uf)
+      .then((lista) => { if (vivo) setCidades(lista); })
       .catch(() => { if (vivo) toast.error("Não consegui carregar as cidades. Tente de novo."); });
     return () => { vivo = false; };
   }, [uf]);
