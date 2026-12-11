@@ -748,6 +748,7 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
         status: data.status ?? 0,
         latency: Date.now() - started,
         ok: !!data.ok,
+        motivo: data.ok ? "" : [data.error, data.codigo != null ? `código ${data.codigo}${data.subcodigo ? `/${data.subcodigo}` : ""}` : ""].filter(Boolean).join(" · "),
       };
       setMetaConfig((prev: any) => ({ ...prev, lastTestPing: pingResult, pixelStatus: data.ok ? "active" : "pending" }));
       if (data.ok) toast.success(`Evento '${selectedMetaTestEvent}' aceito pela Graph API do Meta (HTTP ${data.status}).`);
@@ -1646,6 +1647,9 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
                           {metaConfig.lastTestPing.timestamp} • {metaConfig.lastTestPing.latency}ms
                         </span>
                       </div>
+                      {!metaConfig.lastTestPing.ok && metaConfig.lastTestPing.motivo && (
+                        <p className="m-0 text-[12px] font-bold text-danger break-words">Motivo informado pela Meta: {metaConfig.lastTestPing.motivo}</p>
+                      )}
                       <p className="text-[11px] text-[var(--color-text-muted)]">
                         Evento '{metaConfig.lastTestPing.event}' enviado de verdade ao endpoint /events da Graph API com o Pixel ID e token informados acima — esta é a resposta real da Meta, não uma simulação.
                       </p>

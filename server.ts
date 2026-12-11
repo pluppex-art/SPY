@@ -7505,14 +7505,17 @@ app.post("/api/integrations/meta-pixel-test", requireUser, async (req: any, res)
           event_name: event || "Lead",
           event_time: Math.floor(Date.now() / 1000),
           action_source: "system_generated",
-          user_data: { client_user_agent: "SPY CRM Integration Test" },
+          // A Meta recusa evento só com o navegador: exige ao menos um identificador (aqui, um ID externo de teste).
+          user_data: { client_user_agent: "SPY CRM Integration Test", external_id: [createHash("sha256").update("spy-teste-conexao").digest("hex")] },
         }],
         access_token: accessToken,
       },
       { timeout: 10000, validateStatus: () => true }
     );
     const ok = response.status >= 200 && response.status < 300 && !response.data?.error;
-    res.json({ ok, status: response.status, error: response.data?.error?.message });
+    const e = response.data?.error;
+    // O motivo exato da Meta (mensagem, código e subcódigo) vai para a tela: sem ele não dá para saber o que corrigir.
+    res.json({ ok, status: response.status, error: e?.error_user_msg || e?.message, codigo: e?.code, subcodigo: e?.error_subcode, tipo: e?.type });
   } catch (err: any) {
     res.json({ ok: false, status: null, error: err?.message || "Falha ao contatar a Graph API do Meta." });
   }
