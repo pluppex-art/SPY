@@ -7422,7 +7422,8 @@ app.post("/api/ai/gerar-landing", requireUser, landingIaLimiter, async (req: any
       }));
       let trocado: string | null = null;
       try { trocado = aplicarTrocas(htmlAnterior, JSON.parse(String((r as any).text ?? "{}")).trocas); } catch { /* resposta cortada: cai na reescrita */ }
-      if (trocado && /<form[\s>]/i.test(trocado)) return res.json({ titulo: "", html: trocado, htmlObrigado: "" });
+      // A página de obrigado não tem formulário: só cobra o <form> de quem já tinha.
+      if (trocado && (!/<form[\s>]/i.test(htmlAnterior) || /<form[\s>]/i.test(trocado))) return res.json({ titulo: "", html: trocado, htmlObrigado: "" });
     }
     const resposta = await aiContext.run({ tenantId }, () => ai.models.generateContent({
       model: "gemini-3.6-flash",
@@ -7437,7 +7438,7 @@ app.post("/api/ai/gerar-landing", requireUser, landingIaLimiter, async (req: any
     }));
     const x = JSON.parse(String((resposta as any).text ?? "{}"));
     const html = limparHtmlGerado(x.html);
-    if (!/<form[\s>]/i.test(html)) return res.status(502).json({ error: "A IA não montou o formulário. Tente de novo." });
+    if (!/<form[\s>]/i.test(html) && !(typeof htmlAnterior === "string" && htmlAnterior && !/<form[\s>]/i.test(htmlAnterior))) return res.status(502).json({ error: "A IA não montou o formulário. Tente de novo." });
     res.json({ titulo: String(x.titulo || "").slice(0, 140), html, htmlObrigado: limparHtmlGerado(x.htmlObrigado || "") });
   } catch (err: any) {
     console.error("[gerar-landing]", err?.message);

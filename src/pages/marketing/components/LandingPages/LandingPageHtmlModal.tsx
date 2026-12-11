@@ -3,12 +3,14 @@ import { FileUp, ImagePlus, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "../../../../components/ui/modal";
 import { Button } from "../../../../components/ui/button";
+import { confirmDialog } from "../../../../components/ui/confirm-dialog";
 import { apiFetch } from "../../../../lib/apiClient";
 import { supabase } from "../../../../lib/supabase";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
 import { faviconDoHtml, tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
+import { EditorDePartes } from "./EditorDePartes";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 import { montarDocumento } from "../../../../lib/paginaHtml";
@@ -58,6 +60,13 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [salvando, setSalvando] = useState(false);
   const arqPagina = useRef<HTMLInputElement>(null);
   const arqObrigado = useRef<HTMLInputElement>(null);
+  // Página que já existe abre direto no editor; as configurações e a troca de arquivo ficam em abas próprias.
+  const [aba, setAba] = useState<"editar" | "config" | "origem">("origem");
+  const [alvo, setAlvo] = useState<"pagina" | "obrigado">("pagina");
+  const [previa, setPrevia] = useState({ html: "", obrigado: "" });
+  const [formulario, setFormulario] = useState<any>(null);
+  const salvo = useRef({ html: "", obrigado: "" });
+  const [codigo, setCodigo] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -68,16 +77,32 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setFavicon(c.favicon);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
+    salvo.current = { html: pagina ? c.html : "", obrigado: pagina ? c.htmlObrigado : "" };
+    setPrevia(salvo.current); setAlvo("pagina"); setAba(pagina && c.html ? "editar" : "origem"); setFormulario(null); setCodigo(false);
+    // Se as perguntas são controladas pelo sistema, a prévia mostra o formulário que o visitante realmente vê.
+    if (pagina && c.formSistema) fetch(`/api/public/lp/${encodeURIComponent(pagina.id)}?contar=0`).then((r) => r.json()).then((j) => setFormulario(j?.formulario ?? null)).catch(() => {});
   }, [isOpen, pagina]);
+
+  useEffect(() => { const t = setTimeout(() => setPrevia({ html, obrigado }), 500); return () => clearTimeout(t); }, [html, obrigado]);
+
+  const atual = alvo === "pagina" ? html : obrigado;
+  const setAtual = alvo === "pagina" ? setHtml : setObrigado;
+  const mudou = html !== salvo.current.html || obrigado !== salvo.current.obrigado;
+
+  const fechar = async () => {
+    if (mudou && !(await confirmDialog({ title: "Sair sem salvar?", description: "As mudanças feitas na página serão perdidas." }))) return;
+    onClose();
+  };
 
   const gerar = async (comAjuste: boolean) => {
     setGerando(true);
     try {
-      const r = await apiFetch("/api/ai/gerar-landing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(comAjuste ? { prompt: pedido || nome || "Página de captação", htmlAnterior: html, ajuste } : { prompt: pedido }) });
+      const r = await apiFetch("/api/ai/gerar-landing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(comAjuste ? { prompt: pedido || nome || "Página de captação", htmlAnterior: atual, ajuste } : { prompt: pedido }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 504) { toast.error("A IA demorou demais para responder. Peça um ajuste menor ou tente de novo."); setGerando(false); return; }
       if (!r.ok) { toast.error(j?.mensagem || (j?.error === "sem_saldo" ? "O saldo de IA da empresa acabou." : j?.error) || "Não foi possível criar a página agora."); setGerando(false); return; }
-      setHtml(j.html); if (j.htmlObrigado) setObrigado(j.htmlObrigado); else if (!comAjuste) setObrigado("");
+      if (comAjuste) setAtual(j.html);
+      else { setHtml(j.html); setObrigado(j.htmlObrigado || ""); setAlvo("pagina"); setAba("editar"); }
       if (!nome.trim() && j.titulo) setNome(j.titulo);
       if (comAjuste) setAjuste("");
     } catch { toast.error("Sem conexão. Tente de novo."); }
@@ -89,8 +114,9 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     if (f.size > HTML_LP_MAX) { toast.error("O arquivo passa de 300 KB. Tire imagens embutidas e use endereços https."); return; }
     try {
       const t = await lerArquivo(f);
-      if (destino === "pagina") { if (!/<form[\s>]/i.test(t)) { toast.error("Esta página não tem formulário, então não captaria nenhum contato."); return; } setHtml(t); if (!nome.trim()) setNome(tituloDoHtml(t)); }
-      else setObrigado(t);
+      if (destino === "pagina") { if (!/<form[\s>]/i.test(t)) { toast.error("Esta página não tem formulário, então não captaria nenhum contato."); return; } setHtml(t); if (!nome.trim()) setNome(tituloDoHtml(t)); setAlvo("pagina"); }
+      else { setObrigado(t); setAlvo("obrigado"); }
+      setAba("editar");
     } catch (e: any) { toast.error(e.message); }
   };
 
@@ -129,9 +155,25 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setEnviando("");
   };
 
+  const enviarImagemDaPagina = async (file: File): Promise<string | null> => {
+    if (!supabase || !activeTenantId) return null;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Use PNG, JPG ou WebP."); return null; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("A imagem passa de 5 MB."); return null; }
+    try {
+      const seguro = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-60);
+      const path = `${activeTenantId}/lp/${id}/${Date.now()}-${seguro}`;
+      const { error } = await supabase.storage.from("products").upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      return supabase.storage.from("products").getPublicUrl(path).data.publicUrl;
+    } catch (e: any) { toast.error(`Não foi possível enviar a imagem: ${e?.message || "erro"}`); return null; }
+  };
+
   const salvar = async () => {
     if (!html.trim()) { toast.error("Crie ou envie a página antes de publicar."); return; }
-    if (slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
+    if (!/<form[\s>]/i.test(html)) { toast.error("A página principal precisa ter o formulário (<form>), senão não capta nenhum contato."); setAba("editar"); setAlvo("pagina"); return; }
+    if (html.length > HTML_LP_MAX || obrigado.length > HTML_LP_MAX) { toast.error("O HTML passa de 300 KB."); return; }
+    // Endereço que não mudou já é desta página: não depende da conferência para salvar.
+    if (slug && slug !== normalizarConteudoLP(pagina?.conteudo).slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
     if (videoUrl.trim() && !/^https:\/\//i.test(videoUrl.trim())) { toast.error("O link do vídeo precisa começar com https://"); return; }
     if (pdfUrl.trim() && !/^https:\/\//i.test(pdfUrl.trim())) { toast.error("O link do PDF precisa começar com https://"); return; }
     setSalvando(true);
@@ -141,13 +183,96 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl" title={pagina ? "Editar página em HTML" : "Nova página com IA ou HTML"}
+    <Modal isOpen={isOpen} onClose={() => void fechar()} maxWidth={aba === "editar" ? "max-w-7xl" : "max-w-3xl"} title={pagina ? "Editar página" : "Nova página com IA ou HTML"}
       description="A página fica no ar em um link do sistema, conta visitas e cliques e cada formulário enviado vira lead em Vendas."
-      footer={<div className="flex items-center justify-between gap-2 w-full">{pagina ? <a href={`${window.location.origin}/p/${id}?previa=1`} target="_blank" rel="noreferrer" title="Modo de teste: não conta visita, clique nem lead" className="text-xs font-bold text-blue-400 hover:underline">Ver prévia (não conta visita)</a> : <span />}<div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !!enviando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div></div>}>
+      footer={<div className="flex items-center justify-between gap-2 w-full">{pagina ? <a href={`${window.location.origin}/p/${id}?previa=1`} target="_blank" rel="noreferrer" title="Modo de teste: não conta visita, clique nem lead" className="text-xs font-bold text-blue-400 hover:underline">Ver prévia (não conta visita)</a> : <span />}<div className="flex gap-2"><Button variant="ghost" onClick={() => void fechar()}>Cancelar</Button><Button onClick={salvar} disabled={salvando || !!enviando || !html}>{salvando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{pagina ? "Salvar" : "Publicar página"}</Button></div></div>}>
       <div className="space-y-4">
+        {html && (
+          <div className="flex gap-1 p-1 rounded-xl border border-white/10 bg-white/[0.03] w-fit max-w-full overflow-x-auto">
+            {([["editar", "Editar página"], ["config", "Vídeo, PDF e endereço"], ["origem", "Trocar arquivo ou IA"]] as const).map(([k, t]) => (
+              <button key={k} type="button" onClick={() => setAba(k)} aria-pressed={aba === k} className={`px-3 h-9 rounded-lg text-xs font-bold whitespace-nowrap ${aba === k ? "bg-blue-600 text-white" : "text-slate-400 hover:bg-white/5"}`}>{t}</button>
+            ))}
+          </div>
+        )}
+
+        {html && aba === "editar" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                {([["pagina", "Página principal"], ["obrigado", "Página de obrigado"]] as const).map(([k, t]) => (
+                  <button key={k} type="button" onClick={() => setAlvo(k)} aria-pressed={alvo === k} className={`px-3 h-9 rounded-lg text-xs font-bold border ${alvo === k ? "border-orange-500 bg-orange-500/15 text-[var(--color-text-primary)]" : "border-white/10 text-slate-400"}`}>{t}</button>
+                ))}
+              </div>
+              {mudou && <button type="button" onClick={() => { setHtml(salvo.current.html); setObrigado(salvo.current.obrigado); }} className="text-xs font-bold text-orange-400 hover:underline">Desfazer mudanças</button>}
+            </div>
+            <div className="grid lg:grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <p className={rotulo}>{codigo ? "Código da página" : "Partes da página"}</p>
+                  <button type="button" onClick={() => setCodigo(!codigo)} className="text-[10px] font-bold text-slate-500 hover:underline">{codigo ? "Voltar aos campos" : "Ver código (avançado)"}</button>
+                </div>
+                {codigo ? (
+                  <textarea value={atual} onChange={(e) => setAtual(e.target.value)} spellCheck={false} wrap="off" aria-label="HTML da página"
+                    className={campoInput + " mt-1 h-[52vh] !font-mono !text-[11px] leading-relaxed resize-y"} />
+                ) : (
+                  <div className="mt-1 h-[52vh] overflow-y-auto rounded-xl border border-white/10 p-3">
+                    {atual
+                      ? <EditorDePartes key={alvo} html={atual} onChange={setAtual} semFormulario={!!formulario && alvo === "pagina"} enviarImagem={enviarImagemDaPagina} />
+                      : <p className="text-xs text-slate-400">Esta página ainda não tem página de obrigado. Envie um arquivo ou peça para a IA na aba "Trocar arquivo ou IA".</p>}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className={rotulo}>Como está ficando</p>
+                <iframe title="Prévia da página" srcDoc={montarDocumento(alvo === "pagina" ? previa.html : previa.obrigado, { videoUrl, pdfUrl, formulario: alvo === "pagina" ? formulario : null })} sandbox="allow-scripts" className="mt-1 w-full h-[52vh] rounded-xl border border-white/10 bg-white" />
+              </div>
+            </div>
+            {formulario && alvo === "pagina" && <p className="text-[11px] text-slate-500">As perguntas do formulário são editadas em Marketing › Formulários.</p>}
+            <div className="flex gap-2">
+              <input className={campoInput} value={ajuste} onChange={(e) => setAjuste(e.target.value)} maxLength={2000} placeholder="Ou peça para a IA: ex. deixe o botão maior e troque o título por…" onKeyDown={(e) => { if (e.key === "Enter" && ajuste.trim().length > 3 && !gerando && atual) void gerar(true); }} />
+              <Button type="button" variant="outline" onClick={() => void gerar(true)} disabled={gerando || !atual || ajuste.trim().length < 4}>{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1.5" />}Ajustar</Button>
+            </div>
+          </div>
+        )}
+
+        <div className={!html || aba === "config" ? "space-y-4" : "hidden"}>
         <div><label className={rotulo}>Nome interno (só você vê)</label><input className={campoInput + " mt-1"} value={nome} onChange={(e) => { setNome(e.target.value); if (slugAuto) setSlug(gerarSlug(e.target.value)); }} maxLength={120} placeholder="Ex.: Convenção — captação do PDF" /></div>
         <EnderecoPagina slug={slug} setSlug={(s) => { setSlug(s); setSlugAuto(false); }} idPagina={id} empresa={empresaSlug} onEmpresa={setEmpresaSlug} onEstado={setEstadoSlug} />
+        </div>
 
+        {html && aba === "config" && (
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className={rotulo}>Vídeo (YouTube, Vimeo, Drive ou arquivo)</label>
+              <input ref={arqVideo} type="file" accept={REGRA_MIDIA.video.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "video"); e.target.value = ""; }} />
+              <div className="mt-1 flex items-center gap-2">
+                <input className={campoInput} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." />
+                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqVideo.current?.click()}>{enviando === "video" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
+            <div>
+              <label className={rotulo}>PDF para baixar (página de obrigado)</label>
+              <input ref={arqPdf} type="file" accept={REGRA_MIDIA.pdf.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "pdf"); e.target.value = ""; }} />
+              <div className="mt-1 flex items-center gap-2">
+                <input className={campoInput} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://... ou envie o arquivo" />
+                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqPdf.current?.click()}>{enviando === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
+              <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
+              <div className="mt-1 flex items-center gap-2">
+                {(favicon || faviconDoHtml(html)) ? <img src={favicon || faviconDoHtml(html)} alt="" className="h-8 w-8 rounded object-contain bg-white border border-white/10" /> : <div className="h-8 w-8 rounded border border-dashed border-white/15" />}
+                <input className={campoInput} value={favicon} onChange={(e) => setFavicon(e.target.value)} maxLength={600} placeholder={faviconDoHtml(html) ? "Usando o ícone que a página já declara (cole um link para trocar)" : "https://… ou envie a logo"} />
+                <Button type="button" variant="outline" size="sm" disabled={enviandoIcone} onClick={() => arqIcone.current?.click()}>{enviandoIcone ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4 mr-1.5" />}Enviar</Button>
+              </div>
+            </div>
+            <p className="sm:col-span-2 text-[11px] text-slate-500">Entram sozinhos no espaço do vídeo e no botão de download da página. Pode deixar vazio e preencher depois.</p>
+          </div>
+        )}
+
+        {(!html || aba === "origem") && (
+          <>
         <div className="flex gap-2">
           {([["ia", "Criar com IA", Sparkles], ["arquivo", "Enviar arquivo HTML", FileUp]] as const).map(([k, t, Ic]) => (
             <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k} className={`px-3 h-9 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${modo === k ? "bg-blue-600 border-blue-600 text-white" : "border-white/10 text-slate-300 hover:bg-white/5"}`}><Ic className="w-3.5 h-3.5" />{t}</button>
@@ -180,47 +305,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
           </div>
         )}
 
-        {html && (
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className={rotulo}>Vídeo (YouTube, Vimeo, Drive ou arquivo)</label>
-              <input ref={arqVideo} type="file" accept={REGRA_MIDIA.video.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "video"); e.target.value = ""; }} />
-              <div className="mt-1 flex items-center gap-2">
-                <input className={campoInput} value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={600} placeholder="https://www.youtube.com/watch?v=..." />
-                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqVideo.current?.click()}>{enviando === "video" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
-              </div>
-            </div>
-            <div>
-              <label className={rotulo}>PDF para baixar (página de obrigado)</label>
-              <input ref={arqPdf} type="file" accept={REGRA_MIDIA.pdf.tipos.join(",")} className="hidden" onChange={(e) => { void enviarMidia(e.target.files?.[0], "pdf"); e.target.value = ""; }} />
-              <div className="mt-1 flex items-center gap-2">
-                <input className={campoInput} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://... ou envie o arquivo" />
-                <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqPdf.current?.click()}>{enviando === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
-              </div>
-            </div>
-            <div className="sm:col-span-2">
-              <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
-              <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
-              <div className="mt-1 flex items-center gap-2">
-                {(favicon || faviconDoHtml(html)) ? <img src={favicon || faviconDoHtml(html)} alt="" className="h-8 w-8 rounded object-contain bg-white border border-white/10" /> : <div className="h-8 w-8 rounded border border-dashed border-white/15" />}
-                <input className={campoInput} value={favicon} onChange={(e) => setFavicon(e.target.value)} maxLength={600} placeholder={faviconDoHtml(html) ? "Usando o ícone que a página já declara (cole um link para trocar)" : "https://… ou envie a logo"} />
-                <Button type="button" variant="outline" size="sm" disabled={enviandoIcone} onClick={() => arqIcone.current?.click()}>{enviandoIcone ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4 mr-1.5" />}Enviar</Button>
-              </div>
-            </div>
-            <p className="sm:col-span-2 text-[11px] text-slate-500">Entram sozinhos no espaço do vídeo e no botão de download da página. Pode deixar vazio e preencher depois.</p>
-          </div>
-        )}
-
-        {html && (
-          <div className="space-y-2">
-            <p className={rotulo}>Prévia</p>
-            <iframe title="Prévia da página" srcDoc={montarDocumento(html, { videoUrl, pdfUrl })} sandbox="allow-scripts" className="w-full h-[420px] rounded-xl border border-white/10 bg-white" />
-            {obrigado && <details><summary className="text-xs text-slate-400 cursor-pointer">Ver página de obrigado</summary><iframe title="Prévia do obrigado" srcDoc={montarDocumento(obrigado, { videoUrl, pdfUrl })} sandbox="allow-scripts" className="mt-2 w-full h-[300px] rounded-xl border border-white/10 bg-white" /></details>}
-            <div className="flex gap-2">
-              <input className={campoInput} value={ajuste} onChange={(e) => setAjuste(e.target.value)} maxLength={2000} placeholder="Peça um ajuste: ex. deixe o botão maior e troque o título por…" onKeyDown={(e) => { if (e.key === "Enter" && ajuste.trim().length > 3 && !gerando) void gerar(true); }} />
-              <Button type="button" variant="outline" onClick={() => void gerar(true)} disabled={gerando || ajuste.trim().length < 4}>{gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1.5" />}Ajustar</Button>
-            </div>
-          </div>
+          </>
         )}
       </div>
     </Modal>
