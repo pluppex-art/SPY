@@ -27,12 +27,13 @@ const num = (v: number) => v.toLocaleString("pt-BR");
 
 /** Gasto cobrado pela OpenAI por cliente. Só o master vê: é custo da plataforma, não do cliente. */
 export function ConsumoOpenAI() {
-  const { user } = useAuth();
+  const { user, activeTenantId } = useAuth();
   const [resumo, setResumo] = useState<Resumo | null>(null);
-  const isMaster = !!user?.isMaster;
+  // Só com o SPY selecionado: dentro da empresa de um cliente, o gasto dos outros não aparece.
+  const noSpy = !!user?.isMaster && activeTenantId === user.tenantId;
 
   useEffect(() => {
-    if (!isMaster || !supabase) return;
+    if (!noSpy || !supabase) return;
     supabase
       .from("app_settings")
       .select("value")
@@ -40,9 +41,9 @@ export function ConsumoOpenAI() {
       .eq("key", "openai_consumo")
       .maybeSingle()
       .then(({ data }) => setResumo((data?.value as Resumo) ?? null));
-  }, [isMaster]);
+  }, [noSpy]);
 
-  if (!isMaster || !resumo) return null;
+  if (!noSpy || !resumo) return null;
 
   const projetos = [...resumo.projetos].sort((a, b) => b.usd_30d - a.usd_30d);
   const total = projetos.reduce((s, p) => s + p.usd_30d, 0);
