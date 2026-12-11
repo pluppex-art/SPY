@@ -48,7 +48,7 @@ export const DEFAULT_META_CONFIG = {
   trackedEvents: {
     PageView: true, Lead: true, Schedule: true, Purchase: true, ViewContent: true, Contact: true, CompleteRegistration: true,
   },
-  lastTestPing: null as { event: string; timestamp: string; status: number; latency: number; ok: boolean } | null,
+  lastTestPing: null as { event: string; timestamp: string; status: number; latency: number; ok: boolean; motivo?: string } | null,
   /** Conversões do CRM (lead qualificado, compra) enviadas sozinhas à Conversions API. Desligado por padrão. */
   crmSync: {
     enabled: false,
@@ -70,7 +70,7 @@ export const DEFAULT_GOOGLE_CONFIG = {
   conversionLabel: "",
   enhancedConversions: false,
   tagStatus: "disconnected" as "active" | "pending" | "disconnected",
-  lastTestPing: null as { event: string; timestamp: string; status: number; latency: number; ok: boolean } | null,
+  lastTestPing: null as { event: string; timestamp: string; status: number; latency: number; ok: boolean; motivo?: string } | null,
 };
 
 export const DEFAULT_PAYMENT_CONFIG = {
