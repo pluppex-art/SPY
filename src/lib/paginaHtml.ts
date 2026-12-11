@@ -82,10 +82,17 @@ orig.parentNode.replaceChild(f,orig);mostra();
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",montar);else montar();
 })();</script>`;
 
+/** Imagem que não carrega some da página, para o visitante nunca ver o ícone quebrado nem o texto de descrição solto. */
+const SEM_IMAGEM_QUEBRADA = `<script>(function(){
+function some(i){i.style.setProperty("display","none","important");i.addEventListener("load",function(){i.style.removeProperty("display")},{once:true})}
+document.addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="IMG")some(i)},true);
+[].forEach.call(document.images,function(i){if(i.getAttribute("src")&&i.complete&&i.decode)i.decode().catch(function(){some(i)})});
+})();</script>`;
+
 /** Documento final do iframe: o HTML da página + a ponte (antes do </body>, ou no fim se a página não tiver). */
 export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null } = {}): string {
   const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "", form: extras.formulario?.campos?.length ? extras.formulario : null }).replace(/</g, "\\u003c");
-  const ponte = `<script>window.__SPY=${cfg}</script>${PONTE}${extras.formulario?.campos?.length ? FORM_SISTEMA : ""}`;
+  const ponte = `<script>window.__SPY=${cfg}</script>${SEM_IMAGEM_QUEBRADA}${PONTE}${extras.formulario?.campos?.length ? FORM_SISTEMA : ""}`;
   const base = /<html[\s>]/i.test(html) ? html : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`;
   return /<\/body>/i.test(base) ? base.replace(/<\/body>/i, () => `${ponte}</body>`) : base + ponte;
 }

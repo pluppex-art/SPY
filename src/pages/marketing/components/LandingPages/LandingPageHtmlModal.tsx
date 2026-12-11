@@ -14,6 +14,7 @@ import { EditorDePartes } from "./EditorDePartes";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 import { montarDocumento } from "../../../../lib/paginaHtml";
+import { imagensQueNaoAbrem } from "../../../../lib/imagensDaPagina";
 
 const rotulo = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
 
@@ -177,6 +178,14 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     if (videoUrl.trim() && !/^https:\/\//i.test(videoUrl.trim())) { toast.error("O link do vídeo precisa começar com https://"); return; }
     if (pdfUrl.trim() && !/^https:\/\//i.test(pdfUrl.trim())) { toast.error("O link do PDF precisa começar com https://"); return; }
     setSalvando(true);
+    const quebradas = await imagensQueNaoAbrem([html, obrigado]);
+    if (quebradas.length) {
+      setSalvando(false);
+      const nomes = quebradas.map((u) => u.split("?")[0].split("/").pop() || u).join(", ");
+      toast.error(`Não salvei: ${quebradas.length === 1 ? "uma imagem não abre" : `${quebradas.length} imagens não abrem`} (${nomes}). Em "Editar página", use "Trocar" para enviar o arquivo.`, { duration: 12_000 });
+      setAba("editar");
+      return;
+    }
     const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim() }) });
     setSalvando(false);
     if (ok) onClose();
