@@ -9,6 +9,8 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
+import { chaveDeOrigem } from "../../lib/origemLead";
+import { isLeadWon } from "../../lib/leadStatus";
 import { Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { motion } from "motion/react";
@@ -46,6 +48,7 @@ export default function MarketingLandingPages() {
     updateMarketingLandingPage,
     deleteMarketingLandingPage,
     clienteBase,
+    leads,
     marketingForms,
     addMarketingForm,
     updateMarketingForm,
@@ -120,14 +123,21 @@ export default function MarketingLandingPages() {
   const totalSalesVal = useMemo(() => pagesFiltradas.reduce((acc: number, p: any) => acc + (p.salesVal || 0), 0), [pagesFiltradas]);
 
   // Chart data
+  // Lead = quem preencheu o formulário da página. Venda = lead dessa página que chegou em "Ganho" (o `leads` do contexto já vale a etapa).
   const chartData = useMemo(() => {
-    return pages.slice(0, 6).map((p) => ({
-      name: p.name.length > 15 ? p.name.slice(0, 15) + "..." : p.name,
-      Visitas: p.views || 0,
-      Cliques: p.clicks || 0,
-      Vendas: p.conversions || 0,
-    }));
-  }, [pages]);
+    return pages.slice(0, 6).map((p) => {
+      const chave = chaveDeOrigem({ pagina: p.id });
+      const origem = `Landing page: ${p.name}`;
+      const vendas = (leads || []).filter((l: any) => (l.customFields?.[chave] != null || l.source === origem) && isLeadWon(l.status)).length;
+      return {
+        name: p.name.length > 15 ? p.name.slice(0, 15) + "..." : p.name,
+        Visitas: p.views || 0,
+        Cliques: p.clicks || 0,
+        Leads: p.conversions || 0,
+        Vendas: vendas,
+      };
+    });
+  }, [pages, leads]);
 
   const toggleStatus = async (id: string) => {
     const page = pages.find((p) => p.id === id);
@@ -326,7 +336,7 @@ export default function MarketingLandingPages() {
                   Comparativo de Performance por Landing Page
                 </h4>
               </div>
-              <span className="text-[10px] text-slate-400 font-mono">Visitas vs. Cliques vs. Vendas</span>
+              <span className="text-[10px] text-slate-400 font-mono">Visitas, cliques, leads e vendas (lead em Ganho)</span>
             </div>
 
             <div className="h-64 w-full">
@@ -346,6 +356,7 @@ export default function MarketingLandingPages() {
                   <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "10px" }} />
                   <Bar dataKey="Visitas" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="Cliques" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Leads" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="Vendas" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
