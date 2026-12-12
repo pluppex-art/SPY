@@ -134,7 +134,7 @@ export default function MarketingLandingPages() {
     if (!page) return;
     const newStatus = page.status === "published" ? "draft" : "published";
     await updateMarketingLandingPage(id, { status: newStatus });
-    toast.success(`Página marcada como: ${newStatus === "published" ? "Ativa" : "Pausada"}`);
+    toast.success(`${newStatus === "published" ? "Página no ar." : "Página fora do ar (rascunho)."}`);
   };
 
   const openTrackingModal = (page: any) => {

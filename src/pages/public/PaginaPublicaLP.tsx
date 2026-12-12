@@ -8,7 +8,7 @@ import { type CampoForm } from "../../lib/formularioCampos";
 import { faviconDoHtml, montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
 import { definirFavicon } from "../../lib/theme";
 
-type Cfg = ConteudoLP & { id: string; nome: string; empresa: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null };
+type Cfg = ConteudoLP & { irPara?: Record<string, string>; id: string; nome: string; empresa: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null };
 
 const INPUT = "w-full h-12 px-4 rounded-xl text-base border border-[#D9DCE5] bg-[#ffffff] text-[#14162B] outline-none focus:border-[#14162B] focus:ring-2 focus:ring-[#14162B]/10";
 
@@ -44,7 +44,7 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
 
   useEffect(() => {
     let contar = "0";
-    if (previa) { api(`/api/public/lp/${encodeURIComponent(busca)}?contar=0`).then(setCfg).catch((e) => setFalha(e.message)); return; }
+    if (previa) { api(`/api/public/lp/${encodeURIComponent(busca)}?contar=0&previa=1`).then(setCfg).catch((e) => setFalha(e.message)); return; }
     try { const k = `spy_lpv_${busca}`; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); contar = "1"; } } catch { contar = "1"; }
     // De onde a pessoa veio (link com utm ou o site anterior), para a lista de visitas.
     const q = new URLSearchParams(location.search), de = new URLSearchParams();
@@ -146,7 +146,13 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
       if (m.tipo === "clique") { if (!previa) try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
       else if (m.tipo === "inicio") setTela("inicio");
       // Link para outra página da mesma empresa ("/nome-da-pagina"): o iframe isolado não navega sozinho, então a página-mãe vai.
-      else if (m.tipo === "ir") { if (typeof m.href === "string" && /^\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\/?$/.test(m.href)) location.assign(m.href + location.search); }
+      else if (m.tipo === "ir") {
+        if (typeof m.href === "string" && /^\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\/?$/.test(m.href)) {
+          const destino = previa ? cfg.irPara?.[m.href.replace(/\//g, "")] : "";
+          if (previa) { if (destino && /^[0-9a-f-]{36}$/.test(destino)) location.assign(`/p/${destino}?previa=1`); }
+          else location.assign(m.href + location.search);
+        }
+      }
       else if (m.tipo === "video") setVerVideo(true);
       else if (m.tipo === "envio") {
         try {

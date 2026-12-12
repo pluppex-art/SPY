@@ -89,6 +89,9 @@ export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, o
               <Eye className="w-4 h-4" /> Prévia
             </a>
           )}
+          {page.hospedada && (page.status === "published"
+            ? <button type="button" onClick={() => { if (window.confirm("Tirar esta página do ar? Quem abrir o link verá que ela não está disponível.")) onToggleStatus(page.id); }} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/10 text-xs font-bold text-slate-300 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">Tirar do ar</button>
+            : <button type="button" onClick={() => onToggleStatus(page.id)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-500 text-xs font-black text-black hover:bg-emerald-400 transition-colors"><CheckCircle2 className="w-4 h-4" /> Deixar online</button>)}
           <Button variant="ghost" size="icon" onClick={() => onOpenTracking(page)} className="hover:bg-blue-500/10 text-slate-400 hover:text-blue-400" title="Configurações de Rastreamento">
             <Settings className="w-4 h-4" />
           </Button>

@@ -182,8 +182,11 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
   app.get("/api/public/lp/:id", limiter, async (req, res) => {
     try {
       if (!db) return res.status(503).json({ error: "Indisponível no momento." });
-      const lp: any = await acharPagina(String(req.params.id ?? "").toLowerCase());
-      if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
+      const chave = String(req.params.id ?? "").toLowerCase();
+      const lp: any = await acharPagina(chave);
+      // Rascunho só abre em modo prévia e pelo código da página (que só quem a montou conhece), nunca pelo endereço público.
+      const previaDeRascunho = req.query.previa === "1" && UUID.test(chave);
+      if (!lp || lp.hospedada !== true || (lp.status !== "published" && !previaDeRascunho)) return res.status(404).json({ error: "Esta página não está no ar." });
       const id = lp.id as string;
       const { data: tn } = await db.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
       if (req.query.contar === "1") { await somar(id, "views"); await registrarVisita(req, lp); }
@@ -194,7 +197,13 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
         conteudo.whatsapp = normalizarConteudoLP(origem?.[0]?.conteudo).whatsapp;
       }
       const formulario = await formularioDaPagina(lp);
-      res.json({ id, nome: lp.name, empresa: tn?.name || "", ...conteudo, ...(formulario?.mensagemSucesso ? { mensagemSucesso: formulario.mensagemSucesso } : {}), formulario });
+      // Na prévia, os links entre páginas ("/nome-da-pagina") levam para a prévia da página de destino.
+      let irPara: Record<string, string> | undefined;
+      if (previaDeRascunho) {
+        const { data: irmas } = await db.from("marketing_landing_pages").select("id,conteudo->>slug").eq("tenant_id", lp.tenant_id).eq("hospedada", true).is("deleted_at", null).limit(200);
+        irPara = Object.fromEntries((irmas ?? []).filter((p: any) => p.slug).map((p: any) => [p.slug, p.id]));
+      }
+      res.json({ id, nome: lp.name, empresa: tn?.name || "", ...conteudo, ...(irPara ? { irPara } : {}), ...(formulario?.mensagemSucesso ? { mensagemSucesso: formulario.mensagemSucesso } : {}), formulario });
     } catch (e: any) {
       console.error("[lp/config]", e?.message);
       res.status(500).json({ error: "Não foi possível abrir a página agora." });
@@ -206,8 +215,10 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       if (!db) return res.status(503).json({ error: "Indisponível no momento." });
       const b = lerCorpo(req);
       if (b.website) return res.json({ success: true });
-      const lp: any = await acharPagina(String(req.params.id ?? "").toLowerCase());
-      if (!lp || lp.hospedada !== true || lp.status !== "published") return res.status(404).json({ error: "Esta página não está no ar." });
+      const chave = String(req.params.id ?? "").toLowerCase();
+      const lp: any = await acharPagina(chave);
+      const previaDeRascunho = (b.previa === true || b.previa === "1") && UUID.test(chave);
+      if (!lp || lp.hospedada !== true || (lp.status !== "published" && !previaDeRascunho)) return res.status(404).json({ error: "Esta página não está no ar." });
       const id = lp.id as string;
       const conteudo = normalizarConteudoLP(lp.conteudo);
       // Página em HTML próprio: os campos são os que a página desenhou (nome, whatsapp, e-mail...); o resto vira a nota do lead.
