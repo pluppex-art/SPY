@@ -262,6 +262,17 @@
   transition: transform 450ms var(--sp-ease);
   pointer-events: none;
 }
+.sp-emblem .sp-emblem__marca {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #0f0b1a;
+  box-shadow: 0 0 0 3px rgba(122, 43, 255, 0.9), 0 18px 40px -8px rgba(0, 0, 0, 0.8), 0 0 40px -4px rgba(122, 43, 255, 0.4);
+  animation: sp-bob 5s ease-in-out infinite;
+}
 .sp-emblem .sp-emblem__agente {
   pointer-events: auto; /* o emblema em volta ignora o mouse; o agente reage */
   position: relative;
@@ -992,6 +1003,7 @@ html:has(.sp-root) {
   .sp-hero__radar::after,
   .sp-emblem__ring,
   .sp-emblem__ping,
+  .sp-emblem .sp-emblem__marca,
   .sp-emblem .sp-emblem__agente {
     animation: none !important;
   }
@@ -1100,7 +1112,7 @@ html:has(.sp-root) body {
   display: block;
   width: 100%;
   height: 100%;
-  transform: translate(calc(var(--lx) * 9px), calc(var(--ly) * 7px)) rotate(calc(var(--lx) * 5deg));
+  transform: none; /* o símbolo não acompanha o cursor (só o mascote, dentro do sistema) */
   transition: transform 220ms var(--sp-ease);
 }
 @media (max-width: 760px) {
