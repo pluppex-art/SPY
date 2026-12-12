@@ -198,6 +198,7 @@ export function Topbar({
   };
 
   return (
+    <>
     <header className="h-16 max-md:h-14 border-b border-[var(--color-border-default)] bg-[var(--color-surface)]/80 max-md:bg-[var(--color-surface-elevated)] backdrop-blur-xl max-md:backdrop-blur-none flex items-center justify-between px-6 max-md:px-4 z-40 shrink-0 select-none">
       <div className="flex items-center gap-4 max-md:gap-2.5 flex-1 min-w-0">
         {/* Marca no mobile: só o logo (o nome da empresa fica no menu) — evita
@@ -229,11 +230,11 @@ export function Topbar({
             <ArrowLeft className="w-3.5 h-3.5" /> Painel de Vendas
           </button>
         )}
-        <VisaoDosDados />
+        <VisaoDosDados className="max-md:hidden" />
         <button
           type="button"
           onClick={() => navigate("/app/sobre")}
-          className="p-1.5 bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent"
+          className="max-md:hidden p-1.5 bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent"
           title="Conheça o SPY"
           aria-label="Conheça o SPY"
         >
@@ -465,5 +466,7 @@ export function Topbar({
         </div>
       </div>
     </header>
+    <VisaoDosDados className="md:hidden self-start mx-4 mt-2 shrink-0" />
+    </>
   );
 }

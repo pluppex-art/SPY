@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useSwipeToDismiss } from "../../hooks/useSwipeGestures";
 import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
+import { TenantSwitcher } from "./TenantSwitcher";
 import { Lock,
   LayoutDashboard,
   Columns3,
@@ -139,6 +140,15 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
               </button>
             </div>
 
+            <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-primary-blue)]/8 border border-[var(--color-primary-blue)]/15 p-3 shrink-0">
+              <span className="w-10 h-10 shrink-0 rounded-xl bg-[var(--color-primary-blue)] text-white flex items-center justify-center text-sm font-black">{(activeTenantName || user?.tenantName || "S").trim().slice(0, 2).toUpperCase()}</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-black text-[var(--color-text-primary)] truncate">{activeTenantName || user?.tenantName || "Minha empresa"}</div>
+                <div className="text-[11px] text-[var(--color-text-muted)] truncate">{user?.name}</div>
+              </div>
+              <TenantSwitcher variante="mobile" />
+            </div>
+
             <div className="space-y-6 overflow-y-auto">
               {navSections
                 .map((section) => {
@@ -174,7 +184,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                     {section.items.map((item: any) => {
                       const isActive = item.path ? location.pathname.startsWith(item.path) : false;
                       const ItemIcon = item.icon;
-                      const btnClass = `flex items-center gap-2 px-3 py-3 min-h-11 text-xs font-semibold rounded-[var(--radius-control)] border transition-all ${isActive ? "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-[var(--color-primary-blue)]/20 font-black" : "text-[var(--color-text-muted)] border-transparent hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`;
+                      const btnClass = `flex items-center gap-2.5 px-3 py-3 min-h-12 text-[13px] font-semibold rounded-2xl border transition-all active:scale-[0.97] ${isActive ? "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-[var(--color-primary-blue)]/20 font-black" : "text-[var(--color-text-muted)] border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]/60 hover:text-[var(--color-text-primary)]"}`;
 
                       if (item.action) {
                         return (
@@ -186,7 +196,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
                             }}
                             className={btnClass}
                           >
-                            <ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0" />
+                            <span className="w-8 h-8 shrink-0 rounded-xl bg-[var(--color-primary-blue)]/12 flex items-center justify-center"><ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)]" /></span>
                             <span className="leading-tight break-words min-w-0">{item.name}</span>
                           </button>
                         );
@@ -194,7 +204,7 @@ export function MobileNav({ isMobileMoreOpen, setIsMobileMoreOpen, setIsSDRWebho
 
                       return (
                         <Link key={item.name} to={item.path} onClick={() => setIsMobileMoreOpen(false)} className={btnClass}>
-                          <ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)] shrink-0" />
+                          <span className="w-8 h-8 shrink-0 rounded-xl bg-[var(--color-primary-blue)]/12 flex items-center justify-center"><ItemIcon className="w-4 h-4 text-[var(--color-primary-blue)]" /></span>
                           <span className="leading-tight break-words min-w-0">{item.name}{item.cadeado && <Lock className="w-3 h-3 ml-1 inline" aria-label="Bloqueado" />}</span>
                         </Link>
                       );

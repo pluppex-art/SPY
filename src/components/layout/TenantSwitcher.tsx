@@ -34,9 +34,11 @@ export function TenantSwitcher({ variante = "mobile" }: { variante?: "mobile" | 
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Trocar de empresa. Atual: ${activeTenantName || user?.tenantName || ""}`}
-          className="md:hidden w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-none cursor-pointer active:scale-95"
+          className="md:hidden h-10 min-w-0 max-w-[58%] flex items-center gap-2 pl-2.5 pr-2 rounded-full bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border border-[var(--color-primary-blue)]/20 cursor-pointer active:scale-95 text-[13px] font-bold"
         >
-          <Building2 className="w-5 h-5" />
+          <Building2 className="w-4 h-4 shrink-0" />
+          <span className="truncate">{activeTenantName || user?.tenantName || "Empresa"}</span>
+          <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
         </button>
       ) : (
         <button
@@ -55,7 +57,8 @@ export function TenantSwitcher({ variante = "mobile" }: { variante?: "mobile" | 
       {open && createPortal(
         <div className="fixed inset-0 z-[95] flex flex-col justify-end md:justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Trocar de empresa">
           <div className="absolute inset-0 bg-black/50" onClick={fechar} />
-          <div className="relative w-full md:max-w-md max-h-[85dvh] md:max-h-[70vh] flex flex-col bg-[var(--color-surface-elevated)] rounded-t-[var(--radius-panel-lg)] md:rounded-[var(--radius-panel-lg)] shadow-[var(--shadow-panel)] pb-[env(safe-area-inset-bottom)]">
+          <div className="relative w-full md:max-w-md max-h-[85dvh] md:max-h-[70vh] flex flex-col max-md:animate-in max-md:slide-in-from-bottom max-md:duration-300 bg-[var(--color-surface-elevated)] rounded-t-[var(--radius-panel-lg)] md:rounded-[var(--radius-panel-lg)] shadow-[var(--shadow-panel)] pb-[env(safe-area-inset-bottom)]">
+            <div className="md:hidden w-12 h-1 bg-[var(--color-border-default)] rounded-full mx-auto mt-2.5 shrink-0" />
             <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 shrink-0">
               <div className="min-w-0">
                 <h2 className="text-sm font-black text-[var(--color-text-primary)]">Trocar de empresa</h2>
@@ -86,7 +89,7 @@ export function TenantSwitcher({ variante = "mobile" }: { variante?: "mobile" | 
                       onClick={() => { if (!ativa) switchTenant(o.id, o.name); fechar(); }}
                       className={`w-full min-h-12 flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-control)] text-left border-none cursor-pointer ${ativa ? "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] font-black" : "bg-transparent text-[var(--color-text-primary)] font-semibold"}`}
                     >
-                      <Building2 className="w-4 h-4 shrink-0" />
+                      <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-black ${ativa ? "bg-[var(--color-primary-blue)] text-white" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)]"}`}>{o.name.trim().slice(0, 2).toUpperCase()}</span>
                       <span className="flex-1 min-w-0 text-sm break-words">{o.name}</span>
                       {ativa && <Check className="w-4 h-4 shrink-0" />}
                     </button>
