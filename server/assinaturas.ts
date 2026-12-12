@@ -1,0 +1,314 @@
+// Assinatura eletrônica de documentos usando uma instância própria do Documenso (https://github.com/documenso/documenso),
+// acessada só pela API — o código dele (AGPL) não entra aqui.
+//
+// Fluxo: a tela manda o PDF e quem assina → o servidor acrescenta uma folha de assinaturas no fim (ninguém precisa posicionar
+// campo), cria o "envelope" no Documenso, envia e guarda o vínculo em public.assinaturas. O Documenso avisa por webhook;
+// o aviso é só um sinal: o estado é sempre relido pela API com o nosso token.
+//
+// Configuração (só no servidor): DOCUMENSO_URL, DOCUMENSO_API_TOKEN, DOCUMENSO_WEBHOOK_SECRET. Sem as duas primeiras fica desligado.
+
+import { Router } from "express";
+import type { NextFunction, Response } from "express";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createHash, randomUUID, timingSafeEqual } from "crypto";
+import rateLimit from "express-rate-limit";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { modulosDoCargo, restritoAosProprios } from "../src/lib/cargosUsuario.js";
+
+/** A Vercel recusa corpo acima de 4,5 MB e o PDF viaja em base64 (+33%). */
+export const MAX_PDF_BYTES = 3 * 1024 * 1024;
+export const MAX_SIGNATARIOS = 10;
+const POR_FOLHA = 4;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type Config = { url: string; token: string; webhookSecret?: string };
+export function lerConfigAssinatura(env: Record<string, string | undefined> = process.env): Config | null {
+  const url = env.DOCUMENSO_URL?.trim().replace(/\/+$/, "");
+  const token = env.DOCUMENSO_API_TOKEN?.trim();
+  return url && token ? { url, token, webhookSecret: env.DOCUMENSO_WEBHOOK_SECRET?.trim() || undefined } : null;
+}
+
+export type Signatario = { nome: string; email: string };
+export function validarSignatarios(bruto: unknown): { ok: boolean; erro?: string; lista: Signatario[] } {
+  const lista: Signatario[] = (Array.isArray(bruto) ? bruto : []).map((s: any) => ({ nome: String(s?.nome ?? "").trim().slice(0, 120), email: String(s?.email ?? "").trim().toLowerCase().slice(0, 254) }));
+  if (!lista.length) return { ok: false, erro: "Informe pelo menos uma pessoa para assinar.", lista };
+  if (lista.length > MAX_SIGNATARIOS) return { ok: false, erro: `No máximo ${MAX_SIGNATARIOS} pessoas por documento.`, lista };
+  if (lista.some((s) => !s.nome || !EMAIL.test(s.email))) return { ok: false, erro: "Cada pessoa precisa de nome e e-mail válidos.", lista };
+  if (new Set(lista.map((s) => s.email)).size !== lista.length) return { ok: false, erro: "Há e-mails repetidos.", lista };
+  return { ok: true, lista };
+}
+
+/** As fontes padrão do PDF só escrevem Latin-1: tira emoji e afins para não derrubar o envio. */
+const latin = (t: string) => t.replace(/[^\x20-\x7E\xA0-\xFF]/g, "").trim();
+
+export type Campo = { type: "SIGNATURE" | "DATE"; identifier: number; page: number; positionX: number; positionY: number; width: number; height: number };
+
+/** Acrescenta a(s) folha(s) de assinatura e devolve o PDF novo + os campos de cada pessoa (posições em % da página, Y a partir do topo). */
+export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, signatarios: Signatario[]): Promise<{ bytes: Uint8Array; campos: Campo[][] }> {
+  const doc = await PDFDocument.load(pdf); // PDF protegido por senha lança aqui
+  const fonte = await doc.embedFont(StandardFonts.Helvetica);
+  const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
+  const [L, A] = [595.28, 841.89]; // A4
+  const campos: Campo[][] = [];
+  let folha = doc.getPageCount();
+  let pagina: ReturnType<PDFDocument["addPage"]> | null = null;
+  signatarios.forEach((s, i) => {
+    const posicao = i % POR_FOLHA;
+    if (posicao === 0) {
+      pagina = doc.addPage([L, A]);
+      folha = doc.getPageCount();
+      pagina.drawText("Assinaturas", { x: 60, y: A - 70, size: 18, font: negrito });
+      pagina.drawText(latin(titulo).slice(0, 80), { x: 60, y: A - 92, size: 10, font: fonte, color: rgb(0.35, 0.35, 0.35) });
+    }
+    const topo = 18 + posicao * 19; // % a partir do topo
+    const yLinha = A - ((topo + 8.5) / 100) * A;
+    pagina!.drawLine({ start: { x: 0.1 * L, y: yLinha }, end: { x: 0.55 * L, y: yLinha }, thickness: 0.8 });
+    pagina!.drawText(latin(s.nome).slice(0, 60), { x: 0.1 * L, y: yLinha - 14, size: 10, font: negrito });
+    pagina!.drawText(latin(s.email).slice(0, 70), { x: 0.1 * L, y: yLinha - 27, size: 9, font: fonte, color: rgb(0.35, 0.35, 0.35) });
+    pagina!.drawText("Data", { x: 0.62 * L, y: yLinha - 14, size: 9, font: fonte, color: rgb(0.35, 0.35, 0.35) });
+    pagina!.drawLine({ start: { x: 0.62 * L, y: yLinha }, end: { x: 0.85 * L, y: yLinha }, thickness: 0.8 });
+    campos.push([
+      { type: "SIGNATURE", identifier: 0, page: folha, positionX: 10, positionY: topo, width: 45, height: 8 },
+      { type: "DATE", identifier: 0, page: folha, positionX: 62, positionY: topo + 4, width: 23, height: 4 },
+    ]);
+  });
+  return { bytes: await doc.save(), campos };
+}
+
+export type StatusAssinatura = "enviado" | "parcial" | "concluido" | "recusado" | "cancelado";
+export function statusDe(envelope: any): StatusAssinatura {
+  const s = String(envelope?.status || "").toUpperCase();
+  if (s === "COMPLETED") return "concluido";
+  if (s === "REJECTED") return "recusado";
+  if (s === "CANCELLED") return "cancelado";
+  return (envelope?.recipients ?? []).some((r: any) => r?.signingStatus === "SIGNED") ? "parcial" : "enviado";
+}
+
+/** Junta o que já tínhamos (com o link de cada um) com o que o Documenso diz agora. */
+export function atualizarSignatarios(atuais: any[], envelope: any) {
+  const porEmail = new Map((envelope?.recipients ?? []).map((r: any) => [String(r.email).toLowerCase(), r]));
+  return (atuais ?? []).map((s: any) => {
+    const r: any = porEmail.get(String(s.email).toLowerCase());
+    return r ? { ...s, status: r.signingStatus, assinadoEm: r.signedAt ?? null } : s;
+  });
+}
+
+export class ErroAssinatura extends Error {
+  constructor(public status: number, mensagem: string) { super(mensagem); }
+}
+
+export function criarClienteDocumenso(cfg: Config, f: typeof fetch = fetch) {
+  const chamar = async (metodo: string, caminho: string, corpo?: any): Promise<globalThis.Response> => {
+    const form = typeof FormData !== "undefined" && corpo instanceof FormData;
+    const r = await f(`${cfg.url}/api/v2${caminho}`, {
+      method: metodo,
+      headers: { Authorization: cfg.token, ...(corpo && !form ? { "content-type": "application/json" } : {}) },
+      body: corpo ? (form ? corpo : JSON.stringify(corpo)) : undefined,
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!r.ok) {
+      let msg = "";
+      try { msg = String(((await r.json()) as any)?.message || "").slice(0, 200); } catch { /* sem corpo */ }
+      throw new ErroAssinatura(r.status, `Documenso respondeu ${r.status}${msg ? `: ${msg}` : ""}`);
+    }
+    return r;
+  };
+  return {
+    async criar(payload: any, pdf: Uint8Array, nome: string): Promise<string> {
+      const form = new FormData();
+      form.append("payload", JSON.stringify(payload));
+      form.append("files", new Blob([pdf as any], { type: "application/pdf" }), nome);
+      return ((await (await chamar("POST", "/envelope/create", form)).json()) as any).id;
+    },
+    enviar: async (envelopeId: string, meta: any) => (await (await chamar("POST", "/envelope/distribute", { envelopeId, meta })).json()) as any,
+    obter: async (envelopeId: string) => (await (await chamar("GET", `/envelope/${encodeURIComponent(envelopeId)}`)).json()) as any,
+    cancelar: async (envelopeId: string) => { await chamar("POST", "/envelope/cancel", { envelopeId }); },
+    excluir: async (envelopeId: string) => { await chamar("POST", "/envelope/delete", { envelopeId }); },
+    baixar: async (itemId: string) => Buffer.from(await (await chamar("GET", `/envelope/item/${encodeURIComponent(itemId)}/download?version=signed`)).arrayBuffer()),
+  };
+}
+export type ClienteDocumenso = ReturnType<typeof criarClienteDocumenso>;
+
+const confere = (a: string | undefined, b: string | undefined) => {
+  if (!a || !b) return false;
+  const h = (x: string) => createHash("sha256").update(x).digest();
+  return timingSafeEqual(h(a), h(b));
+};
+
+type Deps = {
+  requireUser: (req: any, res: Response, next: NextFunction) => any;
+  resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>;
+  supabaseService: SupabaseClient | null;
+  criarCliente?: (c: Config) => ClienteDocumenso;
+};
+
+async function reler(sb: SupabaseClient, cli: ClienteDocumenso, linha: any) {
+  const envelope = await cli.obter(linha.envelope_id);
+  const status = statusDe(envelope);
+  const mudanca = { status, signatarios: atualizarSignatarios(linha.signatarios, envelope), concluido_em: status === "concluido" ? envelope.completedAt ?? new Date().toISOString() : null, atualizado_em: new Date().toISOString() };
+  await sb.from("assinaturas").update(mudanca).eq("id", linha.id).eq("tenant_id", linha.tenant_id);
+  return { envelope, linha: { ...linha, ...mudanca } };
+}
+
+export function createAssinaturasRouter(deps: Deps): Router {
+  const router = Router();
+  router.use(rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }));
+  const clienteDe = (c: Config) => (deps.criarCliente ?? criarClienteDocumenso)(c);
+  const falha = (res: Response, e: any, rotulo: string) => {
+    console.error(`[assinaturas:${rotulo}]`, e?.message);
+    return res.status(502).json({ error: "O serviço de assinatura não respondeu. Tente de novo em instantes." });
+  };
+
+  // Empresa, módulo CRM e perfil: vendedor restrito aos próprios dados só vê o que ele mesmo enviou.
+  router.use(deps.requireUser, async (req: any, res: Response, next: NextFunction) => {
+    try {
+      const sb = deps.supabaseService;
+      if (!sb) return res.status(503).json({ error: "Banco de dados não configurado no servidor." });
+      const tenantId = await deps.resolveRequestedTenantId(req, res);
+      if (!tenantId) return;
+      const [{ data: t }, { data: u }, { data: cargos }, { data: colabs }] = await Promise.all([
+        sb.from("tenants").select("modules, name").eq("id", tenantId).maybeSingle(),
+        sb.from("users").select("role, is_master, is_tenant_admin, tenant_id").eq("id", req.user.id).maybeSingle(),
+        sb.from("cargos").select("nome, modulos, restringir_aos_proprios_dados").eq("tenant_id", tenantId),
+        sb.from("colaboradores").select("cargos").eq("tenant_id", tenantId).eq("user_id", req.user.id),
+      ]);
+      if (!u) return res.status(403).json({ error: "Não foi possível verificar permissões." });
+      const admin = u.is_master === true || (u.is_tenant_admin === true && u.tenant_id === tenantId);
+      if (u.is_master !== true && (t as any)?.modules?.crm !== true) return res.status(403).json({ error: "O módulo de Vendas não está ativo nesta empresa." });
+      let soMeus = false;
+      if (!admin) {
+        const pessoa = { role: u.role, roles: (colabs ?? []).flatMap((c: any) => c.cargos ?? []) };
+        const mods = modulosDoCargo(pessoa, cargos ?? []);
+        if (mods && !mods.includes("crm")) return res.status(403).json({ error: "Seu perfil não tem acesso a Vendas." });
+        soMeus = restritoAosProprios(pessoa, cargos ?? []);
+      }
+      req.tenantId = tenantId; req.empresa = (t as any)?.name ?? ""; req.soMeus = soMeus;
+      next();
+    } catch (e: any) {
+      console.error("[assinaturas:acesso]", e?.message);
+      res.status(500).json({ error: "Não foi possível conferir a permissão." });
+    }
+  });
+
+  const buscar = async (req: any, res: Response): Promise<any | null> => {
+    if (!UUID.test(String(req.params.id))) { res.status(400).json({ error: "Documento inválido." }); return null; }
+    let q = deps.supabaseService!.from("assinaturas").select("*").eq("id", req.params.id).eq("tenant_id", req.tenantId);
+    if (req.soMeus) q = q.eq("criado_por", req.user.id);
+    const { data } = await q.maybeSingle();
+    if (!data) { res.status(404).json({ error: "Documento não encontrado." }); return null; }
+    return data;
+  };
+
+  router.get("/", async (req: any, res) => {
+    let q = deps.supabaseService!.from("assinaturas").select("*").eq("tenant_id", req.tenantId).order("criado_em", { ascending: false }).limit(500);
+    if (req.soMeus) q = q.eq("criado_por", req.user.id);
+    const { data, error } = await q;
+    if (error) return res.status(500).json({ error: "Não foi possível carregar os documentos." });
+    res.json({ configurado: !!lerConfigAssinatura(), documentos: data ?? [] });
+  });
+
+  router.post("/", async (req: any, res) => {
+    const c = lerConfigAssinatura();
+    if (!c) return res.status(503).json({ error: "A assinatura eletrônica ainda não foi ativada neste servidor." });
+    const titulo = String(req.body?.titulo ?? "").trim().slice(0, 150);
+    if (!titulo) return res.status(400).json({ error: "Dê um título ao documento." });
+    const s = validarSignatarios(req.body?.signatarios);
+    if (!s.ok) return res.status(400).json({ error: s.erro });
+    const pdf = Buffer.from(String(req.body?.arquivoBase64 ?? ""), "base64");
+    if (pdf.length < 100 || pdf.subarray(0, 5).toString() !== "%PDF-") return res.status(400).json({ error: "Envie um arquivo PDF." });
+    if (pdf.length > MAX_PDF_BYTES) return res.status(413).json({ error: "O PDF passa de 3 MB." });
+    let montado: Awaited<ReturnType<typeof montarPdfComAssinaturas>>;
+    try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista); }
+    catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
+
+    const id = randomUUID();
+    const cli = clienteDe(c);
+    let envelopeId: string | null = null;
+    try {
+      envelopeId = await cli.criar({
+        type: "DOCUMENT", title: titulo, externalId: id,
+        recipients: s.lista.map((p, i) => ({ email: p.email, name: p.nome, role: "SIGNER", fields: montado.campos[i] })),
+      }, montado.bytes, `${latin(titulo).replace(/[^\w-]+/g, "-").slice(0, 60) || "documento"}.pdf`);
+      const enviado = await cli.enviar(envelopeId!, {
+        language: "pt-BR", timezone: "America/Sao_Paulo", dateFormat: "dd/MM/yyyy",
+        subject: `${req.empresa || "Sua empresa"}: documento para assinar — ${titulo}`.slice(0, 250),
+        message: String(req.body?.mensagem ?? "").trim().slice(0, 1000) || `Segue o documento "${titulo}" para assinatura.`,
+      });
+      const links = new Map((enviado?.recipients ?? []).map((r: any) => [String(r.email).toLowerCase(), r.signingUrl]));
+      const linha = {
+        id, tenant_id: req.tenantId, titulo, envelope_id: envelopeId, status: "enviado", criado_por: req.user.id,
+        contrato_id: typeof req.body?.contratoId === "string" ? req.body.contratoId.slice(0, 80) : null,
+        signatarios: s.lista.map((p) => ({ ...p, signingUrl: links.get(p.email) ?? null, status: "NOT_SIGNED", assinadoEm: null })),
+      };
+      const { error } = await deps.supabaseService!.from("assinaturas").insert(linha);
+      if (error) throw error;
+      res.json(linha);
+    } catch (e) {
+      // Não deixa envelope solto no Documenso se o SPY não conseguiu registrar.
+      if (envelopeId) await cli.excluir(envelopeId).catch(() => undefined);
+      falha(res, e, "criar");
+    }
+  });
+
+  router.post("/:id/atualizar", async (req: any, res) => {
+    const c = lerConfigAssinatura();
+    if (!c) return res.status(503).json({ error: "Assinatura eletrônica desativada." });
+    const linha = await buscar(req, res);
+    if (!linha) return;
+    try { res.json((await reler(deps.supabaseService!, clienteDe(c), linha)).linha); } catch (e) { falha(res, e, "atualizar"); }
+  });
+
+  router.get("/:id/arquivo", async (req: any, res) => {
+    const c = lerConfigAssinatura();
+    if (!c) return res.status(503).json({ error: "Assinatura eletrônica desativada." });
+    const linha = await buscar(req, res);
+    if (!linha) return;
+    try {
+      const cli = clienteDe(c);
+      const { envelope } = await reler(deps.supabaseService!, cli, linha);
+      if (statusDe(envelope) !== "concluido") return res.status(409).json({ error: "O PDF assinado só sai depois que todos assinarem." });
+      const bytes = await cli.baixar(envelope.envelopeItems[0].id);
+      res.setHeader("content-type", "application/pdf");
+      res.setHeader("content-disposition", `attachment; filename="assinado-${linha.id.slice(0, 8)}.pdf"`);
+      res.end(bytes);
+    } catch (e) { falha(res, e, "arquivo"); }
+  });
+
+  router.post("/:id/cancelar", async (req: any, res) => {
+    const c = lerConfigAssinatura();
+    if (!c) return res.status(503).json({ error: "Assinatura eletrônica desativada." });
+    const linha = await buscar(req, res);
+    if (!linha) return;
+    if (linha.status === "concluido") return res.status(409).json({ error: "Documento já assinado por todos: não dá para cancelar." });
+    try {
+      await clienteDe(c).cancelar(linha.envelope_id);
+      await deps.supabaseService!.from("assinaturas").update({ status: "cancelado", atualizado_em: new Date().toISOString() }).eq("id", linha.id).eq("tenant_id", linha.tenant_id);
+      res.json({ ...linha, status: "cancelado" });
+    } catch (e) { falha(res, e, "cancelar"); }
+  });
+
+  return router;
+}
+
+/** POST /api/webhooks/assinaturas — o Documenso manda o segredo em X-Documenso-Secret. */
+export function createAssinaturasWebhook(deps: Pick<Deps, "supabaseService" | "criarCliente">) {
+  return async (req: any, res: Response) => {
+    const c = lerConfigAssinatura();
+    const sb = deps.supabaseService;
+    if (!c || !sb) return res.status(503).json({ error: "indisponível" });
+    if (!confere(req.headers["x-documenso-secret"] as string | undefined, c.webhookSecret)) return res.status(401).json({ error: "não autorizado" });
+    try {
+      const corpo = Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString("utf8")) : req.body;
+      const id = String(corpo?.payload?.externalId ?? "");
+      if (!UUID.test(id)) return res.json({ ignorado: true });
+      const { data: linha } = await sb.from("assinaturas").select("*").eq("id", id).maybeSingle();
+      if (!linha) return res.json({ ignorado: true });
+      await reler(sb, (deps.criarCliente ?? criarClienteDocumenso)(c), linha);
+      res.json({ ok: true });
+    } catch (e: any) {
+      console.error("[assinaturas:webhook]", e?.message);
+      res.status(500).json({ error: "falha ao processar" });
+    }
+  };
+}

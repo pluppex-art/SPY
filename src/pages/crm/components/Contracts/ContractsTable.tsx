@@ -11,7 +11,7 @@ import {
   TableHead,
   TableCell,
 } from "../../../../components/ui/table";
-import { FileText, Edit2, Trash2, Download } from "lucide-react";
+import { FileText, Edit2, Trash2, Download, PenLine } from "lucide-react";
 import { useLocalization } from "../../../../contexts/LocalizationContext";
 
 import { HelpTip } from "../../../../components/ui/help-tip";
@@ -41,6 +41,8 @@ interface ContractsTableProps {
   onDelete: (id: string) => void;
   onEdit: (contract: Contract) => void;
   onDownloadPdf: (contract: Contract) => void;
+  /** Sem isto, o botão de assinatura não aparece. */
+  onAssinar?: (contract: Contract) => void;
 }
 
 function statusBadgeVariant(status: string): "success" | "warning" | "destructive" | "secondary" {
@@ -59,7 +61,7 @@ const PAGE_SIZE = 50;
 
 export function ContractsTable({
   contracts,
-  onDelete, onEdit, onDownloadPdf,
+  onDelete, onEdit, onDownloadPdf, onAssinar,
 }: ContractsTableProps) {
   const { formatCurrency } = useLocalization();
 
@@ -167,6 +169,15 @@ export function ContractsTable({
                     >
                       <Download className="w-3.5 h-3.5" />
                     </button>
+                    {onAssinar && (
+                      <button
+                        onClick={() => onAssinar(contract)}
+                        title="Enviar para assinatura"
+                        className="p-2 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-accent hover:bg-accent/10 hover:border-accent/25 rounded-xl transition-colors"
+                      >
+                        <PenLine className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       onClick={() => onDelete(contract.id)}
                       title="Excluir contrato"

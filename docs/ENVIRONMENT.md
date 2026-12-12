@@ -34,6 +34,8 @@ Qualquer variável prefixada com `VITE_` é embutida em texto plano no bundle JS
 | `PLUGGY_WEBHOOK_SECRET` | Segredo que **nós** inventamos (ex.: `openssl rand -hex 32`). Ao ativar a atualização automática (Conciliação → "Ativar atualização automática", só master), o webhook é registrado no Pluggy com o cabeçalho `x-spy-webhook-secret: <esse valor>`, e o servidor recusa (401) qualquer chamada sem ele. Funciona na Vercel, onde o corpo bruto não existe. Sem ele, o webhook não aceita ninguém. Exige `PUBLIC_APP_URL` com https público. |
 | `PLUGGY_SIGNING_SECRET` | Opcional. Signing secret da aplicação no Pluggy (`X-Pluggy-Signature`): quando definido e o corpo bruto está disponível, a assinatura é conferida também. Na Vercel o corpo já chega interpretado, então lá só vale o cabeçalho secreto acima. |
 | `PLUGGY_SANDBOX` | `true` mostra os conectores de teste (sandbox) no widget. Deixe desligado em produção. |
+| `DOCUMENSO_URL` / `DOCUMENSO_API_TOKEN` | Assinatura eletrônica (`server/assinaturas.ts`), numa instância própria do Documenso. Sem as duas a tela "Assinaturas" aparece desativada. O token é de um time do Documenso e só existe no servidor. |
+| `DOCUMENSO_WEBHOOK_SECRET` | Segredo que nós inventamos e colocamos também no webhook do Documenso (URL `<SPY>/api/webhooks/assinaturas`). Sem ele o aviso automático é recusado; o botão "Atualizar situação" continua funcionando. |
 | `AURORA_WEBHOOK_URL` | Servidor do n8n da Aurora; o chat vai para `/webhook/aurora-spy-chat` nele (ou para `AURORA_SPY_WEBHOOK_URL`, se definida). Só o backend a conhece — ver [WEBHOOKS.md](WEBHOOKS.md#aurora-chat--n8n). |
 
 ## Achado desta auditoria: chaves reais no histórico do git

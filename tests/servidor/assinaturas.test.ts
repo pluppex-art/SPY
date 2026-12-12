@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PDFDocument } from "pdf-lib";
+import { atualizarSignatarios, createAssinaturasWebhook, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
+
+const pdfDeTeste = async () => { const d = await PDFDocument.create(); d.addPage(); d.addPage(); return d.save(); };
+const pessoa = (i: number) => ({ nome: `João Pessoa ${i} ✅`, email: `p${i}@x.com` });
+
+test("folha de assinaturas: entra no fim, um campo de assinatura e um de data por pessoa, sem sair da página", async () => {
+  const { bytes, campos } = await montarPdfComAssinaturas(await pdfDeTeste(), "Contrato 🚀", [1, 2, 3, 4, 5].map(pessoa));
+  assert.equal((await PDFDocument.load(bytes)).getPageCount(), 4, "2 originais + 2 folhas (4 pessoas por folha)");
+  assert.equal(campos.length, 5);
+  assert.deepEqual(campos.map((c) => c[0].page), [3, 3, 3, 3, 4]);
+  for (const c of campos.flat()) assert.ok(c.positionY + c.height <= 100 && c.positionX + c.width <= 100 && c.identifier === 0);
+});
+
+test("signatários: exige nome e e-mail, sem repetir, até 10", () => {
+  assert.equal(validarSignatarios([pessoa(1)]).ok, true);
+  assert.equal(validarSignatarios([]).ok, false);
+  assert.equal(validarSignatarios([{ nome: "A", email: "x" }]).ok, false);
+  assert.equal(validarSignatarios([pessoa(1), pessoa(1)]).ok, false);
+  assert.equal(validarSignatarios(Array.from({ length: 11 }, (_, i) => pessoa(i))).ok, false);
+});
+
+test("estado: concluído, recusado, cancelado, parcial e enviado", () => {
+  assert.equal(statusDe({ status: "COMPLETED" }), "concluido");
+  assert.equal(statusDe({ status: "REJECTED" }), "recusado");
+  assert.equal(statusDe({ status: "CANCELLED" }), "cancelado");
+  assert.equal(statusDe({ status: "PENDING", recipients: [{ signingStatus: "SIGNED" }, { signingStatus: "NOT_SIGNED" }] }), "parcial");
+  assert.equal(statusDe({ status: "PENDING", recipients: [] }), "enviado");
+  const s = atualizarSignatarios([{ email: "A@x.com", signingUrl: "u" }], { recipients: [{ email: "a@x.com", signingStatus: "SIGNED", signedAt: "2026-12-12" }] });
+  assert.deepEqual(s[0], { email: "A@x.com", signingUrl: "u", status: "SIGNED", assinadoEm: "2026-12-12" });
+});
+
+test("cliente Documenso: token direto no cabeçalho, base /api/v2 e envio em multipart", async () => {
+  const chamadas: any[] = [];
+  const f = (async (url: string, init: any) => { chamadas.push([url, init]); return new Response(JSON.stringify({ id: "envelope_1" })); }) as any;
+  const cli = criarClienteDocumenso({ url: "https://a.exemplo", token: "api_x" }, f);
+  assert.equal(await cli.criar({ type: "DOCUMENT" }, new Uint8Array([1]), "a.pdf"), "envelope_1");
+  assert.equal(chamadas[0][0], "https://a.exemplo/api/v2/envelope/create");
+  assert.equal(chamadas[0][1].headers.Authorization, "api_x");
+  assert.ok(chamadas[0][1].body instanceof FormData);
+  assert.equal(chamadas[0][1].headers["content-type"], undefined, "o fetch define o boundary");
+});
+
+test("config: desligado sem URL e token", () => {
+  assert.equal(lerConfigAssinatura({}), null);
+  assert.equal(lerConfigAssinatura({ DOCUMENSO_URL: "https://a/", DOCUMENSO_API_TOKEN: "t" })!.url, "https://a");
+});
+
+test("webhook: sem o segredo certo é 401; aviso de documento desconhecido é ignorado", async () => {
+  Object.assign(process.env, { DOCUMENSO_URL: "https://a", DOCUMENSO_API_TOKEN: "t", DOCUMENSO_WEBHOOK_SECRET: "s" });
+  const sb: any = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) };
+  const handler = createAssinaturasWebhook({ supabaseService: sb });
+  const res = () => { const r: any = { c: 200, status(x: number) { r.c = x; return r; }, json(b: any) { r.b = b; return r; } }; return r; };
+  const semSegredo = res(); await handler({ headers: {}, body: {} }, semSegredo);
+  const errado = res(); await handler({ headers: { "x-documenso-secret": "z" }, body: {} }, errado);
+  const ok = res(); await handler({ headers: { "x-documenso-secret": "s" }, body: { payload: { externalId: "11111111-1111-1111-1111-111111111111" } } }, ok);
+  assert.deepEqual([semSegredo.c, errado.c, ok.c, ok.b.ignorado], [401, 401, 200, true]);
+});

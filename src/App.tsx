@@ -55,6 +55,7 @@ const Produtos = lazy(() => import("./pages/operative/Produtos"));
 const Indicadores = lazy(() => import("./pages/operative/Indicadores"));
 const RelatoriosExecutivos = lazy(() => import("./pages/crm/RelatoriosExecutivos"));
 const Contracts = lazy(() => import("./pages/crm/Contracts"));
+const Assinaturas = lazy(() => import("./pages/crm/Assinaturas"));
 const Implementacoes = lazy(() => import("./pages/crm/Implementacoes"));
 const ImplementacaoDetalhe = lazy(() => import("./pages/crm/ImplementacaoDetalhe"));
 const ImplementacaoRelatorio = lazy(() => import("./pages/crm/ImplementacaoRelatorio"));
@@ -337,6 +338,7 @@ function AppContent() {
             <Route path="oportunidades" element={<Oportunidades />} />
             <Route path="propostas" element={<Propostas />} />
             <Route path="contratos" element={<Contracts />} />
+            <Route path="assinaturas" element={<Assinaturas />} />
             <Route path="implementacoes" element={<Implementacoes />} />
             <Route path="implementacoes/:id" element={<ImplementacaoDetalhe />} />
             <Route path="implementacoes/:id/relatorio" element={<ImplementacaoRelatorio />} />

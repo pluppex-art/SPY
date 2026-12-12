@@ -1,5 +1,6 @@
 import { PageContainer } from "../../components/PageContainer";
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { ConfirmModal } from "../../components/ui/modals/shared/ConfirmModal";
 import { Plus, FileText, Layers, User } from "lucide-react";
@@ -27,6 +28,7 @@ export default function Contracts() {
   const [vendedorFilter, setVendedorFilter] = useState("Todos");
   const { contracts, addContract, updateContract, deleteContract, updateClienteBase, appSettings, clienteBase, colaboradores, proposals } = useData();
   const { activeTenantName } = useAuth();
+  const navigate = useNavigate();
 
   // "Responsável" na tabela já vem do próprio contrato quando preenchido
   // (campo real, editável na modal agora) — só cai pro vendedor da proposta
@@ -86,12 +88,12 @@ export default function Contracts() {
   // Mesmo gerador/branding (logo do tenant) já usado no PDF de Propostas — o
   // contrato é montado como uma "Proposta" equivalente pra reaproveitar o
   // layout, em vez de duplicar a lógica de PDF com um visual diferente.
-  const handleContractPdf = (contract: Contract) => {
+  const handleContractPdf = (contract: Contract, paraAssinatura?: boolean) => {
     const empresaDados = appSettings?.empresa_dados || {};
     const mrrNumber = typeof contract.mrr === "number"
       ? contract.mrr
       : parseFloat(String(contract.mrr).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0;
-    handleDownloadPdf(
+    return handleDownloadPdf(
       {
         id: contract.id,
         cliente: contract.client,
@@ -103,8 +105,27 @@ export default function Contracts() {
         vendedor: activeTenantName || "SPY",
       } as any,
       [],
-      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName }
+      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName },
+      paraAssinatura
     );
+  };
+
+  // Gera o PDF do contrato e abre o envio para assinatura já preenchido.
+  const handleAssinar = async (contract: Contract) => {
+    const blob = await handleContractPdf(contract, true);
+    if (!blob) return;
+    const cliente = (clienteBase as any[]).find((c: any) => c.name === contract.client);
+    navigate("/app/crm/assinaturas", {
+      state: {
+        novo: {
+          titulo: `Contrato — ${contract.client}`,
+          contratoId: contract.id,
+          nome: contract.client,
+          email: cliente?.email ?? "",
+          arquivo: new File([blob], "contrato.pdf", { type: "application/pdf" }),
+        },
+      },
+    });
   };
 
   const valorContratosAtivos = getFaturamentoContratado(contractsFiltrados);
@@ -167,7 +188,8 @@ export default function Contracts() {
         contracts={contractsFiltrados}
         onDelete={(id) => setContractToDelete(id)}
         onEdit={handleEditContract}
-        onDownloadPdf={handleContractPdf}
+        onDownloadPdf={(c) => handleContractPdf(c)}
+        onAssinar={(c) => handleAssinar(c as Contract)}
       />
 
       <ContractFormModal

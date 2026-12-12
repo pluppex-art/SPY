@@ -55,8 +55,10 @@ const fetchImageAsDataUrl = async (url: string): Promise<string | null> => {
 export const handleDownloadPdf = async (
   proposta: Proposta,
   itens: PropostaItemPdf[] = [],
-  branding?: PropostaBranding
-) => {
+  branding?: PropostaBranding,
+  /** true = devolve o arquivo (para mandar à assinatura eletrônica) em vez de baixar, sem as linhas de assinatura em branco. */
+  paraAssinatura?: boolean
+): Promise<Blob | void> => {
   const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF();
 
@@ -148,6 +150,8 @@ export const handleDownloadPdf = async (
     align: "justify",
     lineHeightFactor: 1.5,
   });
+
+  if (paraAssinatura) return doc.output("blob");
 
   // Signatures
   doc.setDrawColor(148, 163, 184); // Slate 400

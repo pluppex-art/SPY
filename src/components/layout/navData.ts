@@ -1,4 +1,4 @@
-import { Rocket, LayoutDashboard, Users, Calculator, Columns3, Radar as RadarIcon, CheckSquare, Settings, Mail, Zap, BarChart2, PieChart, Brain, Wallet, FolderOpen, GraduationCap, BookOpen, Award, FileText, Megaphone, Edit3, Globe, Stethoscope, Sun, Calendar, Video, FlaskConical, BarChart3, Code2, FolderCode, Kanban, Bug, GitBranch, MonitorCheck, Building2, Server, Handshake, CalendarDays, CalendarCheck, TrendingUp, SlidersHorizontal, ShoppingCart, Boxes, ClipboardList, Wrench, Truck, GitCompare } from "lucide-react";
+import { Rocket, LayoutDashboard, Users, Calculator, Columns3, Radar as RadarIcon, CheckSquare, Settings, Mail, Zap, BarChart2, PieChart, Brain, Wallet, FolderOpen, GraduationCap, BookOpen, Award, FileText, Megaphone, Edit3, Globe, Stethoscope, Sun, Calendar, Video, FlaskConical, BarChart3, Code2, FolderCode, Kanban, Bug, GitBranch, MonitorCheck, Building2, Server, Handshake, CalendarDays, CalendarCheck, TrendingUp, SlidersHorizontal, ShoppingCart, Boxes, ClipboardList, Wrench, Truck, GitCompare, PenLine } from "lucide-react";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../lib/featureFlags";
 
 /**
@@ -31,6 +31,7 @@ export const navSections = [
       { name: "Central de Vendas", path: "/app/crm/pipeline", icon: Columns3 },
       { name: "Radar", path: "/app/crm/radar", icon: RadarIcon },
       { name: "Propostas Comerciais", path: "/app/crm/propostas", icon: FileText },
+      { name: "Assinaturas", path: "/app/crm/assinaturas", icon: PenLine },
       { name: "Base de Clientes", path: "/app/crm/clientes", icon: Users },
       { name: "Parcerias e Indicações", path: "/app/crm/indicacoes", icon: Handshake },
     ],
