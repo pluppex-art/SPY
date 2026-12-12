@@ -27,7 +27,8 @@ if((el.type==="radio"||el.type==="checkbox")&&!el.checked)continue;if(el.type===
 d[el.name]=String(el.value).slice(0,500)}
 var b=f.querySelector("button[type=submit],button:not([type]),input[type=submit]");if(b)b.disabled=true;window.__spyBtn=b;m({tipo:"envio",dados:d})},true);
 document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a,button");if(!a)return;m({tipo:"clique"});
-if(a.tagName==="A"){var h=a.getAttribute("href")||"";if(/(^|\\/)index\\.html?$/i.test(h)){e.preventDefault();m({tipo:"inicio"})}
+if(a.tagName==="A"){var h=a.getAttribute("href")||"";if(/^\\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\\/?$/.test(h)&&a.target!=="_blank"){e.preventDefault();m({tipo:"ir",href:h})}
+else if(/(^|\\/)index\\.html?$/i.test(h)){e.preventDefault();m({tipo:"inicio"})}
 else if(/^\\s*(javascript:|data:)/i.test(h)){e.preventDefault()}}},true);
 window.addEventListener("message",function(e){var d=e.data;if(!d||d.spyLP!==1||d.tipo!=="erro")return;
 if(window.__spyBtn)window.__spyBtn.disabled=false;alert(d.mensagem||"Não foi possível enviar. Tente novamente.")});

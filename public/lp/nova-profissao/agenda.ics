@@ -1,0 +1,29 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Negocio Fora da Curva//A Nova Profissao//PT
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:nova-profissao-noite1@negociosforadacurva
+DTSTAMP:20261201T000000Z
+DTSTART:20270120T230000Z
+DTEND:20270121T010000Z
+SUMMARY:A Nova Profissão - Noite 1 (ao vivo)
+DESCRIPTION:Evento ao vivo e online. Acesso pelo e-mail e WhatsApp.
+END:VEVENT
+BEGIN:VEVENT
+UID:nova-profissao-noite2@negociosforadacurva
+DTSTAMP:20261201T000000Z
+DTSTART:20270121T230000Z
+DTEND:20270122T010000Z
+SUMMARY:A Nova Profissão - Noite 2 (ao vivo)
+DESCRIPTION:Evento ao vivo e online. Acesso pelo e-mail e WhatsApp.
+END:VEVENT
+BEGIN:VEVENT
+UID:nova-profissao-noite3@negociosforadacurva
+DTSTAMP:20261201T000000Z
+DTSTART:20270122T230000Z
+DTEND:20270123T010000Z
+SUMMARY:A Nova Profissão - Noite 3 (ao vivo)
+DESCRIPTION:Evento ao vivo e online. Acesso pelo e-mail e WhatsApp.
+END:VEVENT
+END:VCALENDAR

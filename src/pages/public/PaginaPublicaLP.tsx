@@ -145,6 +145,8 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
       const m = ev.data;
       if (m.tipo === "clique") { if (!previa) try { navigator.sendBeacon?.("/api/public/lp-track", new Blob([JSON.stringify({ id, tipo: "click", url: location.href })], { type: "text/plain" })); } catch { /* sem beacon */ } }
       else if (m.tipo === "inicio") setTela("inicio");
+      // Link para outra página da mesma empresa ("/nome-da-pagina"): o iframe isolado não navega sozinho, então a página-mãe vai.
+      else if (m.tipo === "ir") { if (typeof m.href === "string" && /^\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\/?$/.test(m.href)) location.assign(m.href + location.search); }
       else if (m.tipo === "video") setVerVideo(true);
       else if (m.tipo === "envio") {
         try {
