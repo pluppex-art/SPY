@@ -1294,9 +1294,6 @@ html:has(.sp-root) body {
 @keyframes sp-salto { 40% { transform: translateY(-4px) scale(1.12); } }
 
 /* 60-30-10: o violeta do manual (10%) é só acento; o resto é neutro. Título ganha um traço, seções alternadas ganham filete */
-.sp-section > .sp-wrap > .sp-h2::after, .sp-section .sp-h2[data-reveal]::after {
-  content: ""; display: block; width: 44px; height: 4px; margin-top: 14px; border-radius: 4px; background: #7a2bff;
-}
 .sp-section.sp-band { border-top: 3px solid #7a2bff; }
 .sp-root { --sp-brand-hover: #5a1fd6; --sp-brand-text: #5a1fd6; --sp-warm: #f6f5f9; }
 
@@ -1316,7 +1313,8 @@ html:has(.sp-root) body {
 .sp-contact::before { opacity: 0.12; filter: grayscale(1) brightness(2); }
 .sp-contact .sp-h2, .sp-contact .sp-lede, .sp-contact__points li, .sp-contact .sp-link { color: #fff; }
 .sp-contact .sp-lede { color: rgba(255, 255, 255, 0.86); }
-.sp-contact .sp-h2::after { background: #fff; }
+.sp-contact .sp-h2::before { background: #fff; }
 .sp-contact__points svg, .sp-contact .sp-link svg { color: #fff; }
-.sp-contact .sp-link { text-decoration: underline; text-underline-offset: 4px; }
+.sp-contact a.sp-link { color: #fff !important; text-decoration: underline; text-underline-offset: 4px; }
+.sp-contact__points svg { background: #fff; color: #5a1fd6; }
 .sp-contact__card { border-color: transparent; box-shadow: 0 30px 70px -24px rgba(15, 11, 26, 0.6), 0 0 0 6px rgba(255, 255, 255, 0.18); }
