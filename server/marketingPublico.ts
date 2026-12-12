@@ -188,6 +188,11 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const { data: tn } = await db.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
       if (req.query.contar === "1") { await somar(id, "views"); await registrarVisita(req, lp); }
       const conteudo = normalizarConteudoLP(lp.conteudo);
+      // Sem WhatsApp próprio, usa o da página indicada (assim o número é digitado uma vez só, na página principal).
+      if (!conteudo.whatsapp && conteudo.whatsappDe) {
+        const { data: origem } = await db.from("marketing_landing_pages").select("conteudo").eq("tenant_id", lp.tenant_id).eq("conteudo->>slug", conteudo.whatsappDe).is("deleted_at", null).limit(1);
+        conteudo.whatsapp = normalizarConteudoLP(origem?.[0]?.conteudo).whatsapp;
+      }
       const formulario = await formularioDaPagina(lp);
       res.json({ id, nome: lp.name, empresa: tn?.name || "", ...conteudo, ...(formulario?.mensagemSucesso ? { mensagemSucesso: formulario.mensagemSucesso } : {}), formulario });
     } catch (e: any) {

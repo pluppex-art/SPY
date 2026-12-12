@@ -82,7 +82,7 @@ export default function MarketingLandingPages() {
   // etc.), fazendo toda landing page sem tráfego real mostrar estatísticas
   // fabricadas em vez de zero.
   const pages = useMemo(() => {
-    return (rawPages || []).map((p: any) => {
+    return (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
       const views = p.views ?? 0;
       const clicks = p.clicks ?? 0;
       const conversions = p.conversions ?? 0;

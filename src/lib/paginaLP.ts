@@ -29,6 +29,10 @@ export interface ConteudoLP {
   pdfUrl: string;
   /** WhatsApp de contato da empresa (só dígitos, com DDD): entra em todos os botões "Falar no WhatsApp" da página. */
   whatsapp: string;
+  /** Página de apoio (obrigado, garantia, inscrição…): funciona no endereço dela, mas não aparece na lista de páginas. */
+  oculta: boolean;
+  /** Endereço (slug) de outra página da empresa de onde vem o WhatsApp quando esta não tem o dela. */
+  whatsappDe: string;
 }
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
@@ -53,6 +57,8 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   videoUrl: "",
   pdfUrl: "",
   whatsapp: "",
+  oculta: false,
+  whatsappDe: "",
 };
 
 /** Só dígitos, com DDD (e DDI 55 se faltar); vazio quando não parece um telefone brasileiro. */
@@ -89,5 +95,7 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
     pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",
     whatsapp: whatsappValido(raw?.whatsapp),
+    oculta: raw?.oculta === true,
+    whatsappDe: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.whatsappDe ?? "")) ? String(raw.whatsappDe) : "",
   };
 }
