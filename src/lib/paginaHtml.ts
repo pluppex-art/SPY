@@ -20,7 +20,7 @@ var s=document.createElement("span");s.textContent="\u25B6";s.style.cssText="wid
 e.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();m({tipo:"video"})})}
 t.replaceChildren(e)}}
 var W=document.querySelectorAll('a[href*="wa.me/"]');for(var w=0;w<W.length;w++){var u=W[w].getAttribute("href")||"",q=u.indexOf("?")>0?u.slice(u.indexOf("?")):"";
-if(c.whatsapp)W[w].setAttribute("href","https://wa.me/"+c.whatsapp+q);else if(/wa\.me\/5500000000000/.test(u))W[w].style.setProperty("display","none","important")}
+if(c.whatsapp)W[w].setAttribute("href","https://wa.me/"+c.whatsapp+q);else if(u.indexOf("wa.me/5500000000000")>=0)W[w].style.setProperty("display","none","important")}
 if(c.pdf){var a=document.querySelector("[data-spy-pdf],#baixar");if(a){a.href=c.pdf;a.target="_blank";a.rel="noopener";a.textContent=a.getAttribute("data-spy-texto")||"Baixar PDF";a.style.opacity=1;a.style.cursor="pointer"}}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cfg);else cfg();
 document.addEventListener("submit",function(e){var f=e.target;if(!f||!f.elements||(f.getAttribute&&f.getAttribute("data-spy-sistema")))return;e.preventDefault();e.stopImmediatePropagation();
