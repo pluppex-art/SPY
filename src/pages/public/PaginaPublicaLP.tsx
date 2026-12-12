@@ -135,7 +135,7 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
   // O endereço do player sai da configuração da página, nunca da mensagem que vem do HTML isolado.
   const video = videoParaIncorporar(cfg.videoUrl || "");
   const html = tela === "obrigado" && cfg.htmlObrigado ? cfg.htmlObrigado : cfg.html;
-  const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl, formulario: tela === "inicio" ? cfg.formulario : null });
+  const doc = montarDocumento(html, { videoUrl: cfg.videoUrl, pdfUrl: cfg.pdfUrl, whatsapp: cfg.whatsapp, formulario: tela === "inicio" ? cfg.formulario : null });
   useEffect(() => { document.title = tituloDoHtml(cfg.html) || cfg.titulo; }, [cfg]);
 
   useEffect(() => {

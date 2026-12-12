@@ -27,6 +27,8 @@ export interface ConteudoLP {
   videoUrl: string;
   /** Link do PDF/arquivo que o botão de download da página de obrigado entrega. */
   pdfUrl: string;
+  /** WhatsApp de contato da empresa (só dígitos, com DDD): entra em todos os botões "Falar no WhatsApp" da página. */
+  whatsapp: string;
 }
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
@@ -50,7 +52,15 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   formSistema: false,
   videoUrl: "",
   pdfUrl: "",
+  whatsapp: "",
 };
+
+/** Só dígitos, com DDD (e DDI 55 se faltar); vazio quando não parece um telefone brasileiro. */
+export function whatsappValido(v: unknown): string {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  return /^55\d{10,11}$/.test(d) ? d : "";
+}
 
 const texto = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 
@@ -78,5 +88,6 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     favicon: /^https:\/\//i.test(texto(raw?.favicon, 600)) ? texto(raw.favicon, 600) : "",
     videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
     pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",
+    whatsapp: whatsappValido(raw?.whatsapp),
   };
 }

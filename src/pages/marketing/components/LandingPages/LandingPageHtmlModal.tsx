@@ -7,7 +7,7 @@ import { confirmDialog } from "../../../../components/ui/confirm-dialog";
 import { apiFetch } from "../../../../lib/apiClient";
 import { supabase } from "../../../../lib/supabase";
 import { useAuth } from "../../../../contexts/AuthContext";
-import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
+import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, whatsappValido, type ConteudoLP } from "../../../../lib/paginaLP";
 import { faviconDoHtml, tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
 import { EditorDePartes } from "./EditorDePartes";
@@ -50,6 +50,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [estadoSlug, setEstadoSlug] = useState<EstadoEndereco>("vazio");
   const [videoUrl, setVideoUrl] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [favicon, setFavicon] = useState("");
   const [enviandoIcone, setEnviandoIcone] = useState(false);
   const { activeTenantId } = useAuth();
@@ -75,7 +76,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setId(pagina?.id ?? crypto.randomUUID());
     setNome(pagina?.name ?? "");
     setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
-    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setFavicon(c.favicon);
+    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setWhatsapp(c.whatsapp); setFavicon(c.favicon);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
     salvo.current = { html: pagina ? c.html : "", obrigado: pagina ? c.htmlObrigado : "" };
@@ -177,6 +178,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     if (slug && slug !== normalizarConteudoLP(pagina?.conteudo).slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
     if (videoUrl.trim() && !/^https:\/\//i.test(videoUrl.trim())) { toast.error("O link do vídeo precisa começar com https://"); return; }
     if (pdfUrl.trim() && !/^https:\/\//i.test(pdfUrl.trim())) { toast.error("O link do PDF precisa começar com https://"); return; }
+    if (whatsapp.trim() && !whatsappValido(whatsapp)) { toast.error("Confira o WhatsApp: informe o DDD e o número, por exemplo (63) 99999-0000."); return; }
     setSalvando(true);
     const quebradas = await imagensQueNaoAbrem([html, obrigado]);
     if (quebradas.length) {
@@ -186,7 +188,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
       setAba("editar");
       return;
     }
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim() }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp) }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -233,7 +235,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
               </div>
               <div className="min-w-0">
                 <p className={rotulo}>Como está ficando</p>
-                <iframe title="Prévia da página" srcDoc={montarDocumento(alvo === "pagina" ? previa.html : previa.obrigado, { videoUrl, pdfUrl, formulario: alvo === "pagina" ? formulario : null })} sandbox="allow-scripts" className="mt-1 w-full h-[52vh] rounded-xl border border-white/10 bg-white" />
+                <iframe title="Prévia da página" srcDoc={montarDocumento(alvo === "pagina" ? previa.html : previa.obrigado, { videoUrl, pdfUrl, whatsapp: whatsappValido(whatsapp), formulario: alvo === "pagina" ? formulario : null })} sandbox="allow-scripts" className="mt-1 w-full h-[52vh] rounded-xl border border-white/10 bg-white" />
               </div>
             </div>
             {formulario && alvo === "pagina" && <p className="text-[11px] text-slate-500">As perguntas do formulário são editadas em Marketing › Formulários.</p>}
@@ -266,6 +268,11 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
                 <input className={campoInput} value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} maxLength={600} placeholder="https://... ou envie o arquivo" />
                 <Button type="button" variant="outline" size="sm" disabled={!!enviando} onClick={() => arqPdf.current?.click()}>{enviando === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 mr-1.5" />}Enviar</Button>
               </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={rotulo}>WhatsApp de contato (entra em todos os botões de WhatsApp da página)</label>
+              <input className={campoInput + " mt-1"} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} maxLength={20} inputMode="tel" placeholder="(63) 99999-0000" />
+              <p className="mt-1 text-xs text-white/50">Sem número, os botões de WhatsApp da página ficam escondidos.</p>
             </div>
             <div className="sm:col-span-2">
               <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>

@@ -19,6 +19,8 @@ if(y&&/youtube/.test(c.video.src))e.style.backgroundImage="url(https://i.ytimg.c
 var s=document.createElement("span");s.textContent="\u25B6";s.style.cssText="width:76px;height:76px;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;font-size:30px;line-height:76px;padding-left:6px;box-sizing:border-box;text-align:center";e.appendChild(s);
 e.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();m({tipo:"video"})})}
 t.replaceChildren(e)}}
+var W=document.querySelectorAll('a[href*="wa.me/"]');for(var w=0;w<W.length;w++){var u=W[w].getAttribute("href")||"",q=u.indexOf("?")>0?u.slice(u.indexOf("?")):"";
+if(c.whatsapp)W[w].setAttribute("href","https://wa.me/"+c.whatsapp+q);else if(/wa\.me\/5500000000000/.test(u))W[w].style.setProperty("display","none","important")}
 if(c.pdf){var a=document.querySelector("[data-spy-pdf],#baixar");if(a){a.href=c.pdf;a.target="_blank";a.rel="noopener";a.textContent=a.getAttribute("data-spy-texto")||"Baixar PDF";a.style.opacity=1;a.style.cursor="pointer"}}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cfg);else cfg();
 document.addEventListener("submit",function(e){var f=e.target;if(!f||!f.elements||(f.getAttribute&&f.getAttribute("data-spy-sistema")))return;e.preventDefault();e.stopImmediatePropagation();
@@ -91,8 +93,8 @@ document.addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="
 })();</script>`;
 
 /** Documento final do iframe: o HTML da página + a ponte (antes do </body>, ou no fim se a página não tiver). */
-export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null } = {}): string {
-  const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "", form: extras.formulario?.campos?.length ? extras.formulario : null }).replace(/</g, "\\u003c");
+export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; whatsapp?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null } = {}): string {
+  const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "", whatsapp: /^55\d{10,11}$/.test(extras.whatsapp || "") ? extras.whatsapp : "", form: extras.formulario?.campos?.length ? extras.formulario : null }).replace(/</g, "\\u003c");
   const ponte = `<script>window.__SPY=${cfg}</script>${SEM_IMAGEM_QUEBRADA}${PONTE}${extras.formulario?.campos?.length ? FORM_SISTEMA : ""}`;
   const base = /<html[\s>]/i.test(html) ? html : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`;
   return /<\/body>/i.test(base) ? base.replace(/<\/body>/i, () => `${ponte}</body>`) : base + ponte;
