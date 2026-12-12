@@ -122,6 +122,7 @@ export default function Contracts() {
           contratoId: contract.id,
           nome: contract.client,
           email: cliente?.email ?? "",
+          cliente: contract.client,
           arquivo: new File([blob], "contrato.pdf", { type: "application/pdf" }),
         },
       },
@@ -188,7 +189,7 @@ export default function Contracts() {
         contracts={contractsFiltrados}
         onDelete={(id) => setContractToDelete(id)}
         onEdit={handleEditContract}
-        onDownloadPdf={(c) => handleContractPdf(c)}
+        onDownloadPdf={(c) => handleContractPdf(c as Contract)}
         onAssinar={(c) => handleAssinar(c as Contract)}
       />
 

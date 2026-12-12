@@ -14,6 +14,8 @@ import { createHash, randomUUID, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { modulosDoCargo, restritoAosProprios } from "../src/lib/cargosUsuario.js";
+import { gerarContratoSpy, lerDadosContrato, TENANTS_COM_CONTRATO_SPY } from "./modelos/contratoSpy.js";
+import { CLAUSULAS } from "./modelos/textoContratoSpy.js";
 
 /** A Vercel recusa corpo acima de 4,5 MB e o PDF viaja em base64 (+33%). */
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -183,7 +185,7 @@ export function createAssinaturasRouter(deps: Deps): Router {
         if (mods && !mods.includes("crm")) return res.status(403).json({ error: "Seu perfil não tem acesso a Vendas." });
         soMeus = restritoAosProprios(pessoa, cargos ?? []);
       }
-      req.tenantId = tenantId; req.empresa = (t as any)?.name ?? ""; req.soMeus = soMeus;
+      req.tenantId = tenantId; req.empresa = (t as any)?.name ?? ""; req.soMeus = soMeus; req.admin = admin;
       next();
     } catch (e: any) {
       console.error("[assinaturas:acesso]", e?.message);
@@ -208,6 +210,31 @@ export function createAssinaturasRouter(deps: Deps): Router {
     res.json({ configurado: !!lerConfigAssinatura(), documentos: data ?? [] });
   });
 
+  const temContratoSpy = (req: any) => TENANTS_COM_CONTRATO_SPY.includes(req.tenantId);
+
+  router.get("/modelos", (req: any, res) => {
+    res.json({
+      modelos: temContratoSpy(req)
+        ? [{ id: "contrato-spy", nome: "Contrato de licença do SPY", clausulas: CLAUSULAS.map((c) => ({ ...c, editavel: c.editavel || req.admin })) }]
+        : [],
+    });
+  });
+
+  // Mostra o PDF como vai ficar, sem enviar nada (funciona mesmo com a assinatura desativada).
+  router.post("/modelos/previa", async (req: any, res) => {
+    if (!temContratoSpy(req)) return res.status(404).json({ error: "Modelo não disponível nesta empresa." });
+    const d = lerDadosContrato(req.body?.modelo, req.admin);
+    if (!d.ok) return res.status(400).json({ error: d.erro });
+    try {
+      const { bytes } = await gerarContratoSpy(d.dados);
+      res.setHeader("content-type", "application/pdf");
+      res.end(Buffer.from(bytes));
+    } catch (e: any) {
+      console.error("[assinaturas:previa]", e?.message);
+      res.status(500).json({ error: "Não foi possível gerar o contrato." });
+    }
+  });
+
   router.post("/", async (req: any, res) => {
     const c = lerConfigAssinatura();
     if (!c) return res.status(503).json({ error: "A assinatura eletrônica ainda não foi ativada neste servidor." });
@@ -215,12 +242,22 @@ export function createAssinaturasRouter(deps: Deps): Router {
     if (!titulo) return res.status(400).json({ error: "Dê um título ao documento." });
     const s = validarSignatarios(req.body?.signatarios);
     if (!s.ok) return res.status(400).json({ error: s.erro });
-    const pdf = Buffer.from(String(req.body?.arquivoBase64 ?? ""), "base64");
-    if (pdf.length < 100 || pdf.subarray(0, 5).toString() !== "%PDF-") return res.status(400).json({ error: "Envie um arquivo PDF." });
-    if (pdf.length > MAX_PDF_BYTES) return res.status(413).json({ error: "O PDF passa de 3 MB." });
-    let montado: Awaited<ReturnType<typeof montarPdfComAssinaturas>>;
-    try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista); }
-    catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
+    let montado: { bytes: Uint8Array; campos: unknown[][] };
+    if (req.body?.modelo) {
+      if (!temContratoSpy(req)) return res.status(404).json({ error: "Modelo não disponível nesta empresa." });
+      if (s.lista.length < 2 || s.lista.length > 4) return res.status(400).json({ error: "O contrato é assinado pela contratada, pelo contratante e até duas testemunhas." });
+      const d = lerDadosContrato(req.body.modelo, req.admin);
+      if (!d.ok) return res.status(400).json({ error: d.erro });
+      const cpfs = req.body?.signatarios ?? [];
+      try { montado = await gerarContratoSpy(d.dados, s.lista.map((p, i) => ({ ...p, cpf: String(cpfs[i]?.cpf ?? "").slice(0, 20) }))); }
+      catch (e: any) { console.error("[assinaturas:modelo]", e?.message); return res.status(500).json({ error: "Não foi possível gerar o contrato." }); }
+    } else {
+      const pdf = Buffer.from(String(req.body?.arquivoBase64 ?? ""), "base64");
+      if (pdf.length < 100 || pdf.subarray(0, 5).toString() !== "%PDF-") return res.status(400).json({ error: "Envie um arquivo PDF." });
+      if (pdf.length > MAX_PDF_BYTES) return res.status(413).json({ error: "O PDF passa de 3 MB." });
+      try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista); }
+      catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
+    }
 
     const id = randomUUID();
     const cli = clienteDe(c);

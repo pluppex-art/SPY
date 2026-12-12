@@ -15,13 +15,15 @@ import { FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-f
 import { FinanceKpiFilter } from "../finance/components/FinanceKpiFilter";
 import { apiFetch } from "../../lib/apiClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { useData } from "../../contexts/DataContext";
+import { FormContratoSpy, contratanteDe, contratoVazio, type Contrato, type ModeloContrato } from "./components/Assinaturas/FormContratoSpy";
 import { normalizeText } from "../../lib/utils";
 
 const MAX_PDF = 3 * 1024 * 1024;
 
 type Pessoa = { nome: string; email: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
 type Documento = { id: string; titulo: string; status: keyof typeof STATUS; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null };
-type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[] };
+type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null };
 
 const STATUS = {
   enviado: { rotulo: "Aguardando", variante: "secondary" },
@@ -31,7 +33,7 @@ const STATUS = {
   cancelado: { rotulo: "Cancelado", variante: "destructive" },
 } as const;
 
-const vazio = (): Novo => ({ titulo: "", mensagem: "", arquivo: null, pessoas: [{ nome: "", email: "" }] });
+const vazio = (): Novo => ({ titulo: "", mensagem: "", arquivo: null, pessoas: [{ nome: "", email: "" }], contrato: null });
 const dataBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
 const emBase64 = (f: Blob) =>
   new Promise<string>((ok, erro) => {
@@ -42,7 +44,10 @@ const emBase64 = (f: Blob) =>
   });
 
 export default function Assinaturas() {
-  const { activeTenantId } = useAuth();
+  const { activeTenantId, user } = useAuth();
+  const { clienteBase } = useData();
+  const [modelo, setModelo] = useState<ModeloContrato | null>(null);
+  const eu = useMemo(() => ({ nome: user?.name ?? "", email: user?.email ?? "" }), [user]);
   const location = useLocation();
   const navigate = useNavigate();
   const [documentos, setDocumentos] = useState<Documento[]>([]);
@@ -82,13 +87,30 @@ export default function Assinaturas() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  useEffect(() => {
+    setModelo(null);
+    if (!activeTenantId) return;
+    chamar("/modelos").then((r) => (r.ok ? r.json() : null)).then((d) => setModelo(d?.modelos?.[0] ?? null)).catch(() => undefined);
+  }, [activeTenantId, chamar]);
+
   // Vindo de "Enviar para assinatura" em um contrato: abre o envio já preenchido.
   useEffect(() => {
     const d = (location.state as any)?.novo;
     if (!d) return;
-    setNovo({ titulo: d.titulo, mensagem: "", contratoId: d.contratoId, arquivo: d.arquivo ?? null, pessoas: [{ nome: d.nome ?? "", email: d.email ?? "" }] });
+    setNovo({ titulo: d.titulo, mensagem: "", contratoId: d.contratoId, arquivo: d.arquivo ?? null, pessoas: [{ nome: d.nome ?? "", email: d.email ?? "" }], contrato: null });
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
+
+  // Quem vende a licença do SPY usa o contrato timbrado no lugar do PDF genérico do contrato.
+  const usarModelo = (base: Novo): Novo => {
+    const cliente = (clienteBase as any[]).find((c) => c.name === base.pessoas[0]?.nome);
+    const contratante = contratanteDe(cliente, base.pessoas[0]);
+    return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, contrato: contratoVazio(eu, contratante) };
+  };
+  useEffect(() => {
+    if (modelo && novo?.contratoId && !novo.contrato) setNovo(usarModelo(novo));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelo, novo?.contratoId]);
 
   const filtrados = useMemo(() => {
     const q = normalizeText(busca);
@@ -104,17 +126,24 @@ export default function Assinaturas() {
 
   const enviar = async () => {
     if (!novo) return;
+    const k = novo.contrato;
     if (!novo.titulo.trim()) return toast.error("Dê um título ao documento.");
-    if (!novo.arquivo) return toast.error("Escolha o arquivo PDF.");
-    if (novo.arquivo.size > MAX_PDF) return toast.error("O PDF passa de 3 MB.");
-    const pessoas = novo.pessoas.filter((p) => p.nome.trim() || p.email.trim());
+    if (!k && !novo.arquivo) return toast.error("Escolha o arquivo PDF.");
+    if (!k && novo.arquivo!.size > MAX_PDF) return toast.error("O PDF passa de 3 MB.");
+    if (k && !k.contratante.razaoSocial.trim()) return toast.error("Informe a razão social do contratante.");
+    const pessoas = k
+      ? [k.contratada, { nome: k.contratante.responsavel || k.contratante.razaoSocial, email: k.contratante.email }, ...k.testemunhas.filter((t) => t.nome.trim() || t.email.trim())]
+      : novo.pessoas.filter((p) => p.nome.trim() || p.email.trim());
     if (!pessoas.length || pessoas.some((p) => !p.nome.trim() || !p.email.includes("@"))) return toast.error("Preencha nome e e-mail de quem vai assinar.");
     setEnviando(true);
     try {
       const r = await chamar("", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas, arquivoBase64: await emBase64(novo.arquivo) }),
+        body: JSON.stringify({
+          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas,
+          ...(k ? { modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } } : { arquivoBase64: await emBase64(novo.arquivo!) }),
+        }),
       });
       if (!r.ok) return toast.error(await lerErro(r));
       const doc: Documento = await r.json();
@@ -168,6 +197,23 @@ export default function Assinaturas() {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
+  const verContrato = async () => {
+    const k = novo?.contrato;
+    if (!k) return;
+    // A aba precisa abrir já no clique, senão o navegador bloqueia depois da espera.
+    const aba = window.open("", "_blank");
+    try {
+      const r = await chamar("/modelos/previa", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } }) });
+      if (!r.ok) { aba?.close(); return toast.error(await lerErro(r)); }
+      const url = URL.createObjectURL(await r.blob());
+      if (aba) aba.location.href = url; else window.location.assign(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      aba?.close();
+      toast.error("Sem conexão com o servidor.");
+    }
+  };
+
   const copiar = async (texto: string) => {
     await navigator.clipboard.writeText(texto);
     toast.success("Link copiado.");
@@ -183,7 +229,7 @@ export default function Assinaturas() {
       title="Assinaturas"
       description="Envie contratos e outros documentos em PDF para o cliente assinar pelo celular ou computador, e acompanhe quem já assinou."
       actions={
-        <Button className="gap-2" onClick={() => setNovo(vazio())} disabled={!configurado || !!erroCarga}>
+        <Button className="gap-2" onClick={() => setNovo(vazio())} disabled={(!configurado || !!erroCarga) && !modelo}>
           <Plus className="w-4 h-4" /> Nova assinatura
         </Button>
       }
@@ -272,20 +318,31 @@ export default function Assinaturas() {
         onClose={() => !enviando && setNovo(null)}
         closeOnBackdrop={false}
         title="Nova assinatura"
-        maxWidth="max-w-xl"
+        maxWidth="max-w-2xl"
         footer={
           <>
             <Button variant="outline" onClick={() => setNovo(null)} disabled={enviando}>Voltar</Button>
-            <Button className="gap-2" onClick={enviar} disabled={enviando}><Send className="w-4 h-4" /> {enviando ? "Enviando..." : "Enviar para assinatura"}</Button>
+            {novo?.contrato && <Button variant="outline" className="gap-2" onClick={verContrato}><Eye className="w-4 h-4" /> Ver contrato</Button>}
+            <Button className="gap-2" onClick={enviar} disabled={enviando || !configurado || !!erroCarga}><Send className="w-4 h-4" /> {enviando ? "Enviando..." : "Enviar para assinatura"}</Button>
           </>
         }
       >
         {novo && (
           <div className="space-y-4">
+            {modelo && (
+              <div className="flex gap-2">
+                <Button variant={novo.contrato ? "default" : "outline"} onClick={() => !novo.contrato && setNovo(usarModelo(novo))}>{modelo.nome}</Button>
+                <Button variant={novo.contrato ? "outline" : "default"} onClick={() => setNovo({ ...novo, contrato: null })}>Meu próprio PDF</Button>
+              </div>
+            )}
             <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
               <span>Título do documento</span>
               <Input value={novo.titulo} maxLength={150} onChange={(e) => setNovo({ ...novo, titulo: e.target.value })} placeholder="Contrato de prestação de serviços" />
             </label>
+            {novo.contrato && modelo ? (
+              <FormContratoSpy modelo={modelo} valor={novo.contrato} clientes={clienteBase as any[]} onChange={(contrato) => setNovo({ ...novo, contrato })} />
+            ) : (
+            <>
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
                 <span>Arquivo em PDF (até 3 MB)</span>
@@ -317,6 +374,8 @@ export default function Assinaturas() {
                 </Button>
               )}
             </div>
+            </>
+            )}
             <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
               <span>Mensagem no e-mail (opcional)</span>
               <textarea
