@@ -2,6 +2,7 @@
 // jurídico; aqui só entram o desenho da página, os dados do cliente e as cláusulas que forem ajustadas antes do envio.
 
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { aplicarValores, lerValores, type ValoresContrato } from "../../src/lib/valoresContrato.js";
 import { LOGO_SPY_PNG } from "./logoSpy.js";
 import { ACORDO, CLAUSULAS, FECHO, PREAMBULO } from "./textoContratoSpy.js";
 
@@ -13,6 +14,7 @@ export type DadosContrato = {
   contratante: { razaoSocial: string; cnpj: string; responsavel: string; cpf: string; endereco: string; cidadeUf: string; email: string };
   /** AAAA-MM-DD */
   data: string;
+  valores: ValoresContrato;
   /** Só as cláusulas alteradas: id → texto. */
   clausulas: Record<string, string>;
 };
@@ -24,11 +26,12 @@ export function lerDadosContrato(bruto: any, admin: boolean): { ok: boolean; err
   const dados: DadosContrato = {
     contratante: { razaoSocial: t(c.razaoSocial), cnpj: t(c.cnpj, 30), responsavel: t(c.responsavel), cpf: t(c.cpf, 20), endereco: t(c.endereco, 300), cidadeUf: t(c.cidadeUf), email: t(c.email) },
     data: /^\d{4}-\d{2}-\d{2}$/.test(t(bruto?.data)) ? t(bruto.data) : new Date().toISOString().slice(0, 10),
+    valores: lerValores(bruto?.valores),
     clausulas: {},
   };
   for (const cl of CLAUSULAS) {
     const texto = bruto?.clausulas?.[cl.id];
-    if (typeof texto !== "string" || texto.trim() === cl.texto.trim()) continue;
+    if (typeof texto !== "string" || texto.trim() === aplicarValores(cl.id, cl.texto, dados.valores).trim()) continue;
     if (!cl.editavel && !admin) return { ok: false, erro: `A cláusula ${cl.id} só pode ser alterada por um administrador.`, dados };
     if (!texto.trim() || texto.length > 8000) return { ok: false, erro: `Revise o texto da cláusula ${cl.id}.`, dados };
     dados.clausulas[cl.id] = texto.trim();
@@ -143,7 +146,7 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
     y -= 6;
     escrever(limpar(cl.titulo), MARGEM, y, 10.5, negrito, VIOLETA);
     y -= 19;
-    for (const bruto of (dados.clausulas[cl.id] ?? cl.texto).split("\n")) {
+    for (const bruto of (dados.clausulas[cl.id] ?? aplicarValores(cl.id, cl.texto, dados.valores)).split("\n")) {
       if (!bruto.trim()) continue;
       const semMarcador = bruto.startsWith("¶");
       paragrafo(semMarcador ? bruto.slice(1) : bruto, semMarcador ? {} : { recuo: 16, marcador: true });

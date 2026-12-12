@@ -23,7 +23,7 @@ const MAX_PDF = 3 * 1024 * 1024;
 
 type Pessoa = { nome: string; email: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
 type Documento = { id: string; titulo: string; status: keyof typeof STATUS; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null };
-type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null; meuModelo?: string };
+type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null; meuModelo?: string; mensalidade?: number };
 
 const STATUS = {
   enviado: { rotulo: "Aguardando", variante: "secondary" },
@@ -100,7 +100,7 @@ export default function Assinaturas() {
   useEffect(() => {
     const d = (location.state as any)?.novo;
     if (!d) return;
-    setNovo({ titulo: d.titulo, mensagem: "", contratoId: d.contratoId, arquivo: d.arquivo ?? null, pessoas: [{ nome: d.nome ?? "", email: d.email ?? "" }], contrato: null });
+    setNovo({ titulo: d.titulo, mensagem: "", contratoId: d.contratoId, mensalidade: d.mensalidade, arquivo: d.arquivo ?? null, pessoas: [{ nome: d.nome ?? "", email: d.email ?? "" }], contrato: null });
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
 
@@ -108,7 +108,7 @@ export default function Assinaturas() {
   const usarModelo = (base: Novo): Novo => {
     const cliente = (clienteBase as any[]).find((c) => c.name === base.pessoas[0]?.nome);
     const contratante = contratanteDe(cliente, base.pessoas[0]);
-    return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, meuModelo: undefined, contrato: contratoVazio(eu, contratante) };
+    return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, meuModelo: undefined, contrato: contratoVazio(eu, contratante, base.mensalidade) };
   };
   useEffect(() => {
     if (modelo && novo?.contratoId && !novo.contrato) setNovo(usarModelo(novo));
@@ -146,7 +146,7 @@ export default function Assinaturas() {
         body: JSON.stringify({
           titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas,
           ...(k
-            ? { modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } }
+            ? { modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } }
             : novo.meuModelo
               ? { modeloProprioId: novo.meuModelo }
               : { arquivoBase64: await emBase64(novo.arquivo!), arquivoNome: novo.arquivo!.name }),
@@ -217,7 +217,7 @@ export default function Assinaturas() {
 
   const verContrato = () => {
     const k = novo?.contrato;
-    if (k) abrirPdf(() => chamar("/modelos/previa", json({ modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } })));
+    if (k) abrirPdf(() => chamar("/modelos/previa", json({ modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } })));
   };
   const verArquivo = () => {
     const f = novo?.arquivo;

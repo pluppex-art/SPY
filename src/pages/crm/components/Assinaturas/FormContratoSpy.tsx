@@ -1,6 +1,7 @@
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
+import { aplicarValores, lerValores, reais, VALORES_PADRAO, type ValoresContrato } from "../../../../lib/valoresContrato";
 
 export type ModeloContrato = { id: string; nome: string; clausulas: { id: string; titulo: string; texto: string; editavel: boolean }[] };
 type Contratante = { razaoSocial: string; cnpj: string; responsavel: string; cpf: string; endereco: string; cidadeUf: string; email: string };
@@ -9,6 +10,8 @@ export type Contrato = {
   contratada: { nome: string; email: string };
   testemunhas: { nome: string; email: string; cpf: string }[];
   data: string;
+  /** Texto como está no campo (pode estar vazio enquanto a pessoa digita). */
+  valores: Record<keyof ValoresContrato, string>;
   /** Só as cláusulas alteradas: id → texto. */
   clausulas: Record<string, string>;
 };
@@ -27,11 +30,12 @@ export function contratanteDe(cliente: any, assinante?: { nome: string; email: s
   };
 }
 
-export const contratoVazio = (contratada: { nome: string; email: string }, contratante: Contratante): Contrato => ({
+export const contratoVazio = (contratada: { nome: string; email: string }, contratante: Contratante, mensalidade?: number): Contrato => ({
   contratante,
   contratada,
   testemunhas: [],
   data: new Date().toLocaleDateString("en-CA"),
+  valores: Object.fromEntries(Object.entries({ ...VALORES_PADRAO, mensalidade: mensalidade || VALORES_PADRAO.mensalidade }).map(([k, v]) => [k, String(v)])) as Contrato["valores"],
   clausulas: {},
 });
 
@@ -54,6 +58,14 @@ export function FormContratoSpy({ modelo, valor, clientes, onChange }: { modelo:
   const testemunha = (i: number, k: "nome" | "email" | "cpf", v: string) => onChange({ ...valor, testemunhas: valor.testemunhas.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
   const liberadas = modelo.clausulas.filter((x) => x.editavel);
 
+  const v = lerValores(valor.valores);
+  const numero = (nome: keyof ValoresContrato, texto: string, step = "1") => (
+    <label className={rotulo}>
+      <span>{texto}</span>
+      <Input type="number" min="0" step={step} inputMode="decimal" value={valor.valores[nome]} onChange={(e) => onChange({ ...valor, valores: { ...valor.valores, [nome]: e.target.value } })} />
+    </label>
+  );
+
   return (
     <div className="space-y-5">
       <div className="space-y-2">
@@ -72,6 +84,18 @@ export function FormContratoSpy({ modelo, valor, clientes, onChange }: { modelo:
             <Input type="date" value={valor.data} onChange={(e) => onChange({ ...valor, data: e.target.value })} />
           </label>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <span className={titulo}>Valores</span>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {numero("mensalidade", "Mensalidade (R$)", "0.01")}
+          {numero("meses", "Meses de contrato")}
+          {numero("usuarios", "Usuários")}
+          {numero("implementacao", "Implementação isenta (R$)", "0.01")}
+          {numero("vencimento", "Dia do vencimento")}
+        </div>
+        <p className="text-xs text-[var(--color-text-muted)]">Total do contrato: {reais(Math.round(v.mensalidade * 100) * v.meses / 100)}</p>
       </div>
 
       <div className="space-y-2">
@@ -114,10 +138,11 @@ export function FormContratoSpy({ modelo, valor, clientes, onChange }: { modelo:
                 aria-label={cl.titulo}
                 rows={9}
                 maxLength={8000}
-                value={valor.clausulas[cl.id] ?? cl.texto}
+                value={valor.clausulas[cl.id] ?? aplicarValores(cl.id, cl.texto, valor.valores)}
                 onChange={(e) => onChange({ ...valor, clausulas: { ...valor.clausulas, [cl.id]: e.target.value } })}
                 className="mt-2 w-full rounded-[var(--radius-control)] border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
               />
+              {mudada && <p className="text-xs text-warning">Cláusula reescrita: os campos de valores não mudam mais este texto.</p>}
               {mudada && (
                 <button
                   type="button"
