@@ -31,6 +31,29 @@ export function lerConfigAssinatura(env: Record<string, string | undefined> = pr
   return url && token ? { url, token, webhookSecret: env.DOCUMENSO_WEBHOOK_SECRET?.trim() || undefined } : null;
 }
 
+const ehPdf = (b: Buffer) => b.length >= 100 && b.subarray(0, 5).toString() === "%PDF-";
+
+/** Recebe PDF ou Word e devolve PDF. O Word passa pelo conversor próprio (Gotenberg). */
+export async function arquivoEmPdf(base64: unknown, nome: unknown, env: Record<string, string | undefined> = process.env, f: typeof fetch = fetch): Promise<Buffer> {
+  let bytes = Buffer.from(String(base64 ?? ""), "base64");
+  if (!ehPdf(bytes)) {
+    const extensao = /\.(docx?|odt)$/i.exec(String(nome ?? ""))?.[1]?.toLowerCase();
+    if (!extensao || bytes.length < 100) throw new ErroAssinatura(400, "Envie um arquivo PDF ou Word.");
+    if (bytes.length > MAX_PDF_BYTES) throw new ErroAssinatura(413, "O arquivo passa de 3 MB.");
+    const url = env.GOTENBERG_URL?.trim().replace(/\/+$/, "");
+    if (!url) throw new ErroAssinatura(503, "A conversão de Word não está ativa. No Word, use Salvar como PDF e envie o PDF.");
+    const form = new FormData();
+    form.append("files", new Blob([bytes as any]), `documento.${extensao}`);
+    const credencial = Buffer.from(`${env.GOTENBERG_USER ?? ""}:${env.GOTENBERG_PASSWORD ?? ""}`).toString("base64");
+    const r = await f(`${url}/forms/libreoffice/convert`, { method: "POST", headers: { Authorization: `Basic ${credencial}` }, body: form, signal: AbortSignal.timeout(40000) }).catch(() => null);
+    if (!r?.ok) throw new ErroAssinatura(502, "Não foi possível converter o Word. Tente de novo ou envie em PDF.");
+    bytes = Buffer.from(await r.arrayBuffer());
+    if (!ehPdf(bytes)) throw new ErroAssinatura(502, "Não foi possível converter o Word. Tente de novo ou envie em PDF.");
+  }
+  if (bytes.length > MAX_PDF_BYTES) throw new ErroAssinatura(413, "O PDF passa de 3 MB.");
+  return bytes;
+}
+
 export type Signatario = { nome: string; email: string };
 export function validarSignatarios(bruto: unknown): { ok: boolean; erro?: string; lista: Signatario[] } {
   const lista: Signatario[] = (Array.isArray(bruto) ? bruto : []).map((s: any) => ({ nome: String(s?.nome ?? "").trim().slice(0, 120), email: String(s?.email ?? "").trim().toLowerCase().slice(0, 254) }));
@@ -212,12 +235,65 @@ export function createAssinaturasRouter(deps: Deps): Router {
 
   const temContratoSpy = (req: any) => TENANTS_COM_CONTRATO_SPY.includes(req.tenantId);
 
-  router.get("/modelos", (req: any, res) => {
+  const recusar = (res: Response, e: any, rotulo: string) => {
+    if (e instanceof ErroAssinatura) return res.status(e.status).json({ error: e.message });
+    console.error(`[assinaturas:${rotulo}]`, e?.message);
+    return res.status(500).json({ error: "Não foi possível concluir." });
+  };
+  const meuModelo = async (req: any, id: unknown) => {
+    if (!UUID.test(String(id))) throw new ErroAssinatura(400, "Modelo inválido.");
+    const { data } = await deps.supabaseService!.from("assinatura_modelos").select("*").eq("id", id).eq("tenant_id", req.tenantId).maybeSingle();
+    if (!data) throw new ErroAssinatura(404, "Modelo não encontrado.");
+    return data as any;
+  };
+
+  router.get("/modelos", async (req: any, res) => {
+    const { data: meus } = await deps.supabaseService!.from("assinatura_modelos").select("id, nome, criado_por").eq("tenant_id", req.tenantId).order("nome").limit(100);
     res.json({
+      meus: (meus ?? []).map((m: any) => ({ id: m.id, nome: m.nome, podeExcluir: req.admin || m.criado_por === req.user.id })),
       modelos: temContratoSpy(req)
         ? [{ id: "contrato-spy", nome: "Contrato de licença do SPY", clausulas: CLAUSULAS.map((c) => ({ ...c, editavel: c.editavel || req.admin })) }]
         : [],
     });
+  });
+
+  router.post("/modelos/meus", async (req: any, res) => {
+    try {
+      const nome = String(req.body?.nome ?? "").trim().slice(0, 100);
+      if (!nome) throw new ErroAssinatura(400, "Dê um nome ao modelo.");
+      const pdf = await arquivoEmPdf(req.body?.arquivoBase64, req.body?.arquivoNome);
+      await PDFDocument.load(pdf).catch(() => { throw new ErroAssinatura(400, "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)."); });
+      const linha = { id: randomUUID(), tenant_id: req.tenantId, nome, arquivo_base64: pdf.toString("base64"), criado_por: req.user.id };
+      const { error } = await deps.supabaseService!.from("assinatura_modelos").insert(linha);
+      if (error) throw error;
+      res.json({ id: linha.id, nome, podeExcluir: true });
+    } catch (e) { recusar(res, e, "salvar-modelo"); }
+  });
+
+  router.get("/modelos/meus/:id/arquivo", async (req: any, res) => {
+    try {
+      const m = await meuModelo(req, req.params.id);
+      res.setHeader("content-type", "application/pdf");
+      res.end(Buffer.from(m.arquivo_base64, "base64"));
+    } catch (e) { recusar(res, e, "ver-modelo"); }
+  });
+
+  router.delete("/modelos/meus/:id", async (req: any, res) => {
+    try {
+      const m = await meuModelo(req, req.params.id);
+      if (!req.admin && m.criado_por !== req.user.id) throw new ErroAssinatura(403, "Só quem criou ou um administrador pode excluir o modelo.");
+      await deps.supabaseService!.from("assinatura_modelos").delete().eq("id", m.id).eq("tenant_id", req.tenantId);
+      res.json({ ok: true });
+    } catch (e) { recusar(res, e, "excluir-modelo"); }
+  });
+
+  // Converte sem guardar, para a pessoa conferir como o Word vai ficar antes de enviar.
+  router.post("/converter", async (req: any, res) => {
+    try {
+      const pdf = await arquivoEmPdf(req.body?.arquivoBase64, req.body?.arquivoNome);
+      res.setHeader("content-type", "application/pdf");
+      res.end(pdf);
+    } catch (e) { recusar(res, e, "converter"); }
   });
 
   // Mostra o PDF como vai ficar, sem enviar nada (funciona mesmo com a assinatura desativada).
@@ -252,9 +328,10 @@ export function createAssinaturasRouter(deps: Deps): Router {
       try { montado = await gerarContratoSpy(d.dados, s.lista.map((p, i) => ({ ...p, cpf: String(cpfs[i]?.cpf ?? "").slice(0, 20) }))); }
       catch (e: any) { console.error("[assinaturas:modelo]", e?.message); return res.status(500).json({ error: "Não foi possível gerar o contrato." }); }
     } else {
-      const pdf = Buffer.from(String(req.body?.arquivoBase64 ?? ""), "base64");
-      if (pdf.length < 100 || pdf.subarray(0, 5).toString() !== "%PDF-") return res.status(400).json({ error: "Envie um arquivo PDF." });
-      if (pdf.length > MAX_PDF_BYTES) return res.status(413).json({ error: "O PDF passa de 3 MB." });
+      let pdf: Buffer;
+      try {
+        pdf = req.body?.modeloProprioId ? Buffer.from((await meuModelo(req, req.body.modeloProprioId)).arquivo_base64, "base64") : await arquivoEmPdf(req.body?.arquivoBase64, req.body?.arquivoNome);
+      } catch (e) { return recusar(res, e, "arquivo-enviado"); }
       try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista); }
       catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
     }

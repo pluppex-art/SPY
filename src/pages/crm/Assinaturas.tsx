@@ -23,7 +23,7 @@ const MAX_PDF = 3 * 1024 * 1024;
 
 type Pessoa = { nome: string; email: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
 type Documento = { id: string; titulo: string; status: keyof typeof STATUS; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null };
-type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null };
+type Novo = { titulo: string; mensagem: string; contratoId?: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null; meuModelo?: string };
 
 const STATUS = {
   enviado: { rotulo: "Aguardando", variante: "secondary" },
@@ -47,6 +47,8 @@ export default function Assinaturas() {
   const { activeTenantId, user } = useAuth();
   const { clienteBase } = useData();
   const [modelo, setModelo] = useState<ModeloContrato | null>(null);
+  const [meus, setMeus] = useState<{ id: string; nome: string; podeExcluir: boolean }[]>([]);
+  const [salvando, setSalvando] = useState(false);
   const eu = useMemo(() => ({ nome: user?.name ?? "", email: user?.email ?? "" }), [user]);
   const location = useLocation();
   const navigate = useNavigate();
@@ -89,8 +91,9 @@ export default function Assinaturas() {
 
   useEffect(() => {
     setModelo(null);
+    setMeus([]);
     if (!activeTenantId) return;
-    chamar("/modelos").then((r) => (r.ok ? r.json() : null)).then((d) => setModelo(d?.modelos?.[0] ?? null)).catch(() => undefined);
+    chamar("/modelos").then((r) => (r.ok ? r.json() : null)).then((d) => { setModelo(d?.modelos?.[0] ?? null); setMeus(d?.meus ?? []); }).catch(() => undefined);
   }, [activeTenantId, chamar]);
 
   // Vindo de "Enviar para assinatura" em um contrato: abre o envio já preenchido.
@@ -105,7 +108,7 @@ export default function Assinaturas() {
   const usarModelo = (base: Novo): Novo => {
     const cliente = (clienteBase as any[]).find((c) => c.name === base.pessoas[0]?.nome);
     const contratante = contratanteDe(cliente, base.pessoas[0]);
-    return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, contrato: contratoVazio(eu, contratante) };
+    return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, meuModelo: undefined, contrato: contratoVazio(eu, contratante) };
   };
   useEffect(() => {
     if (modelo && novo?.contratoId && !novo.contrato) setNovo(usarModelo(novo));
@@ -128,8 +131,8 @@ export default function Assinaturas() {
     if (!novo) return;
     const k = novo.contrato;
     if (!novo.titulo.trim()) return toast.error("Dê um título ao documento.");
-    if (!k && !novo.arquivo) return toast.error("Escolha o arquivo PDF.");
-    if (!k && novo.arquivo!.size > MAX_PDF) return toast.error("O PDF passa de 3 MB.");
+    if (!k && !novo.meuModelo && !novo.arquivo) return toast.error("Escolha o arquivo em PDF ou Word.");
+    if (!k && !novo.meuModelo && novo.arquivo!.size > MAX_PDF) return toast.error("O arquivo passa de 3 MB.");
     if (k && !k.contratante.razaoSocial.trim()) return toast.error("Informe a razão social do contratante.");
     const pessoas = k
       ? [k.contratada, { nome: k.contratante.responsavel || k.contratante.razaoSocial, email: k.contratante.email }, ...k.testemunhas.filter((t) => t.nome.trim() || t.email.trim())]
@@ -142,7 +145,11 @@ export default function Assinaturas() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas,
-          ...(k ? { modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } } : { arquivoBase64: await emBase64(novo.arquivo!) }),
+          ...(k
+            ? { modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } }
+            : novo.meuModelo
+              ? { modeloProprioId: novo.meuModelo }
+              : { arquivoBase64: await emBase64(novo.arquivo!), arquivoNome: novo.arquivo!.name }),
         }),
       });
       if (!r.ok) return toast.error(await lerErro(r));
@@ -190,20 +197,14 @@ export default function Assinaturas() {
     toast.success("Envio cancelado.");
   };
 
-  const verPdf = () => {
-    if (!novo?.arquivo) return;
-    const url = URL.createObjectURL(novo.arquivo);
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
 
-  const verContrato = async () => {
-    const k = novo?.contrato;
-    if (!k) return;
+  const json = (corpo: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
+
+  const abrirPdf = async (pedir: () => Promise<Response>) => {
     // A aba precisa abrir já no clique, senão o navegador bloqueia depois da espera.
     const aba = window.open("", "_blank");
     try {
-      const r = await chamar("/modelos/previa", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } }) });
+      const r = await pedir();
       if (!r.ok) { aba?.close(); return toast.error(await lerErro(r)); }
       const url = URL.createObjectURL(await r.blob());
       if (aba) aba.location.href = url; else window.location.assign(url);
@@ -212,6 +213,44 @@ export default function Assinaturas() {
       aba?.close();
       toast.error("Sem conexão com o servidor.");
     }
+  };
+
+  const verContrato = () => {
+    const k = novo?.contrato;
+    if (k) abrirPdf(() => chamar("/modelos/previa", json({ modelo: { contratante: k.contratante, data: k.data, clausulas: k.clausulas } })));
+  };
+  const verArquivo = () => {
+    const f = novo?.arquivo;
+    if (novo?.meuModelo) return abrirPdf(() => chamar(`/modelos/meus/${novo.meuModelo}/arquivo`));
+    if (f) abrirPdf(async () => chamar("/converter", json({ arquivoBase64: await emBase64(f), arquivoNome: f.name })));
+  };
+
+  const salvarModelo = async () => {
+    const f = novo?.arquivo;
+    if (!novo || !f) return;
+    if (!novo.titulo.trim()) return toast.error("Escreva o título: ele vira o nome do modelo.");
+    if (f.size > MAX_PDF) return toast.error("O arquivo passa de 3 MB.");
+    setSalvando(true);
+    try {
+      const r = await chamar("/modelos/meus", json({ nome: novo.titulo, arquivoBase64: await emBase64(f), arquivoNome: f.name }));
+      if (!r.ok) return toast.error(await lerErro(r));
+      const salvo = await r.json();
+      setMeus((l) => [...l, salvo].sort((a, b) => a.nome.localeCompare(b.nome)));
+      setNovo((n) => n && { ...n, meuModelo: salvo.id, arquivo: null });
+      toast.success("Modelo salvo. Da próxima vez é só escolher.");
+    } catch {
+      toast.error("Sem conexão com o servidor.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const excluirModelo = async (id: string) => {
+    if (!window.confirm("Excluir este modelo? Os documentos já enviados não mudam.")) return;
+    const r = await chamar(`/modelos/meus/${id}`, { method: "DELETE" });
+    if (!r.ok) return toast.error(await lerErro(r));
+    setMeus((l) => l.filter((m) => m.id !== id));
+    setNovo((n) => n && { ...n, meuModelo: undefined });
   };
 
   const copiar = async (texto: string) => {
@@ -332,7 +371,7 @@ export default function Assinaturas() {
             {modelo && (
               <div className="flex gap-2">
                 <Button variant={novo.contrato ? "default" : "outline"} onClick={() => !novo.contrato && setNovo(usarModelo(novo))}>{modelo.nome}</Button>
-                <Button variant={novo.contrato ? "outline" : "default"} onClick={() => setNovo({ ...novo, contrato: null })}>Meu próprio PDF</Button>
+                <Button variant={novo.contrato ? "outline" : "default"} onClick={() => setNovo({ ...novo, contrato: null })}>Meu documento</Button>
               </div>
             )}
             <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
@@ -344,16 +383,43 @@ export default function Assinaturas() {
             ) : (
             <>
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
-                <span>Arquivo em PDF (até 3 MB)</span>
-                <Input type="file" accept="application/pdf" onChange={(e) => setNovo({ ...novo, arquivo: e.target.files?.[0] ?? null })} />
-              </label>
-              {novo.arquivo && (
-                <button type="button" onClick={verPdf} className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary-blue)]">
-                  <Eye className="w-3.5 h-3.5" /> Conferir {novo.arquivo.name}
-                </button>
+              {meus.length > 0 && (
+                <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
+                  <span>Modelos da empresa</span>
+                  <select
+                    value={novo.meuModelo ?? ""}
+                    onChange={(e) => setNovo({ ...novo, meuModelo: e.target.value || undefined, arquivo: null, titulo: novo.titulo || (meus.find((m) => m.id === e.target.value)?.nome ?? "") })}
+                    className="h-10 w-full rounded-[var(--radius-control)] border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] px-3 text-sm font-normal text-[var(--color-text-primary)]"
+                  >
+                    <option value="">Anexar um arquivo novo</option>
+                    {meus.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                  </select>
+                </label>
               )}
-              <p className="text-xs text-[var(--color-text-faint)]">A folha de assinaturas é acrescentada no fim do arquivo automaticamente.</p>
+              {!novo.meuModelo && (
+                <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
+                  <span>Arquivo em PDF ou Word (até 3 MB)</span>
+                  <Input type="file" accept=".pdf,.doc,.docx,.odt" onChange={(e) => setNovo({ ...novo, arquivo: e.target.files?.[0] ?? null })} />
+                </label>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                {(novo.arquivo || novo.meuModelo) && (
+                  <button type="button" onClick={verArquivo} className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary-blue)]">
+                    <Eye className="w-3.5 h-3.5" /> Conferir
+                  </button>
+                )}
+                {novo.arquivo && (
+                  <button type="button" onClick={salvarModelo} disabled={salvando} className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary-blue)] disabled:opacity-50">
+                    <Plus className="w-3.5 h-3.5" /> {salvando ? "Salvando..." : "Salvar como modelo da empresa"}
+                  </button>
+                )}
+                {meus.some((m) => m.id === novo.meuModelo && m.podeExcluir) && (
+                  <button type="button" onClick={() => excluirModelo(novo.meuModelo!)} className="inline-flex items-center gap-1.5 text-xs font-bold text-danger">
+                    <Trash2 className="w-3.5 h-3.5" /> Excluir modelo
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-[var(--color-text-faint)]">A folha de assinaturas é acrescentada no fim do documento automaticamente.</p>
             </div>
             <div className="space-y-2">
               <span className="block text-xs font-bold text-[var(--color-text-muted)]">Quem vai assinar</span>

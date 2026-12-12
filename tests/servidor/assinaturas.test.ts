@@ -58,3 +58,17 @@ test("webhook: sem o segredo certo é 401; aviso de documento desconhecido é ig
   const ok = res(); await handler({ headers: { "x-documenso-secret": "s" }, body: { payload: { externalId: "11111111-1111-1111-1111-111111111111" } } }, ok);
   assert.deepEqual([semSegredo.c, errado.c, ok.c, ok.b.ignorado], [401, 401, 200, true]);
 });
+
+test("modelo próprio: PDF passa direto, Word vai ao conversor, outro arquivo é recusado", async () => {
+  const { arquivoEmPdf } = await import("../../server/assinaturas.js");
+  const pdf = Buffer.from("%PDF-1.7\n" + "x".repeat(200));
+  assert.deepEqual(await arquivoEmPdf(pdf.toString("base64"), "c.pdf", {}), pdf);
+  const word = Buffer.from("PK" + "x".repeat(200)).toString("base64");
+  await assert.rejects(() => arquivoEmPdf(word, "c.docx", {}), /Salvar como PDF/);
+  await assert.rejects(() => arquivoEmPdf(word, "c.exe", {}), /PDF ou Word/);
+  let chamada: any;
+  const falso = (async (url: any, o: any) => { chamada = { url: String(url), auth: o.headers.Authorization }; return new Response(pdf); }) as typeof fetch;
+  assert.deepEqual(await arquivoEmPdf(word, "c.docx", { GOTENBERG_URL: "https://c.exemplo/", GOTENBERG_USER: "u", GOTENBERG_PASSWORD: "s" }, falso), pdf);
+  assert.equal(chamada.url, "https://c.exemplo/forms/libreoffice/convert");
+  assert.equal(chamada.auth, `Basic ${Buffer.from("u:s").toString("base64")}`);
+});

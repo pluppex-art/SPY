@@ -36,6 +36,7 @@ Qualquer variável prefixada com `VITE_` é embutida em texto plano no bundle JS
 | `PLUGGY_SANDBOX` | `true` mostra os conectores de teste (sandbox) no widget. Deixe desligado em produção. |
 | `DOCUMENSO_URL` / `DOCUMENSO_API_TOKEN` | Assinatura eletrônica (`server/assinaturas.ts`), numa instância própria do Documenso. Sem as duas a tela "Assinaturas" aparece desativada. O token é de um time do Documenso e só existe no servidor. |
 | `DOCUMENSO_WEBHOOK_SECRET` | Segredo que nós inventamos e colocamos também no webhook do Documenso (URL `<SPY>/api/webhooks/assinaturas`). Sem ele o aviso automático é recusado; o botão "Atualizar situação" continua funcionando. |
+| `GOTENBERG_URL` / `GOTENBERG_USER` / `GOTENBERG_PASSWORD` | Conversor próprio de Word para PDF (Assinaturas). Sem a URL, só PDF é aceito. |
 | `AURORA_WEBHOOK_URL` | Servidor do n8n da Aurora; o chat vai para `/webhook/aurora-spy-chat` nele (ou para `AURORA_SPY_WEBHOOK_URL`, se definida). Só o backend a conhece — ver [WEBHOOKS.md](WEBHOOKS.md#aurora-chat--n8n). |
 
 ## Achado desta auditoria: chaves reais no histórico do git

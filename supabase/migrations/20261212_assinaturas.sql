@@ -17,3 +17,15 @@ create index if not exists idx_assinaturas_tenant on public.assinaturas (tenant_
 alter table public.assinaturas enable row level security;
 revoke all on public.assinaturas from anon, authenticated;
  
+-- Modelos próprios de cada empresa (o contrato dela, em PDF; Word é convertido antes de guardar).
+create table if not exists public.assinatura_modelos (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  nome text not null,
+  arquivo_base64 text not null,
+  criado_por uuid,
+  criado_em timestamptz not null default now()
+);
+create index if not exists idx_assinatura_modelos_tenant on public.assinatura_modelos (tenant_id, nome);
+alter table public.assinatura_modelos enable row level security;
+revoke all on public.assinatura_modelos from anon, authenticated;
