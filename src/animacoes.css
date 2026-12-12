@@ -119,3 +119,9 @@
   .marca-da-aba, .app-vivo .menu-item > svg, .app-vivo :is(button, a) > svg { transition: none !important; }
   :is(.app-vivo, [aria-modal="true"]) :is(button, a) > svg { animation: none !important; rotate: none !important; translate: none !important; scale: none !important; }
 }
+
+/* ---------- movimento v2: botão elástico (esmagar/esticar) ---------- */
+@layer components {
+  :is(.app-vivo, [aria-modal="true"]) button:not(:disabled) { transition-property: scale, background-color, border-color, color, box-shadow, opacity; transition-duration: .38s, .15s, .15s, .15s, .2s, .15s; transition-timing-function: cubic-bezier(.34, 1.56, .64, 1), ease, ease, ease, ease, ease; }
+  :is(.app-vivo, [aria-modal="true"]) button:not(:disabled):active { scale: .96 .93; transition-duration: .08s; }
+}

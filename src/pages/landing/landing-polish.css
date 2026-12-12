@@ -1255,3 +1255,53 @@ html:has(.sp-root) body {
 }
 
 .sp-root .sp-wrap > div > .sp-tabs.sp-tabs--pilares { border: 0; box-shadow: none; border-radius: 0; }
+
+/* =====================================================================
+   MOVIMENTO v2 (princípios de UX/animação) e regra 60-30-10
+   Tudo só com mouse/toque normal; quem pede menos movimento fica parado (bloco no fim).
+   ===================================================================== */
+
+/* esmagar e esticar + efeito elástico: o botão afunda no toque e volta passando um pouco do ponto */
+.sp-btn {
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms var(--sp-ease),
+    border-color 160ms var(--sp-ease), color 160ms var(--sp-ease), box-shadow 220ms var(--sp-ease);
+}
+.sp-btn:active { transform: scale(0.95, 0.92); transition-duration: 90ms; }
+
+/* antecipação: o botão primário sobe um pouco e ganha brilho antes do clique (Lei de Fitts: alvo claro) */
+@media (hover: hover) and (pointer: fine) {
+  .sp-btn--primary:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -12px rgba(122, 43, 255, 0.65); }
+  .sp-btn--primary:active { transform: translateY(0) scale(0.95, 0.92); }
+}
+
+/* Von Restorff: um único elemento da tela se destaca, o botão principal do topo respira com um anel */
+.sp-hero .sp-btn--primary { position: relative; animation: sp-anel 3.2s ease-out 1.6s infinite; }
+@keyframes sp-anel {
+  0% { box-shadow: 0 0 0 0 rgba(122, 43, 255, 0.55); }
+  60%, 100% { box-shadow: 0 0 0 16px rgba(122, 43, 255, 0); }
+}
+
+/* entrada em sequência com um leve exagero (overshoot), em vez de só deslizar */
+.sp-js [data-reveal] {
+  transition: opacity 520ms var(--sp-ease), transform 720ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* noção de origem: cartões saem do ponto onde o mouse está (já existe o holofote); aqui só o ícone dá um pulo */
+@media (hover: hover) and (pointer: fine) {
+  .sp-agents li:hover svg, .sp-trust li:hover svg, .sp-mod__list button:hover svg { animation: sp-salto 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+}
+@keyframes sp-salto { 40% { transform: translateY(-4px) scale(1.12); } }
+
+/* 60-30-10: o violeta do manual (10%) é só acento; o resto é neutro. Título ganha um traço, seções alternadas ganham filete */
+.sp-section > .sp-wrap > .sp-h2::after, .sp-section .sp-h2[data-reveal]::after {
+  content: ""; display: block; width: 44px; height: 4px; margin-top: 14px; border-radius: 4px; background: #7a2bff;
+}
+.sp-section.sp-band { border-top: 3px solid #7a2bff; }
+.sp-root { --sp-brand-hover: #5a1fd6; --sp-brand-text: #5a1fd6; --sp-warm: #f6f5f9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-hero .sp-btn--primary { animation: none; }
+  .sp-btn, .sp-btn--primary:hover { transform: none; }
+  .sp-agents li:hover svg, .sp-trust li:hover svg, .sp-mod__list button:hover svg { animation: none; }
+}
