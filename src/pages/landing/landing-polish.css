@@ -1305,3 +1305,18 @@ html:has(.sp-root) body {
   .sp-btn, .sp-btn--primary:hover { transform: none; }
   .sp-agents li:hover svg, .sp-trust li:hover svg, .sp-mod__list button:hover svg { animation: none; }
 }
+
+/* Faixa de chamada: o violeta cheio do manual (os 10% de acento) fecha a página, com o cartão branco do formulário no centro das atenções */
+.sp-contact {
+  background:
+    radial-gradient(700px 420px at 90% 0%, rgba(181, 146, 255, 0.35), transparent 60%),
+    linear-gradient(160deg, #7a2bff 0%, #5a1fd6 100%);
+  border-top: 0;
+}
+.sp-contact::before { opacity: 0.12; filter: grayscale(1) brightness(2); }
+.sp-contact .sp-h2, .sp-contact .sp-lede, .sp-contact__points li, .sp-contact .sp-link { color: #fff; }
+.sp-contact .sp-lede { color: rgba(255, 255, 255, 0.86); }
+.sp-contact .sp-h2::after { background: #fff; }
+.sp-contact__points svg, .sp-contact .sp-link svg { color: #fff; }
+.sp-contact .sp-link { text-decoration: underline; text-underline-offset: 4px; }
+.sp-contact__card { border-color: transparent; box-shadow: 0 30px 70px -24px rgba(15, 11, 26, 0.6), 0 0 0 6px rgba(255, 255, 255, 0.18); }

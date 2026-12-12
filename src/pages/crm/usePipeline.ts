@@ -395,11 +395,14 @@ export function usePipeline() {
   const winRate = totalLeadsCount > 0 ? Math.round((closedWonCount / totalLeadsCount) * 100) : 0;
 
   // ─── Actions ─────────────────────────────────────────────────────────────────
+  // Pico do negócio ganho: dois jatos de confete saem dos cantos e um terceiro cai do meio (regra do pico e do fim).
   const triggerCelebration = () => {
-    confetti({
-      particleCount: 150, spread: 70, origin: { y: 0.6 },
-      colors: ["#10B981", "#34D399", "#60A5FA"],
-    });
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const cores = ["#7A2BFF", "#B592FF", "#10B981", "#FBBF24", "#FFFFFF"];
+    const base = { colors: cores, disableForReducedMotion: true, ticks: 220, gravity: 0.9 };
+    confetti({ ...base, particleCount: 70, angle: 60, spread: 60, origin: { x: 0, y: 0.75 }, startVelocity: 55 });
+    confetti({ ...base, particleCount: 70, angle: 120, spread: 60, origin: { x: 1, y: 0.75 }, startVelocity: 55 });
+    setTimeout(() => confetti({ ...base, particleCount: 90, spread: 100, origin: { y: 0.35 }, scalar: 1.1 }), 220);
   };
 
   const exportPDF = async () => {
