@@ -125,3 +125,4 @@
   :is(.app-vivo, [aria-modal="true"]) button:not(:disabled) { transition-property: scale, background-color, border-color, color, box-shadow, opacity; transition-duration: .38s, .15s, .15s, .15s, .2s, .15s; transition-timing-function: cubic-bezier(.34, 1.56, .64, 1), ease, ease, ease, ease, ease; }
   :is(.app-vivo, [aria-modal="true"]) button:not(:disabled):active { scale: .96 .93; transition-duration: .08s; }
 }
+@media (prefers-reduced-motion: reduce) { :is(.app-vivo, [aria-modal="true"]) button:not(:disabled) { transition-duration: 0s !important; } }
