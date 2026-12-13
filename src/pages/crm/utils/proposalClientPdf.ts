@@ -67,6 +67,9 @@ export function propostaParaDocumento(
   };
 }
 
+/** Mesmo teto do servidor (MAX_PDF_BYTES em server/assinaturas.ts). */
+const LIMITE_ASSINATURA = 3 * 1024 * 1024;
+
 const LIGHT_TOKENS: Record<string, string> = {
   "--color-surface": "#F8FAFC",
   "--color-surface-elevated": "#FFFFFF",
@@ -235,27 +238,38 @@ export async function downloadPropostaClientePdf(
     }
 
     const { default: jsPDF } = await import("jspdf");
-    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
     const total = slices.length;
-    for (let i = 0; i < total; i++) {
-      const [y0, y1] = slices[i];
-      if (i > 0) pdf.addPage();
-      const canvas = document.createElement("canvas");
-      const sy = Math.round(y0 * scale);
-      const sh = Math.max(1, Math.min(img.naturalHeight - sy, Math.round((y1 - y0) * scale)));
-      canvas.width = img.naturalWidth;
-      canvas.height = sh;
-      const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, sy, img.naturalWidth, sh, 0, 0, img.naturalWidth, sh);
-      const hMm = (sh / img.naturalWidth) * usableW;
-      if (paraAssinatura) pdf.addImage(canvas.toDataURL("image/jpeg", 0.82), "JPEG", M, M, usableW, hMm, undefined, "FAST");
-      else pdf.addImage(canvas.toDataURL("image/png"), "PNG", M, M, usableW, hMm, undefined, "FAST");
-      pdf.setFontSize(8);
-      pdf.setTextColor(120, 130, 145);
-      pdf.text(`${branding.tenantName} · ${refId}`, M, PH - 6);
-      pdf.text(`Página ${i + 1} de ${total}`, PW - M, PH - 6, { align: "right" });
+    // `reducao` diminui a imagem de cada página; só entra quando o PDF para assinar não cabe no envio.
+    const montar = (reducao: number, qualidade: number) => {
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      for (let i = 0; i < total; i++) {
+        const [y0, y1] = slices[i];
+        if (i > 0) pdf.addPage();
+        const canvas = document.createElement("canvas");
+        const sy = Math.round(y0 * scale);
+        const sh = Math.max(1, Math.min(img.naturalHeight - sy, Math.round((y1 - y0) * scale)));
+        canvas.width = Math.round(img.naturalWidth * reducao);
+        canvas.height = Math.max(1, Math.round(sh * reducao));
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, sy, img.naturalWidth, sh, 0, 0, canvas.width, canvas.height);
+        const hMm = (sh / img.naturalWidth) * usableW;
+        if (paraAssinatura) pdf.addImage(canvas.toDataURL("image/jpeg", qualidade), "JPEG", M, M, usableW, hMm, undefined, "FAST");
+        else pdf.addImage(canvas.toDataURL("image/png"), "PNG", M, M, usableW, hMm, undefined, "FAST");
+        pdf.setFontSize(8);
+        pdf.setTextColor(120, 130, 145);
+        pdf.text(`${branding.tenantName} · ${refId}`, M, PH - 6);
+        pdf.text(`Página ${i + 1} de ${total}`, PW - M, PH - 6, { align: "right" });
+      }
+      return pdf;
+    };
+    let pdf = montar(1, paraAssinatura ? 0.82 : 1);
+    if (paraAssinatura) {
+      for (const [reducao, qualidade] of [[0.8, 0.75], [0.65, 0.7], [0.55, 0.6]]) {
+        if (pdf.output("blob").size <= LIMITE_ASSINATURA) break;
+        pdf = montar(reducao, qualidade);
+      }
     }
 
     if (paraAssinatura) {
