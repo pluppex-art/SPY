@@ -297,6 +297,7 @@ export default function Propostas() {
     const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
     abrirEnvio({
       titulo: `Proposta — ${p.cliente}`,
+      propostaId: p.id,
       nome: p.decisor_nome || p.cliente,
       email: emailDoCliente(p.cliente) || lead?.email || "",
       telefone: lead?.phone || telefoneDoCliente(p.cliente),

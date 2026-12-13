@@ -129,3 +129,34 @@ test("logo transparente ganha o fundo que precisa; imagem opaca fica como está"
   assert.ok(logoComFundo(png(0, 0)).startsWith("data:image/svg+xml;base64,"));
   assert.equal(logoComFundo("data:image/jpeg;base64,xx"), "data:image/jpeg;base64,xx");
 });
+
+test("proposta: vira Aceita quando todos assinam, uma vez só; documento sem proposta não mexe", async () => {
+  Object.assign(process.env, { DOCUMENSO_URL: "https://a", DOCUMENSO_API_TOKEN: "t", DOCUMENSO_WEBHOOK_SECRET: "s" });
+  const id = "22222222-2222-2222-2222-222222222222";
+  const rodar = async (linha: any, situacao: string) => {
+    const gravacoes: [string, string, any][] = [];
+    const sb: any = { from: (tabela: string) => {
+      const q: any = {
+        select: () => q, eq: () => q, in: () => q,
+        maybeSingle: async () => ({ data: tabela === "assinaturas" ? linha : { titulo: "P", cliente: "C" } }),
+        update: (v: any) => { gravacoes.push([tabela, "update", v]); return q; },
+        insert: (v: any) => { gravacoes.push([tabela, "insert", v]); return q; },
+        then: (ok: any) => ok({ error: null }),
+      };
+      return q;
+    } };
+    const criarCliente: any = () => ({ obter: async () => ({ status: situacao, completedAt: "2026-12-13T10:00:00Z", recipients: [] }) });
+    const res: any = { status: () => res, json: () => res };
+    await createAssinaturasWebhook({ supabaseService: sb, criarCliente })({ headers: { "x-documenso-secret": "s" }, body: { payload: { externalId: id } } }, res);
+    return gravacoes.filter(([t]) => t !== "assinaturas");
+  };
+  const linha = { id, tenant_id: "x", envelope_id: "e", status: "enviado", criado_por: "u", contrato_id: "proposta:abc", signatarios: [{ nome: "Ana", email: "a@x.com" }] };
+
+  const aceita = await rodar(linha, "COMPLETED");
+  assert.deepEqual(aceita.map(([t, o]) => `${t}:${o}`), ["proposals:update", "notifications:insert"]);
+  assert.equal(aceita[0][2].status, "Aceita");
+  assert.equal(aceita[0][2].aceite_nome, "Ana");
+  assert.deepEqual(await rodar(linha, "PENDING"), []);
+  assert.deepEqual(await rodar({ ...linha, status: "concluido" }, "COMPLETED"), []);
+  assert.deepEqual(await rodar({ ...linha, contrato_id: "contrato-1" }, "COMPLETED"), []);
+});

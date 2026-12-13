@@ -16,7 +16,7 @@ export type Pessoa = { nome: string; email: string; telefone?: string; signingUr
 export type Documento = { id: string; titulo: string; status: "enviado" | "parcial" | "concluido" | "recusado" | "cancelado"; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null; canal?: "whatsapp" | "email"; envios?: { email: string; enviado: boolean; motivo?: string }[] };
 /** O que a tela que abre o envio já sabe; o resto a pessoa preenche. */
 export type PedidoAssinatura = {
-  titulo?: string; contratoId?: string; nome?: string; email?: string; telefone?: string; arquivo?: File | null;
+  titulo?: string; contratoId?: string; propostaId?: string; nome?: string; email?: string; telefone?: string; arquivo?: File | null;
   mensalidade?: number; meses?: number;
   /** Começa no contrato timbrado, quando a empresa tem um. */
   usarContrato?: boolean;
@@ -138,7 +138,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas, canal: novo.canal,
+          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, propostaId: novo.propostaId, signatarios: pessoas, canal: novo.canal,
           ...(k
             ? { modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } }
             : novo.meuModelo

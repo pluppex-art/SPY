@@ -196,11 +196,38 @@ type Deps = {
   whatsapp?: EnvioWhatsApp;
 };
 
+/** `assinaturas.contrato_id` guarda o id do contrato ou, quando o envio nasceu de uma proposta, "proposta:<id>". */
+const DE_PROPOSTA = "proposta:";
+
+/**
+ * Todos assinaram um documento que veio de uma proposta: ela vira "Aceita", como no aceite pelo link público.
+ * O contrato e os lançamentos saem da rotina que o sistema já roda para propostas aceitas.
+ */
+async function aceitarProposta(sb: SupabaseClient, linha: any, quando: string) {
+  const id = String(linha.contrato_id ?? "").startsWith(DE_PROPOSTA) ? String(linha.contrato_id).slice(DE_PROPOSTA.length) : "";
+  if (!id) return;
+  const nomes = (linha.signatarios ?? []).map((s: any) => s.nome).filter(Boolean).join(", ").slice(0, 120);
+  const { data, error } = await sb.from("proposals")
+    .update({ status: "Aceita", aceite_nome: nomes || null, aceite_em: quando, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("tenant_id", linha.tenant_id).in("status", ["Enviada", "Aberta"])
+    .select("titulo, cliente").maybeSingle();
+  if (error) return console.error("[assinaturas:proposta]", error.message);
+  if (!data || !linha.criado_por) return;
+  const { error: aviso } = await sb.from("notifications").insert({
+    tenant_id: linha.tenant_id, user_id: linha.criado_por, type: "success", link_url: "/app/crm/propostas",
+    title: "Proposta assinada",
+    description: `${(data as any).cliente || "O cliente"} assinou "${(data as any).titulo}". A proposta foi marcada como aceita.`,
+  });
+  if (aviso) console.error("[assinaturas:aviso]", aviso.message);
+}
+
 async function reler(sb: SupabaseClient, cli: ClienteDocumenso, linha: any) {
   const envelope = await cli.obter(linha.envelope_id);
   const status = statusDe(envelope);
   const mudanca = { status, signatarios: atualizarSignatarios(linha.signatarios, envelope), concluido_em: status === "concluido" ? envelope.completedAt ?? new Date().toISOString() : null, atualizado_em: new Date().toISOString() };
   await sb.from("assinaturas").update(mudanca).eq("id", linha.id).eq("tenant_id", linha.tenant_id);
+  // Só na virada: se alguém reabrir a proposta depois, atualizar a assinatura não a aceita de novo.
+  if (status === "concluido" && linha.status !== "concluido") await aceitarProposta(sb, { ...linha, ...mudanca }, mudanca.concluido_em);
   return { envelope, linha: { ...linha, ...mudanca } };
 }
 
@@ -391,7 +418,8 @@ export function createAssinaturasRouter(deps: Deps): Router {
       const links = new Map((enviado?.recipients ?? []).map((r: any) => [String(r.email).toLowerCase(), r.signingUrl]));
       const linha = {
         id, tenant_id: req.tenantId, titulo, envelope_id: envelopeId, status: "enviado", criado_por: req.user.id,
-        contrato_id: typeof req.body?.contratoId === "string" ? req.body.contratoId.slice(0, 80) : null,
+        contrato_id: typeof req.body?.propostaId === "string" && /^[\w-]{1,70}$/.test(req.body.propostaId) ? DE_PROPOSTA + req.body.propostaId
+          : typeof req.body?.contratoId === "string" ? req.body.contratoId.slice(0, 80) : null,
         signatarios: s.lista.map((p) => ({ ...p, signingUrl: links.get(p.email) ?? null, status: "NOT_SIGNED", assinadoEm: null })),
       };
       const { error } = await deps.supabaseService!.from("assinaturas").insert(linha);
