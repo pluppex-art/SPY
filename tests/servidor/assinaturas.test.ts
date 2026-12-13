@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
+import pngjs from "pngjs";
+import { corDeFundo, logoComFundo } from "../../server/logoFundo";
 import { atualizarSignatarios, createAssinaturasWebhook, createMarcaAssinatura, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
 import { enviarLinkPorWhatsApp } from "../../server/assinaturaWhatsApp.js";
 
@@ -113,4 +115,17 @@ test("marca: só responde a quem tem um link válido e devolve a cor da empresa 
   assert.equal(procurado, JSON.stringify([{ signingUrl: "https://a.exemplo/sign/U4_oIi_irdK7ga00H9enf" }]));
   const comLogo = await montarPdfComAssinaturas(await pdfDeTeste(), "Contrato", [pessoa(1)], { nome: "Loja", cor: "#F97316", logo: "data:image/png;base64,estragado" });
   assert.equal(comLogo.campos.length, 1);
+});
+
+test("logo transparente ganha o fundo que precisa; imagem opaca fica como está", () => {
+  const png = (cor: number, alfaMetade: number) => {
+    const img = new pngjs.PNG({ width: 4, height: 2 });
+    for (let i = 0; i < 8; i++) img.data.set([cor, cor, cor, i < 4 ? 255 : alfaMetade], i * 4);
+    return `data:image/png;base64,${pngjs.PNG.sync.write(img).toString("base64")}`;
+  };
+  assert.equal(corDeFundo(png(255, 0))?.cor, "#17111F");
+  assert.equal(corDeFundo(png(0, 0))?.cor, "#FFFFFF");
+  assert.equal(corDeFundo(png(255, 255)), null);
+  assert.ok(logoComFundo(png(0, 0)).startsWith("data:image/svg+xml;base64,"));
+  assert.equal(logoComFundo("data:image/jpeg;base64,xx"), "data:image/jpeg;base64,xx");
 });

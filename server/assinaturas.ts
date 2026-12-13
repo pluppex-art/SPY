@@ -11,6 +11,7 @@ import { mensagemDeAssinatura, telefoneWhatsApp } from "../src/lib/mensagemAssin
 import { enviarLinkPorWhatsApp, type EnvioWhatsApp } from "./assinaturaWhatsApp.js";
 import { marcaDaEmpresa } from "./emailCampaigns.js";
 import { logoDaEmpresa } from "./faturaPdf.js";
+import { corDeFundo, logoComFundo } from "./logoFundo.js";
 import { Router } from "express";
 import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -102,6 +103,8 @@ export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, s
       if (cor) pagina.drawRectangle({ x: 0, y: A - 8, width: L, height: 8, color: cor });
       if (logo) {
         const t = logo.scaleToFit(130, 44);
+        // Logo de letras claras não aparece no papel branco.
+        if (corDeFundo(marca.logo ?? "")?.cor === "#17111F") pagina.drawRectangle({ x: L - 66 - t.width, y: A - 86, width: t.width + 12, height: t.height + 12, color: rgb(0.09, 0.067, 0.12) });
         pagina.drawImage(logo, { x: L - 60 - t.width, y: A - 80, width: t.width, height: t.height });
       } else if (marca.nome) {
         const nome = latin(marca.nome).slice(0, 40);
@@ -465,7 +468,8 @@ export function createMarcaAssinatura(deps: Pick<Deps, "supabaseService">) {
       if (!data) return res.status(404).json({ error: "não encontrado" });
       const m = await marcaDaEmpresa(sb, (data as any).tenant_id);
       res.setHeader("Cache-Control", "public, max-age=300");
-      res.json({ nome: m.nome, cor: /^#[0-9a-f]{6}$/i.test(m.cor ?? "") ? m.cor : null, logo: m.logo });
+      const logo = await logoDaEmpresa(m.logo);
+      res.json({ nome: m.nome, cor: /^#[0-9a-f]{6}$/i.test(m.cor ?? "") ? m.cor : null, logo: logo ? logoComFundo(logo) : null });
     } catch (e: any) {
       console.error("[assinaturas:marca]", e?.message);
       res.status(500).json({ error: "falhou" });
