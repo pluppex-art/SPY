@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { atualizarSignatarios, createAssinaturasWebhook, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
+import { atualizarSignatarios, createAssinaturasWebhook, createMarcaAssinatura, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
 import { enviarLinkPorWhatsApp } from "../../server/assinaturaWhatsApp.js";
 
 const pdfDeTeste = async () => { const d = await PDFDocument.create(); d.addPage(); d.addPage(); return d.save(); };
@@ -90,4 +90,27 @@ test("WhatsApp: manda pelo número do vendedor e avisa quando não há número",
   assert.deepEqual(saiu, ["meu:5563999998888"]);
   assert.equal((await enviarLinkPorWhatsApp(banco([{ id: "outro", colaborador_id: "x" }]), zap, pedido)).enviado, false);
   assert.equal((await enviarLinkPorWhatsApp(banco([]), undefined, pedido)).enviado, false);
+});
+
+test("marca: só responde a quem tem um link válido e devolve a cor da empresa dona do documento", async () => {
+  process.env.DOCUMENSO_URL = "https://a.exemplo"; process.env.DOCUMENSO_API_TOKEN = "t";
+  let procurado = "";
+  const sb: any = { from: (t: string) => {
+    const dados = t === "assinaturas" ? { tenant_id: "x" } : t === "tenants" ? { name: "Loja", primary_color: "#F97316" } : { value: { logoUrl: "http://inseguro/logo.png" } };
+    const q: any = { maybeSingle: async () => ({ data: dados }), contains: (_: string, v: string) => { procurado = v; return q; } };
+    for (const m of ["select", "eq", "limit"]) q[m] = () => q;
+    return q;
+  } };
+  const chamar = async (token: string) => {
+    let codigo = 200, corpo: any;
+    const res: any = { setHeader() {}, status: (c: number) => { codigo = c; return res; }, json: (b: any) => { corpo = b; } };
+    await createMarcaAssinatura({ supabaseService: sb })({ params: { token } } as any, res);
+    return { codigo, corpo };
+  };
+  assert.equal((await chamar("curto")).codigo, 404);
+  const ok = await chamar("U4_oIi_irdK7ga00H9enf");
+  assert.deepEqual([ok.codigo, ok.corpo.cor, ok.corpo.logo], [200, "#F97316", null]);
+  assert.equal(procurado, JSON.stringify([{ signingUrl: "https://a.exemplo/sign/U4_oIi_irdK7ga00H9enf" }]));
+  const comLogo = await montarPdfComAssinaturas(await pdfDeTeste(), "Contrato", [pessoa(1)], { nome: "Loja", cor: "#F97316", logo: "data:image/png;base64,estragado" });
+  assert.equal(comLogo.campos.length, 1);
 });

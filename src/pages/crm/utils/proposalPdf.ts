@@ -32,6 +32,8 @@ const fmtCurrency = (v: number) => formatBRL(v);
 export interface PropostaBranding {
   logoUrl?: string;
   tenantName?: string;
+  /** Cor da empresa (#RRGGBB); sem ela, azul. */
+  cor?: string;
 }
 
 // Busca a logo como data URL para o jsPDF poder embutir a imagem — addImage não
@@ -61,13 +63,18 @@ export const handleDownloadPdf = async (
 ): Promise<Blob | void> => {
   const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF();
+  const hex = /^#([0-9a-f]{6})$/i.exec(branding?.cor ?? "")?.[1] ?? "2563EB";
+  const corDaMarca: [number, number, number] = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4), 16)];
 
   if (branding?.logoUrl) {
     const dataUrl = await fetchImageAsDataUrl(branding.logoUrl);
     if (dataUrl) {
       try {
         const format = dataUrl.includes("image/png") ? "PNG" : dataUrl.includes("image/webp") ? "WEBP" : "JPEG";
-        doc.addImage(dataUrl, format as any, 20, 10, 28, 16, undefined, "FAST");
+        // Mantém a proporção da logo dentro da caixa de 28 x 14 mm.
+        const { width, height } = doc.getImageProperties(dataUrl);
+        const escala = Math.min(28 / width, 14 / height);
+        doc.addImage(dataUrl, format as any, 20, 9, width * escala, height * escala, undefined, "FAST");
       } catch {
         // Formato de imagem não suportado pelo jsPDF (ex: SVG) — segue sem a logo.
       }
@@ -77,11 +84,11 @@ export const handleDownloadPdf = async (
   // Header
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
-  doc.setTextColor(37, 99, 235); // Blue
+  doc.setTextColor(...corDaMarca);
   doc.text("PROPOSTA COMERCIAL / CONTRATO", 105, 20, { align: "center" });
 
   // Separator line
-  doc.setDrawColor(37, 99, 235);
+  doc.setDrawColor(...corDaMarca);
   doc.setLineWidth(0.5);
   doc.line(20, 25, 190, 25);
 

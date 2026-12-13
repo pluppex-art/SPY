@@ -29,7 +29,7 @@ import { createCheckoutRouter } from "./server/checkout.js";
 import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
-import { createAssinaturasRouter, createAssinaturasWebhook } from "./server/assinaturas.js";
+import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura } from "./server/assinaturas.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
 import { getWhatsAppProvider, getActiveProviderName, isWahaConfigured } from "./server/whatsappProvider.js";
 import { registrarRotasRepescagem } from "./server/repescagemNumero.js";
@@ -689,6 +689,7 @@ app.use("/api/billing", saas.billingRouter);
 app.use("/api/lgpd", saas.lgpdRouter);
 app.use("/api/pluggy", createPluggyRouter({ requireUser, requireMaster, resolveRequestedTenantId, supabaseService }));
 app.post("/api/webhooks/assinaturas", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createAssinaturasWebhook({ supabaseService }));
+app.get("/api/assinaturas-marca/:token", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createMarcaAssinatura({ supabaseService }));
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
   whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },

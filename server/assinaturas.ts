@@ -9,6 +9,8 @@
 
 import { mensagemDeAssinatura, telefoneWhatsApp } from "../src/lib/mensagemAssinatura.js";
 import { enviarLinkPorWhatsApp, type EnvioWhatsApp } from "./assinaturaWhatsApp.js";
+import { marcaDaEmpresa } from "./emailCampaigns.js";
+import { logoDaEmpresa } from "./faturaPdf.js";
 import { Router } from "express";
 import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -75,11 +77,20 @@ const latin = (t: string) => t.replace(/[^\x20-\x7E\xA0-\xFF]/g, "").trim();
 export type Campo = { type: "SIGNATURE" | "DATE"; identifier: number; page: number; positionX: number; positionY: number; width: number; height: number };
 
 /** Acrescenta a(s) folha(s) de assinatura e devolve o PDF novo + os campos de cada pessoa (posições em % da página, Y a partir do topo). */
-export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, signatarios: Signatario[]): Promise<{ bytes: Uint8Array; campos: Campo[][] }> {
+export type MarcaDaFolha = { nome?: string; cor?: string | null; logo?: string };
+
+export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, signatarios: Signatario[], marca: MarcaDaFolha = {}): Promise<{ bytes: Uint8Array; campos: Campo[][] }> {
   const doc = await PDFDocument.load(pdf); // PDF protegido por senha lança aqui
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
   const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
   const [L, A] = [595.28, 841.89]; // A4
+  // Folha de assinaturas com a cor e a logo de quem envia (o PDF só aceita PNG e JPG).
+  const hex = /^#([0-9a-f]{6})$/i.exec(marca.cor ?? "")?.[1];
+  const cor = hex ? rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4), 16) / 255) : null;
+  const imagem = /^data:image\/(png|jpe?g);base64,(.+)$/.exec(marca.logo ?? "");
+  const logo = imagem
+    ? await (imagem[1] === "png" ? doc.embedPng(Buffer.from(imagem[2], "base64")) : doc.embedJpg(Buffer.from(imagem[2], "base64"))).catch(() => null)
+    : null;
   const campos: Campo[][] = [];
   let folha = doc.getPageCount();
   let pagina: ReturnType<PDFDocument["addPage"]> | null = null;
@@ -88,6 +99,14 @@ export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, s
     if (posicao === 0) {
       pagina = doc.addPage([L, A]);
       folha = doc.getPageCount();
+      if (cor) pagina.drawRectangle({ x: 0, y: A - 8, width: L, height: 8, color: cor });
+      if (logo) {
+        const t = logo.scaleToFit(130, 44);
+        pagina.drawImage(logo, { x: L - 60 - t.width, y: A - 80, width: t.width, height: t.height });
+      } else if (marca.nome) {
+        const nome = latin(marca.nome).slice(0, 40);
+        pagina.drawText(nome, { x: L - 60 - negrito.widthOfTextAtSize(nome, 12), y: A - 70, size: 12, font: negrito, ...(cor ? { color: cor } : {}) });
+      }
       pagina.drawText("Assinaturas", { x: 60, y: A - 70, size: 18, font: negrito });
       pagina.drawText(latin(titulo).slice(0, 80), { x: 60, y: A - 92, size: 10, font: fonte, color: rgb(0.35, 0.35, 0.35) });
     }
@@ -338,7 +357,12 @@ export function createAssinaturasRouter(deps: Deps): Router {
       try {
         pdf = req.body?.modeloProprioId ? Buffer.from((await meuModelo(req, req.body.modeloProprioId)).arquivo_base64, "base64") : await arquivoEmPdf(req.body?.arquivoBase64, req.body?.arquivoNome);
       } catch (e) { return recusar(res, e, "arquivo-enviado"); }
-      try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista); }
+      let marca: MarcaDaFolha = {};
+      try {
+        const m = await marcaDaEmpresa(deps.supabaseService, req.tenantId);
+        marca = { nome: m.nome, cor: m.cor, logo: await logoDaEmpresa(m.logo) };
+      } catch { /* sem marca: folha neutra */ }
+      try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista, marca); }
       catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
     }
 
@@ -423,6 +447,30 @@ export function createAssinaturasRouter(deps: Deps): Router {
   });
 
   return router;
+}
+
+/**
+ * GET /api/assinaturas-marca/:token — cor, logo e nome da empresa dona do documento, para a tela de assinar.
+ * Público: quem assina não tem conta; só responde a quem já tem o link individual.
+ */
+export function createMarcaAssinatura(deps: Pick<Deps, "supabaseService">) {
+  return async (req: any, res: Response) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    const c = lerConfigAssinatura();
+    const sb = deps.supabaseService;
+    const token = String(req.params.token ?? "");
+    if (!c || !sb || !/^[A-Za-z0-9_-]{16,40}$/.test(token)) return res.status(404).json({ error: "não encontrado" });
+    try {
+      const { data } = await sb.from("assinaturas").select("tenant_id").contains("signatarios", JSON.stringify([{ signingUrl: `${c.url}/sign/${token}` }])).limit(1).maybeSingle();
+      if (!data) return res.status(404).json({ error: "não encontrado" });
+      const m = await marcaDaEmpresa(sb, (data as any).tenant_id);
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.json({ nome: m.nome, cor: /^#[0-9a-f]{6}$/i.test(m.cor ?? "") ? m.cor : null, logo: m.logo });
+    } catch (e: any) {
+      console.error("[assinaturas:marca]", e?.message);
+      res.status(500).json({ error: "falhou" });
+    }
+  };
 }
 
 /** POST /api/webhooks/assinaturas — o Documenso manda o segredo em X-Documenso-Secret. */

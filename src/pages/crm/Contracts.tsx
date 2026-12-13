@@ -26,7 +26,7 @@ export default function Contracts() {
   const [statusFilter, setStatusFilter] = useState("Todos");
   const [planFilter, setPlanFilter] = useState("Todos");
   const [vendedorFilter, setVendedorFilter] = useState("Todos");
-  const { contracts, addContract, updateContract, deleteContract, updateClienteBase, appSettings, clienteBase, colaboradores, proposals } = useData();
+  const { contracts, addContract, updateContract, deleteContract, updateClienteBase, appSettings, clienteBase, colaboradores, proposals, tenantPrimaryColor } = useData();
   const { activeTenantName } = useAuth();
   const navigate = useNavigate();
 
@@ -105,7 +105,7 @@ export default function Contracts() {
         vendedor: activeTenantName || "SPY",
       } as any,
       [],
-      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName },
+      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName, cor: tenantPrimaryColor },
       paraAssinatura
     );
   };

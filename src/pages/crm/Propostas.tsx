@@ -117,6 +117,7 @@ export default function Propostas() {
     appSettings,
     products,
     leads,
+    tenantPrimaryColor,
   } = useData();
   const { user, activeTenantName } = useAuth();
 
@@ -266,7 +267,7 @@ export default function Propostas() {
         vendedor: activeTenantName || "SPY",
       } as any,
       [],
-      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName },
+      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName, cor: tenantPrimaryColor },
       paraAssinatura
     );
   };
