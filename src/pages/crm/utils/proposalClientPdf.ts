@@ -286,7 +286,7 @@ export async function downloadPropostaClientePdf(
           conteudo_texto: data.conteudoTexto,
         },
         itens.map((i) => ({ product_name: i.productName, quantidade: i.quantidade, preco_unitario: i.precoUnitario, billing_type: i.billingType ?? null } as any)),
-        { logoUrl: branding.logoUrl, tenantName: branding.tenantName }
+        { logoUrl: branding.logoUrl, tenantName: branding.tenantName, cor: branding.brandColor }
       );
       toast.warning("Não foi possível reproduzir o modo cliente; baixamos o PDF simples.", { id: toastId });
       return true;
