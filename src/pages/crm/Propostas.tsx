@@ -274,6 +274,7 @@ export default function Propostas() {
   // Abre a aba de Assinaturas com o envio já preenchido.
   const abrirEnvio = (novo: Record<string, unknown>) => navigate("/app/crm/propostas?aba=assinaturas", { state: { novo } });
   const emailDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.email ?? "";
+  const telefoneDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.phone ?? "";
 
   const assinarContrato = async (contract: Contract) => {
     const blob = await handleContractPdf(contract, true);
@@ -283,6 +284,7 @@ export default function Propostas() {
       contratoId: contract.id,
       nome: contract.client,
       email: emailDoCliente(contract.client),
+      telefone: telefoneDoCliente(contract.client),
       mensalidade: parseCurrencyBR(contract.mrr),
       arquivo: new File([blob], "contrato.pdf", { type: "application/pdf" }),
     });
@@ -296,6 +298,7 @@ export default function Propostas() {
       titulo: `Proposta — ${p.cliente}`,
       nome: p.decisor_nome || p.cliente,
       email: emailDoCliente(p.cliente) || lead?.email || "",
+      telefone: lead?.phone || telefoneDoCliente(p.cliente),
       mensalidade: mensalidade || undefined,
       arquivo,
     });

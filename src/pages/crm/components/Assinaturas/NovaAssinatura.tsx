@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Eye, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Eye, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { Modal } from "../../../../components/ui/modal";
 import { apiFetch } from "../../../../lib/apiClient";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { useData } from "../../../../contexts/DataContext";
+import { mensagemDeAssinatura, telefoneWhatsApp } from "../../../../lib/mensagemAssinatura";
 import { FormContratoSpy, contratanteDe, contratoVazio, type Contrato, type ModeloContrato } from "./FormContratoSpy";
 
 const MAX_PDF = 3 * 1024 * 1024;
 
-export type Pessoa = { nome: string; email: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
-export type Documento = { id: string; titulo: string; status: "enviado" | "parcial" | "concluido" | "recusado" | "cancelado"; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null };
+export type Pessoa = { nome: string; email: string; telefone?: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
+export type Documento = { id: string; titulo: string; status: "enviado" | "parcial" | "concluido" | "recusado" | "cancelado"; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null; canal?: "whatsapp" | "email"; envios?: { email: string; enviado: boolean; motivo?: string }[] };
 /** O que a tela que abre o envio já sabe; o resto a pessoa preenche. */
 export type PedidoAssinatura = {
-  titulo?: string; contratoId?: string; nome?: string; email?: string; arquivo?: File | null;
+  titulo?: string; contratoId?: string; nome?: string; email?: string; telefone?: string; arquivo?: File | null;
   mensalidade?: number; meses?: number;
   /** Começa no contrato timbrado, quando a empresa tem um. */
   usarContrato?: boolean;
   /** Dados do cliente quando ele ainda não está na base de clientes. */
   cliente?: any; responsavel?: string;
 };
-type Novo = Omit<PedidoAssinatura, "nome" | "email"> & { titulo: string; mensagem: string; arquivo: File | null; pessoas: { nome: string; email: string }[]; contrato: Contrato | null; meuModelo?: string };
+type Novo = Omit<PedidoAssinatura, "nome" | "email" | "telefone"> & { titulo: string; mensagem: string; arquivo: File | null; pessoas: { nome: string; email: string; telefone?: string }[]; canal: "whatsapp" | "email"; contrato: Contrato | null; meuModelo?: string };
 
 export const botaoIcone = "p-2 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-accent hover:bg-accent/10 hover:border-accent/25 rounded-xl transition-colors disabled:opacity-50";
 
@@ -52,18 +53,19 @@ export function LinksAssinatura({ documento, onClose }: { documento: Documento |
   return (
       <Modal isOpen={!!documento} onClose={onClose} title="Links para assinar" maxWidth="max-w-lg">
         <div className="space-y-3">
-          <p className="text-sm text-[var(--color-text-muted)]">Cada pessoa já recebeu o link por e-mail. Se quiser, mande também por outro canal. O link é individual.</p>
+          <p className="text-sm text-[var(--color-text-muted)]">Mande o link para quem ainda não recebeu. Cada pessoa tem o seu; você assina pelo botão de abrir.</p>
           {documento?.signatarios.map((s) => (
             <div key={s.email} className="flex items-center gap-2">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-[var(--color-text-primary)] truncate">{s.nome}</div>
-                <div className="text-xs text-[var(--color-text-muted)] truncate">{s.status === "SIGNED" ? "Já assinou" : s.email}</div>
+                <div className="text-xs text-[var(--color-text-muted)] truncate">{s.status === "SIGNED" ? "Já assinou" : documento?.envios?.find((e) => e.email === s.email)?.enviado ? "Enviado no WhatsApp" : s.email}</div>
               </div>
               {s.signingUrl && s.status !== "SIGNED" && (
                 <>
+                  <a className={botaoIcone} title="Abrir e assinar" target="_blank" rel="noopener noreferrer" href={s.signingUrl}><ExternalLink className="w-3.5 h-3.5" /></a>
                   <button className={botaoIcone} title="Copiar link" onClick={() => copiar(s.signingUrl!)}><Copy className="w-3.5 h-3.5" /></button>
                   <a className={botaoIcone} title="Enviar pelo WhatsApp" target="_blank" rel="noopener noreferrer"
-                    href={`https://wa.me/?text=${encodeURIComponent(`Olá ${s.nome}, segue o link para assinar "${documento.titulo}": ${s.signingUrl}`)}`}>
+                    href={`https://wa.me/${s.telefone ?? ""}?text=${encodeURIComponent(mensagemDeAssinatura(s.nome, documento.titulo, s.signingUrl!))}`}>
                     <MessageCircle className="w-3.5 h-3.5" />
                   </a>
                 </>
@@ -92,8 +94,8 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
 
   useEffect(() => {
     if (!pedido) return setNovo(null);
-    const { nome, email, ...resto } = pedido;
-    setNovo({ ...resto, titulo: pedido.titulo ?? "", mensagem: "", arquivo: pedido.arquivo ?? null, pessoas: [{ nome: nome ?? "", email: email ?? "" }], contrato: null });
+    const { nome, email, telefone, ...resto } = pedido;
+    setNovo({ ...resto, titulo: pedido.titulo ?? "", mensagem: "", arquivo: pedido.arquivo ?? null, pessoas: [{ nome: nome ?? "", email: email ?? "", telefone: telefone ?? "" }], canal: "whatsapp", contrato: null });
   }, [pedido]);
 
   useEffect(() => {
@@ -108,6 +110,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
     const cliente = base.cliente ?? (clienteBase as any[]).find((c) => c.name === base.pessoas[0]?.nome);
     const contratante = contratanteDe(cliente, base.pessoas[0]);
     if (base.responsavel) contratante.responsavel = base.responsavel;
+    contratante.telefone ||= base.pessoas[0]?.telefone ?? "";
     const contrato = contratoVazio(eu, contratante, base.mensalidade);
     if (base.meses) contrato.valores.meses = String(base.meses);
     return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, meuModelo: undefined, contrato };
@@ -125,16 +128,17 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
     if (!k && !novo.meuModelo && novo.arquivo!.size > MAX_PDF) return toast.error("O arquivo passa de 3 MB.");
     if (k && !k.contratante.razaoSocial.trim()) return toast.error("Informe a razão social do contratante.");
     const pessoas = k
-      ? [k.contratada, { nome: k.contratante.responsavel || k.contratante.razaoSocial, email: k.contratante.email }, ...k.testemunhas.filter((t) => t.nome.trim() || t.email.trim())]
+      ? [k.contratada, { nome: k.contratante.responsavel || k.contratante.razaoSocial, email: k.contratante.email, telefone: k.contratante.telefone }, ...k.testemunhas.filter((t) => t.nome.trim() || t.email.trim())]
       : novo.pessoas.filter((p) => p.nome.trim() || p.email.trim());
     if (!pessoas.length || pessoas.some((p) => !p.nome.trim() || !p.email.includes("@"))) return toast.error("Preencha nome e e-mail de quem vai assinar.");
+    if (novo.canal === "whatsapp" && !pessoas.some((p) => telefoneWhatsApp((p as Pessoa).telefone))) return toast.error("Informe o WhatsApp do cliente, com DDD.");
     setEnviando(true);
     try {
       const r = await chamar("", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas,
+          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, signatarios: pessoas, canal: novo.canal,
           ...(k
             ? { modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } }
             : novo.meuModelo
@@ -149,7 +153,10 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
       setEnviado(doc);
       onClose();
       onEnviado?.(doc);
-      toast.success("Documento enviado. Cada pessoa recebe o link por e-mail.");
+      const falhou = doc.envios?.find((e) => !e.enviado);
+      if (doc.canal !== "whatsapp") toast.success("Documento enviado. Cada pessoa recebe o link por e-mail.");
+      else if (falhou) toast.warning(`Documento criado, mas não saiu sozinho: ${falhou.motivo}. Toque no ícone do WhatsApp para enviar.`);
+      else toast.success("Link enviado pelo WhatsApp.");
     } catch {
       toast.error("Sem conexão com o servidor.");
     } finally {
@@ -212,7 +219,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
     setNovo((n) => n && { ...n, meuModelo: undefined });
   };
 
-  const mudarPessoa = (i: number, campo: "nome" | "email", valor: string) =>
+  const mudarPessoa = (i: number, campo: "nome" | "email" | "telefone", valor: string) =>
     setNovo((n) => n && { ...n, pessoas: n.pessoas.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)) });
 
   return (
@@ -291,6 +298,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
               {novo.pessoas.map((p, i) => (
                 <div key={i} className="flex flex-col sm:flex-row gap-2">
                   <Input aria-label="Nome" placeholder="Nome completo" value={p.nome} onChange={(e) => mudarPessoa(i, "nome", e.target.value)} />
+                  <Input aria-label="WhatsApp" type="tel" placeholder="WhatsApp com DDD" value={p.telefone ?? ""} onChange={(e) => mudarPessoa(i, "telefone", e.target.value)} />
                   <Input aria-label="E-mail" type="email" placeholder="email@cliente.com" value={p.email} onChange={(e) => mudarPessoa(i, "email", e.target.value)} />
                   {novo.pessoas.length > 1 && (
                     <button type="button" className={botao} title="Remover" onClick={() => setNovo({ ...novo, pessoas: novo.pessoas.filter((_, j) => j !== i) })}>
@@ -300,15 +308,22 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
                 </div>
               ))}
               {novo.pessoas.length < 10 && (
-                <Button variant="outline" className="gap-2" onClick={() => setNovo({ ...novo, pessoas: [...novo.pessoas, { nome: "", email: "" }] })}>
+                <Button variant="outline" className="gap-2" onClick={() => setNovo({ ...novo, pessoas: [...novo.pessoas, { nome: "", email: "", telefone: "" }] })}>
                   <Plus className="w-4 h-4" /> Outra pessoa
                 </Button>
               )}
             </div>
             </>
             )}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-bold text-[var(--color-text-muted)]">Enviar por</span>
+              <div className="flex gap-2">
+                <Button type="button" className="gap-2" variant={novo.canal === "whatsapp" ? "default" : "outline"} onClick={() => setNovo({ ...novo, canal: "whatsapp" })}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>
+                <Button type="button" variant={novo.canal === "email" ? "default" : "outline"} onClick={() => setNovo({ ...novo, canal: "email" })}>E-mail</Button>
+              </div>
+            </div>
             <label className="block text-xs font-bold text-[var(--color-text-muted)] space-y-1.5">
-              <span>Mensagem no e-mail (opcional)</span>
+              <span>Mensagem para o cliente (opcional)</span>
               <textarea
                 rows={3}
                 maxLength={1000}

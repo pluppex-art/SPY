@@ -7,6 +7,8 @@
 //
 // Configuração (só no servidor): DOCUMENSO_URL, DOCUMENSO_API_TOKEN, DOCUMENSO_WEBHOOK_SECRET. Sem as duas primeiras fica desligado.
 
+import { mensagemDeAssinatura, telefoneWhatsApp } from "../src/lib/mensagemAssinatura.js";
+import { enviarLinkPorWhatsApp, type EnvioWhatsApp } from "./assinaturaWhatsApp.js";
 import { Router } from "express";
 import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -54,9 +56,12 @@ export async function arquivoEmPdf(base64: unknown, nome: unknown, env: Record<s
   return bytes;
 }
 
-export type Signatario = { nome: string; email: string };
+export type Signatario = { nome: string; email: string; telefone?: string };
 export function validarSignatarios(bruto: unknown): { ok: boolean; erro?: string; lista: Signatario[] } {
-  const lista: Signatario[] = (Array.isArray(bruto) ? bruto : []).map((s: any) => ({ nome: String(s?.nome ?? "").trim().slice(0, 120), email: String(s?.email ?? "").trim().toLowerCase().slice(0, 254) }));
+  const lista: Signatario[] = (Array.isArray(bruto) ? bruto : []).map((s: any) => {
+    const telefone = telefoneWhatsApp(s?.telefone);
+    return { nome: String(s?.nome ?? "").trim().slice(0, 120), email: String(s?.email ?? "").trim().toLowerCase().slice(0, 254), ...(telefone ? { telefone } : {}) };
+  });
   if (!lista.length) return { ok: false, erro: "Informe pelo menos uma pessoa para assinar.", lista };
   if (lista.length > MAX_SIGNATARIOS) return { ok: false, erro: `No máximo ${MAX_SIGNATARIOS} pessoas por documento.`, lista };
   if (lista.some((s) => !s.nome || !EMAIL.test(s.email))) return { ok: false, erro: "Cada pessoa precisa de nome e e-mail válidos.", lista };
@@ -166,6 +171,7 @@ type Deps = {
   resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>;
   supabaseService: SupabaseClient | null;
   criarCliente?: (c: Config) => ClienteDocumenso;
+  whatsapp?: EnvioWhatsApp;
 };
 
 async function reler(sb: SupabaseClient, cli: ClienteDocumenso, linha: any) {
@@ -336,6 +342,10 @@ export function createAssinaturasRouter(deps: Deps): Router {
       catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
     }
 
+    const porZap = req.body?.canal === "whatsapp";
+    if (porZap && !s.lista.some((p) => p.telefone)) return res.status(400).json({ error: "Informe o WhatsApp de quem vai assinar." });
+    const mensagem = String(req.body?.mensagem ?? "").trim().slice(0, 1000);
+
     const id = randomUUID();
     const cli = clienteDe(c);
     let envelopeId: string | null = null;
@@ -347,7 +357,9 @@ export function createAssinaturasRouter(deps: Deps): Router {
       const enviado = await cli.enviar(envelopeId!, {
         language: "pt-BR", timezone: "America/Sao_Paulo", dateFormat: "dd/MM/yyyy",
         subject: `${req.empresa || "Sua empresa"}: documento para assinar — ${titulo}`.slice(0, 250),
-        message: String(req.body?.mensagem ?? "").trim().slice(0, 1000) || `Segue o documento "${titulo}" para assinatura.`,
+        message: mensagem || `Segue o documento "${titulo}" para assinatura.`,
+        // Pelo WhatsApp o Documenso não manda e-mail: só devolve o link de cada um.
+        ...(porZap ? { distributionMethod: "NONE" } : {}),
       });
       const links = new Map((enviado?.recipients ?? []).map((r: any) => [String(r.email).toLowerCase(), r.signingUrl]));
       const linha = {
@@ -357,7 +369,15 @@ export function createAssinaturasRouter(deps: Deps): Router {
       };
       const { error } = await deps.supabaseService!.from("assinaturas").insert(linha);
       if (error) throw error;
-      res.json(linha);
+      const envios: { email: string; enviado: boolean; motivo?: string }[] = [];
+      for (const p of porZap ? linha.signatarios : []) {
+        if (!p.telefone || !p.signingUrl) continue;
+        envios.push({ email: p.email, ...(await enviarLinkPorWhatsApp(deps.supabaseService!, deps.whatsapp, {
+          tenantId: req.tenantId, userId: req.user.id, soMeus: !!req.soMeus, telefone: p.telefone,
+          texto: mensagemDeAssinatura(p.nome, titulo, String(p.signingUrl), mensagem),
+        })) });
+      }
+      res.json({ ...linha, canal: porZap ? "whatsapp" : "email", envios });
     } catch (e) {
       // Não deixa envelope solto no Documenso se o SPY não conseguiu registrar.
       if (envelopeId) await cli.excluir(envelopeId).catch(() => undefined);

@@ -122,6 +122,7 @@ export default function Contracts() {
           contratoId: contract.id,
           nome: contract.client,
           email: cliente?.email ?? "",
+          telefone: cliente?.phone ?? "",
           cliente: contract.client,
           mensalidade: parseCurrencyBR(contract.mrr),
           arquivo: new File([blob], "contrato.pdf", { type: "application/pdf" }),

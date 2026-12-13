@@ -689,7 +689,10 @@ app.use("/api/billing", saas.billingRouter);
 app.use("/api/lgpd", saas.lgpdRouter);
 app.use("/api/pluggy", createPluggyRouter({ requireUser, requireMaster, resolveRequestedTenantId, supabaseService }));
 app.post("/api/webhooks/assinaturas", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createAssinaturasWebhook({ supabaseService }));
-app.use("/api/assinaturas", createAssinaturasRouter({ requireUser, resolveRequestedTenantId, supabaseService }));
+app.use("/api/assinaturas", createAssinaturasRouter({
+  requireUser, resolveRequestedTenantId, supabaseService,
+  whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },
+}));
 const checkoutRouter = createCheckoutRouter({
   requireUser, requireMaster, supabaseService, provisionPlan: saas.provisionPlan, acionarAgentes,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "http://localhost:3002").replace(/\/+$/, ""),

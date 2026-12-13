@@ -297,20 +297,20 @@ export function ProductsSection({
   const clienteDoLead = () => {
     const nome = companyName || leadName || "";
     const cadastro = (clienteBase as any[] | undefined)?.find((c) => c.id === currentLead?.clientId || c.name === nome);
-    return { ...cadastro, name: nome, documento: cadastro?.documento || currentLead?.cnpj, email: currentLead?.email || cadastro?.email };
+    return { ...cadastro, name: nome, documento: cadastro?.documento || currentLead?.cnpj, email: currentLead?.email || cadastro?.email, phone: currentLead?.phone || cadastro?.phone };
   };
   const contatoDoLead = () => {
     const cliente = clienteDoLead();
-    return { cliente, nome: existingProposal?.decisor_nome || leadName || cliente.name, email: cliente.email ?? "" };
+    return { cliente, nome: existingProposal?.decisor_nome || leadName || cliente.name, email: cliente.email ?? "", telefone: cliente.phone ?? "" };
   };
   const fazerContrato = () => {
-    const { cliente, nome, email } = contatoDoLead();
+    const { cliente, nome, email, telefone } = contatoDoLead();
     // Mensalidade e prazo saem dos itens recorrentes da proposta.
     const desconto = getProposalDiscountRatio(existingProposal?.valor, existingProposalItems);
     const mensalidade = existingProposalItems.reduce((t: number, i: any) => t + (getProposalItemMonthlyValue(i) ?? 0) * desconto, 0);
     const meses = Math.max(0, ...existingProposalItems.map((i: any) => Number(i.contract_months) || 0));
     setPedido({
-      titulo: `Contrato — ${cliente.name}`, nome, email, cliente, usarContrato: true,
+      titulo: `Contrato — ${cliente.name}`, nome, email, telefone, cliente, usarContrato: true,
       responsavel: nome === cliente.name ? "" : nome,
       mensalidade: mensalidade ? Math.round(mensalidade * 100) / 100 : undefined,
       meses: meses > 1 ? meses : undefined,
@@ -321,8 +321,8 @@ export function ProductsSection({
     try {
       const arquivo = await propostaParaAssinar(existingProposal, existingProposalItems, branding);
       if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
-      const { cliente, nome, email } = contatoDoLead();
-      setPedido({ titulo: `Proposta — ${cliente.name}`, nome, email, cliente, arquivo });
+      const { cliente, nome, email, telefone } = contatoDoLead();
+      setPedido({ titulo: `Proposta — ${cliente.name}`, nome, email, telefone, cliente, arquivo });
     } finally { setPreparando(false); }
   };
 

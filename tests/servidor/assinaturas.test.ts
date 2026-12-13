@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 import { atualizarSignatarios, createAssinaturasWebhook, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
+import { enviarLinkPorWhatsApp } from "../../server/assinaturaWhatsApp.js";
 
 const pdfDeTeste = async () => { const d = await PDFDocument.create(); d.addPage(); d.addPage(); return d.save(); };
 const pessoa = (i: number) => ({ nome: `João Pessoa ${i} ✅`, email: `p${i}@x.com` });
@@ -71,4 +72,22 @@ test("modelo próprio: PDF passa direto, Word vai ao conversor, outro arquivo é
   assert.deepEqual(await arquivoEmPdf(word, "c.docx", { GOTENBERG_URL: "https://c.exemplo/", GOTENBERG_USER: "u", GOTENBERG_PASSWORD: "s" }, falso), pdf);
   assert.equal(chamada.url, "https://c.exemplo/forms/libreoffice/convert");
   assert.equal(chamada.auth, `Basic ${Buffer.from("u:s").toString("base64")}`);
+});
+
+test("WhatsApp: manda pelo número do vendedor e avisa quando não há número", async () => {
+  const banco = (instancias: any[]) => ({
+    from: (tabela: string) => {
+      const dados = tabela === "whatsapp_instances" ? instancias : tabela === "colaboradores" ? [{ id: "col" }] : [];
+      const q: any = { then: (ok: any) => ok({ data: dados }) };
+      for (const m of ["select", "eq", "neq", "ilike", "order", "limit"]) q[m] = () => q;
+      return q;
+    },
+  }) as any;
+  const saiu: string[] = [];
+  const zap = { ativo: () => true, enviar: async (s: string, t: string) => void saiu.push(`${s}:${t}`) };
+  const pedido = { tenantId: "t", userId: "u", soMeus: true, telefone: "5563999998888", texto: "oi" };
+  assert.deepEqual(await enviarLinkPorWhatsApp(banco([{ id: "outro", colaborador_id: "x" }, { id: "meu", colaborador_id: "col" }]), zap, pedido), { enviado: true });
+  assert.deepEqual(saiu, ["meu:5563999998888"]);
+  assert.equal((await enviarLinkPorWhatsApp(banco([{ id: "outro", colaborador_id: "x" }]), zap, pedido)).enviado, false);
+  assert.equal((await enviarLinkPorWhatsApp(banco([]), undefined, pedido)).enviado, false);
 });

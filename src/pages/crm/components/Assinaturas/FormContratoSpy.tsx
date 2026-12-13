@@ -4,7 +4,7 @@ import { Input } from "../../../../components/ui/input";
 import { aplicarValores, lerValores, reais, VALORES_PADRAO, type ValoresContrato } from "../../../../lib/valoresContrato";
 
 export type ModeloContrato = { id: string; nome: string; clausulas: { id: string; titulo: string; texto: string; editavel: boolean }[] };
-type Contratante = { razaoSocial: string; cnpj: string; responsavel: string; cpf: string; endereco: string; cidadeUf: string; email: string };
+type Contratante = { razaoSocial: string; cnpj: string; responsavel: string; cpf: string; endereco: string; cidadeUf: string; email: string; telefone: string };
 export type Contrato = {
   contratante: Contratante;
   contratada: { nome: string; email: string };
@@ -27,6 +27,7 @@ export function contratanteDe(cliente: any, assinante?: { nome: string; email: s
     endereco: [cliente?.logradouro, cliente?.numero, cliente?.complemento, cliente?.bairro, cliente?.cep && `CEP ${cliente.cep}`].filter(Boolean).join(", "),
     cidadeUf: [cliente?.city, cliente?.state].filter(Boolean).join(" - "),
     email: cliente?.email ?? assinante?.email ?? "",
+    telefone: cliente?.phone ?? cliente?.telefone ?? "",
   };
 }
 
@@ -76,6 +77,7 @@ export function FormContratoSpy({ modelo, valor, clientes, onChange }: { modelo:
           {campo("cnpj", "CNPJ")}
           {campo("responsavel", "Nome do responsável")}
           {campo("cpf", "CPF")}
+          {campo("telefone", "WhatsApp de quem assina")}
           {campo("email", "E-mail de quem assina")}
           {campo("endereco", "Endereço", "sm:col-span-2")}
           {campo("cidadeUf", "Cidade/UF")}
