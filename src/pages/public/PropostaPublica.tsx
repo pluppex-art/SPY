@@ -14,6 +14,8 @@ import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { fetchPublicProposal, acceptPublicProposal, PublicProposal } from "../../lib/publicProposal";
 import { downloadPropostaClientePdf } from "../crm/utils/proposalClientPdf";
+import { lerAceite } from "../../lib/aceiteProposta";
+import { fetchCep, formatCepMask, onlyDigits } from "../../lib/brLookup";
 import { toast } from "sonner";
 import { PropostaDocumento } from "../../components/proposta/PropostaDocumento";
 
@@ -22,8 +24,9 @@ export default function PropostaPublica() {
   const [proposta, setProposta] = useState<PublicProposal | null | undefined>(undefined);
   const [isAccepted, setIsAccepted] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
-  const [aceiteNome, setAceiteNome] = useState("");
-  const [aceiteDoc, setAceiteDoc] = useState("");
+  const [aceite, setAceite] = useState({ clientName: "", clientDoc: "", razaoSocial: "", email: "", telefone: "", cep: "", endereco: "", cidade: "", uf: "" });
+  const mudar = (campo: keyof typeof aceite, v: string) => setAceite((a) => ({ ...a, [campo]: v }));
+  const [erroAceite, setErroAceite] = useState("");
   const [isDarkMode, setIsDarkMode] = useState(false); // Default to clean Executive Light theme
 
   // Página pública, sem sessão logada — não há tema de app pra herdar, então o
@@ -93,24 +96,45 @@ export default function PropostaPublica() {
     "Empresa Proponente";
   const isVencida = proposta.validade ? new Date(proposta.validade) < new Date() : false;
 
+  const ehEmpresa = onlyDigits(aceite.clientDoc).length === 14;
+  const dadosDoAceite = { ...aceite, razaoSocial: ehEmpresa ? aceite.razaoSocial || proposta.cliente || "" : "" };
+
+  // Com o CEP completo, o endereço vem preenchido e a pessoa só põe o número.
+  const mudarCep = (v: string) => {
+    mudar("cep", formatCepMask(v));
+    if (onlyDigits(v).length !== 8) return;
+    fetchCep(v)
+      .then((c) => setAceite((a) => ({ ...a, endereco: a.endereco || c.endereco.split(" — ").filter((p) => !p.includes("/")).join(", "), cidade: c.cidade || a.cidade, uf: c.uf || a.uf })))
+      .catch(() => undefined);
+  };
+
+  const campo = (nome: keyof typeof aceite, rotulo: string, extra: Record<string, any> = {}, classe = "") => (
+    <label className={`space-y-1 text-left ${classe}`}>
+      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">{rotulo}</span>
+      <input
+        value={aceite[nome]} onChange={(e) => mudar(nome, e.target.value)}
+        className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-500"
+        {...extra}
+      />
+    </label>
+  );
+
   const handleAcceptProposal = async () => {
     if (!token) return;
+    const conferido = lerAceite(dadosDoAceite);
+    setErroAceite(conferido.erro ?? "");
+    if (!conferido.ok) return;
     setIsAccepting(true);
     try {
-      const ok = await acceptPublicProposal(token, {
-        clientName: aceiteNome.trim(),
-        clientDoc: aceiteDoc.trim() || undefined,
-      });
-      if (ok) {
+      const erro = await acceptPublicProposal(token, dadosDoAceite);
+      if (!erro) {
         setIsAccepted(true);
         toast.success("🎉 Proposta Aceita com Sucesso!", {
-          description: `O aceite comercial foi registrado junto à ${tenantName}.`,
+          description: `O aceite comercial foi registrado junto à ${tenantName}. O contrato chega em seguida para você assinar.`,
           duration: 8000,
         });
       } else {
-        toast.error("Não foi possível registrar o aceite agora.", {
-          description: "Tente novamente em instantes ou entre em contato com a equipe comercial.",
-        });
+        setErroAceite(erro);
       }
     } finally {
       setIsAccepting(false);
@@ -237,28 +261,23 @@ export default function PropostaPublica() {
           acceptSlot={
             !isAccepted ? (
               <div className="w-full space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
-                  <label className="space-y-1 text-left">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Seu nome completo *</span>
-                    <input
-                      value={aceiteNome} onChange={(e) => setAceiteNome(e.target.value)} maxLength={120} autoComplete="name"
-                      placeholder="Quem está aceitando"
-                      className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-500"
-                    />
-                  </label>
-                  <label className="space-y-1 text-left">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">CPF ou CNPJ (opcional)</span>
-                    <input
-                      value={aceiteDoc} onChange={(e) => setAceiteDoc(e.target.value)} maxLength={30}
-                      placeholder="000.000.000-00"
-                      className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-500"
-                    />
-                  </label>
+                <p className="text-xs text-[var(--color-text-muted)]">Preencha os dados que vão no contrato.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 max-w-2xl">
+                  {campo("clientName", "Seu nome completo *", { maxLength: 120, autoComplete: "name" }, "sm:col-span-3")}
+                  {campo("clientDoc", "CPF ou CNPJ *", { maxLength: 18, inputMode: "numeric", placeholder: "000.000.000-00" }, "sm:col-span-3")}
+                  {ehEmpresa && campo("razaoSocial", "Razão social da empresa *", { value: dadosDoAceite.razaoSocial, maxLength: 200 }, "sm:col-span-6")}
+                  {campo("email", "E-mail *", { type: "email", maxLength: 254, autoComplete: "email" }, "sm:col-span-3")}
+                  {campo("telefone", "WhatsApp com DDD *", { type: "tel", maxLength: 20, autoComplete: "tel" }, "sm:col-span-3")}
+                  {campo("cep", "CEP *", { inputMode: "numeric", onChange: (e: any) => mudarCep(e.target.value), autoComplete: "postal-code" }, "sm:col-span-2")}
+                  {campo("endereco", "Endereço, número e bairro *", { maxLength: 250, autoComplete: "street-address" }, "sm:col-span-4")}
+                  {campo("cidade", "Cidade *", { maxLength: 100 }, "sm:col-span-4")}
+                  {campo("uf", "UF *", { maxLength: 2 }, "sm:col-span-2")}
                 </div>
+              {erroAceite && <p role="alert" className="text-xs font-bold text-red-600">{erroAceite}</p>}
               <Button
                 type="button"
                 size="lg"
-                disabled={isAccepting || isVencida || aceiteNome.trim().length < 3}
+                disabled={isAccepting || isVencida}
                 onClick={handleAcceptProposal}
                 style={{ backgroundColor: brandColor }}
                 className="w-full sm:w-auto text-xs font-black uppercase tracking-wider h-11 px-6 text-white shadow-xl hover:brightness-110 cursor-pointer disabled:opacity-40"

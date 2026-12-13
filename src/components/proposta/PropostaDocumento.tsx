@@ -42,6 +42,8 @@ export interface PropostaDocumentoData {
   /** Forma de pagamento (parcelas, entrada…) — define se mostra "Nx de R$ Y". */
   pagamento?: Record<string, any> | null;
   itens: PropostaDocumentoItem[];
+  /** Dados de quem contrata, quando o documento vai para assinatura como contrato. */
+  contratante?: [string, string][];
 }
 
 export interface PropostaDocumentoEmpresa {
@@ -469,6 +471,17 @@ export function PropostaDocumento({
             )}
           </div>
         </div>
+
+        {!!proposta.contratante?.length && (
+          <div className="mt-6 p-5 rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]">
+            <span className="text-[10px] font-black uppercase tracking-wider block mb-2 text-[var(--color-text-muted)]">Contratante</span>
+            {proposta.contratante.map(([rotulo, valor]) => (
+              <p key={rotulo} className="text-xs text-[var(--color-text-muted)]">
+                {rotulo}: <strong className="text-[var(--color-text-primary)]">{valor}</strong>
+              </p>
+            ))}
+          </div>
+        )}
 
         {/* CARDS COM MÉTRICAS DE INVESTIMENTO */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8">

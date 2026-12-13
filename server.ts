@@ -30,6 +30,7 @@ import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
 import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura } from "./server/assinaturas.js";
+import { lerAceite } from "./src/lib/aceiteProposta.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
 import { getWhatsAppProvider, getActiveProviderName, isWahaConfigured } from "./server/whatsappProvider.js";
 import { registrarRotasRepescagem } from "./server/repescagemNumero.js";
@@ -3928,7 +3929,7 @@ app.get("/api/public-proposal/:token", async (req, res) => {
 
 app.post("/api/public-proposal/:token/accept", async (req, res) => {
   const { token } = req.params;
-  const { clientName, clientDoc } = req.body || {};
+  const aceite = lerAceite(req.body);
   const client = supabaseService || supabase;
   if (!client) {
     return res.status(503).json({ error: "Supabase client indisponível." });
@@ -3941,7 +3942,7 @@ app.post("/api/public-proposal/:token/accept", async (req, res) => {
 
     const { data: proposal, error: propErr } = await client
       .from("proposals")
-      .select("id, status, tenant_id, titulo, cliente, validade, vendedor")
+      .select("id, status, tenant_id, titulo, cliente, validade, vendedor, condicoes")
       .eq("view_token", token)
       .maybeSingle();
 
@@ -3962,9 +3963,9 @@ app.post("/api/public-proposal/:token/accept", async (req, res) => {
       }
     }
 
-    // Quem aceitou: nome e documento informados na página + IP e data/hora do servidor.
-    const aceiteNome = typeof clientName === "string" ? clientName.trim().slice(0, 120) : "";
-    const aceiteDoc = typeof clientDoc === "string" ? clientDoc.trim().slice(0, 30) : "";
+    if (!aceite.ok) return res.status(400).json({ error: aceite.erro });
+    // Quem aceitou: dados informados na página + IP e data/hora do servidor. Os demais dados vão para o contrato.
+    const { clientName: aceiteNome, clientDoc: aceiteDoc, ...dadosContrato } = aceite.dados;
     const aceiteIp = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim().slice(0, 64);
 
     // Guarda de status no UPDATE evita aceite duplo/concorrente.
@@ -3973,8 +3974,9 @@ app.post("/api/public-proposal/:token/accept", async (req, res) => {
       .update({
         status: "Aceita",
         updated_at: new Date().toISOString(),
-        aceite_nome: aceiteNome || null,
-        aceite_documento: aceiteDoc || null,
+        aceite_nome: aceiteNome,
+        aceite_documento: aceiteDoc,
+        condicoes: { ...((proposal as any).condicoes ?? {}), aceite: dadosContrato },
         aceite_ip: aceiteIp || null,
         aceite_em: new Date().toISOString(),
       })
@@ -4014,17 +4016,17 @@ app.post("/api/public-proposal/:token/accept", async (req, res) => {
             tenant_id: proposal.tenant_id,
             user_id: u.id,
             title: "Proposta aceita pelo cliente",
-            description: `${proposal.cliente || "O cliente"} aceitou "${proposal.titulo}"${aceiteNome ? ` (aceite por ${aceiteNome})` : ""}.`,
+            description: `${proposal.cliente || "O cliente"} aceitou "${proposal.titulo}" (aceite por ${aceiteNome}). Toque para conferir e enviar o contrato.`,
             type: "success",
-            link_url: "/app/crm/propostas",
+            link_url: `/app/crm/propostas?contrato=${encodeURIComponent(proposal.id)}`,
           })));
           await emailNotifyTenant(client, proposal.tenant_id, PUBLIC_APP_URL, {
             triggerId: "venda_fechada",
             copyKey: "proposta_aceita",
             title: "Proposta aceita pelo cliente",
-            description: `${proposal.cliente || "O cliente"} aceitou "${proposal.titulo}"${aceiteNome ? ` (aceite por ${aceiteNome})` : ""}.`,
+            description: `${proposal.cliente || "O cliente"} aceitou "${proposal.titulo}" (aceite por ${aceiteNome}).`,
             kind: "success",
-            linkPath: "/app/crm/propostas",
+            linkPath: `/app/crm/propostas?contrato=${encodeURIComponent(proposal.id)}`,
             userIds: alvos.map((u: any) => u.id),
           });
         }

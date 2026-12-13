@@ -449,6 +449,8 @@ export function NovaPropostaWizard({
       condicoes: {
         prazoImplantacao, prazoContratoMeses, renovacaoAutomatica,
         reajusteIndice, reajustePeriodicidade, adicionais: condicoesAdicionais,
+        // Dados que o cliente informou ao aceitar: editar a proposta não pode apagá-los.
+        ...((existingProposal as any)?.condicoes?.aceite ? { aceite: (existingProposal as any).condicoes.aceite } : {}),
       },
       pagamento: {
         formaPagamento, metodos: metodosPagamento, valorEntrada: entradaValor,

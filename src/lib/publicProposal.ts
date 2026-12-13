@@ -81,22 +81,20 @@ export async function fetchPublicProposal(token: string): Promise<PublicProposal
   }
 }
 
-export async function acceptPublicProposal(
-  token: string,
-  clientData?: { clientName?: string; clientDoc?: string }
-): Promise<boolean> {
-  if (!token) return false;
+/** Devolve `null` quando o aceite foi registrado; senão, o motivo para mostrar ao cliente. */
+export async function acceptPublicProposal(token: string, dados: Record<string, string>): Promise<string | null> {
+  const generico = "Não foi possível registrar o aceite agora. Tente de novo em instantes.";
+  if (!token) return generico;
   try {
     const res = await fetch(`/api/public-proposal/${token}/accept`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(clientData || {}),
+      body: JSON.stringify(dados),
     });
-    if (res.ok) {
-      return true;
-    }
+    if (res.ok) return null;
+    return (await res.json().catch(() => null))?.error || generico;
   } catch (err) {
     console.warn("[publicProposal] Falha ao enviar aceite via API:", err);
   }
-  return false;
+  return generico;
 }

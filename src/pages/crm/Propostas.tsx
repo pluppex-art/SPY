@@ -1,5 +1,5 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PainelAssinaturas } from "./Assinaturas";
 import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
@@ -21,6 +21,8 @@ import { ContractFormModal, type ContractFormPayload } from "./components/Contra
 import { Pagination } from "../../components/ui/Pagination";
 import { handleDownloadPdf } from "./utils/proposalPdf";
 import { propostaParaAssinar } from "./utils/propostaParaAssinar";
+import { contratoDaProposta } from "./utils/contratoDaProposta";
+import { supabase } from "../../lib/supabase";
 import { usePropostaBranding } from "../../components/proposta/usePropostaBranding";
 import { normalizeText } from "../../lib/utils";
 import { parseCurrencyBR } from "../../lib/utils";
@@ -119,7 +121,8 @@ export default function Propostas() {
     leads,
     tenantPrimaryColor,
   } = useData();
-  const { user, activeTenantName } = useAuth();
+  const { user, activeTenantName, activeTenantId } = useAuth();
+  const { formatCurrency } = useLocalization();
 
   // A aba vive no endereço, para o menu de busca e os atalhos abrirem direto nela.
   const [params, setParams] = useSearchParams();
@@ -291,6 +294,48 @@ export default function Propostas() {
     });
   };
 
+  // Proposta aceita → contrato preenchido com o que o cliente digitou e os valores da proposta. Quem vende só confere e envia.
+  const enviarContrato = async (p: any, itens: any[]) => {
+    const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
+    const d = contratoDaProposta(p, itens, (clienteBase as any[]).find((c: any) => c.name === p.cliente), lead);
+    const arquivo = await propostaParaAssinar(p, itens, branding, d.contratante);
+    if (!arquivo) return toast.error("Não foi possível preparar o documento. Baixe a proposta e anexe na aba Assinaturas.");
+    abrirEnvio({
+      titulo: `Contrato — ${d.cliente.name}`,
+      propostaId: p.id,
+      nome: d.nome,
+      email: d.cliente.email,
+      telefone: d.cliente.phone,
+      cliente: d.cliente,
+      responsavel: d.responsavel,
+      // O contrato timbrado cobra mensalidade: proposta só com valor único vai como documento da própria proposta.
+      usarContrato: !!d.mensalidade,
+      mensalidade: d.mensalidade,
+      meses: d.meses,
+      valores: d.valores,
+      aviso: d.mensalidade && d.unico
+        ? `A proposta tem ${formatCurrency(d.unico)} de valor único. Se o contrato mostrar a implementação como isenta, confira a cláusula 3 antes de enviar.`
+        : undefined,
+      arquivo,
+    });
+  };
+
+  // O aviso de "proposta aceita" (no sino e no e-mail) chega por aqui: ?contrato=<id da proposta>.
+  const contratoPedido = params.get("contrato");
+  useEffect(() => {
+    if (!contratoPedido || !activeTenantId || !supabase || !(propostas as any[])?.length) return;
+    setParams((atual) => { const n = new URLSearchParams(atual); n.delete("contrato"); return n; }, { replace: true });
+    void (async () => {
+      const [{ data: p }, { data: itens }] = await Promise.all([
+        supabase!.from("proposals").select("*").eq("id", contratoPedido).eq("tenant_id", activeTenantId).maybeSingle(),
+        supabase!.from("proposal_items").select("*").eq("proposal_id", contratoPedido),
+      ]);
+      if (!p) return toast.error("Proposta não encontrada nesta empresa.");
+      await enviarContrato(p, itens ?? []);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contratoPedido, activeTenantId, propostas]);
+
   const assinarProposta = async (p: any, itens: any[], mensalidade: number) => {
     const arquivo = await propostaParaAssinar(p, itens, branding);
     if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
@@ -373,6 +418,7 @@ export default function Propostas() {
             }}
             onRefetch={refetchPropostas}
             onAssinar={assinarProposta}
+            onEnviarContrato={enviarContrato}
             updateProposal={async (id, updates) => {
               await updateProposal(id, updates);
               refetchPropostas();

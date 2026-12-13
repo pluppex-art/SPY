@@ -22,6 +22,10 @@ export type PedidoAssinatura = {
   usarContrato?: boolean;
   /** Dados do cliente quando ele ainda não está na base de clientes. */
   cliente?: any; responsavel?: string;
+  /** Valores do contrato tirados da proposta. */
+  valores?: { usuarios?: number; vencimento?: number };
+  /** O que a pessoa precisa conferir antes de enviar. */
+  aviso?: string;
 };
 type Novo = Omit<PedidoAssinatura, "nome" | "email" | "telefone"> & { titulo: string; mensagem: string; arquivo: File | null; pessoas: { nome: string; email: string; telefone?: string }[]; canal: "whatsapp" | "email"; contrato: Contrato | null; meuModelo?: string };
 
@@ -113,6 +117,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
     contratante.telefone ||= base.pessoas[0]?.telefone ?? "";
     const contrato = contratoVazio(eu, contratante, base.mensalidade);
     if (base.meses) contrato.valores.meses = String(base.meses);
+    for (const [k, v] of Object.entries(base.valores ?? {})) contrato.valores[k as "usuarios" | "vencimento"] = String(v);
     return { ...base, titulo: base.titulo || "Contrato de licença do SPY", arquivo: null, meuModelo: undefined, contrato };
   };
   useEffect(() => {
@@ -240,6 +245,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
       >
         {novo && (
           <div className="space-y-4">
+            {novo.aviso && <p role="alert" className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-[var(--color-text-primary)]">{novo.aviso}</p>}
             {modelo && (
               <div className="flex gap-2">
                 <Button variant={novo.contrato ? "default" : "outline"} onClick={() => !novo.contrato && setNovo(usarModelo(novo))}>{modelo.nome}</Button>

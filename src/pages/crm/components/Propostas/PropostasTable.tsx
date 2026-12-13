@@ -112,13 +112,14 @@ interface PropostasTableProps {
   /** Recarrega a lista depois que o modal de edição salva/exclui. */
   onRefetch?: () => void;
   onAssinar?: (proposta: Proposta, itens: PropostaItem[], mensalidade: number) => void;
+  onEnviarContrato?: (proposta: Proposta, itens: PropostaItem[]) => void;
 }
 
 // `propostas` já chega paginada/filtrada do servidor (ver
 // src/pages/crm/usePropostasList.ts) — este componente só renderiza a
 // página atual, sem filtrar/paginar de novo no cliente. Busca e filtros
 // ficam na barra unificada de Propostas.tsx, não aqui.
-export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDelete, updateProposal, onRefetch, onAssinar }: PropostasTableProps) {
+export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDelete, updateProposal, onRefetch, onAssinar, onEnviarContrato }: PropostasTableProps) {
   const [editingProposal, setEditingProposal] = useState<PropostaEditorData | null>(null);
   const [isWordModalOpen, setIsWordModalOpen] = useState(false);
   // Editar proposta = tela única de revisão (NovaPropostaWizard em modo edição).
@@ -151,7 +152,7 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
               <TableHead>Etapa atual</TableHead>
               <TableHead>Datas</TableHead>
               <TableHead>Vendedor</TableHead>
-              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Ver como cliente: mostra a proposta exatamente como o cliente a recebe. Editar proposta: altera a proposta. Enviar para assinatura: manda o PDF da proposta para o cliente assinar. Deletar: exclui a proposta.</HelpTip></span></TableHead>
+              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Ver como cliente: mostra a proposta exatamente como o cliente a recebe. Editar proposta: altera a proposta. Enviar para assinatura: manda o PDF da proposta para o cliente assinar. Enviar contrato (proposta aceita): abre o contrato já preenchido com os dados do cliente e os valores. Deletar: exclui a proposta.</HelpTip></span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -333,7 +334,15 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
                         >
                           <Download className="w-4 h-4" />
                         </button>
-                        {onAssinar && item.status !== "Recusada" && (
+                        {onEnviarContrato && item.status === "Aceita" && (
+                          <button
+                            onClick={() => onEnviarContrato(item, itens)}
+                            className="flex items-center gap-1.5 px-2.5 py-2 bg-[var(--color-primary-blue)] text-white text-[10px] font-black uppercase tracking-wide rounded-lg whitespace-nowrap hover:brightness-110 transition"
+                          >
+                            <PenLine className="w-3.5 h-3.5" /> Enviar contrato
+                          </button>
+                        )}
+                        {onAssinar && item.status !== "Recusada" && item.status !== "Aceita" && (
                           <button
                             onClick={() => onAssinar(item, itens, valorCiclo)}
                             title="Enviar para assinatura"
