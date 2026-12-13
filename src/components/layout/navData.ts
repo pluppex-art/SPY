@@ -30,8 +30,7 @@ export const navSections = [
     items: [
       { name: "Central de Vendas", path: "/app/crm/pipeline", icon: Columns3 },
       { name: "Radar", path: "/app/crm/radar", icon: RadarIcon },
-      { name: "Propostas Comerciais", path: "/app/crm/propostas", icon: FileText },
-      { name: "Assinaturas", path: "/app/crm/assinaturas", icon: PenLine },
+      { name: "Propostas e Assinaturas", path: "/app/crm/propostas", icon: FileText },
       { name: "Base de Clientes", path: "/app/crm/clientes", icon: Users },
       { name: "Parcerias e Indicações", path: "/app/crm/indicacoes", icon: Handshake },
     ],

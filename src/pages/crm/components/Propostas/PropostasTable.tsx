@@ -10,7 +10,7 @@ import {
   TableCell,
 } from "../../../../components/ui/table";
 import {
-  FileText, Clock, CheckCircle2, XCircle, Download, Trash2, History, Send, Link2, Eye, Edit3, ScanEye,
+  FileText, Clock, CheckCircle2, XCircle, Download, Trash2, History, Send, Link2, Eye, Edit3, ScanEye, PenLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadPropostaClientePdf, propostaParaDocumento } from "../../utils/proposalClientPdf";
@@ -111,13 +111,14 @@ interface PropostasTableProps {
   updateProposal?: (id: string, updates: any) => Promise<void> | void;
   /** Recarrega a lista depois que o modal de edição salva/exclui. */
   onRefetch?: () => void;
+  onAssinar?: (proposta: Proposta, itens: PropostaItem[], mensalidade: number) => void;
 }
 
 // `propostas` já chega paginada/filtrada do servidor (ver
 // src/pages/crm/usePropostasList.ts) — este componente só renderiza a
 // página atual, sem filtrar/paginar de novo no cliente. Busca e filtros
 // ficam na barra unificada de Propostas.tsx, não aqui.
-export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDelete, updateProposal, onRefetch }: PropostasTableProps) {
+export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDelete, updateProposal, onRefetch, onAssinar }: PropostasTableProps) {
   const [editingProposal, setEditingProposal] = useState<PropostaEditorData | null>(null);
   const [isWordModalOpen, setIsWordModalOpen] = useState(false);
   // Editar proposta = tela única de revisão (NovaPropostaWizard em modo edição).
@@ -150,7 +151,7 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
               <TableHead>Etapa atual</TableHead>
               <TableHead>Datas</TableHead>
               <TableHead>Vendedor</TableHead>
-              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Ver como cliente: mostra a proposta exatamente como o cliente a recebe. Editar proposta: altera a proposta. Deletar: exclui a proposta.</HelpTip></span></TableHead>
+              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Ver como cliente: mostra a proposta exatamente como o cliente a recebe. Editar proposta: altera a proposta. Enviar para assinatura: manda o PDF da proposta para o cliente assinar. Deletar: exclui a proposta.</HelpTip></span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -332,6 +333,16 @@ export function PropostasTable({ propostas, proposalItems, onUpdateStatus, onDel
                         >
                           <Download className="w-4 h-4" />
                         </button>
+                        {onAssinar && item.status !== "Recusada" && (
+                          <button
+                            onClick={() => onAssinar(item, itens, valorCiclo)}
+                            title="Enviar para assinatura"
+                            aria-label="Enviar para assinatura"
+                            className="p-2 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] hover:bg-[var(--color-primary-blue)]/10 rounded-lg transition-colors"
+                          >
+                            <PenLine className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           onClick={async () => {
                             // Achado real: proposta Aceita que já gerou contrato não dava pra excluir

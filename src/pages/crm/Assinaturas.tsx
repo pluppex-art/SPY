@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, Clock, Copy, Download, Eye, FileSignature, MessageCircle, Plus, RefreshCw, Send, Trash2, XCircle, Ban } from "lucide-react";
-import { PageContainer } from "../../components/PageContainer";
+import { HeaderSlotContext } from "../../components/ui/header-slot";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Card } from "../../components/ui/card";
@@ -43,7 +44,9 @@ const emBase64 = (f: Blob) =>
     r.readAsDataURL(f);
   });
 
-export default function Assinaturas() {
+/** Aba "Assinaturas" da página de Propostas; o botão de novo envio vai para o cabeçalho da página. */
+export function PainelAssinaturas() {
+  const cabecalho = useContext(HeaderSlotContext);
   const { activeTenantId, user } = useAuth();
   const { clienteBase } = useData();
   const [modelo, setModelo] = useState<ModeloContrato | null>(null);
@@ -101,8 +104,8 @@ export default function Assinaturas() {
     const d = (location.state as any)?.novo;
     if (!d) return;
     setNovo({ titulo: d.titulo, mensagem: "", contratoId: d.contratoId, mensalidade: d.mensalidade, arquivo: d.arquivo ?? null, pessoas: [{ nome: d.nome ?? "", email: d.email ?? "" }], contrato: null });
-    navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, navigate]);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate]);
 
   // Quem vende a licença do SPY usa o contrato timbrado no lugar do PDF genérico do contrato.
   const usarModelo = (base: Novo): Novo => {
@@ -264,15 +267,13 @@ export default function Assinaturas() {
   const botao = "p-2 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-accent hover:bg-accent/10 hover:border-accent/25 rounded-xl transition-colors disabled:opacity-50";
 
   return (
-    <PageContainer
-      title="Assinaturas"
-      description="Envie contratos e outros documentos em PDF para o cliente assinar pelo celular ou computador, e acompanhe quem já assinou."
-      actions={
-        <Button className="gap-2" onClick={() => setNovo(vazio())} disabled={(!configurado || !!erroCarga) && !modelo}>
+    <>
+      {cabecalho && createPortal(
+        <Button size="lg" className="gap-2" onClick={() => setNovo(vazio())} disabled={(!configurado || !!erroCarga) && !modelo}>
           <Plus className="w-4 h-4" /> Nova assinatura
-        </Button>
-      }
-    >
+        </Button>,
+        cabecalho,
+      )}
       <div className="space-y-6">
         <FinanceKpiFilter
           activeCount={(busca ? 1 : 0) + (status !== "Todos" ? 1 : 0)}
@@ -488,6 +489,6 @@ export default function Assinaturas() {
         confirmText="Cancelar envio"
         cancelText="Voltar"
       />
-    </PageContainer>
+    </>
   );
 }

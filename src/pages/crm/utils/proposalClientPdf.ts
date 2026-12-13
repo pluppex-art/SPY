@@ -158,8 +158,10 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function downloadPropostaClientePdf(
   data: PropostaClienteDados,
   itens: PropostaDocumentoItem[],
-  branding: PropostaClienteBranding
-): Promise<boolean> {
+  branding: PropostaClienteBranding,
+  /** Devolve o PDF (em JPEG, para caber no limite de envio) em vez de baixar. */
+  paraAssinatura?: boolean
+): Promise<boolean | Blob> {
   const toastId = toast.loading("Gerando PDF da proposta...");
   const WIDTH = 900;
   const host = document.createElement("div");
@@ -248,18 +250,28 @@ export async function downloadPropostaClientePdf(
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, sy, img.naturalWidth, sh, 0, 0, img.naturalWidth, sh);
       const hMm = (sh / img.naturalWidth) * usableW;
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", M, M, usableW, hMm, undefined, "FAST");
+      if (paraAssinatura) pdf.addImage(canvas.toDataURL("image/jpeg", 0.82), "JPEG", M, M, usableW, hMm, undefined, "FAST");
+      else pdf.addImage(canvas.toDataURL("image/png"), "PNG", M, M, usableW, hMm, undefined, "FAST");
       pdf.setFontSize(8);
       pdf.setTextColor(120, 130, 145);
       pdf.text(`${branding.tenantName} · ${refId}`, M, PH - 6);
       pdf.text(`Página ${i + 1} de ${total}`, PW - M, PH - 6, { align: "right" });
     }
 
+    if (paraAssinatura) {
+      toast.dismiss(toastId);
+      return pdf.output("blob");
+    }
     pdf.save(`Proposta-${slug(data.cliente || "")}-${refId.replace("PROP-", "")}.pdf`);
     toast.success("PDF da proposta gerado com sucesso!", { id: toastId });
     return true;
   } catch (err) {
     console.error("[proposalClientPdf] captura falhou, usando PDF simples", err);
+    // Para assinar não vale o PDF simples: ele sairia diferente do que o cliente viu.
+    if (paraAssinatura) {
+      toast.dismiss(toastId);
+      return false;
+    }
     try {
       await handleDownloadPdf(
         {

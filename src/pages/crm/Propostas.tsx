@@ -1,7 +1,9 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { PainelAssinaturas } from "./Assinaturas";
 import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
-import { Plus, FileText, FileSignature, Workflow, Send, Eye as EyeIcon, CheckCircle2, XCircle, FileEdit, User, Layers } from "lucide-react";
+import { Plus, FileText, FileSignature, Workflow, PenLine, Send, Eye as EyeIcon, CheckCircle2, XCircle, FileEdit, User, Layers } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
@@ -18,7 +20,10 @@ import { ContractsTable } from "./components/Contracts/ContractsTable";
 import { ContractFormModal, type ContractFormPayload } from "./components/Contracts/ContractFormModal";
 import { Pagination } from "../../components/ui/Pagination";
 import { handleDownloadPdf } from "./utils/proposalPdf";
+import { downloadPropostaClientePdf, propostaParaDocumento } from "./utils/proposalClientPdf";
+import { usePropostaBranding } from "../../components/proposta/usePropostaBranding";
 import { normalizeText } from "../../lib/utils";
+import { parseCurrencyBR } from "../../lib/utils";
 import { getFaturamentoContratado } from "../../lib/revenueMetrics";
 import { isContractAtivo } from "../../components/ui/drillColumns";
 import type { Contract } from "../../types";
@@ -111,10 +116,17 @@ export default function Propostas() {
     colaboradores,
     appSettings,
     products,
+    leads,
   } = useData();
   const { user, activeTenantName } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<"propostas" | "contratos" | "funil">("propostas");
+  // A aba vive no endereço, para o menu de busca e os atalhos abrirem direto nela.
+  const [params, setParams] = useSearchParams();
+  const aba = params.get("aba");
+  const activeTab = aba === "contratos" || aba === "assinaturas" || aba === "funil" ? aba : "propostas";
+  const setActiveTab = (v: string) => setParams(v === "propostas" ? {} : { aba: v }, { replace: true });
+  const navigate = useNavigate();
+  const branding = usePropostaBranding();
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
   const [contractSearch, setContractSearch] = useState("");
   const [isPropostaModalOpen, setIsPropostaModalOpen] = useState(false);
@@ -237,12 +249,12 @@ export default function Propostas() {
 
   // Mesmo gerador/branding (logo do tenant) já usado no PDF de Propostas —
   // reaproveita o layout em vez de duplicar a lógica de PDF do zero.
-  const handleContractPdf = (contract: Contract) => {
+  const handleContractPdf = (contract: Contract, paraAssinatura?: boolean) => {
     const empresaDados = appSettings?.empresa_dados || {};
     const mrrNumber = typeof contract.mrr === "number"
       ? contract.mrr
       : parseFloat(String(contract.mrr).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0;
-    handleDownloadPdf(
+    return handleDownloadPdf(
       {
         id: contract.id,
         cliente: contract.client,
@@ -254,15 +266,54 @@ export default function Propostas() {
         vendedor: activeTenantName || "SPY",
       } as any,
       [],
-      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName }
+      { logoUrl: empresaDados?.logoUrl, tenantName: activeTenantName },
+      paraAssinatura
     );
+  };
+
+  // Abre a aba de Assinaturas com o envio já preenchido.
+  const abrirEnvio = (novo: Record<string, unknown>) => navigate("/app/crm/propostas?aba=assinaturas", { state: { novo } });
+  const emailDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.email ?? "";
+  const emPdf = (blob: Blob, nome: string) => new File([blob], nome, { type: "application/pdf" });
+
+  const assinarContrato = async (contract: Contract) => {
+    const blob = await handleContractPdf(contract, true);
+    if (!blob) return;
+    abrirEnvio({
+      titulo: `Contrato — ${contract.client}`,
+      contratoId: contract.id,
+      nome: contract.client,
+      email: emailDoCliente(contract.client),
+      mensalidade: parseCurrencyBR(contract.mrr),
+      arquivo: emPdf(blob, "contrato.pdf"),
+    });
+  };
+
+  const assinarProposta = async (p: any, itens: any[], mensalidade: number) => {
+    let blob: Blob | null = null;
+    if (p.tipo === "arquivo" && p.link_pdf) {
+      blob = await fetch(p.link_pdf).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    } else {
+      const doc = propostaParaDocumento(p, itens);
+      const gerado = await downloadPropostaClientePdf(doc.data, doc.itens, branding, true);
+      blob = gerado instanceof Blob ? gerado : null;
+    }
+    if (!blob) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
+    const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
+    abrirEnvio({
+      titulo: `Proposta — ${p.cliente}`,
+      nome: p.decisor_nome || p.cliente,
+      email: emailDoCliente(p.cliente) || lead?.email || "",
+      mensalidade: mensalidade || undefined,
+      arquivo: emPdf(blob, "proposta.pdf"),
+    });
   };
 
   return (
     <PageContainer
-      title="Propostas & Contratos"
-      description="Todo o ciclo comercial: montar o orçamento, aprovar e converter em contrato, com o faturamento integrado."
-      actions={
+      title="Propostas e Assinaturas"
+      description="Todo o ciclo comercial: montar o orçamento, aprovar, converter em contrato e colher a assinatura do cliente."
+      actions={activeTab === "assinaturas" ? undefined :
         <div className="flex items-center gap-3">
           <Button
             size="lg"
@@ -278,10 +329,11 @@ export default function Propostas() {
       <AbasPagina
         className="mb-6"
         value={activeTab}
-        onChange={(v) => setActiveTab(v as any)}
+        onChange={setActiveTab}
         abas={[
           { id: "propostas", label: "Propostas Comerciais", icon: FileText, badge: propostasTotal },
           { id: "contratos", label: "Contratos & Faturas", icon: FileSignature, badge: contracts.length },
+          { id: "assinaturas", label: "Assinaturas", icon: PenLine },
           { id: "funil", label: "Funil de Conversão", icon: Workflow },
         ]}
       />
@@ -323,6 +375,7 @@ export default function Propostas() {
               return ok;
             }}
             onRefetch={refetchPropostas}
+            onAssinar={assinarProposta}
             updateProposal={async (id, updates) => {
               await updateProposal(id, updates);
               refetchPropostas();
@@ -372,9 +425,12 @@ export default function Propostas() {
             contracts={contractsFiltrados as any}
             onDelete={(id) => { deleteContract(id); toast.success("Contrato removido."); }}
             onEdit={handleEditContract}
-            onDownloadPdf={handleContractPdf}
+            onDownloadPdf={(c) => void handleContractPdf(c as Contract)}
+            onAssinar={(c) => void assinarContrato(c as Contract)}
           />
         </div>
+      ) : activeTab === "assinaturas" ? (
+        <PainelAssinaturas />
       ) : (
         <FunilConversao rows={kpiAllRows} />
       )}

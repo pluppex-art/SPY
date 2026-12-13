@@ -115,7 +115,7 @@ export default function Contracts() {
     const blob = await handleContractPdf(contract, true);
     if (!blob) return;
     const cliente = (clienteBase as any[]).find((c: any) => c.name === contract.client);
-    navigate("/app/crm/assinaturas", {
+    navigate("/app/crm/propostas?aba=assinaturas", {
       state: {
         novo: {
           titulo: `Contrato — ${contract.client}`,

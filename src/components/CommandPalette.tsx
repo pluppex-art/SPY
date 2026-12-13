@@ -16,7 +16,7 @@ const NAV_ACTIONS = [
   { name: "Base de Clientes", icon: Users, path: "/app/crm/clientes", category: "Navegação" },
   { name: "Propostas", icon: FileText, path: "/app/crm/propostas", category: "Navegação" },
   { name: "Contratos", icon: FileSignature, path: "/app/crm/contratos", category: "Navegação" },
-  { name: "Assinaturas", icon: FileSignature, path: "/app/crm/assinaturas", category: "Navegação" },
+  { name: "Assinaturas", icon: FileSignature, path: "/app/crm/propostas?aba=assinaturas", category: "Navegação" },
   { name: "Produtos", icon: Package, path: "/app/produtos", category: "Navegação" },
   { name: "Automações (Configurações)", icon: Zap, path: "/app/configuracoes/engajamento/automacoes", category: "Navegação" },
   { name: "Gestão de Turmas", icon: GraduationCap, path: "/app/educacao/turmas", category: "Navegação" },
