@@ -8,7 +8,7 @@ import { Card } from "../card";
 import { Button } from "../button";
 import { Badge } from "../badge";
 import { EmptyState } from "../empty-state";
-import { FileText, Plus, Pencil, Eye, Download, Check, Package, Search, Tag, X, Info, FilePlus2, Trash2 } from "lucide-react";
+import { FileText, Plus, Pencil, Eye, Download, Check, Package, Search, Tag, X, Info, FilePlus2, Trash2, PenLine, FileSignature } from "lucide-react";
 import { toast } from "sonner";
 import { useData } from "../../../contexts/DataContext";
 import { useLocalization } from "../../../contexts/LocalizationContext";
@@ -21,6 +21,9 @@ import { NovaPropostaWizard } from "../modals/crm/NovaPropostaWizard";
 import { confirmDialog } from "../confirm-dialog";
 import { cn, parseCurrencyBR } from "../../../lib/utils";
 import { isLeadWon } from "../../../lib/leadStatus";
+import { NovaAssinatura, type PedidoAssinatura } from "../../../pages/crm/components/Assinaturas/NovaAssinatura";
+import { propostaParaAssinar } from "../../../pages/crm/utils/propostaParaAssinar";
+import { getProposalDiscountRatio, getProposalItemMonthlyValue } from "../../../lib/saleCalculator";
 
 interface ProductsSectionProps {
   availableProducts: any[];
@@ -93,7 +96,7 @@ export function ProductsSection({
   companyName,
   leadId,
 }: ProductsSectionProps) {
-  const { updateProposal, deleteProposal, proposals, proposalItems, contracts, appSettings, leads, updateLead, setProducts } = useData() as any;
+  const { updateProposal, deleteProposal, proposals, proposalItems, contracts, appSettings, leads, updateLead, setProducts, clienteBase } = useData() as any;
   const empresaDadosBranding = appSettings?.empresa_dados || {};
   const { formatCurrency } = useLocalization();
 
@@ -288,6 +291,41 @@ export function ProductsSection({
     if (deleted) toast.success("Proposta excluída.");
   };
 
+  // Proposta e contrato saem daqui direto para assinatura, sem sair do cartão.
+  const [pedido, setPedido] = useState<PedidoAssinatura | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const clienteDoLead = () => {
+    const nome = companyName || leadName || "";
+    const cadastro = (clienteBase as any[] | undefined)?.find((c) => c.id === currentLead?.clientId || c.name === nome);
+    return { ...cadastro, name: nome, documento: cadastro?.documento || currentLead?.cnpj, email: currentLead?.email || cadastro?.email };
+  };
+  const contatoDoLead = () => {
+    const cliente = clienteDoLead();
+    return { cliente, nome: existingProposal?.decisor_nome || leadName || cliente.name, email: cliente.email ?? "" };
+  };
+  const fazerContrato = () => {
+    const { cliente, nome, email } = contatoDoLead();
+    // Mensalidade e prazo saem dos itens recorrentes da proposta.
+    const desconto = getProposalDiscountRatio(existingProposal?.valor, existingProposalItems);
+    const mensalidade = existingProposalItems.reduce((t: number, i: any) => t + (getProposalItemMonthlyValue(i) ?? 0) * desconto, 0);
+    const meses = Math.max(0, ...existingProposalItems.map((i: any) => Number(i.contract_months) || 0));
+    setPedido({
+      titulo: `Contrato — ${cliente.name}`, nome, email, cliente, usarContrato: true,
+      responsavel: nome === cliente.name ? "" : nome,
+      mensalidade: mensalidade ? Math.round(mensalidade * 100) / 100 : undefined,
+      meses: meses > 1 ? meses : undefined,
+    });
+  };
+  const enviarProposta = async () => {
+    setPreparando(true);
+    try {
+      const arquivo = await propostaParaAssinar(existingProposal, existingProposalItems, branding);
+      if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
+      const { cliente, nome, email } = contatoDoLead();
+      setPedido({ titulo: `Proposta — ${cliente.name}`, nome, email, cliente, arquivo });
+    } finally { setPreparando(false); }
+  };
+
   const handleAddProdutoDone = (summary: string) => {
     setAlterationLogs((prev: any[]) => [
       { id: Date.now().toString(), author: seller || "Sistema", desc: summary, time: "Agora" },
@@ -299,6 +337,32 @@ export function ProductsSection({
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       {currentLead?.customFields?.maxdata_venda_id && <ItensVendaMaxdata vendaExternoId={String(currentLead.customFields.maxdata_venda_id)} fonte={currentLead.customFields.fonte} />}
+      {propostasAtivas && leadId && (
+        <Card className="p-4 bg-[var(--color-surface-elevated)] border border-[var(--color-primary-blue)]/25 shadow-sm space-y-3">
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)] flex items-center gap-2">
+              <PenLine className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Fechar a venda
+            </span>
+            <p className="text-[11px] text-[var(--color-text-muted)] mt-1">Crie a proposta, faça o contrato e mande para o cliente assinar.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!existingProposal && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsWizardOpen(true)} className="h-9 text-xs font-bold gap-1.5 cursor-pointer">
+                <FilePlus2 className="w-4 h-4" /> Criar proposta
+              </Button>
+            )}
+            {existingProposal && existingProposal.status !== "Recusada" && (
+              <Button type="button" variant="outline" size="sm" onClick={enviarProposta} disabled={preparando} className="h-9 text-xs font-bold gap-1.5 cursor-pointer">
+                <PenLine className="w-4 h-4" /> {preparando ? "Preparando..." : "Enviar proposta para assinar"}
+              </Button>
+            )}
+            <Button type="button" size="sm" onClick={fazerContrato} className="h-9 text-xs font-bold gap-1.5 cursor-pointer">
+              <FileSignature className="w-4 h-4" /> Fazer contrato e enviar
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {existingProposal && (
         <Card className={cn(
           "p-4 bg-[var(--color-surface-elevated)] shadow-sm space-y-3",
@@ -607,6 +671,8 @@ export function ProductsSection({
           />
         )}
       </Card>
+
+      <NovaAssinatura pedido={pedido} onClose={() => setPedido(null)} />
 
       <AddProdutoLeadModal
         isOpen={isAddModalOpen}

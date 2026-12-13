@@ -20,7 +20,7 @@ import { ContractsTable } from "./components/Contracts/ContractsTable";
 import { ContractFormModal, type ContractFormPayload } from "./components/Contracts/ContractFormModal";
 import { Pagination } from "../../components/ui/Pagination";
 import { handleDownloadPdf } from "./utils/proposalPdf";
-import { downloadPropostaClientePdf, propostaParaDocumento } from "./utils/proposalClientPdf";
+import { propostaParaAssinar } from "./utils/propostaParaAssinar";
 import { usePropostaBranding } from "../../components/proposta/usePropostaBranding";
 import { normalizeText } from "../../lib/utils";
 import { parseCurrencyBR } from "../../lib/utils";
@@ -274,7 +274,6 @@ export default function Propostas() {
   // Abre a aba de Assinaturas com o envio já preenchido.
   const abrirEnvio = (novo: Record<string, unknown>) => navigate("/app/crm/propostas?aba=assinaturas", { state: { novo } });
   const emailDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.email ?? "";
-  const emPdf = (blob: Blob, nome: string) => new File([blob], nome, { type: "application/pdf" });
 
   const assinarContrato = async (contract: Contract) => {
     const blob = await handleContractPdf(contract, true);
@@ -285,27 +284,20 @@ export default function Propostas() {
       nome: contract.client,
       email: emailDoCliente(contract.client),
       mensalidade: parseCurrencyBR(contract.mrr),
-      arquivo: emPdf(blob, "contrato.pdf"),
+      arquivo: new File([blob], "contrato.pdf", { type: "application/pdf" }),
     });
   };
 
   const assinarProposta = async (p: any, itens: any[], mensalidade: number) => {
-    let blob: Blob | null = null;
-    if (p.tipo === "arquivo" && p.link_pdf) {
-      blob = await fetch(p.link_pdf).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
-    } else {
-      const doc = propostaParaDocumento(p, itens);
-      const gerado = await downloadPropostaClientePdf(doc.data, doc.itens, branding, true);
-      blob = gerado instanceof Blob ? gerado : null;
-    }
-    if (!blob) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
+    const arquivo = await propostaParaAssinar(p, itens, branding);
+    if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
     const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
     abrirEnvio({
       titulo: `Proposta — ${p.cliente}`,
       nome: p.decisor_nome || p.cliente,
       email: emailDoCliente(p.cliente) || lead?.email || "",
       mensalidade: mensalidade || undefined,
-      arquivo: emPdf(blob, "proposta.pdf"),
+      arquivo,
     });
   };
 
