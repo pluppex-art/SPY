@@ -1,5 +1,5 @@
-import { videoParaIncorporar } from "./slugLP";
-import type { CampoForm } from "./formularioCampos";
+import { videoParaIncorporar } from "./slugLP.js";
+import type { CampoForm } from "./formularioCampos.js";
 
 /**
  * Landing page em HTML próprio (gerada pela IA ou importada). Roda dentro de um iframe isolado (sandbox, sem acesso ao
