@@ -8,7 +8,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { randomBytes } from "crypto";
-import { pixBrCode } from "./checkout.js";
+import { LINK_CADASTRO, pixBrCode } from "./checkout.js";
 import { sendPlatformEmail } from "./mailer.js";
 import { compraTreinamentoEmail } from "./emailTemplates.js";
 import { upsertLead } from "./leadUpsert.js";
@@ -50,7 +50,7 @@ export function createEventoRouter({ db, base, publicAppUrl }: {
     return !!data || !!(await base.authIdByEmail(email));
   };
   const pedidoDoEvento = async (token: unknown) => {
-    const { data } = await db.from("checkout_orders").select("*").eq("token", String(token || "").slice(0, 80)).eq("consent_version", EVENTO.marca).maybeSingle();
+    const { data } = await db.from("checkout_orders").select("*").eq("token", String(token || "").slice(0, 80)).in("consent_version", [EVENTO.marca, LINK_CADASTRO]).maybeSingle();
     return data;
   };
   const dto = (o: any) => ({ token: o.token, status: o.status, totalCents: o.total_cents, pixPayload: o.pix_payload });
@@ -148,6 +148,7 @@ export function createEventoRouter({ db, base, publicAppUrl }: {
     const o = await pedidoDoEvento(req.params.token);
     if (!o) return res.status(404).json({ error: "Link inválido." });
     if (o.fulfilled_at || o.status === "paid") return res.status(409).json({ error: "O acesso deste pedido já foi criado. Entre pela tela de login; se não lembrar a senha, use “Esqueci a senha”." });
+    if (o.status === "canceled") return res.status(410).json({ error: "Este link foi cancelado. Fale com a nossa equipe." });
     if (o.status !== "awaiting_confirmation") return res.status(409).json({ error: "Envie o comprovante antes de criar o acesso." });
     if (Date.now() - new Date(o.informed_paid_at).getTime() > EVENTO.prazoAcessoMs) return res.status(410).json({ error: "Este link expirou. Fale com a nossa equipe." });
     // O e-mail é sempre o da compra (o que vier no pedido do navegador é ignorado): o link repassado não cria acesso para outro e-mail.

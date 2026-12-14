@@ -43,3 +43,7 @@ test("evento: só aceita imagem ou PDF de verdade", () => {
   assert.equal(arquivoValido("application/pdf", Buffer.from("%PDF-1.7")), true);
   assert.equal(arquivoValido("image/png", Buffer.from("texto qualquer")), false);
 });
+test("evento: link de cadastro cancelado não cria acesso", async () => {
+  const r = await chamar({ checkout_orders: { ...pedido, consent_version: "link-cadastro", status: "canceled" } }, "/pedido/abc/acesso", acesso);
+  assert.equal(r.status, 410); assert.equal(r.liberou, 0);
+});

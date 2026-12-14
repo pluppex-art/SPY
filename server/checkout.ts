@@ -93,6 +93,9 @@ const brl = (c: number) => formatBRLCentavos(c);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Escapa % _ \\ para usar o e-mail em ilike como igualdade case-insensitive. */
+/** Pedido criado pela equipe para o cliente só cadastrar a senha em /primeiro-acesso (server/evento.ts). */
+export const LINK_CADASTRO = "link-cadastro";
+const PRAZO_DO_LINK_MS = 7 * 24 * 3600_000;
 const likeEsc = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 /** Usuario desativado/excluido nao e reaproveitado pelo checkout (reativacao so pelo admin). */
 const usuarioInativo = (u: any) => !!u && (u.active === false || !!u.deleted_at);
@@ -449,7 +452,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       if (problemas.length) {
         await avisarEquipe("checkout_atencao", "warning", `Atenção no checkout: ${o.empresa}`, `Venda confirmada, mas ${problemas.join(" ")}`, info, o.telefone);
       } else if (by === null) {
-        await avisarEquipe("checkout_venda", "success", `Venda no checkout: ${o.empresa} — ${brl(o.total_cents)}`, daHeroSpark(o)
+        await avisarEquipe("checkout_venda", "success", `Venda no checkout: ${o.empresa} — ${brl(o.total_cents)}`, o.consent_version === LINK_CADASTRO
+          ? `${o.nome} (${o.empresa}) criou o acesso pelo link de cadastro gerado pela equipe (valor informado: ${brl(o.total_cents)}).`
+          : daHeroSpark(o)
           ? `Pagamento de ${brl(o.total_cents)} confirmado pela HeroSpark (${o.nome}): o acesso foi liberado sozinho.`
           : cobrancaDoPedido(o)
           ? `O Asaas confirmou o pagamento de ${brl(o.total_cents)} de ${o.nome} (${o.empresa}) e o acesso foi liberado sozinho.`
@@ -1104,7 +1109,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const [cfg, promos, orders] = await Promise.all([
       config(),
       db.from("checkout_promos").select("*").order("created_at", { ascending: false }),
-      db.from("checkout_orders").select("id,status,plan_name,nome,empresa,email,telefone,documento,total_cents,discount_cents,promo_code,created_at,informed_paid_at,paid_at,error,tenant_id,comprovante_path,kind,fulfilled_at,agentes_ok,agentes_erro,acesso_email_ok,ciclo,itens,txid")
+      db.from("checkout_orders").select("id,status,plan_name,nome,empresa,email,telefone,documento,total_cents,discount_cents,promo_code,created_at,informed_paid_at,paid_at,error,tenant_id,comprovante_path,kind,fulfilled_at,agentes_ok,agentes_erro,acesso_email_ok,ciclo,itens,txid,token,consent_version")
         .order("created_at", { ascending: false }).limit(100),
     ]);
     const [planos, produtos] = await Promise.all([
@@ -1113,9 +1118,45 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     ]);
     res.json({
       config: cfg, promos: promos.data || [], planos: planos.data || [],
-      orders: (orders.data || []).map(({ txid, ...o }: any) => ({ ...o, asaas: !!cobrancaDoPedido({ txid }), herospark: daHeroSpark({ txid }) })),
+      orders: (orders.data || []).map(({ txid, token, consent_version, ...o }: any) => ({
+        ...o, asaas: !!cobrancaDoPedido({ txid }), herospark: daHeroSpark({ txid }),
+        // O código do pedido dá direito a criar o acesso: só sai nos links que a própria equipe gerou e ainda estão abertos.
+        ...(consent_version === LINK_CADASTRO ? { linkDeCadastro: o.status === "awaiting_confirmation" ? `${publicAppUrl}/primeiro-acesso?pedido=${token}` : "" } : {}),
+      })),
       itens: produtos.map((p) => ({ ...itemDeVenda(p), ativo: p.active === true, produtoId: p.id })), pagina: lerPagina(cfg?.pagina),
     });
+  });
+
+  router.post("/admin/link-cadastro", requireUser, requireMaster, async (req: any, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const b = req.body || {};
+    const nome = String(b.nome || "").trim().slice(0, 120);
+    const empresa = String(b.empresa || "").trim().slice(0, 160);
+    const email = String(b.email || "").trim().toLowerCase().slice(0, 200);
+    const telefone = String(b.telefone || "").trim().slice(0, 30);
+    const valorCents = Math.round(Number(b.valorCents));
+    if (nome.length < 3) return res.status(400).json({ error: "Informe o nome completo do cliente." });
+    if (empresa.length < 2) return res.status(400).json({ error: "Informe o nome da empresa." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Informe um e-mail válido." });
+    if (telefone.replace(/\D/g, "").length < 10) return res.status(400).json({ error: "Informe o WhatsApp com DDD." });
+    if (!Number.isFinite(valorCents) || valorCents < 0) return res.status(400).json({ error: "Informe o valor pago." });
+    const { data: plano } = await db.from("subscription_plans").select("id,code,name").eq("code", String(b.planCode || "")).maybeSingle();
+    if (!plano) return res.status(400).json({ error: "Escolha o plano." });
+    const { data: usuario } = await db.from("users").select("id").ilike("email", likeEsc(email)).limit(1).maybeSingle();
+    if (usuario || (await authIdByEmail(email))) return res.status(409).json({ error: "Este e-mail já tem acesso ao SPY. Para entrar, o cliente usa a tela de login (“Esqueci a senha”)." });
+
+    // Um link aberto por e-mail: o anterior deixa de valer.
+    await db.from("checkout_orders").update({ status: "canceled" }).eq("email", email).eq("consent_version", LINK_CADASTRO).eq("status", "awaiting_confirmation");
+    const token = randomBytes(18).toString("hex");
+    const agora = new Date().toISOString();
+    const { error } = await db.from("checkout_orders").insert({
+      token, kind: "new", status: "awaiting_confirmation", plan_id: plano.id, plan_code: plano.code, plan_name: plano.name, nome, telefone, email, documento: "", empresa,
+      price_cents: valorCents, setup_cents: 0, discount_cents: 0, total_cents: valorCents, txid: `LINK${token.slice(0, 20).toUpperCase()}`, pix_payload: "",
+      informed_paid_at: agora, expires_at: new Date(Date.now() + PRAZO_DO_LINK_MS).toISOString(), consent_version: LINK_CADASTRO, ciclo: "monthly", itens: [],
+    });
+    if (error) { console.error("[checkout] link de cadastro:", error.message); return res.status(500).json({ error: "Não foi possível gerar o link. Tente de novo." }); }
+    console.log("[checkout] link de cadastro gerado por", req.user?.id);
+    res.json({ url: `${publicAppUrl}/primeiro-acesso?pedido=${token}` });
   });
 
   router.put("/admin/config", requireUser, requireMaster, async (req, res) => {

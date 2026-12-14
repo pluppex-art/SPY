@@ -1,4 +1,4 @@
-/** Primeiro acesso de quem comprou no treinamento: e-mail da compra travado (cadeado) e senha duas vezes; cria a empresa e entra. */
+/** Primeiro acesso de quem comprou no treinamento ou recebeu o link de cadastro da equipe: e-mail da compra travado (cadeado) e senha duas vezes; cria a empresa e entra. */
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { AgenteDoLogin } from "../auth/components/AgenteDoLogin";
@@ -28,6 +28,7 @@ export default function PrimeiroAcesso() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return avisar(j.error || "Link inválido.");
       if (j.acessoCriado || j.status === "paid") return avisar("O seu acesso já foi criado. Entre pela tela de login; se não lembrar a senha, use “Esqueci a senha”.");
+      if (j.status === "canceled") return avisar("Este link foi cancelado. Fale com a nossa equipe.");
       if (j.status !== "awaiting_confirmation") return avisar("Envie o comprovante antes de criar o acesso.");
       setEmail(j.email || ""); setEstado("formulario");
     }).catch(() => avisar("Sem conexão. Atualize a página."));

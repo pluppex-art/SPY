@@ -17,9 +17,10 @@ import { EditorDePlanos, type PlanoDoPainel } from "./checkout/EditorDePlanos";
 import { EditorDeAdicionais, type ItemDoPainel } from "./checkout/EditorDeAdicionais";
 import { SituacaoDoAsaas } from "./checkout/SituacaoDoAsaas";
 import { VendaPelaHeroSpark } from "./checkout/VendaPelaHeroSpark";
+import { LinkDeCadastro, copiarLink, linkNoWhatsApp, type ClienteDoLink } from "./checkout/LinkDeCadastro";
 type Config = { active: boolean; pix_key: string; receiver_name: string; receiver_city: string; notify_email: string; single_plan_code: string | null; list_price_cents: number; offer_cents: number | null; list_setup_cents?: number | null; list_monthly_cents?: number | null };
 type Promo = { id: string; code: string | null; label: string; plan_code: string | null; percent_off: number; amount_off_cents: number; setup_waived: boolean; valid_until: string | null; max_uses: number | null; uses: number; active: boolean };
-type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; asaas?: boolean; herospark?: boolean; itens?: { sku: string; nome: string; qtd: number }[] };
+type Order = { id: string; status: string; plan_name: string; nome: string; empresa: string; email: string; telefone: string; documento: string; total_cents: number; promo_code: string | null; created_at: string; informed_paid_at: string | null; paid_at: string | null; error: string | null; comprovante_path: string | null; kind?: string; fulfilled_at?: string | null; agentes_ok?: boolean | null; agentes_erro?: string | null; acesso_email_ok?: boolean | null; ciclo?: string; asaas?: boolean; herospark?: boolean; itens?: { sku: string; nome: string; qtd: number }[]; linkDeCadastro?: string };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Aguardando Pix", cls: "text-[var(--color-text-muted)]" },
@@ -42,6 +43,7 @@ export function AdminCheckoutTab() {
   const [promos, setPromos] = useState<Promo[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [busy, setBusy] = useState(false);
+  const [clienteDoLink, setClienteDoLink] = useState<ClienteDoLink | null>(null);
   const [novo, setNovo] = useState({ code: "", label: "", planCode: "", percentOff: "", amountOff: "", setupWaived: false, validUntil: "", maxUses: "" });
 
   const [planos, setPlanos] = useState<PlanoDoPainel[]>([]);
@@ -66,7 +68,7 @@ export function AdminCheckoutTab() {
         setSalva(r.pagina); setRascunho(r.pagina);
       }
       // Havendo pagamento para conferir, abre direto nos pedidos (é para onde o e-mail de aviso aponta).
-      setAba((a) => a ?? (r.orders.some((o) => o.status === "awaiting_confirmation") ? "pedidos" : "textos"));
+      setAba((a) => a ?? (r.orders.some((o) => o.status === "awaiting_confirmation" && o.linkDeCadastro === undefined) ? "pedidos" : "textos"));
     } catch (e: any) { toast.error(e.message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -128,7 +130,7 @@ export function AdminCheckoutTab() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex gap-1.5 flex-wrap" role="tablist" aria-label="Partes do checkout">
           {ABAS.map(([id, nome]) => {
-            const aviso = id === "pedidos" ? orders.filter((o) => o.status === "awaiting_confirmation").length : 0;
+            const aviso = id === "pedidos" ? orders.filter((o) => o.status === "awaiting_confirmation" && o.linkDeCadastro === undefined).length : 0;
             return (
               <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${aba === id ? "bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] border-[var(--color-primary-blue)]/30" : "bg-transparent text-[var(--color-text-muted)] border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"}`}>
@@ -242,7 +244,8 @@ export function AdminCheckoutTab() {
       </Card>
       </div>
 
-      <div hidden={aba !== "pedidos"}>
+      <div hidden={aba !== "pedidos"} className="space-y-4">
+      <LinkDeCadastro planos={planos} inicial={clienteDoLink} aoCriar={() => void load()} />
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-black text-sm">Pedidos</h3>
@@ -254,7 +257,7 @@ export function AdminCheckoutTab() {
               <thead><tr><th className={th}>Cliente</th><th className={th}>Plano</th><th className={th}>Total</th><th className={th}>Status</th><th className={th}>Data</th><th /></tr></thead>
               <tbody>
                 {orders.map((o) => {
-                  const s = STATUS[o.status] ?? STATUS.pending;
+                  const s = o.linkDeCadastro ? { label: "Link gerado — falta o cliente criar a senha", cls: "text-[var(--color-primary-blue)]" } : STATUS[o.status] ?? STATUS.pending;
                   return (
                     <tr key={o.id} className={row}>
                       <td className="py-2"><span className="font-semibold">{o.nome}</span><span className="block text-xs text-[var(--color-text-muted)]">{o.empresa} · {o.telefone} · {o.email}</span>{o.error && <span className="block text-xs text-rose-500">{o.error}</span>}
@@ -275,7 +278,17 @@ export function AdminCheckoutTab() {
                         {o.status === "paid" && o.fulfilled_at === null && (
                           <Button size="sm" disabled={busy} onClick={() => void confirmar(o)}><Check className="w-3.5 h-3.5 mr-1" /> Retomar</Button>
                         )}
-                        {o.status !== "paid" && o.status !== "canceled" && (
+                        {o.linkDeCadastro && (
+                          <>
+                            <Button size="sm" variant="outline" className="mr-1" onClick={() => void copiarLink(o.linkDeCadastro!)}>Copiar link</Button>
+                            <a href={linkNoWhatsApp(o, o.linkDeCadastro)} target="_blank" rel="noreferrer" className="mr-1 text-xs font-bold text-[var(--color-primary-blue)]">WhatsApp</a>
+                            <button type="button" className="ml-1 p-1 hover:text-rose-400" aria-label="Cancelar link" disabled={busy} onClick={() => void run(() => call("POST", `/api/checkout/admin/orders/${o.id}/cancel`), "Link cancelado.")}><X className="w-3.5 h-3.5" /></button>
+                          </>
+                        )}
+                        {o.status !== "paid" && o.linkDeCadastro === undefined && !o.kind?.startsWith("addon") && o.kind !== "renewal" && !o.comprovante_path && (
+                          <Button size="sm" variant="outline" className="mr-1" onClick={() => { setClienteDoLink({ nome: o.nome, empresa: o.empresa, email: o.email, telefone: o.telefone }); document.getElementById("link-de-cadastro")?.scrollIntoView({ behavior: "smooth" }); }}>Gerar link</Button>
+                        )}
+                        {o.status !== "paid" && o.status !== "canceled" && !o.linkDeCadastro && (
                           <>
                             <Button size="sm" disabled={busy || (!o.comprovante_path && o.status !== "awaiting_confirmation")} title={o.comprovante_path || o.status === "awaiting_confirmation" ? "" : o.asaas ? "O Asaas libera sozinho quando o Pix cair" : "Aguardando o comprovante do cliente"} onClick={() => void confirmar(o)}><Check className="w-3.5 h-3.5 mr-1" /> Confirmar Pix</Button>
                             <button type="button" className="ml-1 p-1 hover:text-rose-400" aria-label="Cancelar pedido" disabled={busy} onClick={() => void run(() => call("POST", `/api/checkout/admin/orders/${o.id}/cancel`), "Pedido cancelado.")}><X className="w-3.5 h-3.5" /></button>
