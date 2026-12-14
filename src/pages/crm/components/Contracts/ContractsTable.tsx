@@ -43,6 +43,8 @@ interface ContractsTableProps {
   onDownloadPdf: (contract: Contract) => void;
   /** Sem isto, o botão de assinatura não aparece. */
   onAssinar?: (contract: Contract) => void;
+  /** Situação e ações da assinatura eletrônica do contrato, quando já foi enviado. */
+  assinaturaDe?: (contract: Contract) => { situacao: React.ReactNode; acoes: React.ReactNode; reenviar: boolean } | null;
 }
 
 function statusBadgeVariant(status: string): "success" | "warning" | "destructive" | "secondary" {
@@ -61,7 +63,7 @@ const PAGE_SIZE = 50;
 
 export function ContractsTable({
   contracts,
-  onDelete, onEdit, onDownloadPdf, onAssinar,
+  onDelete, onEdit, onDownloadPdf, onAssinar, assinaturaDe,
 }: ContractsTableProps) {
   const { formatCurrency } = useLocalization();
 
@@ -95,10 +97,11 @@ export function ContractsTable({
               <TableHead>Mensalidade</TableHead>
               <TableHead>Total do Contrato</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Início</TableHead>
               <TableHead>Assinatura</TableHead>
               <TableHead>Término</TableHead>
               <TableHead>Responsável</TableHead>
-              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Lápis: edita o contrato. Seta para baixo: baixa o contrato em PDF. Lixeira: exclui o contrato.</HelpTip></span></TableHead>
+              <TableHead className="text-right"><span className="inline-flex items-center gap-1">Ações<HelpTip label="O que cada botão faz">Lápis: edita o contrato. Seta para baixo: baixa o contrato em PDF. Caneta: envia para assinatura. Depois de enviado, aparecem os links, atualizar situação, baixar o assinado e cancelar. Lixeira: exclui o contrato.</HelpTip></span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -109,6 +112,7 @@ export function ContractsTable({
               const progresso = inicio && fim && duracaoDias
                 ? Math.max(0, Math.min(100, Math.round(((Date.now() - inicio.getTime()) / (fim.getTime() - inicio.getTime())) * 100)))
                 : null;
+              const assinatura = assinaturaDe?.(contract);
               return (
               <TableRow key={contract.id} className="group cursor-pointer" onClick={() => onEdit(contract)}>
                 <TableCell>
@@ -147,6 +151,9 @@ export function ContractsTable({
                     )}
                   </div>
                 </TableCell>
+                <TableCell>
+                  {assinatura?.situacao ?? <span className="text-xs text-[var(--color-text-faint)]">Não enviado</span>}
+                </TableCell>
                 <TableCell className="text-[var(--color-text-muted)] text-xs">
                   {contract.endDate || "Sem prazo definido"}
                 </TableCell>
@@ -169,7 +176,8 @@ export function ContractsTable({
                     >
                       <Download className="w-3.5 h-3.5" />
                     </button>
-                    {onAssinar && (
+                    {assinatura?.acoes}
+                    {onAssinar && (!assinatura || assinatura.reenviar) && (
                       <button
                         onClick={() => onAssinar(contract)}
                         title="Enviar para assinatura"

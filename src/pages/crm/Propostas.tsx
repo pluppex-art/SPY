@@ -1,9 +1,9 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { PainelAssinaturas } from "./Assinaturas";
+import { documentoDoContrato, OutrosDocumentos, SituacaoAssinatura, useAssinaturas } from "./Assinaturas";
 import { DateRangeFilter, thisMonthRange, periodoEscolhido } from "../../components/ui/DateRangeFilter";
-import { Plus, FileText, FileSignature, Workflow, PenLine, Send, Eye as EyeIcon, CheckCircle2, XCircle, FileEdit, User, Layers } from "lucide-react";
+import { Plus, FileText, FileSignature, Workflow, PenLine, Settings2, Send, Eye as EyeIcon, CheckCircle2, XCircle, FileEdit, User, Layers } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-filter-card";
@@ -127,7 +127,9 @@ export default function Propostas() {
   // A aba vive no endereço, para o menu de busca e os atalhos abrirem direto nela.
   const [params, setParams] = useSearchParams();
   const aba = params.get("aba");
-  const activeTab = aba === "contratos" || aba === "assinaturas" || aba === "funil" ? aba : "propostas";
+  // "assinaturas" é o endereço antigo (atalhos e links salvos): hoje mora junto dos contratos.
+  const activeTab = aba === "contratos" || aba === "assinaturas" ? "contratos" : aba === "funil" ? aba : "propostas";
+  const assinaturas = useAssinaturas();
   const setActiveTab = (v: string) => setParams(v === "propostas" ? {} : { aba: v }, { replace: true });
   const navigate = useNavigate();
   const branding = usePropostaBranding();
@@ -275,8 +277,12 @@ export default function Propostas() {
     );
   };
 
-  // Abre a aba de Assinaturas com o envio já preenchido.
-  const abrirEnvio = (novo: Record<string, unknown>) => navigate("/app/crm/propostas?aba=assinaturas", { state: { novo } });
+  // Documentos sem contrato na lista filtrada ainda precisam aparecer em algum lugar.
+  const idsNaLista = new Set((contractsFiltrados as any[]).map((c) => documentoDoContrato(assinaturas.documentos, c)?.id));
+  const documentosSemContrato = assinaturas.documentos.filter((d) => !idsNaLista.has(d.id) && (!contractSearch || normalizeText(`${d.titulo} ${d.signatarios.map((s) => s.nome).join(" ")}`).includes(normalizeText(contractSearch))));
+
+  // Abre a aba de contratos com o envio já preenchido.
+  const abrirEnvio = (novo: Record<string, unknown>) => navigate("/app/crm/propostas?aba=contratos", { state: { novo } });
   const emailDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.email ?? "";
   const telefoneDoCliente = (nome: string) => (clienteBase as any[]).find((c: any) => c.name === nome)?.phone ?? "";
 
@@ -299,7 +305,7 @@ export default function Propostas() {
     const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
     const d = contratoDaProposta(p, itens, (clienteBase as any[]).find((c: any) => c.name === p.cliente), lead);
     const arquivo = await propostaParaAssinar(p, itens, branding, d.contratante);
-    if (!arquivo) return toast.error("Não foi possível preparar o documento. Baixe a proposta e anexe na aba Assinaturas.");
+    if (!arquivo) return toast.error("Não foi possível preparar o documento. Baixe a proposta e anexe em Nova assinatura, na aba Contratos.");
     abrirEnvio({
       titulo: `Contrato — ${d.cliente.name}`,
       propostaId: p.id,
@@ -338,7 +344,7 @@ export default function Propostas() {
 
   const assinarProposta = async (p: any, itens: any[], mensalidade: number) => {
     const arquivo = await propostaParaAssinar(p, itens, branding);
-    if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
+    if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe em Nova assinatura, na aba Contratos.");
     const lead = (leads as any[] | undefined)?.find((l: any) => l.id === p.lead_id);
     abrirEnvio({
       titulo: `Proposta — ${p.cliente}`,
@@ -355,8 +361,20 @@ export default function Propostas() {
     <PageContainer
       title="Propostas e Assinaturas"
       description="Todo o ciclo comercial: montar o orçamento, aprovar, converter em contrato e colher a assinatura do cliente."
-      actions={activeTab === "assinaturas" ? undefined :
+      actions={
         <div className="flex items-center gap-3">
+          {activeTab === "contratos" && (
+            <>
+              {assinaturas.admin && (
+                <Button size="lg" variant="outline" className="gap-2" onClick={assinaturas.abrirPadroes}>
+                  <Settings2 className="w-4 h-4" /> Padrões
+                </Button>
+              )}
+              <Button size="lg" variant="outline" className="gap-2" onClick={assinaturas.novaAssinatura} disabled={!assinaturas.configurado}>
+                <PenLine className="w-4 h-4" /> Nova assinatura
+              </Button>
+            </>
+          )}
           <Button
             size="lg"
             onClick={() => setIsPropostaModalOpen(true)}
@@ -374,8 +392,7 @@ export default function Propostas() {
         onChange={setActiveTab}
         abas={[
           { id: "propostas", label: "Propostas Comerciais", icon: FileText, badge: propostasTotal },
-          { id: "contratos", label: "Contratos & Faturas", icon: FileSignature, badge: contracts.length },
-          { id: "assinaturas", label: "Assinaturas", icon: PenLine },
+          { id: "contratos", label: "Contratos e Assinaturas", icon: FileSignature, badge: contracts.length },
           { id: "funil", label: "Funil de Conversão", icon: Workflow },
         ]}
       />
@@ -470,13 +487,20 @@ export default function Propostas() {
             onEdit={handleEditContract}
             onDownloadPdf={(c) => void handleContractPdf(c as Contract)}
             onAssinar={(c) => void assinarContrato(c as Contract)}
+            assinaturaDe={(c) => {
+              const d = documentoDoContrato(assinaturas.documentos, c as Contract);
+              return d ? { situacao: <SituacaoAssinatura documento={d} />, acoes: assinaturas.acoes(d), reenviar: d.status === "cancelado" || d.status === "recusado" } : null;
+            }}
           />
+          {!assinaturas.configurado && <p className="text-sm text-[var(--color-text-muted)]">A assinatura eletrônica ainda não foi ativada neste servidor.</p>}
+          {assinaturas.erroCarga && <p role="alert" className="text-sm text-danger">{assinaturas.erroCarga}</p>}
+          <OutrosDocumentos documentos={documentosSemContrato} acoes={assinaturas.acoes} />
         </div>
-      ) : activeTab === "assinaturas" ? (
-        <PainelAssinaturas />
       ) : (
         <FunilConversao rows={kpiAllRows} />
       )}
+
+      {assinaturas.janelas}
 
       <NovaPropostaWizard
         isOpen={isPropostaModalOpen}

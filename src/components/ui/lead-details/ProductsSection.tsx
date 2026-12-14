@@ -320,7 +320,7 @@ export function ProductsSection({
     setPreparando(true);
     try {
       const arquivo = await propostaParaAssinar(existingProposal, existingProposalItems, branding);
-      if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe na aba Assinaturas.");
+      if (!arquivo) return toast.error("Não foi possível preparar o PDF. Baixe a proposta e anexe em Nova assinatura, na aba Contratos e Assinaturas.");
       const { cliente, nome, email, telefone } = contatoDoLead();
       setPedido({ titulo: `Proposta — ${cliente.name}`, nome, email, telefone, cliente, arquivo });
     } finally { setPreparando(false); }

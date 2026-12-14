@@ -13,7 +13,7 @@ import { FormContratoSpy, contratanteDe, contratoVazio, type Contrato, type Mode
 const MAX_PDF = 3 * 1024 * 1024;
 
 export type Pessoa = { nome: string; email: string; telefone?: string; signingUrl?: string | null; status?: string; assinadoEm?: string | null };
-export type Documento = { id: string; titulo: string; status: "enviado" | "parcial" | "concluido" | "recusado" | "cancelado"; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null; canal?: "whatsapp" | "email"; envios?: { email: string; enviado: boolean; motivo?: string }[] };
+export type Documento = { id: string; titulo: string; contrato_id?: string | null; status: "enviado" | "parcial" | "concluido" | "recusado" | "cancelado"; signatarios: Pessoa[]; criado_em: string; concluido_em?: string | null; canal?: "whatsapp" | "email"; envios?: { email: string; enviado: boolean; motivo?: string }[] };
 /** O que a tela que abre o envio já sabe; o resto a pessoa preenche. */
 export type PedidoAssinatura = {
   titulo?: string; contratoId?: string; propostaId?: string; nome?: string; email?: string; telefone?: string; arquivo?: File | null;
@@ -81,7 +81,7 @@ export function LinksAssinatura({ documento, onClose }: { documento: Documento |
   );
 }
 
-/** Janela de envio para assinatura, usada na aba Assinaturas e no cartão do cliente. */
+/** Janela de envio para assinatura, usada na aba Contratos e Assinaturas e no cartão do cliente. */
 export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoAssinatura | null; onClose: () => void; onEnviado?: (d: Documento) => void }) {
   const { user } = useAuth();
   const { clienteBase } = useData();
