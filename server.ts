@@ -73,6 +73,7 @@ import { criarSituacaoEmpresa } from "./server/situacaoEmpresa.js";
 import { registerBackupEmpresaRoutes } from "./server/backupEmpresa.js";
 import { registerExclusaoEmpresaRoutes } from "./server/exclusaoEmpresa.js";
 import { criarEmpresaSelecionada } from "./server/empresaSelecionada.js";
+import { MODULOS_PADRAO_EMPRESA } from "./src/lib/modulosPadrao.js";
 import { registerAgenteInternoGruposRoutes } from "./server/agenteInternoGrupos.js";
 import { registerDevAmbientesRoutes } from "./server/devAmbientes.js";
 import { registerFaturaPdfRoutes } from "./server/faturaPdf.js";
@@ -5622,7 +5623,7 @@ app.post("/api/admin/tenant", requireUser, requireMaster, async (req: any, res) 
         primary_color: /^#[0-9A-Fa-f]{6}$/.test(primaryColor) ? primaryColor : "#7C3AED",
         modules: modules && typeof modules === "object"
           ? modules
-          : { crm: true, sdr: false, advDashboard: false, financeiro: true, marketing: false, educacao: false, clinica: false, produtividade: true, rh: false, bi: false, engajamento: false },
+          : { ...MODULOS_PADRAO_EMPRESA },
       })
       .select()
       .maybeSingle();

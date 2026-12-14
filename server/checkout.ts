@@ -29,6 +29,7 @@ import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { ErroDeRecorrencia, asaasDoAmbiente, createRecorrencia, type AsaasApi } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
 import { DESCONTO_ANUAL, ITENS_SPY, cicloValido, escolherItens, itensGravados, jaAtivo, modulosDosItens, precoDoCiclo, proporcional, reprecificar, somaItens, unirItens, type Ciclo, type ItemPedido, type ItemVenda } from "../src/lib/catalogoSpy.js";
+import { MODULOS_PADRAO_EMPRESA } from "../src/lib/modulosPadrao.js";
 
 type Deps = {
   requireUser: (req: any, res: Response, next: NextFunction) => any;
@@ -325,7 +326,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
         } else {
           const { data: tenant, error: tErr } = await db!.from("tenants").insert({
             name: o.empresa, niche: "Geral", plan: o.plan_code, status: "Active", timezone: "America/Sao_Paulo", primary_color: "#7C3AED",
-            modules: { crm: true, sdr: false, advDashboard: false, financeiro: false, marketing: false, educacao: false, clinica: false, produtividade: true, rh: false, bi: false, engajamento: false },
+            modules: { ...MODULOS_PADRAO_EMPRESA },
           }).select().maybeSingle();
           if (tErr || !tenant) throw new FulfillError("Erro ao criar a empresa.");
           tenantId = tenant.id; criado.tenant = true;

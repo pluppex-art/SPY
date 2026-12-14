@@ -7,6 +7,7 @@ import {
 import { Modal } from "../../../components/ui/modal";
 import { Button } from "../../../components/ui/button";
 import { createTenantAdmin } from "../../../lib/supabase";
+import { MODULOS_PADRAO_EMPRESA } from "../../../lib/modulosPadrao";
 import { saasApi, brl, type Plan } from "../../../lib/saasApi";
 import { BRAND_COLORS } from "../../../lib/theme";
 import { toast } from "sonner";
@@ -58,21 +59,10 @@ export const MODULES: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "agente_interno", label: "Assessor Secreto Interno (vendido à parte)", icon: Radar },
 ];
 
-const DEFAULT_MODULES_BY_NICHE: Record<string, string[]> = {
-  "Tecnologia": ["crm", "aurora", "produtividade", "financeiro", "bi", "dev"],
-  "Solar": ["crm", "aurora", "produtividade", "financeiro", "solar", "engajamento"],
-  "Imobiliária": ["crm", "aurora", "produtividade", "financeiro", "imobiliaria", "engajamento"],
-  "Educação": ["crm", "aurora", "produtividade", "financeiro", "educacao", "rh"],
-  "Clínica": ["crm", "aurora", "produtividade", "financeiro", "clinica", "rh"],
-  "Agronegócio": ["crm", "aurora", "produtividade", "financeiro", "catalogo", "bi"],
-  "Varejo": ["crm", "aurora", "produtividade", "financeiro", "varejo", "catalogo"],
-  "Automotivo": ["crm", "aurora", "produtividade", "financeiro", "concessionaria", "catalogo"],
-  "Parceira Geral": ["crm", "aurora", "produtividade", "financeiro"],
-};
-
-function buildModulesState(activeIds: string[]): Record<string, boolean> {
+/** Todo ambiente começa igual, qualquer que seja o segmento; `extras` (os do plano) somam ao padrão. */
+function modulosIniciais(extras: string[] = []): Record<string, boolean> {
   const state: Record<string, boolean> = {};
-  MODULES.forEach(m => { state[m.id] = activeIds.includes(m.id); });
+  MODULES.forEach(m => { state[m.id] = MODULOS_PADRAO_EMPRESA[m.id] === true || extras.includes(m.id); });
   return state;
 }
 
@@ -108,7 +98,7 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [primaryColor, setPrimaryColor] = useState(DEFAULT_COLOR);
-  const [modules, setModules] = useState<Record<string, boolean>>(() => buildModulesState(DEFAULT_MODULES_BY_NICHE[DEFAULT_NICHE]));
+  const [modules, setModules] = useState<Record<string, boolean>>(() => modulosIniciais());
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
@@ -162,7 +152,7 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
     setNiche(DEFAULT_NICHE);
     setPlanId("");
     setPrimaryColor(DEFAULT_COLOR);
-    setModules(buildModulesState(DEFAULT_MODULES_BY_NICHE[DEFAULT_NICHE]));
+    setModules(modulosIniciais());
     setAdminEmail("");
     setAdminPassword("");
     setAdminPasswordConfirm("");
@@ -184,7 +174,6 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
 
   const handleNicheChange = (value: string) => {
     setNiche(value);
-    setModules(buildModulesState(DEFAULT_MODULES_BY_NICHE[value] || DEFAULT_MODULES_BY_NICHE["Parceira Geral"]));
   };
 
   const toggleModule = (id: string) => {
@@ -503,7 +492,7 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
                 setPlanId(id);
                 const chosen = plans.find(p => p.id === id) as any;
                 const planModules = chosen?.modules && typeof chosen.modules === "object" ? Object.keys(chosen.modules).filter(k => chosen.modules[k]) : [];
-                if (planModules.length > 0) setModules(buildModulesState(planModules));
+                if (planModules.length > 0) setModules(modulosIniciais(planModules));
               }}
               className={`${inputClass} cursor-pointer font-bold`}
             >
@@ -525,8 +514,8 @@ export function NovoTenantModal({ isOpen, onClose, onCreated, implementation }: 
               <Blocks className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Módulos Iniciais
             </span>
             <span className="flex items-center gap-3">
-              <button type="button" onClick={() => handleNicheChange(niche)} className="text-[10px] font-bold text-[var(--color-primary-blue)] bg-transparent border-0 cursor-pointer hover:underline">Sugeridos do nicho</button>
-              <button type="button" onClick={() => setModules(buildModulesState([]))} className="text-[10px] font-bold text-[var(--color-text-muted)] bg-transparent border-0 cursor-pointer hover:underline">Desmarcar todos</button>
+              <button type="button" onClick={() => setModules(modulosIniciais())} className="text-[10px] font-bold text-[var(--color-primary-blue)] bg-transparent border-0 cursor-pointer hover:underline">Padrão do sistema</button>
+              <button type="button" onClick={() => setModules(Object.fromEntries(MODULES.map((m) => [m.id, false])))} className="text-[10px] font-bold text-[var(--color-text-muted)] bg-transparent border-0 cursor-pointer hover:underline">Desmarcar todos</button>
               <span className="text-[10px] font-bold text-[var(--color-text-faint)]">{activeModuleCount} de {MODULES.length} ativos</span>
             </span>
           </div>

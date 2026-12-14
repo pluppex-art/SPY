@@ -11,6 +11,7 @@
  *    desfaz o que criou. O agente só é chamado uma vez por ambiente (chamar de novo duplicaria os agentes).
  *  - Falha parcial não derruba nada: o que deu certo fica, o que falhou vai para as notas internas da implementação.
  */
+import { MODULOS_PADRAO_EMPRESA } from "../src/lib/modulosPadrao.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTenant.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
@@ -45,7 +46,6 @@ export interface ProvisionResult {
   accessEmail?: string;
 }
 
-const DEFAULT_MODULES = { crm: true, sdr: false, advDashboard: false, financeiro: true, marketing: false, educacao: false, clinica: false, produtividade: true, rh: false, bi: false, engajamento: false };
 const WEBHOOK_DEFAULT = "https://n8n.spycrm.com.br/webhook/spy-agente-implementacao-tenant-criado";
 
 const criarFunil = (db: Db, tenantId: string, m: ModeloDeFunil) =>
@@ -84,7 +84,7 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
   if (existing) { await note("Chatbot: ambiente NÃO criado — o e-mail do responsável já tem acesso no sistema. Crie manualmente com outro e-mail."); return { status: "failed", reason: "email_ja_cadastrado" }; }
 
   const { data: tenant, error: tErr } = await db.from("tenants").insert({
-    name: company, niche: "Geral", plan: "start", status: "Active", timezone: "America/Sao_Paulo", primary_color: "#7C3AED", modules: DEFAULT_MODULES,
+    name: company, niche: "Geral", plan: "start", status: "Active", timezone: "America/Sao_Paulo", primary_color: "#7C3AED", modules: { ...MODULOS_PADRAO_EMPRESA },
   }).select().maybeSingle();
   if (tErr || !tenant) { await note("Chatbot: não foi possível criar o ambiente (erro ao criar a empresa)."); return { status: "failed", reason: "erro_ao_criar_empresa" }; }
 
