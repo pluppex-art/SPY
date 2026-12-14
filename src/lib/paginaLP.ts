@@ -33,6 +33,8 @@ export interface ConteudoLP {
   oculta: boolean;
   /** Endereço (slug) de outra página da empresa de onde vem o WhatsApp quando esta não tem o dela. */
   whatsappDe: string;
+  /** Endereço (https) para onde a pessoa vai depois do envio, como o checkout: leva nome, e-mail, telefone e a campanha. */
+  irAposEnvio: string;
 }
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
@@ -59,7 +61,19 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   whatsapp: "",
   oculta: false,
   whatsappDe: "",
+  irAposEnvio: "",
 };
+
+/** Endereço de destino depois do envio, já com os dados de quem preencheu (o checkout não pergunta de novo). */
+export function urlDepoisDoEnvio(destino: string, dados: Record<string, unknown>, busca: string): string {
+  const u = new URL(destino);
+  const por = (chave: string, ...nomes: string[]) => { const v = nomes.map((n) => String(dados?.[n] ?? "").trim()).find(Boolean); if (v) u.searchParams.set(chave, v.slice(0, 200)); };
+  por("name", "nome", "name");
+  por("email", "email");
+  por("phone", "whatsapp", "telefone", "phone");
+  new URLSearchParams(busca).forEach((v, k) => { if (k !== "previa" && !u.searchParams.has(k)) u.searchParams.set(k, v); });
+  return u.toString();
+}
 
 /** Só dígitos, com DDD (e DDI 55 se faltar); vazio quando não parece um telefone brasileiro. */
 export function whatsappValido(v: unknown): string {
@@ -97,5 +111,6 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     whatsapp: whatsappValido(raw?.whatsapp),
     oculta: raw?.oculta === true,
     whatsappDe: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.whatsappDe ?? "")) ? String(raw.whatsappDe) : "",
+    irAposEnvio: /^https:\/\/[^\s"'<>]+$/i.test(texto(raw?.irAposEnvio, 600)) ? texto(raw.irAposEnvio, 600) : "",
   };
 }

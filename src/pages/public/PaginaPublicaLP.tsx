@@ -3,7 +3,7 @@ import { videoParaIncorporar } from "../../lib/slugLP";
 import { useParams } from "react-router-dom";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { type ConteudoLP } from "../../lib/paginaLP";
+import { type ConteudoLP, urlDepoisDoEnvio } from "../../lib/paginaLP";
 import { type CampoForm } from "../../lib/formularioCampos";
 import { faviconDoHtml, montarDocumento, tituloDoHtml } from "../../lib/paginaHtml";
 import { definirFavicon } from "../../lib/theme";
@@ -157,7 +157,8 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
       else if (m.tipo === "envio") {
         try {
           await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm(), previa }) });
-          if (cfg.htmlObrigado) { setTela("obrigado"); window.scrollTo(0, 0); }
+          if (cfg.irAposEnvio && !previa) location.assign(urlDepoisDoEnvio(cfg.irAposEnvio, m.dados ?? {}, location.search));
+          else if (cfg.htmlObrigado) { setTela("obrigado"); window.scrollTo(0, 0); }
           else responder({ tipo: "erro", mensagem: cfg.mensagemSucesso });
         } catch (e: any) { responder({ tipo: "erro", mensagem: e.message }); }
       }
