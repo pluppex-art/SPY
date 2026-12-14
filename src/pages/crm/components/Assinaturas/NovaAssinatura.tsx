@@ -58,8 +58,8 @@ export function LinksAssinatura({ documento, onClose }: { documento: Documento |
       <Modal isOpen={!!documento} onClose={onClose} title="Links para assinar" maxWidth="max-w-lg">
         <div className="space-y-3">
           <p className="text-sm text-[var(--color-text-muted)]">Mande o link para quem ainda não recebeu. Cada pessoa tem o seu; você assina pelo botão de abrir.</p>
-          {documento?.signatarios.map((s) => (
-            <div key={s.email} className="flex items-center gap-2">
+          {documento?.signatarios.map((s, i) => (
+            <div key={`${s.email}-${i}`} className="flex items-center gap-2">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-[var(--color-text-primary)] truncate">{s.nome}</div>
                 <div className="text-xs text-[var(--color-text-muted)] truncate">{s.status === "SIGNED" ? "Já assinou" : documento?.envios?.find((e) => e.email === s.email)?.enviado ? "Enviado no WhatsApp" : s.email}</div>
@@ -92,6 +92,8 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
   const [enviado, setEnviado] = useState<Documento | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [padrao, setPadrao] = useState<{ mensagem: string; nome: string; podeAssinarPelaEmpresa: boolean } | null>(null);
+  const [jaAssinado, setJaAssinado] = useState(true);
   const eu = useMemo(() => ({ nome: user?.name ?? "", email: user?.email ?? "" }), [user]);
   const botao = botaoIcone;
   const aberto = !!pedido;
@@ -106,8 +108,18 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
     setModelo(null);
     setMeus([]);
     if (!activeTenantId || !aberto) return;
+    setPadrao(null);
+    setJaAssinado(true);
+    chamar("/padrao").then((r) => (r.ok ? r.json() : null)).then(setPadrao).catch(() => undefined);
     chamar("/modelos").then((r) => (r.ok ? r.json() : null)).then((d) => { setModelo(d?.modelos?.[0] ?? null); setMeus(d?.meus ?? []); }).catch(() => undefined);
   }, [activeTenantId, aberto, chamar]);
+
+  const assinarPelaEmpresa = !!padrao?.podeAssinarPelaEmpresa && jaAssinado;
+  // A mensagem salva entra sozinha enquanto a pessoa não escreveu outra.
+  useEffect(() => {
+    if (padrao?.mensagem && novo && !novo.mensagem) setNovo({ ...novo, mensagem: padrao.mensagem });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [padrao, !!novo]);
 
   // Quem vende a licença do SPY usa o contrato timbrado no lugar do PDF genérico do contrato.
   const usarModelo = (base: Novo): Novo => {
@@ -143,7 +155,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, propostaId: novo.propostaId, signatarios: pessoas, canal: novo.canal,
+          titulo: novo.titulo, mensagem: novo.mensagem, contratoId: novo.contratoId, propostaId: novo.propostaId, signatarios: pessoas, canal: novo.canal, assinarPelaEmpresa,
           ...(k
             ? { modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } }
             : novo.meuModelo
@@ -188,7 +200,7 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
 
   const verContrato = () => {
     const k = novo?.contrato;
-    if (k) abrirPdf(() => chamar("/modelos/previa", json({ modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } })));
+    if (k) abrirPdf(() => chamar("/modelos/previa", json({ assinarPelaEmpresa, modelo: { contratante: k.contratante, data: k.data, valores: k.valores, clausulas: k.clausulas } })));
   };
   const verArquivo = () => {
     const f = novo?.arquivo;
@@ -320,6 +332,12 @@ export function NovaAssinatura({ pedido, onClose, onEnviado }: { pedido: PedidoA
               )}
             </div>
             </>
+            )}
+            {padrao?.podeAssinarPelaEmpresa && (
+              <label className="flex items-start gap-2 text-sm text-[var(--color-text-primary)]">
+                <input type="checkbox" className="mt-1" checked={jaAssinado} onChange={(e) => setJaAssinado(e.target.checked)} />
+                <span>Já enviar assinado pela empresa ({padrao.nome}). Só o cliente precisa assinar.</span>
+              </label>
             )}
             <div className="space-y-1.5">
               <span className="block text-xs font-bold text-[var(--color-text-muted)]">Enviar por</span>

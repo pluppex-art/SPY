@@ -57,7 +57,7 @@ const limpar = (s: string) => s.replace(/\s+/g, " ").replace(/[^\x20-\x7E\xA0-\x
  * Gera o contrato. `assinantes` na ordem: contratada, contratante e, se houver, até duas testemunhas.
  * `campos[i]` é onde o i-ésimo assina (posições em % da página, Y a partir do topo).
  */
-export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[] = []): Promise<{ bytes: Uint8Array; campos: CampoAssinatura[][] }> {
+export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[] = [], assinaturaSalva = ""): Promise<{ bytes: Uint8Array; campos: CampoAssinatura[][] }> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Contrato de licença SPY — ${dados.contratante.razaoSocial}`);
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
@@ -162,6 +162,8 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
   escrever(limpar(`Palmas - TO, ${dia} de ${MESES[Number(mes) - 1] ?? ""} de ${ano}`), MARGEM, y, 10);
   y -= 22;
   const largura = (UTIL - 32) / 2;
+  // Assinatura salva da contratada: já sai desenhada e ela não precisa abrir o link.
+  const salva = assinaturaSalva ? await doc.embedPng(assinaturaSalva) : null;
   const assinatura = (i: number, coluna: number, nome: string, papel: string) => {
     const x = MARGEM + coluna * (largura + 32);
     const base = y - 56;
@@ -169,7 +171,11 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
     const nomes = quebrar(nome, largura, 9, negrito).slice(0, 2);
     nomes.forEach((p, j) => escrever(p, x, base - 13 - j * 11, 9, negrito));
     escrever(limpar(papel), x, base - 14 - nomes.length * 11, 8.5, fonte, CINZA);
-    if (assinantes[i]) {
+    if (i === 0 && salva) {
+      const t = salva.scaleToFit(largura - 20, 42);
+      pagina.drawImage(salva, { x: x + (largura - t.width) / 2, y: base + 2, width: t.width, height: t.height });
+      campos[i] = [];
+    } else if (assinantes[i]) {
       campos[i] = [{ type: "SIGNATURE", identifier: 0, page: doc.getPageCount(), positionX: (x / L) * 100, positionY: ((A - base - 46) / A) * 100, width: (largura / L) * 100, height: (44 / A) * 100 }];
     }
   };

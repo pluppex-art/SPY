@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Copy, Download, FileSignature, Plus, RefreshCw, Send, XCircle, Ban, PenLine } from "lucide-react";
+import { CheckCircle2, Clock, Copy, Download, FileSignature, Plus, RefreshCw, Send, XCircle, Ban, PenLine, Settings2 } from "lucide-react";
 import { HeaderSlotContext } from "../../components/ui/header-slot";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button } from "../../components/ui/button";
@@ -15,6 +15,7 @@ import { FilterBar, FilterSearch, FilterSelect } from "../../components/ui/kpi-f
 import { FinanceKpiFilter } from "../finance/components/FinanceKpiFilter";
 import { NovaAssinatura, LinksAssinatura, useApiAssinaturas, botaoIcone as botao, type Documento, type PedidoAssinatura } from "./components/Assinaturas/NovaAssinatura";
 import { normalizeText } from "../../lib/utils";
+import { PadraoAssinatura } from "./components/Assinaturas/PadraoAssinatura";
 
 const STATUS = {
   enviado: { rotulo: "Aguardando", variante: "secondary" },
@@ -44,6 +45,8 @@ export function PainelAssinaturas() {
   const [links, setLinks] = useState<Documento | null>(null);
   const [busca, setBusca] = useState("");
   const [status, setStatus] = useState("Todos");
+  const [admin, setAdmin] = useState(false);
+  const [padraoAberto, setPadraoAberto] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!activeTenantId) return;
@@ -63,6 +66,10 @@ export function PainelAssinaturas() {
   }, [activeTenantId, chamar]);
 
   useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    setAdmin(false);
+    if (activeTenantId) chamar("/padrao").then((r) => (r.ok ? r.json() : null)).then((d) => setAdmin(!!d?.admin)).catch(() => undefined);
+  }, [activeTenantId, chamar]);
 
   // Vindo de "Enviar para assinatura" em um contrato ou proposta: abre o envio já preenchido.
   useEffect(() => {
@@ -119,9 +126,16 @@ export function PainelAssinaturas() {
   return (
     <>
       {cabecalho && createPortal(
-        <Button size="lg" className="gap-2" onClick={() => setPedido({})} disabled={!configurado}>
-          <Plus className="w-4 h-4" /> Nova assinatura
-        </Button>,
+        <div className="flex items-center gap-2">
+          {admin && (
+            <Button size="lg" variant="outline" className="gap-2" onClick={() => setPadraoAberto(true)}>
+              <Settings2 className="w-4 h-4" /> Padrões
+            </Button>
+          )}
+          <Button size="lg" className="gap-2" onClick={() => setPedido({})} disabled={!configurado}>
+            <Plus className="w-4 h-4" /> Nova assinatura
+          </Button>
+        </div>,
         cabecalho,
       )}
       <div className="space-y-6">
@@ -177,8 +191,8 @@ export function PainelAssinaturas() {
                       <TableRow key={d.id}>
                         <TableCell className="font-semibold text-[var(--color-text-primary)] max-w-[280px] truncate" title={d.titulo}>{d.titulo}</TableCell>
                         <TableCell className="text-xs text-[var(--color-text-muted)]">
-                          {d.signatarios.map((s) => (
-                            <div key={s.email} className="flex items-center gap-1.5" title={s.email}>
+                          {d.signatarios.map((s, i) => (
+                            <div key={`${s.email}-${i}`} className="flex items-center gap-1.5" title={s.email}>
                               {s.status === "SIGNED" ? <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-label="Assinou" /> : <Clock className="w-3.5 h-3.5" aria-label="Ainda não assinou" />}
                               {s.nome}
                             </div>
@@ -212,6 +226,7 @@ export function PainelAssinaturas() {
 
       <NovaAssinatura pedido={pedido} onClose={() => setPedido(null)} onEnviado={(doc) => setDocumentos((l) => [doc, ...l])} />
       <LinksAssinatura documento={links} onClose={() => setLinks(null)} />
+      <PadraoAssinatura aberto={padraoAberto} onClose={() => setPadraoAberto(false)} />
 
       <ConfirmModal
         isOpen={cancelar !== null}

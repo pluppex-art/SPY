@@ -228,6 +228,7 @@ const PlanosTratamento = lazy(() => import("./pages/clinica/PlanosTratamento"));
 const PortfolioCorretor = lazy(() => import("./pages/imobiliario/PortfolioCorretor"));
 const ImovelPublico = lazy(() => import("./pages/imobiliario/ImovelPublico"));
 const PropostaPublica = lazy(() => import("./pages/public/PropostaPublica"));
+const AssinaturaConcluida = lazy(() => import("./pages/public/AssinaturaConcluida"));
 const ImplementacaoPublica = lazy(() => import("./pages/public/ImplementacaoPublica"));
 const AprovacaoConteudoPublica = lazy(() => import("./pages/public/AprovacaoConteudoPublica"));
 const Checkout = lazy(() => import("./pages/public/Checkout"));
@@ -699,6 +700,7 @@ function AppContent() {
 
         {/* Proposta pública com tracking — sem autenticação, acesso só via token */}
         <Route path="/proposta/:token" element={<PropostaPublica />} />
+        <Route path="/obrigado/:id" element={<AssinaturaConcluida />} />
         <Route path="/implantacao/:token" element={<ImplementacaoPublica />} />
         {/* Aprovação de conteúdo pelo cliente da agência — acesso só pelo token do link */}
         <Route path="/aprovar/:token" element={<AprovacaoConteudoPublica />} />

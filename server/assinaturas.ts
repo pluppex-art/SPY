@@ -12,6 +12,7 @@ import { enviarLinkPorWhatsApp, type EnvioWhatsApp } from "./assinaturaWhatsApp.
 import { marcaDaEmpresa } from "./emailCampaigns.js";
 import { logoDaEmpresa } from "./faturaPdf.js";
 import { corDeFundo, logoComFundo } from "./logoFundo.js";
+import { AGRADECIMENTO_PADRAO, buscarPadrao, CHAVE_PADRAO, empresaPodeAssinar, lerPadrao } from "./assinaturaPadrao.js";
 import { Router } from "express";
 import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -80,7 +81,7 @@ export type Campo = { type: "SIGNATURE" | "DATE"; identifier: number; page: numb
 /** Acrescenta a(s) folha(s) de assinatura e devolve o PDF novo + os campos de cada pessoa (posições em % da página, Y a partir do topo). */
 export type MarcaDaFolha = { nome?: string; cor?: string | null; logo?: string };
 
-export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, signatarios: Signatario[], marca: MarcaDaFolha = {}): Promise<{ bytes: Uint8Array; campos: Campo[][] }> {
+export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, signatarios: Signatario[], marca: MarcaDaFolha = {}, assinaturaSalva = ""): Promise<{ bytes: Uint8Array; campos: Campo[][] }> {
   const doc = await PDFDocument.load(pdf); // PDF protegido por senha lança aqui
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
   const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -92,6 +93,8 @@ export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, s
   const logo = imagem
     ? await (imagem[1] === "png" ? doc.embedPng(Buffer.from(imagem[2], "base64")) : doc.embedJpg(Buffer.from(imagem[2], "base64"))).catch(() => null)
     : null;
+  // Com assinatura salva, o primeiro da lista é a empresa: sai assinado e sem campo para preencher.
+  const salva = assinaturaSalva ? await doc.embedPng(assinaturaSalva) : null;
   const campos: Campo[][] = [];
   let folha = doc.getPageCount();
   let pagina: ReturnType<PDFDocument["addPage"]> | null = null;
@@ -120,6 +123,13 @@ export async function montarPdfComAssinaturas(pdf: Uint8Array, titulo: string, s
     pagina!.drawText(latin(s.email).slice(0, 70), { x: 0.1 * L, y: yLinha - 27, size: 9, font: fonte, color: rgb(0.35, 0.35, 0.35) });
     pagina!.drawText("Data", { x: 0.62 * L, y: yLinha - 14, size: 9, font: fonte, color: rgb(0.35, 0.35, 0.35) });
     pagina!.drawLine({ start: { x: 0.62 * L, y: yLinha }, end: { x: 0.85 * L, y: yLinha }, thickness: 0.8 });
+    if (i === 0 && salva) {
+      const t = salva.scaleToFit(0.4 * L, 0.07 * A);
+      pagina!.drawImage(salva, { x: 0.1 * L + 10, y: yLinha + 2, width: t.width, height: t.height });
+      pagina!.drawText(new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }), { x: 0.62 * L + 8, y: yLinha + 4, size: 10, font: fonte });
+      campos.push([]);
+      return;
+    }
     campos.push([
       { type: "SIGNATURE", identifier: 0, page: folha, positionX: 10, positionY: topo, width: 45, height: 8 },
       { type: "DATE", identifier: 0, page: folha, positionX: 62, positionY: topo + 4, width: 23, height: 4 },
@@ -141,6 +151,7 @@ export function statusDe(envelope: any): StatusAssinatura {
 export function atualizarSignatarios(atuais: any[], envelope: any) {
   const porEmail = new Map((envelope?.recipients ?? []).map((r: any) => [String(r.email).toLowerCase(), r]));
   return (atuais ?? []).map((s: any) => {
+    if (s.preAssinado) return s; // não está no Documenso (e o e-mail pode coincidir com o de outra pessoa)
     const r: any = porEmail.get(String(s.email).toLowerCase());
     return r ? { ...s, status: r.signingStatus, assinadoEm: r.signedAt ?? null } : s;
   });
@@ -194,6 +205,8 @@ type Deps = {
   supabaseService: SupabaseClient | null;
   criarCliente?: (c: Config) => ClienteDocumenso;
   whatsapp?: EnvioWhatsApp;
+  /** Endereço do SPY para onde o cliente volta depois de assinar. */
+  publicAppUrl?: string;
 };
 
 /** `assinaturas.contrato_id` guarda o id do contrato ou, quando o envio nasceu de uma proposta, "proposta:<id>". */
@@ -206,7 +219,7 @@ const DE_PROPOSTA = "proposta:";
 async function aceitarProposta(sb: SupabaseClient, linha: any, quando: string) {
   const id = String(linha.contrato_id ?? "").startsWith(DE_PROPOSTA) ? String(linha.contrato_id).slice(DE_PROPOSTA.length) : "";
   if (!id) return;
-  const nomes = (linha.signatarios ?? []).map((s: any) => s.nome).filter(Boolean).join(", ").slice(0, 120);
+  const nomes = (linha.signatarios ?? []).filter((s: any) => !s.preAssinado).map((s: any) => s.nome).filter(Boolean).join(", ").slice(0, 120);
   const { data, error } = await sb.from("proposals")
     .update({ status: "Aceita", aceite_nome: nomes || null, aceite_em: quando, updated_at: new Date().toISOString() })
     .eq("id", id).eq("tenant_id", linha.tenant_id).in("status", ["Enviada", "Aberta"])
@@ -288,6 +301,10 @@ export function createAssinaturasRouter(deps: Deps): Router {
     res.json({ configurado: !!lerConfigAssinatura(), documentos: data ?? [] });
   });
 
+  const enderecoDoSpy = (req: any) => {
+    const origem = String(req.headers?.origin ?? "");
+    return /^https:\/\/([a-z0-9-]+\.)?spycrm\.com\.br$/.test(origem) ? origem : deps.publicAppUrl || "https://www.spycrm.com.br";
+  };
   const temContratoSpy = (req: any) => TENANTS_COM_CONTRATO_SPY.includes(req.tenantId);
 
   const recusar = (res: Response, e: any, rotulo: string) => {
@@ -300,6 +317,32 @@ export function createAssinaturasRouter(deps: Deps): Router {
     const { data } = await deps.supabaseService!.from("assinatura_modelos").select("*").eq("id", id).eq("tenant_id", req.tenantId).maybeSingle();
     if (!data) throw new ErroAssinatura(404, "Modelo não encontrado.");
     return data as any;
+  };
+
+  router.get("/padrao", async (req: any, res) => {
+    const p = await buscarPadrao(deps.supabaseService!, req.tenantId);
+    const pode = empresaPodeAssinar(p) && (req.admin || p.vendedoresTambem);
+    // A imagem da assinatura só volta para quem administra.
+    res.json({ ...(req.admin ? p : { mensagem: p.mensagem, nome: p.nome, email: p.email }), admin: !!req.admin, podeAssinarPelaEmpresa: pode, agradecimentoPadrao: AGRADECIMENTO_PADRAO });
+  });
+
+  router.put("/padrao", async (req: any, res) => {
+    if (!req.admin) return res.status(403).json({ error: "Só um administrador pode mudar os padrões de assinatura." });
+    const p = lerPadrao(req.body);
+    if (req.body?.assinatura && !p.assinatura) return res.status(400).json({ error: "Não foi possível ler a assinatura. Desenhe de novo ou envie uma imagem menor." });
+    if (p.assinatura && !empresaPodeAssinar(p)) return res.status(400).json({ error: "Informe o nome e o e-mail de quem é dono da assinatura." });
+    const { error } = await deps.supabaseService!.from("app_settings").upsert({ tenant_id: req.tenantId, key: CHAVE_PADRAO, value: p, updated_at: new Date().toISOString() }, { onConflict: "tenant_id,key" });
+    if (error) { console.error("[assinaturas:padrao]", error.message); return res.status(500).json({ error: "Não foi possível salvar." }); }
+    res.json({ ok: true });
+  });
+
+  /** Assinatura salva a aplicar neste envio; vazio quando não foi pedida. */
+  const assinaturaDaEmpresa = async (req: any) => {
+    if (req.body?.assinarPelaEmpresa !== true) return null;
+    const p = await buscarPadrao(deps.supabaseService!, req.tenantId);
+    if (!empresaPodeAssinar(p)) throw new ErroAssinatura(400, "Não há assinatura da empresa salva. Cadastre em Padrões.");
+    if (!req.admin && !p.vendedoresTambem) throw new ErroAssinatura(403, "Só um administrador pode enviar já assinado pela empresa.");
+    return p;
   };
 
   router.get("/modelos", async (req: any, res) => {
@@ -357,7 +400,8 @@ export function createAssinaturasRouter(deps: Deps): Router {
     const d = lerDadosContrato(req.body?.modelo, req.admin);
     if (!d.ok) return res.status(400).json({ error: d.erro });
     try {
-      const { bytes } = await gerarContratoSpy(d.dados);
+      const salva = await assinaturaDaEmpresa(req);
+      const { bytes } = await gerarContratoSpy(d.dados, salva ? [salva] : [], salva?.assinatura);
       res.setHeader("content-type", "application/pdf");
       res.end(Buffer.from(bytes));
     } catch (e: any) {
@@ -373,6 +417,10 @@ export function createAssinaturasRouter(deps: Deps): Router {
     if (!titulo) return res.status(400).json({ error: "Dê um título ao documento." });
     const s = validarSignatarios(req.body?.signatarios);
     if (!s.ok) return res.status(400).json({ error: s.erro });
+    let salva: Awaited<ReturnType<typeof assinaturaDaEmpresa>>;
+    try { salva = await assinaturaDaEmpresa(req); } catch (e) { return recusar(res, e, "assinatura-salva"); }
+    // Quem vai no documento, na ordem. Com assinatura salva, a empresa é a primeira e não recebe link.
+    let pessoas = s.lista;
     let montado: { bytes: Uint8Array; campos: unknown[][] };
     if (req.body?.modelo) {
       if (!temContratoSpy(req)) return res.status(404).json({ error: "Modelo não disponível nesta empresa." });
@@ -380,7 +428,8 @@ export function createAssinaturasRouter(deps: Deps): Router {
       const d = lerDadosContrato(req.body.modelo, req.admin);
       if (!d.ok) return res.status(400).json({ error: d.erro });
       const cpfs = req.body?.signatarios ?? [];
-      try { montado = await gerarContratoSpy(d.dados, s.lista.map((p, i) => ({ ...p, cpf: String(cpfs[i]?.cpf ?? "").slice(0, 20) }))); }
+      if (salva) pessoas = [{ nome: salva.nome, email: salva.email }, ...s.lista.slice(1)];
+      try { montado = await gerarContratoSpy(d.dados, pessoas.map((p, i) => ({ ...p, cpf: String(cpfs[i]?.cpf ?? "").slice(0, 20) })), salva?.assinatura); }
       catch (e: any) { console.error("[assinaturas:modelo]", e?.message); return res.status(500).json({ error: "Não foi possível gerar o contrato." }); }
     } else {
       let pdf: Buffer;
@@ -392,12 +441,16 @@ export function createAssinaturasRouter(deps: Deps): Router {
         const m = await marcaDaEmpresa(deps.supabaseService, req.tenantId);
         marca = { nome: m.nome, cor: m.cor, logo: await logoDaEmpresa(m.logo) };
       } catch { /* sem marca: folha neutra */ }
-      try { montado = await montarPdfComAssinaturas(pdf, titulo, s.lista, marca); }
+      if (salva) pessoas = [{ nome: salva.nome, email: salva.email }, ...s.lista.filter((p) => p.email !== salva!.email)];
+      try { montado = await montarPdfComAssinaturas(pdf, titulo, pessoas, marca, salva?.assinatura); }
       catch { return res.status(400).json({ error: "Não foi possível ler o PDF (ele está protegido por senha ou corrompido?)." }); }
     }
 
+    const quemAssina = salva ? pessoas.slice(1) : pessoas;
+    if (!quemAssina.length) return res.status(400).json({ error: "Informe quem vai assinar além da empresa." });
+    const camposDeQuemAssina = salva ? montado.campos.slice(1) : montado.campos;
     const porZap = req.body?.canal === "whatsapp";
-    if (porZap && !s.lista.some((p) => p.telefone)) return res.status(400).json({ error: "Informe o WhatsApp de quem vai assinar." });
+    if (porZap && !quemAssina.some((p) => p.telefone)) return res.status(400).json({ error: "Informe o WhatsApp de quem vai assinar." });
     const mensagem = String(req.body?.mensagem ?? "").trim().slice(0, 1000);
 
     const id = randomUUID();
@@ -406,12 +459,14 @@ export function createAssinaturasRouter(deps: Deps): Router {
     try {
       envelopeId = await cli.criar({
         type: "DOCUMENT", title: titulo, externalId: id,
-        recipients: s.lista.map((p, i) => ({ email: p.email, name: p.nome, role: "SIGNER", fields: montado.campos[i] })),
+        recipients: quemAssina.map((p, i) => ({ email: p.email, name: p.nome, role: "SIGNER", fields: camposDeQuemAssina[i] })),
       }, montado.bytes, `${latin(titulo).replace(/[^\w-]+/g, "-").slice(0, 60) || "documento"}.pdf`);
       const enviado = await cli.enviar(envelopeId!, {
         language: "pt-BR", timezone: "America/Sao_Paulo", dateFormat: "dd/MM/yyyy",
         subject: `${req.empresa || "Sua empresa"}: documento para assinar — ${titulo}`.slice(0, 250),
         message: mensagem || `Segue o documento "${titulo}" para assinatura.`,
+        // Depois de assinar, o cliente cai na tela de agradecimento da empresa.
+        redirectUrl: `${enderecoDoSpy(req)}/obrigado/${id}`,
         // Pelo WhatsApp o Documenso não manda e-mail: só devolve o link de cada um.
         ...(porZap ? { distributionMethod: "NONE" } : {}),
       });
@@ -420,7 +475,10 @@ export function createAssinaturasRouter(deps: Deps): Router {
         id, tenant_id: req.tenantId, titulo, envelope_id: envelopeId, status: "enviado", criado_por: req.user.id,
         contrato_id: typeof req.body?.propostaId === "string" && /^[\w-]{1,70}$/.test(req.body.propostaId) ? DE_PROPOSTA + req.body.propostaId
           : typeof req.body?.contratoId === "string" ? req.body.contratoId.slice(0, 80) : null,
-        signatarios: s.lista.map((p) => ({ ...p, signingUrl: links.get(p.email) ?? null, status: "NOT_SIGNED", assinadoEm: null })),
+        signatarios: [
+          ...(salva ? [{ nome: salva.nome, email: salva.email, signingUrl: null, status: "SIGNED", assinadoEm: new Date().toISOString(), preAssinado: true }] : []),
+          ...quemAssina.map((p) => ({ ...p, signingUrl: links.get(p.email) ?? null, status: "NOT_SIGNED", assinadoEm: null })),
+        ] as any[],
       };
       const { error } = await deps.supabaseService!.from("assinaturas").insert(linha);
       if (error) throw error;
@@ -500,6 +558,27 @@ export function createMarcaAssinatura(deps: Pick<Deps, "supabaseService">) {
       res.json({ nome: m.nome, cor: /^#[0-9a-f]{6}$/i.test(m.cor ?? "") ? m.cor : null, logo: logo ? logoComFundo(logo) : null });
     } catch (e: any) {
       console.error("[assinaturas:marca]", e?.message);
+      res.status(500).json({ error: "falhou" });
+    }
+  };
+}
+
+/** GET /api/assinaturas-obrigado/:id — o que a tela de agradecimento mostra. Público: só nome, cor, logo e mensagem da empresa. */
+export function createObrigadoAssinatura(deps: Pick<Deps, "supabaseService">) {
+  return async (req: any, res: Response) => {
+    const sb = deps.supabaseService;
+    const id = String(req.params.id ?? "");
+    if (!sb || !UUID.test(id)) return res.status(404).json({ error: "não encontrado" });
+    try {
+      const { data } = await sb.from("assinaturas").select("tenant_id").eq("id", id).maybeSingle();
+      if (!data) return res.status(404).json({ error: "não encontrado" });
+      const tenantId = (data as any).tenant_id;
+      const [m, p] = await Promise.all([marcaDaEmpresa(sb, tenantId), buscarPadrao(sb, tenantId)]);
+      const logo = await logoDaEmpresa(m.logo);
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json({ nome: m.nome, cor: /^#[0-9a-f]{6}$/i.test(m.cor ?? "") ? m.cor : null, logo: logo ? logoComFundo(logo) : null, mensagem: p.agradecimento || AGRADECIMENTO_PADRAO });
+    } catch (e: any) {
+      console.error("[assinaturas:obrigado]", e?.message);
       res.status(500).json({ error: "falhou" });
     }
   };

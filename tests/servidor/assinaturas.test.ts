@@ -5,6 +5,8 @@ import pngjs from "pngjs";
 import { corDeFundo, logoComFundo } from "../../server/logoFundo";
 import { atualizarSignatarios, createAssinaturasWebhook, createMarcaAssinatura, criarClienteDocumenso, lerConfigAssinatura, montarPdfComAssinaturas, statusDe, validarSignatarios } from "../../server/assinaturas.js";
 import { enviarLinkPorWhatsApp } from "../../server/assinaturaWhatsApp.js";
+import { empresaPodeAssinar, lerPadrao } from "../../server/assinaturaPadrao.js";
+import { gerarContratoSpy, lerDadosContrato } from "../../server/modelos/contratoSpy.js";
 
 const pdfDeTeste = async () => { const d = await PDFDocument.create(); d.addPage(); d.addPage(); return d.save(); };
 const pessoa = (i: number) => ({ nome: `João Pessoa ${i} ✅`, email: `p${i}@x.com` });
@@ -159,4 +161,25 @@ test("proposta: vira Aceita quando todos assinam, uma vez só; documento sem pro
   assert.deepEqual(await rodar(linha, "PENDING"), []);
   assert.deepEqual(await rodar({ ...linha, status: "concluido" }, "COMPLETED"), []);
   assert.deepEqual(await rodar({ ...linha, contrato_id: "contrato-1" }, "COMPLETED"), []);
+});
+
+test("assinatura salva: sai desenhada, sem campo para a empresa; o cliente continua com o dele", async () => {
+  const png = new pngjs.PNG({ width: 40, height: 12 });
+  png.data.fill(200);
+  const assinatura = `data:image/png;base64,${pngjs.PNG.sync.write(png).toString("base64")}`;
+  assert.equal(lerPadrao({ assinatura }).assinatura, assinatura);
+  assert.equal(lerPadrao({ assinatura: "data:image/svg+xml;base64,AAAA" }).assinatura, "");
+  assert.equal(empresaPodeAssinar(lerPadrao({ assinatura, nome: "Ana", email: "a@x.com" })), true);
+  assert.equal(empresaPodeAssinar(lerPadrao({ nome: "Ana", email: "a@x.com" })), false);
+
+  const geral = await montarPdfComAssinaturas(await pdfDeTeste(), "Contrato", [pessoa(1), pessoa(2)], {}, assinatura);
+  assert.deepEqual(geral.campos.map((c) => c.length), [0, 2]);
+
+  const d = lerDadosContrato({ contratante: { razaoSocial: "Loja Exemplo" } }, true);
+  const contrato = await gerarContratoSpy(d.dados, [pessoa(1), pessoa(2)], assinatura);
+  assert.deepEqual([contrato.campos[0].length, contrato.campos[1].length], [0, 1]);
+
+  const lista = [{ email: "a@x.com", status: "SIGNED", preAssinado: true }, { email: "a@x.com", status: "NOT_SIGNED" }];
+  const depois = atualizarSignatarios(lista, { recipients: [{ email: "a@x.com", signingStatus: "NOT_SIGNED" }] });
+  assert.equal(depois[0].status, "SIGNED", "a empresa continua assinada mesmo com o e-mail repetido");
 });

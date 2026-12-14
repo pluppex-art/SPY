@@ -29,7 +29,7 @@ import { createCheckoutRouter } from "./server/checkout.js";
 import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
-import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura } from "./server/assinaturas.js";
+import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura, createObrigadoAssinatura } from "./server/assinaturas.js";
 import { lerAceite } from "./src/lib/aceiteProposta.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
 import { getWhatsAppProvider, getActiveProviderName, isWahaConfigured } from "./server/whatsappProvider.js";
@@ -691,8 +691,10 @@ app.use("/api/lgpd", saas.lgpdRouter);
 app.use("/api/pluggy", createPluggyRouter({ requireUser, requireMaster, resolveRequestedTenantId, supabaseService }));
 app.post("/api/webhooks/assinaturas", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createAssinaturasWebhook({ supabaseService }));
 app.get("/api/assinaturas-marca/:token", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createMarcaAssinatura({ supabaseService }));
+app.get("/api/assinaturas-obrigado/:id", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createObrigadoAssinatura({ supabaseService }));
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
+  publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
   whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },
 }));
 const checkoutRouter = createCheckoutRouter({
