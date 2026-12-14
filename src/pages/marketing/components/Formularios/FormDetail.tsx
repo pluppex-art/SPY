@@ -139,7 +139,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
   const TABS: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "visualizar", label: "Visualizar",      icon: <Eye        className="w-3.5 h-3.5" /> },
     ...(supportsStepsEditor ? [{ key: "perguntas" as Tab, label: "Editar Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
-    ...(form.hospedado || daPagina ? [{ key: "campos" as Tab, label: "Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
+    ...(form.hospedado || daPagina ? [{ key: "campos" as Tab, label: daPagina ? "Campos e botão" : "Perguntas", icon: <Pencil className="w-3.5 h-3.5" /> }] : []),
     { key: "rodizio",    label: "Rodízio",         icon: <Users      className="w-3.5 h-3.5" /> },
     { key: "leads",      label: "Leads",           icon: <TrendingUp className="w-3.5 h-3.5" /> },
   ];
@@ -174,7 +174,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
 
           {tab === "visualizar" && (daPagina || form.hospedado) && (
             <div className="flex justify-end mb-4">
-              <button type="button" onClick={() => setTab("campos")} className="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-2"><Pencil className="w-4 h-4" /> Editar perguntas</button>
+              <button type="button" onClick={() => setTab("campos")} className="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-2"><Pencil className="w-4 h-4" /> {daPagina ? "Editar campos e botão" : "Editar perguntas"}</button>
             </div>
           )}
 

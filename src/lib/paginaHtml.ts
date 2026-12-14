@@ -71,11 +71,14 @@ var orig=document.querySelector("form");if(!orig)return;
 var btn=orig.querySelector("button[type=submit],button:not([type]),input[type=submit]");var bs=btn?getComputedStyle(btn):null;
 var fundoBtn=bs&&bs.backgroundImage&&bs.backgroundImage!=="none"?bs.backgroundImage:(bs&&bs.backgroundColor&&bs.backgroundColor!=="rgba(0, 0, 0, 0)"?bs.backgroundColor:"#2563EB");
 var textoBtn=bs?bs.color:"#fff",raio=bs&&bs.borderRadius&&bs.borderRadius!=="0px"?bs.borderRadius:"12px",fonte=bs&&bs.fontFamily?bs.fontFamily:"inherit";
+var rotuloBtn=cfg.botao||(btn?String(btn.value||btn.textContent||"").trim():"")||"Enviar";
+if(cfg.botaoCor){fundoBtn=cfg.botaoCor;var n=parseInt(cfg.botaoCor.slice(1),16);textoBtn=lum([n>>16,(n>>8)&255,n&255])>0.55?"#000":"#fff"}
+var resto=[];for(var d=btn&&btn.parentNode===orig?btn.nextElementSibling:null;d;d=d.nextElementSibling)if(!d.querySelector("input,select,textarea,button")&&!/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(d.tagName))resto.push(d.cloneNode(true));
 var cs=getComputedStyle(document.body),tc=parse(cs.color)||[0,0,0],escuro=lum(tc)>0.5,txt=cs.color;
 var borda=escuro?"rgba(255,255,255,.18)":"#d9dce5",campoBg=escuro?"rgba(255,255,255,.08)":"#ffffff",suave=escuro?"rgba(255,255,255,.65)":"#555";
 var st=el("style");st.textContent=".spyf{display:block;text-align:left}.spyf *{box-sizing:border-box}.spyf-c{margin:0 0 14px}.spyf label,.spyf .spyf-l{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px;color:"+txt+"}.spyf input,.spyf textarea{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid "+borda+";background:"+campoBg+";color:"+txt+"}.spyf input:focus,.spyf textarea:focus{outline:2px solid "+textoBtn+"44;border-color:"+borda+"}.spyf-o{display:flex;flex-wrap:wrap;gap:8px}.spyf-o button{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid "+borda+";background:"+campoBg+";color:"+txt+";cursor:pointer}.spyf-o button[aria-pressed=true]{background:"+fundoBtn+";color:"+textoBtn+";border-color:transparent}.spyf-e{color:#e5484d;font-size:.82rem;margin-top:6px}.spyf-b{display:block;width:100%;font:inherit;font-weight:700;padding:14px 18px;border:0;border-radius:"+raio+";background:"+fundoBtn+";color:"+textoBtn+";cursor:pointer;font-family:"+fonte+"}.spyf-b:disabled{opacity:.6;cursor:default}.spyf-v{background:transparent;color:"+suave+";border:1px solid "+borda+";margin-top:8px}.spyf-p{height:6px;border-radius:99px;background:"+borda+";overflow:hidden;margin:0 0 16px}.spyf-p i{display:block;height:100%;background:"+fundoBtn+";transition:width .25s}.spyf-s{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:"+suave+";margin-bottom:8px}";
 document.head.appendChild(st);
-var f=el("form","spyf");f.setAttribute("data-spy-sistema","1");f.noValidate=true;
+var f=el("form",(orig.className?orig.className+" ":"")+"spyf");if(orig.getAttribute("style"))f.setAttribute("style",orig.getAttribute("style"));f.setAttribute("data-spy-sistema","1");f.noValidate=true;
 var h=orig.querySelector("h1,h2,h3");if(h){f.appendChild(h.cloneNode(true))}
 var v={},blocos=[],erroEl=[];
 cfg.campos.forEach(function(c){
@@ -94,9 +97,9 @@ else if(c.tipo==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x))m="E-mail inv
 else if(c.tipo==="telefone"){var d=x.replace(/\D/g,"");if(!(d.length===10||d.length===11||((d.length===12||d.length===13)&&d.indexOf("55")===0)))m="Telefone inválido."}
 else if(c.tipo==="numero"&&isNaN(Number(x.replace(",","."))))m="Informe um número.";
 erroEl[i].textContent=m;erroEl[i].style.display=m?"block":"none";return!m}
-function mostra(){if(!passo){ok.textContent=cfg.botao||"Enviar";return}
+function mostra(){if(!passo){ok.textContent=rotuloBtn;return}
 blocos.forEach(function(b,i){b.style.display=i===atual?"block":"none"});rot.textContent="Pergunta "+(atual+1)+" de "+blocos.length;
-prog.firstChild.style.width=((atual+1)/blocos.length*100)+"%";volta.style.display=atual>0?"block":"none";ok.textContent=atual<blocos.length-1?"Continuar":(cfg.botao||"Enviar")}
+prog.firstChild.style.width=((atual+1)/blocos.length*100)+"%";volta.style.display=atual>0?"block":"none";ok.textContent=atual<blocos.length-1?"Continuar":rotuloBtn}
 f.onsubmit=function(e){e.preventDefault();
 if(passo&&atual<blocos.length-1){if(valida(atual)){atual++;mostra()}return}
 var todos=true,primeiro=-1;cfg.campos.forEach(function(c,i){if(!valida(i)){todos=false;if(primeiro<0)primeiro=i}});
@@ -105,6 +108,7 @@ cfg.campos.forEach(function(c){if(v[c.id]==null)v[c.id]=""});
 ok.disabled=true;window.__spyBtn=ok;window.parent.postMessage({spyLP:1,tipo:"envio",dados:v},"*")};
 volta.onclick=function(){if(atual>0){atual--;mostra()}};
 f.appendChild(ok);if(passo)f.appendChild(volta);
+if(cfg.nota){var nt=el("p","spyf-n",cfg.nota);nt.style.cssText="text-align:center;font-size:.8rem;margin:10px 0 0;color:"+suave;f.appendChild(nt)}else resto.forEach(function(x){f.appendChild(x)});
 orig.parentNode.replaceChild(f,orig);mostra();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",montar);else montar();
@@ -118,7 +122,7 @@ document.addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="
 })();</script>`;
 
 /** Documento final do iframe: o HTML da página + a ponte (antes do </body>, ou no fim se a página não tiver). */
-export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; whatsapp?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean } | null } = {}): string {
+export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUrl?: string; whatsapp?: string; formulario?: { campos: CampoForm[]; passoAPasso: boolean; botao?: string; botaoCor?: string; nota?: string } | null } = {}): string {
   const cfg = JSON.stringify({ video: extras.videoUrl ? videoParaIncorporar(extras.videoUrl) : null, pdf: /^https:\/\//i.test(extras.pdfUrl || "") ? extras.pdfUrl : "", whatsapp: /^55\d{10,11}$/.test(extras.whatsapp || "") ? extras.whatsapp : "", form: extras.formulario?.campos?.length ? extras.formulario : null }).replace(/</g, "\\u003c");
   const ponte = `<script>window.__SPY=${cfg}</script>${SEM_IMAGEM_QUEBRADA}${PONTE}${extras.formulario?.campos?.length ? FORM_SISTEMA : ""}`;
   const base = /<html[\s>]/i.test(html) ? html : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`;

@@ -64,7 +64,7 @@ export function FormularioDaPagina({ form }: { form: { id: string; name: string;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-white/10 bg-white/[0.03]">
-        <p className="text-xs text-slate-300">Este formulário é o da página <b>{pg?.nome || form.name.replace(/^Formulário — /, "")}</b>. {controla ? "Vale o que está na aba Perguntas." : "Para mudar as perguntas ou o formato, use Editar perguntas."}{controla && <> <button type="button" onClick={voltarAoOriginal} disabled={trocando} className="underline font-bold text-orange-400 disabled:opacity-50">Voltar ao formulário original</button></>}</p>
+        <p className="text-xs text-slate-300">Este formulário é o da página <b>{pg?.nome || form.name.replace(/^Formulário — /, "")}</b>. {controla ? "Vale o que está na aba Campos e botão." : "Para mudar os campos ou o botão, use a aba Campos e botão."}{controla && <> <button type="button" onClick={voltarAoOriginal} disabled={trocando} className="underline font-bold text-orange-400 disabled:opacity-50">Voltar ao formulário original</button></>}</p>
         <a href={`${form.previewUrl.startsWith("http") ? form.previewUrl : `https://${form.previewUrl}`}${form.previewUrl.includes("?") ? "&" : "?"}previa=1`} target="_blank" rel="noopener noreferrer" className="text-[11px] font-bold text-orange-400 hover:underline inline-flex items-center gap-1">
           Abrir a página em modo prévia <ExternalLink className="w-3 h-3" />
         </a>

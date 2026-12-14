@@ -175,11 +175,12 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
 
   /** Formulário da página controlado pelo sistema (campos e formato editados em Marketing › Formulários); null se a página usa o próprio. */
   const formularioDaPagina = async (lp: any) => {
-    if (normalizarConteudoLP(lp.conteudo).formSistema !== true) return null;
+    const c = normalizarConteudoLP(lp.conteudo);
+    if (c.formSistema !== true) return null;
     const { data: f } = await db!.from("marketing_forms").select("campos,layout_mode,mensagem_sucesso,active").eq("id", `lp_${lp.id}`).eq("tenant_id", lp.tenant_id).maybeSingle();
     const campos = normalizarCampos(f?.campos);
     if (!f || f.active === false || !campos.length) return null;
-    return { campos, passoAPasso: f.layout_mode === "passo_a_passo", mensagemSucesso: String(f.mensagem_sucesso || "") };
+    return { campos, passoAPasso: f.layout_mode === "passo_a_passo", mensagemSucesso: String(f.mensagem_sucesso || ""), botao: c.botaoTexto, botaoCor: c.botaoCor, nota: c.botaoNota };
   };
 
   /** Dados para desenhar um formulário hospedado no sistema (só o necessário para a pessoa preencher). */

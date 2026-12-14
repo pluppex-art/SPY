@@ -21,6 +21,11 @@ export interface ConteudoLP {
   empresaSlug: string;
   /** O formulário da página é controlado pelo sistema (campos e formato editados em Marketing › Formulários), no lugar do que veio no HTML. */
   formSistema: boolean;
+  /** Botão do formulário controlado pelo sistema. Vazio = o mesmo texto e a mesma cor do botão que veio na página. */
+  botaoTexto: string;
+  botaoCor: string;
+  /** Texto abaixo do botão. Vazio = o que a página já tinha. */
+  botaoNota: string;
   /** Ícone da aba do navegador (a logo do cliente). Vazio = o ícone declarado no próprio HTML da página. */
   favicon: string;
   /** Link do vídeo (YouTube, Vimeo ou .mp4) que entra no espaço de vídeo da página. */
@@ -56,6 +61,9 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   empresaSlug: "",
   favicon: "",
   formSistema: false,
+  botaoTexto: "",
+  botaoCor: "",
+  botaoNota: "",
   videoUrl: "",
   pdfUrl: "",
   whatsapp: "",
@@ -105,6 +113,9 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     slug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.slug ?? "")) ? String(raw.slug) : "",
     empresaSlug: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.empresaSlug ?? "")) ? String(raw.empresaSlug) : "",
     formSistema: raw?.formSistema === true,
+    botaoTexto: texto(raw?.botaoTexto, 60),
+    botaoCor: /^#[0-9a-fA-F]{6}$/.test(String(raw?.botaoCor ?? "")) ? String(raw.botaoCor) : "",
+    botaoNota: texto(raw?.botaoNota, 200),
     favicon: /^https:\/\//i.test(texto(raw?.favicon, 600)) ? texto(raw.favicon, 600) : "",
     videoUrl: /^https:\/\//i.test(texto(raw?.videoUrl, 600)) ? texto(raw.videoUrl, 600) : "",
     pdfUrl: /^https:\/\//i.test(texto(raw?.pdfUrl, 600)) ? texto(raw.pdfUrl, 600) : "",
