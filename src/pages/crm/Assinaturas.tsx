@@ -2,8 +2,9 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Copy, Download, FileSignature, Plus, RefreshCw, Send, XCircle, Ban } from "lucide-react";
+import { CheckCircle2, Clock, Copy, Download, FileSignature, Plus, RefreshCw, Send, XCircle, Ban, PenLine } from "lucide-react";
 import { HeaderSlotContext } from "../../components/ui/header-slot";
+import { useAuth } from "../../contexts/AuthContext";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Badge } from "../../components/ui/badge";
@@ -29,6 +30,8 @@ const dataBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(
 export function PainelAssinaturas() {
   const cabecalho = useContext(HeaderSlotContext);
   const { chamar, lerErro, activeTenantId } = useApiAssinaturas();
+  const { user } = useAuth();
+  const meuEmail = user?.email?.trim().toLowerCase();
   const location = useLocation();
   const navigate = useNavigate();
   const [documentos, setDocumentos] = useState<Documento[]>([]);
@@ -168,6 +171,8 @@ export function PainelAssinaturas() {
                 <TableBody>
                   {filtrados.map((d) => {
                     const aberto = d.status === "enviado" || d.status === "parcial";
+                    // A minha vez: sou um dos signatários e ainda não assinei.
+                    const meu = aberto ? d.signatarios.find((s) => s.email.toLowerCase() === meuEmail && s.status !== "SIGNED" && s.signingUrl) : undefined;
                     return (
                       <TableRow key={d.id}>
                         <TableCell className="font-semibold text-[var(--color-text-primary)] max-w-[280px] truncate" title={d.titulo}>{d.titulo}</TableCell>
@@ -184,6 +189,11 @@ export function PainelAssinaturas() {
                         <TableCell className="text-xs text-[var(--color-text-muted)]">{dataBR(d.concluido_em)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                            {meu && (
+                              <a href={meu.signingUrl!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--color-primary-blue)] text-white text-xs font-bold hover:brightness-110 transition">
+                                <PenLine className="w-3.5 h-3.5" /> Assinar
+                              </a>
+                            )}
                             {aberto && <button className={botao} title="Links para assinar" onClick={() => setLinks(d)}><Copy className="w-3.5 h-3.5" /></button>}
                             <button className={botao} title="Atualizar situação" disabled={ocupado === d.id} onClick={() => atualizar(d)}><RefreshCw className={`w-3.5 h-3.5 ${ocupado === d.id ? "animate-spin" : ""}`} /></button>
                             {d.status === "concluido" && <button className={botao} title="Baixar PDF assinado" disabled={ocupado === d.id} onClick={() => baixar(d)}><Download className="w-3.5 h-3.5" /></button>}
