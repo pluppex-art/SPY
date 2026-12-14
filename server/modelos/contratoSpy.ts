@@ -160,7 +160,7 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
 
   // Fecho + assinaturas juntos na mesma página.
   const campos: CampoAssinatura[][] = [];
-  garantir(380);
+  garantir(300);
   y -= 8;
   paragrafo(FECHO, { depois: 12 });
   const [ano, mes, dia] = dados.data.split("-");
@@ -183,11 +183,9 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
       campos[i] = [{ type: "SIGNATURE", identifier: 0, page: doc.getPageCount(), positionX: (x / L) * 100, positionY: ((A - base - 46) / A) * 100, width: (largura / L) * 100, height: (44 / A) * 100 }];
     }
   };
-  // Sempre a empresa primeiro e o cliente logo abaixo, como no contrato do jurídico.
-  const centro = (L - largura) / 2;
-  assinatura(0, centro, "NFC CONSULTORIA EMPRESARIAL LTDA", "CONTRATADA");
-  y -= 96;
-  assinatura(1, centro, c.razaoSocial, "CONTRATANTE");
+  // Lado a lado: a empresa primeiro (esquerda) e o cliente à direita.
+  assinatura(0, MARGEM, "NFC CONSULTORIA EMPRESARIAL LTDA", "CONTRATADA");
+  assinatura(1, MARGEM + largura + 32, c.razaoSocial, "CONTRATANTE");
   y -= 112;
   escrever("Testemunhas", MARGEM, y, 10, negrito);
   y -= 4;
