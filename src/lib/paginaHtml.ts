@@ -9,6 +9,9 @@ import type { CampoForm } from "./formularioCampos";
 
 const PONTE = `<script>(function(){
 var P=window.parent;function m(o){o.spyLP=1;P.postMessage(o,"*")}
+var av,tm;function avisar(t){if(!document.body)return;if(!av){av=document.createElement("div");av.setAttribute("role","status");av.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483647;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:14px 18px;border-radius:12px;background:#111418;color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 12px 32px rgba(0,0,0,.35);font:600 15px/1.45 system-ui,sans-serif;text-align:center";av.onclick=function(){av.style.display="none"}}
+av.textContent=String(t==null?"":t);av.style.display="block";document.body.appendChild(av);clearTimeout(tm);tm=setTimeout(function(){av.style.display="none"},8000)}
+window.alert=avisar;
 function cfg(){var c=window.__SPY||{};
 if(c.video){var t=document.querySelector("[data-spy-video],#tela");if(t){var e;
 if(c.video.tipo==="video"){e=document.createElement("video");e.src=c.video.src;e.controls=true;e.playsInline=true;e.preload="metadata";e.style.cssText="width:100%;height:100%;border:0"}
@@ -33,7 +36,7 @@ if(a.tagName==="A"){var h=a.getAttribute("href")||"";if(/^\\/[a-z0-9][a-z0-9-]{1
 else if(/(^|\\/)index\\.html?$/i.test(h)){e.preventDefault();m({tipo:"inicio"})}
 else if(/^\\s*(javascript:|data:)/i.test(h)){e.preventDefault()}}},true);
 window.addEventListener("message",function(e){var d=e.data;if(!d||d.spyLP!==1||d.tipo!=="erro")return;
-if(window.__spyBtn)window.__spyBtn.disabled=false;alert(d.mensagem||"Não foi possível enviar. Tente novamente.")});
+if(window.__spyBtn)window.__spyBtn.disabled=false;avisar(d.mensagem||"Não foi possível enviar. Tente novamente.")});
 })();</script>`;
 
 const FORM_SISTEMA = String.raw`<script>(function(){

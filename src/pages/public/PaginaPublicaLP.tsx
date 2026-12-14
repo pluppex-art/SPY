@@ -157,7 +157,7 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
       else if (m.tipo === "envio") {
         try {
           await api(`/api/public/lp/${encodeURIComponent(id)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(m.dados && typeof m.dados === "object" ? m.dados : {}), utm: lerUtm(), previa }) });
-          if (cfg.irAposEnvio && !previa) location.assign(urlDepoisDoEnvio(cfg.irAposEnvio, m.dados ?? {}, location.search));
+          if (cfg.irAposEnvio) location.assign(urlDepoisDoEnvio(cfg.irAposEnvio, m.dados ?? {}, location.search));
           else if (cfg.htmlObrigado) { setTela("obrigado"); window.scrollTo(0, 0); }
           else responder({ tipo: "erro", mensagem: cfg.mensagemSucesso });
         } catch (e: any) { responder({ tipo: "erro", mensagem: e.message }); }
