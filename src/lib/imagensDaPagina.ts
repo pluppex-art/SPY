@@ -21,10 +21,10 @@ function abre(url: string, prazoMs: number): Promise<boolean> {
 
 /**
  * Imagens que não vão aparecer para o visitante: caminho solto (ex.: "foto.png", que só funcionava no site de origem)
- * ou endereço que não carrega. `testar` é trocável nos testes.
+ * ou endereço que não carrega. Caminho do próprio sistema ("/lp/…") é testado como qualquer link. `testar` é trocável nos testes.
  */
 export async function imagensQueNaoAbrem(htmls: string[], testar: (url: string) => Promise<boolean> = (u) => abre(u, 15_000)): Promise<string[]> {
   const todas = [...new Set(htmls.flatMap(enderecosDeImagem))];
-  const ok = await Promise.all(todas.map((u) => (/^data:image\//i.test(u) ? true : /^https:\/\//i.test(u) ? testar(u) : false)));
+  const ok = await Promise.all(todas.map((u) => (/^data:image\//i.test(u) ? true : /^(https:\/\/|\/(?!\/))/i.test(u) ? testar(u) : false)));
   return todas.filter((_, i) => !ok[i]);
 }
