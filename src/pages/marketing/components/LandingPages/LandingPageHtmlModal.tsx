@@ -8,7 +8,7 @@ import { apiFetch } from "../../../../lib/apiClient";
 import { supabase } from "../../../../lib/supabase";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, whatsappValido, type ConteudoLP } from "../../../../lib/paginaLP";
-import { faviconDoHtml, tituloDoHtml } from "../../../../lib/paginaHtml";
+import { faviconDoHtml, linksDaCasa, temFormulario, tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
 import { EditorDePartes } from "./EditorDePartes";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
@@ -111,12 +111,21 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setGerando(false);
   };
 
+  /** Capta contato quem tem formulário ou leva, por um botão, a outra página da empresa que tem. */
+  const capta = async (t: string) => {
+    if (temFormulario(t)) return true;
+    const destinos = linksDaCasa(t);
+    if (!destinos.length || !supabase || !activeTenantId) return false;
+    const { data } = await supabase.from("marketing_landing_pages").select("html:conteudo->>html").eq("tenant_id", activeTenantId).is("deleted_at", null).in("conteudo->>slug", destinos);
+    return ((data ?? []) as { html: string | null }[]).some((p) => temFormulario(p.html ?? ""));
+  };
+
   const importar = async (f: File | undefined, destino: "pagina" | "obrigado") => {
     if (!f) return;
     if (f.size > HTML_LP_MAX) { toast.error("O arquivo passa de 300 KB. Tire imagens embutidas e use endereços https."); return; }
     try {
       const t = await lerArquivo(f);
-      if (destino === "pagina") { if (!/<form[\s>]/i.test(t)) { toast.error("Esta página não tem formulário, então não captaria nenhum contato."); return; } setHtml(t); if (!nome.trim()) setNome(tituloDoHtml(t)); setAlvo("pagina"); }
+      if (destino === "pagina") { if (!(await capta(t))) { toast.error("Esta página não tem formulário nem botão para uma página sua que tenha, então não captaria nenhum contato."); return; } setHtml(t); if (!nome.trim()) setNome(tituloDoHtml(t)); setAlvo("pagina"); }
       else { setObrigado(t); setAlvo("obrigado"); }
       setAba("editar");
     } catch (e: any) { toast.error(e.message); }
@@ -172,7 +181,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
 
   const salvar = async () => {
     if (!html.trim()) { toast.error("Crie ou envie a página antes de publicar."); return; }
-    if (!/<form[\s>]/i.test(html)) { toast.error("A página principal precisa ter o formulário (<form>), senão não capta nenhum contato."); setAba("editar"); setAlvo("pagina"); return; }
+    if (!(await capta(html))) { toast.error("A página principal precisa de um formulário (<form>) ou de um botão que leve a uma página sua com formulário."); setAba("editar"); setAlvo("pagina"); return; }
     if (html.length > HTML_LP_MAX || obrigado.length > HTML_LP_MAX) { toast.error("O HTML passa de 300 KB."); return; }
     // Endereço que não mudou já é desta página: não depende da conferência para salvar.
     if (slug && slug !== normalizarConteudoLP(pagina?.conteudo).slug && estadoSlug !== "livre") { toast.error(estadoSlug === "conferindo" ? "Aguarde a conferência do endereço." : "Escolha outro endereço para a página."); return; }
@@ -188,7 +197,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
       setAba("editar");
       return;
     }
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp) }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, ...normalizarConteudoLP(pagina?.conteudo), titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp) }) });
     setSalvando(false);
     if (ok) onClose();
   };

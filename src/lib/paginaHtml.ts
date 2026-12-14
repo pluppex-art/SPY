@@ -103,6 +103,13 @@ export function montarDocumento(html: string, extras: { videoUrl?: string; pdfUr
   return /<\/body>/i.test(base) ? base.replace(/<\/body>/i, () => `${ponte}</body>`) : base + ponte;
 }
 
+export const temFormulario = (html: string) => /<form[\s>]/i.test(html);
+
+/** Endereços ("/nome-da-pagina") para onde a página leva dentro do mesmo site: o formulário pode estar em uma delas. */
+export function linksDaCasa(html: string): string[] {
+  return [...new Set([...html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/?["']/gi)].map((m) => m[1].toLowerCase()))].slice(0, 30);
+}
+
 /** Título (<title>) da página em HTML, para a aba do navegador. */
 export function tituloDoHtml(html: string): string {
   const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
