@@ -23,7 +23,10 @@ test("player da VSL sem botões, com barra de andamento", () => {
   assert.equal(video.paused, false);
   video.currentTime = 50; video.dispara("timeupdate");
   assert.equal(barra.style.width, "25%");
+  const quadro = criados.find((c) => String(c.innerHTML).includes("Clique para ouvir"));
+  assert.notEqual(quadro.style.display, "none");
   tela.dispara("click");
+  assert.equal(quadro.style.display, "none");
   assert.equal(video.muted, false);
   assert.equal(video.currentTime, 0);
   video.currentTime = 30; tela.dispara("click");
