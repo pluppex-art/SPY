@@ -127,7 +127,7 @@ export function FormContratoSpy({ modelo, valor, clientes, onChange }: { modelo:
 
       <div className="space-y-2">
         <span className={titulo}>Cláusulas que você pode ajustar</span>
-        <p className="text-xs text-[var(--color-text-faint)]">Cada linha é um item da cláusula. O que não for alterado sai igual ao texto do jurídico.</p>
+        <p className="text-xs text-[var(--color-text-faint)]">Cada linha vira um item numerado (1.1, 1.2…); comece a linha com "- " para um subitem (4.1.1). O que não for alterado sai igual ao texto do jurídico.</p>
         {liberadas.map((cl) => {
           const mudada = valor.clausulas[cl.id] !== undefined;
           return (

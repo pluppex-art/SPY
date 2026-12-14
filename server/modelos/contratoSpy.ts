@@ -92,12 +92,12 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
     if (atual) linhas.push(atual);
     return linhas;
   };
-  const paragrafo = (texto: string, { recuo = 0, marcador = false, size = 9.8, font = fonte, depois = 6 } = {}) => {
+  const paragrafo = (texto: string, { recuo = 0, numero = "", noNumero = 0, size = 9.8, font = fonte, depois = 6 } = {}) => {
     const linhas = quebrar(texto, UTIL - recuo, size, font);
     garantir(Math.min(linhas.length, 2) * 14);
     linhas.forEach((linha, i) => {
       garantir(14);
-      if (i === 0 && marcador) pagina.drawCircle({ x: MARGEM + recuo - 9, y: y + 3.2, size: 1.8, color: VIOLETA });
+      if (i === 0 && numero) escrever(numero, MARGEM + noNumero, y, size, negrito);
       const palavras = linha.split(" ");
       // Justificado: a sobra vira espaço entre as palavras (menos na última linha).
       if (i < linhas.length - 1 && palavras.length > 1) {
@@ -146,16 +146,21 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
     y -= 6;
     escrever(limpar(cl.titulo), MARGEM, y, 10.5, negrito, VIOLETA);
     y -= 19;
+    // Numeração jurídica: 1.1, 1.2…; linha iniciada por "- " é subitem (4.1.1).
+    let item = 0;
+    let subitem = 0;
     for (const bruto of (dados.clausulas[cl.id] ?? aplicarValores(cl.id, cl.texto, dados.valores)).split("\n")) {
-      if (!bruto.trim()) continue;
-      const semMarcador = bruto.startsWith("¶");
-      paragrafo(semMarcador ? bruto.slice(1) : bruto, semMarcador ? {} : { recuo: 16, marcador: true });
+      const linha = bruto.trim();
+      if (!linha) continue;
+      if (linha.startsWith("¶")) paragrafo(linha.slice(1));
+      else if (linha.startsWith("- ")) paragrafo(linha.slice(2), { numero: `${cl.id}.${Math.max(item, 1)}.${++subitem}`, noNumero: 28, recuo: 60 });
+      else { subitem = 0; paragrafo(linha, { numero: `${cl.id}.${++item}`, recuo: 28 }); }
     }
   }
 
   // Fecho + assinaturas juntos na mesma página.
   const campos: CampoAssinatura[][] = [];
-  garantir(300);
+  garantir(380);
   y -= 8;
   paragrafo(FECHO, { depois: 12 });
   const [ano, mes, dia] = dados.data.split("-");
@@ -164,8 +169,7 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
   const largura = (UTIL - 32) / 2;
   // Assinatura salva da contratada: já sai desenhada e ela não precisa abrir o link.
   const salva = assinaturaSalva ? await doc.embedPng(assinaturaSalva) : null;
-  const assinatura = (i: number, coluna: number, nome: string, papel: string) => {
-    const x = MARGEM + coluna * (largura + 32);
+  const assinatura = (i: number, x: number, nome: string, papel: string) => {
     const base = y - 56;
     pagina.drawLine({ start: { x, y: base }, end: { x: x + largura, y: base }, thickness: 0.8, color: GRAFITE });
     const nomes = quebrar(nome, largura, 9, negrito).slice(0, 2);
@@ -179,14 +183,17 @@ export async function gerarContratoSpy(dados: DadosContrato, assinantes: Pessoa[
       campos[i] = [{ type: "SIGNATURE", identifier: 0, page: doc.getPageCount(), positionX: (x / L) * 100, positionY: ((A - base - 46) / A) * 100, width: (largura / L) * 100, height: (44 / A) * 100 }];
     }
   };
-  assinatura(0, 0, "NFC CONSULTORIA EMPRESARIAL LTDA", "CONTRATADA");
-  assinatura(1, 1, c.razaoSocial, "CONTRATANTE");
+  // Sempre a empresa primeiro e o cliente logo abaixo, como no contrato do jurídico.
+  const centro = (L - largura) / 2;
+  assinatura(0, centro, "NFC CONSULTORIA EMPRESARIAL LTDA", "CONTRATADA");
+  y -= 96;
+  assinatura(1, centro, c.razaoSocial, "CONTRATANTE");
   y -= 112;
   escrever("Testemunhas", MARGEM, y, 10, negrito);
   y -= 4;
   [0, 1].forEach((n) => {
     const t = assinantes[2 + n];
-    assinatura(2 + n, n, t?.nome || "Nome:", `CPF: ${t?.cpf || "______________________"}`);
+    assinatura(2 + n, MARGEM + n * (largura + 32), t?.nome || "Nome:", `CPF: ${t?.cpf || "______________________"}`);
   });
 
   const total = doc.getPageCount();
