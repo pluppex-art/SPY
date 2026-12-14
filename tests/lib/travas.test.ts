@@ -1,4 +1,4 @@
-import { produtoBloqueadoNaRota, telasParaMarcar } from "../../src/lib/travas";
+import { produtoBloqueadoNaRota, telasParaMarcar, marcarCadeado, mostraCadeado, rotaEscondida } from "../../src/lib/travas";
 import { aplicarAcesso, bloqueioIncompleto } from "../../src/lib/travas";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -47,4 +47,20 @@ test("tela de produto não contratado tranca; o Radar nunca fecha inteiro; chat 
   assert.equal(produtoBloqueadoNaRota({ rh: false }, "/app/equipe"), null);
   assert.equal(produtoBloqueadoNaRota({ rh: false, "pg:/app/equipe": false }, "/app/equipe/calculadora"), "rh");
   assert.equal(produtoBloqueadoNaRota({ "pg:/app/crm/propostas": false }, "/app/crm/propostas"), null);
+});
+
+test("produto que falta fica escondido; o cadeado só aparece onde for ligado", () => {
+  const semBi = { bi: false, crm: true };
+  assert.equal(mostraCadeado(semBi, "bi"), false);
+  assert.equal(rotaEscondida(semBi, "/app/relatorios"), true);
+  const comCadeado = marcarCadeado(semBi, "SPY-MOD-BI", true);
+  assert.equal(mostraCadeado(comCadeado, "bi"), true);
+  assert.equal(rotaEscondida(comCadeado, "/app/relatorios"), false);
+  assert.deepEqual(marcarCadeado(comCadeado, "SPY-MOD-BI", false), semBi);
+});
+
+test("esconder o RH não tira o cadastro de usuários", () => {
+  const semRh = { rh: false, "pg:/app/equipe": false };
+  assert.equal(rotaEscondida(semRh, "/app/equipe"), false);
+  assert.equal(rotaEscondida(semRh, "/app/equipe/calculadora"), true);
 });

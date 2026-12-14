@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBloqueios } from "../hooks/useBloqueios";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Rocket, X } from "lucide-react";
 import { Card } from "./ui/card";
@@ -23,6 +24,7 @@ export function PrimeirosPassos() {
   const [sessoes, setSessoes] = useState<string[]>([]);
   const temVendas = isModuleEnabled("agente_secreto");
   const temInterno = isModuleEnabled("agente_interno");
+  const { escondido } = useBloqueios();
 
   useEffect(() => {
     setNova(false);
@@ -57,7 +59,7 @@ export function PrimeirosPassos() {
   const dados = appSettings?.empresa_dados || {};
   const passos = primeirosPassos({
     temDadosDaEmpresa: !!(dados.cnpj || dados.razaoSocial), pessoas: pessoas.length, funis: funis?.length || 0, produtos: products?.length || 0,
-    clientes: leads?.length || 0, temAgenteDeVendas: temVendas, temAgenteInterno: temInterno, sessoes,
+    clientes: leads?.length || 0, temAgenteDeVendas: temVendas, temAgenteInterno: temInterno, sessoes, ofereceAgente: !escondido("agente_secreto"),
   });
   const feitos = passos.filter((p) => p.feito).length;
   if (feitos === passos.length) return null;

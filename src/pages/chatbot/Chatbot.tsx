@@ -1,4 +1,6 @@
+import { Navigate } from "react-router-dom";
 import { ModuloBloqueado } from "../../components/ModuloBloqueado";
+import { useBloqueios } from "../../hooks/useBloqueios";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bot, Plus, Trash2, Loader2, Pencil } from "lucide-react";
@@ -30,11 +32,13 @@ export default function Chatbot() {
   const [templateId, setTemplateId] = useState(CHATBOT_TEMPLATES[0].id);
   const [busy, setBusy] = useState(false);
 
+  const { escondido } = useBloqueios();
   const canEdit = !!(user?.isMaster || user?.isTenantAdmin);
   const open = bots.find((b) => b.id === openId) ?? null;
 
   // O chatbot é um agente vendido à parte: sem o módulo contratado, nem a página abre pelo endereço direto.
   if (!isModuleEnabled("chatbot")) {
+    if (escondido("chatbot")) return <Navigate to="/app/mensageria" replace />;
     return (
       <ModuloBloqueado modulo="chatbot">
         <PageContainer title="Chatbot" description="Atendimento automático no WhatsApp com regras que você mesmo monta."><div /></PageContainer>

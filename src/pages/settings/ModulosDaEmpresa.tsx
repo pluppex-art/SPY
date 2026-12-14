@@ -4,7 +4,9 @@ import { PageContainer } from "../../components/PageContainer";
 import { ModuloBloqueado, useCatalogo } from "../../components/ModuloBloqueado";
 import { useAuth } from "../../contexts/AuthContext";
 import { CobrancaDaAssinatura } from "./CobrancaDaAssinatura";
-import { ITENS_SPY, SOBRE_O_MODULO, skuDoModulo } from "../../lib/catalogoSpy";
+import { ITENS_SPY, SOBRE_O_MODULO } from "../../lib/catalogoSpy";
+import { mostraCadeado } from "../../lib/travas";
+import { useBloqueios } from "../../hooks/useBloqueios";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 
 /** /app/modulos: o que a empresa já tem e o que dá para liberar. Com ?m=<módulo>, abre o cadeado daquele módulo. */
@@ -12,10 +14,11 @@ export default function ModulosDaEmpresa() {
   const { user, isModuleEnabled, getTenantModules, activeTenantName } = useAuth();
   const [params] = useSearchParams();
   const catalogo = useCatalogo();
+  const { valem } = useBloqueios();
   const modulos = getTenantModules(activeTenantName || user?.tenantName || "") as Record<string, unknown>;
   const admin = !!(user?.isMaster || user?.isTenantAdmin);
   const m = params.get("m");
-  if (m && skuDoModulo(m) && !isModuleEnabled(m as any)) return <ModuloBloqueado modulo={m} />;
+  if (m && mostraCadeado(modulos, m) && !isModuleEnabled(m as any)) return <ModuloBloqueado modulo={m} />;
 
   return (
     <PageContainer title="Módulos e adicionais" description="O que a sua empresa já usa e o que dá para liberar.">
@@ -28,6 +31,8 @@ export default function ModulosDaEmpresa() {
             const item = catalogo.find((i) => i.sku === sku);
             const ativo = ITENS_SPY[sku].modulos.every((x) => modulos?.[x] === true);
             if (!item && !ativo) return null;
+            // Produto escondido não é oferecido ao cliente.
+            if (!ativo && valem && !mostraCadeado(modulos, ITENS_SPY[sku].modulos[0])) return null;
             const [nome, texto] = SOBRE_O_MODULO[sku];
             const varios = ITENS_SPY[sku].quantidade;
             return (

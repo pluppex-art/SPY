@@ -1,5 +1,5 @@
 import { paginaOculta } from "../../lib/paginasOcultas";
-import { produtoBloqueadoNaRota } from "../../lib/travas";
+import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../../lib/travas";
 import { useBloqueios } from "../../hooks/useBloqueios";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -94,7 +94,10 @@ export function Sidebar({
   // Páginas que o operador ocultou para a empresa aberta (tela de módulos).
   const modulosEmpresa = getTenantModules(activeTenantName || user?.tenantName || "") as Record<string, any>;
   const { valem: bloqueiosValem } = useBloqueios();
-  const trancado = (path?: string) => bloqueiosValem && !!path && !!produtoBloqueadoNaRota(modulosEmpresa, path);
+  const trancado = (path?: string) => {
+    const modulo = bloqueiosValem && path ? produtoBloqueadoNaRota(modulosEmpresa, path) : null;
+    return !!modulo && mostraCadeado(modulosEmpresa, modulo);
+  };
   const checkModule = (mod: string) => {
     if (mod === "automotivo" || mod === "concessionaria") return isModuleEnabled("automotivo") || isModuleEnabled("concessionaria");
     if (mod === "catalogo-produtos") return isModuleEnabled("catalogo") || isModuleEnabled("imobiliaria") || isModuleEnabled("automotivo") || isModuleEnabled("concessionaria") || isModuleEnabled("varejo");
@@ -103,7 +106,7 @@ export function Sidebar({
     return isModuleEnabled(mod);
   };
   // Módulo que a empresa não tem, mas fica no menu com cadeado (respeitando o que o cargo permite).
-  const comCadeado = (mod?: string) => bloqueiosValem && !!mod && CADEADO_NO_MENU.includes(mod) && Object.keys(modulosEmpresa).length > 0
+  const comCadeado = (mod?: string) => bloqueiosValem && !!mod && CADEADO_NO_MENU.includes(mod) && mostraCadeado(modulosEmpresa, mod) && Object.keys(modulosEmpresa).length > 0
     && !checkModule(mod) && (!!user?.isMaster || !cargoModulos || cargoPermiteModulo(cargoModulos, mod));
   const canAccessModule = (mod: string) => {
     if (user?.isMaster) return checkModule(mod);
@@ -210,6 +213,7 @@ export function Sidebar({
                 if (item.hideWhen === 'os-implementacao' && usaOsImplementacao) return false;
                 if (item.hideWhen === 'sem-clientes' && clientesAtendidos.length === 0) return false;
                 // Produto bloqueado continua no menu (com cadeado): a página abre com o pop-up de compra.
+                    if (bloqueiosValem && item.path && rotaEscondida(modulosEmpresa, item.path)) return false;
                     if (item.path && paginaOculta(modulosEmpresa, item.path) && !produtoBloqueadoNaRota(modulosEmpresa, item.path)) return false;
                 return true;
               });

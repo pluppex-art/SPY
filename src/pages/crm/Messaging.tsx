@@ -14,7 +14,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
 import { IA_AGENTS, podeVerIa, type IaAgentId } from "../../lib/iaAgents";
 
-// O Chatbot é um agente vendido à parte: a aba só existe para quem contratou o módulo.
+// O Chatbot é um agente vendido à parte: escondido, a aba some; com o cadeado ligado, mostra a oferta.
+import { useBloqueios } from "../../hooks/useBloqueios";
 const ChatbotPage = lazy(() => import("../chatbot/Chatbot"));
 
 type MessagingMode = "conversas" | "equipe" | "chatbot";
@@ -22,9 +23,13 @@ type MessagingMode = "conversas" | "equipe" | "chatbot";
 export default function Messaging() {
   const { isModuleEnabled } = useAuth();
   const temChatbot = isModuleEnabled("chatbot");
+  const { escondido } = useBloqueios();
+  const semChatbot = !temChatbot && escondido("chatbot");
   const [params, setParams] = useSearchParams();
   const abaUrl = params.get("aba");
   const [mode, setModeState] = useState<MessagingMode>(abaUrl === "equipe" ? "equipe" : abaUrl === "chatbot" ? "chatbot" : "conversas");
+  // Escondido: o endereço antigo do chatbot cai nas conversas.
+  if (semChatbot && mode === "chatbot") setModeState("conversas");
   const setMode = (m: MessagingMode) => {
     setModeState(m);
     const next = new URLSearchParams(params);
@@ -169,7 +174,7 @@ export default function Messaging() {
           { id: "conversas" as const, label: "Conversas", icon: MessageCircle, on: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25" },
           { id: "equipe" as const, label: "Equipe", icon: Users, on: "bg-blue-500/15 text-blue-400 border border-blue-500/25" },
           { id: "chatbot" as const, label: "Chatbot", icon: temChatbot ? Bot : Lock, on: "bg-violet-500/15 text-violet-400 border border-violet-500/25" },
-        ]).map((t) => (
+        ]).filter((t) => t.id !== "chatbot" || !semChatbot).map((t) => (
           <button
             key={t.id}
             type="button"

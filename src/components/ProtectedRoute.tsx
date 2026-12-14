@@ -1,5 +1,5 @@
 import { rotaOculta } from "../lib/paginasOcultas";
-import { produtoBloqueadoNaRota } from "../lib/travas";
+import { produtoBloqueadoNaRota, mostraCadeado } from "../lib/travas";
 import { useBloqueios } from "../hooks/useBloqueios";
 import React, { useEffect } from "react";
 import { toast } from "sonner";
@@ -7,7 +7,6 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useData } from "../contexts/DataContext";
 import { modulosDoCargo } from "../lib/cargosUsuario";
-import { skuDoModulo } from "../lib/catalogoSpy";
 import { ModuloBloqueado } from "./ModuloBloqueado";
 
 // Mesmos aliases do Sidebar/MobileNav para chaves de módulo equivalentes.
@@ -110,8 +109,8 @@ export function ProtectedRoute({
     if (key) {
       const mods = allTenantModules[key] || {};
       const aliases = MODULE_ALIASES[requireModule] || [requireModule];
-      // Módulo que se pode contratar mostra o cadeado com o preço; o resto continua voltando para o início.
-      if (!aliases.some((a) => !!mods[a])) return skuDoModulo(requireModule) ? <ModuloBloqueado modulo={requireModule}>{children}</ModuloBloqueado> : <ModuleDisabledRedirect />;
+      // Com o cadeado ligado, mostra o preço; o resto (inclusive o escondido) volta para o início.
+      if (!aliases.some((a) => !!mods[a])) return mostraCadeado(mods as Record<string, unknown>, requireModule) ? <ModuloBloqueado modulo={requireModule}>{children}</ModuloBloqueado> : <ModuleDisabledRedirect />;
     }
   }
 

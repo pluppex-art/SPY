@@ -3,7 +3,7 @@
  * Os módulos que cada produto liga vêm de ITENS_SPY (checkout). O quadro do admin e o menu com cadeado leem daqui.
  * Ao mudar uma trava no app, mude aqui também: tests/lib/travas.test.ts confere o endereço contra o App.tsx.
  */
-import { ITENS_SPY, SOBRE_O_MODULO } from "./catalogoSpy.js";
+import { ITENS_SPY, SOBRE_O_MODULO, skuDoModulo } from "./catalogoSpy.js";
 
 /** endereco = não abre nem digitando o endereço · tela = a própria tela mostra o cadeado · servidor = o servidor recusa ·
  *  aberta = some do menu, mas a tela abre pelo endereço · nenhuma = não há trava no sistema. */
@@ -83,4 +83,28 @@ export function produtoBloqueadoNaRota(modulos: Record<string, unknown> | null |
   const achado = PRODUTOS_E_TRAVAS.find((p) => !empresaTem(modulos, p.sku)
     && telasParaMarcar(p.sku).some((t) => (modulos[`pg:${t}`] === false || !SO_COM_MARCA.includes(p.sku)) && (caminho === t || caminho.startsWith(`${t}/`))));
   return achado ? ITENS_SPY[achado.sku].modulos[0] : null;
+}
+
+/**
+ * Produto que a empresa não tem fica ESCONDIDO: some do menu, das telas e da lista de módulos.
+ * O cadeado com a oferta só aparece onde o administrador ligar (`cadeado:<módulo>` = true em tenants.modules).
+ */
+export const chaveCadeado = (sku: string) => `cadeado:${ITENS_SPY[sku].modulos[0]}`;
+
+export function mostraCadeado(modulos: Record<string, unknown> | null | undefined, modulo: string): boolean {
+  const sku = skuDoModulo(modulo);
+  return !!sku && modulos?.[chaveCadeado(sku)] === true;
+}
+
+export function marcarCadeado(modulos: Record<string, boolean>, sku: string, ligar: boolean) {
+  const novo = { ...modulos };
+  if (ligar) novo[chaveCadeado(sku)] = true; else delete novo[chaveCadeado(sku)];
+  return novo;
+}
+
+/** O endereço é de um produto escondido? O cadastro de usuários (/app/equipe) faz parte de todo plano e nunca some. */
+export function rotaEscondida(modulos: Record<string, unknown> | null | undefined, caminho: string): boolean {
+  if (caminho === "/app/equipe") return false;
+  const modulo = produtoBloqueadoNaRota(modulos, caminho);
+  return !!modulo && !mostraCadeado(modulos, modulo);
 }

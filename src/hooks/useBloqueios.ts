@@ -1,4 +1,5 @@
 import { useAuth } from "../contexts/AuthContext";
+import { mostraCadeado } from "../lib/travas";
 
 /**
  * Os bloqueios da empresa aberta valem para quem está vendo? Sempre para o cliente. Para o administrador do SPY
@@ -10,11 +11,15 @@ export function useBloqueios() {
   const aberta = (activeTenantName || user?.tenantName || "").toLowerCase();
   const daCasa = !!(user?.isMaster || user?.partnerId);
   const chave = Object.keys(allTenantModules).find((k) => k.toLowerCase() === aberta);
+  const valem = !daCasa || aberta !== propria;
+  const modulos = chave ? (allTenantModules[chave] as Record<string, any>) : null;
   return {
-    valem: !daCasa || aberta !== propria,
+    valem,
+    /** O produto que falta some da tela (sem cadeado). Falso enquanto os módulos não carregam. */
+    escondido: (modulo: string) => valem && !!modulos && !mostraCadeado(modulos, modulo),
     /** verdadeiro quando é a equipe do SPY (ou parceiro) vendo como o cliente */
     comoCliente: daCasa && aberta !== propria,
     empresa: chave,
-    modulos: chave ? (allTenantModules[chave] as Record<string, any>) : null,
+    modulos,
   };
 }

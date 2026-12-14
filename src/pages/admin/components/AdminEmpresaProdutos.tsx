@@ -3,7 +3,7 @@
  * Mostra o estado real (a chave ausente conta como desligada, igual ao app) e grava só o que foi mudado.
  */
 import { useState, useEffect, useRef } from "react";
-import { Lock, LockOpen } from "lucide-react";
+import { EyeOff, Lock, LockOpen } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useData } from "../../../contexts/DataContext";
@@ -12,7 +12,7 @@ import { chavePagina, paginaOculta, paginasDoModulo } from "../../../lib/paginas
 import { chamarAgentes } from "../../../lib/agentesApi";
 import { modulosDeAgenteLigados } from "../../../lib/modulosDeAgente";
 import { SOBRE_O_MODULO } from "../../../lib/catalogoSpy";
-import { PRODUTOS_E_TRAVAS, aplicarAcesso, bloqueioIncompleto, telasParaMarcar } from "../../../lib/travas";
+import { PRODUTOS_E_TRAVAS, aplicarAcesso, bloqueioIncompleto, chaveCadeado, marcarCadeado, telasParaMarcar } from "../../../lib/travas";
 
 type Item = { chaves: string[]; nome: string; texto: string; sku?: string };
 const produto = (sku: string, ...chaves: string[]): Item => ({ sku, chaves, nome: SOBRE_O_MODULO[sku][0], texto: SOBRE_O_MODULO[sku][1] });
@@ -42,6 +42,14 @@ const ITENS = GRUPOS.flatMap((g) => g.itens);
 /** Telas que o bloqueio precisa marcar como ocultas para não abrirem. */
 const telasSemTrava = (i: Item): string[] => (i.sku ? telasParaMarcar(i.sku) : paginasDoModulo(i.chaves[0]).map((p) => p.path));
 const ligado = (mods: Record<string, unknown>, i: Item) => i.chaves.some((c) => mods[c] === true);
+type Estado = "liberado" | "cadeado" | "escondido";
+/** Sem produto vendido (base do sistema) não há cadeado: desligado é sempre escondido. */
+const estadoDe = (mods: Record<string, unknown>, i: Item): Estado => ligado(mods, i) ? "liberado" : i.sku && mods[chaveCadeado(i.sku)] === true ? "cadeado" : "escondido";
+const SELO: Record<Estado, { nome: string; cor: string; Icone: typeof Lock }> = {
+  liberado: { nome: "Liberado", cor: "bg-emerald-500/15 text-emerald-600", Icone: LockOpen },
+  cadeado: { nome: "Bloqueado", cor: "bg-rose-500/10 text-rose-600", Icone: Lock },
+  escondido: { nome: "Escondido", cor: "bg-slate-500/15 text-[var(--color-text-muted)]", Icone: EyeOff },
+};
 
 function Chave({ on }: { on: boolean }) {
   return (
@@ -60,7 +68,7 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
   const [selectedTenant, setSelectedTenant] = useState<string>(initialTenant || empresaAberta);
   const [activeModules, setActiveModules] = useState<Record<string, boolean>>({});
   const [simulationRole, setSimulationRole] = useState("Administrador / Sócio");
-  const [filtro, setFiltro] = useState<"todos" | "liberados" | "bloqueados">("todos");
+  const [filtro, setFiltro] = useState<"todos" | Estado>("todos");
   const [expandido, setExpandido] = useState<string | null>(null);
   const empresas = Object.keys(allTenantModules).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
@@ -91,10 +99,16 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
     toast.success(sucesso);
   };
 
-  const mudarAcesso = (item: Item, liberar: boolean) => {
-    const pergunta = liberar ? `Liberar ${item.nome} para ${selectedTenant}?` : `Bloquear ${item.nome} para ${selectedTenant}? As pessoas dessa empresa deixam de ter acesso.`;
+  const mudarAcesso = (item: Item, novo: Estado) => {
+    const pergunta = {
+      liberado: `Liberar ${item.nome} para ${selectedTenant}?`,
+      cadeado: `Mostrar ${item.nome} com cadeado para ${selectedTenant}? As pessoas dessa empresa veem a oferta, sem poder usar.`,
+      escondido: `Esconder ${item.nome} de ${selectedTenant}? Some do menu e das telas dessa empresa.`,
+    }[novo];
     if (!window.confirm(pergunta)) return;
-    void gravar(aplicarAcesso(activeModules, item.chaves, telasSemTrava(item), liberar), `${item.nome} ${liberar ? "liberado" : "bloqueado"} para ${selectedTenant}.`);
+    const base = aplicarAcesso(activeModules, item.chaves, telasSemTrava(item), novo === "liberado");
+    const feito = { liberado: "liberado", cadeado: "bloqueado com cadeado", escondido: "escondido" }[novo];
+    void gravar(item.sku ? marcarCadeado(base, item.sku, novo === "cadeado") : base, `${item.nome} ${feito} para ${selectedTenant}.`);
   };
 
   // Liga/desliga UMA página do módulo para a empresa (chave `pg:<rota>` = false quando oculta).
@@ -177,9 +191,10 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
   };
 
   const ativos = ITENS.filter((i) => ligado(activeModules, i)).length;
+  const quantos = (e: Estado) => ITENS.filter((i) => estadoDe(activeModules, i) === e).length;
   const painel = "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl";
 
-  const filtros: [typeof filtro, string][] = [["todos", `Todos (${ITENS.length})`], ["liberados", `Liberados (${ativos})`], ["bloqueados", `Bloqueados (${ITENS.length - ativos})`]];
+  const filtros: [typeof filtro, string][] = [["todos", `Todos (${ITENS.length})`], ["liberado", `Liberados (${ativos})`], ["cadeado", `Bloqueados (${quantos("cadeado")})`], ["escondido", `Escondidos (${quantos("escondido")})`]];
 
   return (
     <div className="space-y-5">
@@ -202,14 +217,14 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
             <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)} className={`h-8 px-3 rounded-lg border text-[11px] font-bold cursor-pointer ${filtro === id ? "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white" : "bg-transparent border-[var(--color-border-default)] text-[var(--color-text-muted)]"}`}>{nome}</button>
           ))}
         </div>
-        <p className="text-[11px] text-[var(--color-text-muted)] m-0">Para ver como o cliente vê, troque a empresa na barra superior: os bloqueios dela passam a valer para você também. Na sua própria empresa nada é bloqueado. A mudança é gravada na hora, e quem já está com o sistema aberto precisa recarregar a página.</p>
+        <p className="text-[11px] text-[var(--color-text-muted)] m-0"><strong>Escondido</strong> some para a empresa (é o padrão do que ela não contratou). <strong>Bloqueado</strong> aparece com cadeado e a oferta de compra. Para ver como o cliente vê, troque a empresa na barra superior: o que está escondido ou bloqueado passa a valer para você também. Na sua própria empresa nada é bloqueado. A mudança é gravada na hora, e quem já está com o sistema aberto precisa recarregar a página.</p>
         {selectedTenant !== empresaAberta && empresaAberta && (
           <p className="text-[11px] font-bold text-amber-600 m-0">O menu lateral que você vê é o de {empresaAberta}, não o desta empresa.</p>
         )}
       </Card>
 
       {GRUPOS.map((g) => {
-        const itens = g.itens.filter((i) => filtro === "todos" || ligado(activeModules, i) === (filtro === "liberados"));
+        const itens = g.itens.filter((i) => filtro === "todos" || estadoDe(activeModules, i) === filtro);
         if (itens.length === 0) return null;
         return (
           <section key={g.titulo} className="space-y-2">
@@ -218,6 +233,8 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
               {itens.map((item) => {
                 const id = item.chaves[0];
                 const on = ligado(activeModules, item);
+                const estado = estadoDe(activeModules, item);
+                const { nome: selo, cor, Icone } = SELO[estado];
                 const paginas = paginasDoModulo(id);
                 const visiveis = paginas.filter((pg) => !paginaOculta(activeModules, pg.path)).length;
                 const telas = telasSemTrava(item);
@@ -228,20 +245,25 @@ export function AdminEmpresaProdutos({ initialTenant, onTenantChange }: { initia
                   <article key={id} className={`${painel} p-4 flex flex-col gap-3 ${on ? "" : "!bg-[var(--color-surface-sunken)]"}`}>
                     <div className="flex items-start justify-between gap-2">
                       <h5 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">{item.nome}</h5>
-                      <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-black uppercase ${on ? "bg-emerald-500/15 text-emerald-600" : "bg-rose-500/10 text-rose-600"}`}>
-                        {on ? <LockOpen className="w-3 h-3" aria-hidden="true" /> : <Lock className="w-3 h-3" aria-hidden="true" />}
-                        {on ? "Liberado" : "Bloqueado"}
+                      <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-black uppercase ${cor}`}>
+                        <Icone className="w-3 h-3" aria-hidden="true" />{selo}
                       </span>
                     </div>
                     <p className="m-0 text-[11px] text-[var(--color-text-muted)] flex-1">{item.texto}</p>
-                    {aberta && <p className="m-0 text-[11px] font-bold text-amber-600">Bloqueio incompleto: parte ainda abre sem cadeado.</p>}
+                    {aberta && <p className="m-0 text-[11px] font-bold text-amber-600">Incompleto: parte ainda aparece para a empresa.</p>}
                     {semTela && <p className="m-0 text-[11px] text-[var(--color-text-muted)]">Sem tela no sistema: aqui só fica o registro do que foi contratado.</p>}
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, !on)} className={`h-9 px-4 rounded-lg border text-xs font-black cursor-pointer ${on ? "border-rose-500/40 text-rose-600 hover:bg-rose-500/10" : "bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white hover:opacity-90"}`}>
-                        {on ? "Bloquear" : "Liberar"}
-                      </button>
+                      {estado !== "liberado" && (
+                        <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, "liberado")} className="h-9 px-4 rounded-lg border text-xs font-black cursor-pointer bg-[var(--color-primary-blue)] border-[var(--color-primary-blue)] !text-white hover:opacity-90">Liberar</button>
+                      )}
+                      {estado !== "cadeado" && item.sku && !semTela && (
+                        <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, "cadeado")} className="h-9 px-3 rounded-lg border border-rose-500/40 text-xs font-black text-rose-600 hover:bg-rose-500/10 cursor-pointer">{on ? "Bloquear" : "Mostrar com cadeado"}</button>
+                      )}
+                      {estado !== "escondido" && (
+                        <button type="button" disabled={!selectedTenant} onClick={() => mudarAcesso(item, "escondido")} className="h-9 px-3 rounded-lg border border-[var(--color-border-default)] text-xs font-black text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)] cursor-pointer">Esconder</button>
+                      )}
                       {aberta && (
-                        <button type="button" onClick={() => mudarAcesso(item, false)} className="h-9 px-3 rounded-lg border border-amber-500/40 text-xs font-black text-amber-600 cursor-pointer">Bloquear de vez</button>
+                        <button type="button" onClick={() => mudarAcesso(item, estado)} className="h-9 px-3 rounded-lg border border-amber-500/40 text-xs font-black text-amber-600 cursor-pointer">Aplicar de vez</button>
                       )}
                       {on && paginas.length > 1 && (
                         <button type="button" aria-expanded={expandido === id} onClick={() => setExpandido(expandido === id ? null : id)} className="ml-auto text-[11px] font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer">

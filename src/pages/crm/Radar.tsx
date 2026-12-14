@@ -72,10 +72,11 @@ function initials(name?: string | null): string {
 export default function Radar() {
   const { leads, funis, addTask, sellerRestricted } = useData();
   const { activeTenantId, activeTenantName, user, isModuleEnabled, getTenantModules } = useAuth();
-  const { valem: bloqueiosValem } = useBloqueios();
+  const { valem: bloqueiosValem, escondido } = useBloqueios();
   // Pesquisa e grupos são o Radar contratado à parte; esfriando e esquentando fazem parte do CRM.
   // Enquanto os módulos não carregam, não mostra cadeado.
   const radarContratado = !bloqueiosValem || !Object.keys(getTenantModules(activeTenantName || user?.tenantName || "")).length || isModuleEnabled("radar");
+  const radarEscondido = !radarContratado && escondido("radar");
   const { formatCurrency } = useLocalization();
   const navigate = useNavigate();
 
@@ -299,7 +300,7 @@ export default function Radar() {
           { id: "bom" as const, label: "Esquentando", sub: "boas notícias", total: totalBoas, cor: "text-emerald-600" },
           { id: "pesquisa" as const, label: "Pesquisar", sub: "novas empresas", total: null as number | null, cor: "" },
           { id: "grupos" as const, label: "Grupos", sub: "WhatsApp acompanhado", total: null as number | null, cor: "" },
-        ]).map((t) => {
+        ]).filter((t) => !radarEscondido || t.id === "ruim" || t.id === "bom").map((t) => {
           const ativa = lado === t.id;
           return (
             <button

@@ -10,6 +10,8 @@ export interface SituacaoDaEmpresa {
   clientes: number;
   temAgenteDeVendas: boolean;
   temAgenteInterno: boolean;
+  /** Falso quando o Assessor está escondido da empresa: o passo de contratar não aparece. */
+  ofereceAgente?: boolean;
   /** Situação do WhatsApp de cada pessoa que já tem sessão ("CONNECTED", "DISCONNECTED"…). */
   sessoes: string[];
 }
@@ -27,7 +29,7 @@ export function primeirosPassos(s: SituacaoDaEmpresa): PrimeiroPasso[] {
     { id: "produtos", titulo: "Cadastre os seus produtos", comoFazer: "Com os produtos e preços, o sistema reconhece o que o cliente pediu.", botao: "Abrir produtos", destino: "/app/produtos", feito: s.produtos > 0 },
   ];
   if (!s.temAgenteDeVendas && !s.temAgenteInterno) {
-    passos.push({ id: "agente", titulo: "Adicione o Assessor Secreto", comoFazer: "Ele acompanha as conversas de venda no WhatsApp, cadastra e move os clientes sozinho. É um módulo à parte.", botao: "Ver como adicionar", destino: "/app/modulos", feito: false });
+    if (s.ofereceAgente !== false) passos.push({ id: "agente", titulo: "Adicione o Assessor Secreto", comoFazer: "Ele acompanha as conversas de venda no WhatsApp, cadastra e move os clientes sozinho. É um módulo à parte.", botao: "Ver como adicionar", destino: "/app/modulos", feito: false });
   } else {
     passos.push(
       { id: "sessao", titulo: "Crie a sessão do Assessor Secreto", comoFazer: `Em Equipe, abra a pessoa, vá em Assessores Secretos e toque em Criar sessão.${s.temAgenteInterno ? " A mesma sessão serve para o Agente Interno." : ""}`, botao: "Abrir equipe", destino: "/app/equipe", feito: s.sessoes.length > 0 },

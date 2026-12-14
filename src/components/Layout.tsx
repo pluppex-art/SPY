@@ -22,7 +22,7 @@ import { TelaCarregando } from "./ui/TelaCarregando";
 import { PilhaDeAvisos } from "../lib/avisos";
 import { useEntradaDaTela, telaDoCaminho } from "../hooks/useEntradaDaTela";
 import { useBloqueios } from "../hooks/useBloqueios";
-import { produtoBloqueadoNaRota } from "../lib/travas";
+import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../lib/travas";
 import { ModuloBloqueado } from "./ModuloBloqueado";
 
 /**
@@ -41,12 +41,13 @@ function AcessoPorPerfil({ children }: { children: React.ReactElement }) {
   return bloqueado ? <Navigate to="/app" replace /> : children;
 }
 
-/** Produto bloqueado para a empresa: a página aparece ao fundo, com o pop-up do cadeado e da compra por cima. */
+/** Produto que falta à empresa: escondido volta ao início; com o cadeado ligado, a página aparece ao fundo do pop-up. */
 function CadeadoDoProduto({ children }: { children: React.ReactElement }) {
   const { pathname } = useLocation();
   const { valem, modulos } = useBloqueios();
   const modulo = valem ? produtoBloqueadoNaRota(modulos, pathname) : null;
-  return modulo ? <ModuloBloqueado modulo={modulo}>{children}</ModuloBloqueado> : children;
+  if (valem && rotaEscondida(modulos, pathname)) return <Navigate to="/app" replace />;
+  return modulo && mostraCadeado(modulos, modulo) ? <ModuloBloqueado modulo={modulo}>{children}</ModuloBloqueado> : children;
 }
 
 export default function Layout() {
