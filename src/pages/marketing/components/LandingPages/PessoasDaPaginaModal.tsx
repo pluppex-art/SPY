@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Modal } from "../../../../components/ui/modal";
 import { supabase } from "../../../../lib/supabase";
 import { chaveDeOrigem, leadsDaOrigem, type LeadDaOrigem } from "../../../../lib/origemLead";
+import { dataParaArquivo, exportarXlsx } from "../../../../lib/exportXlsx";
+import { abasDaPagina, nomeDaPlanilha } from "../../../../lib/planilhaDaPagina";
 
 type Aba = "leads" | "visitas";
 const quando = (d: string) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -14,6 +17,7 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
   const [leads, setLeads] = useState<LeadDaOrigem[] | null>(null);
   const [visitas, setVisitas] = useState<any[] | null>(null);
   const [semVisitas, setSemVisitas] = useState(false);
+  const [exportando, setExportando] = useState(false);
 
   useEffect(() => {
     if (!pagina || !supabase) return;
@@ -23,16 +27,39 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
       .then(({ data, error }) => { setSemVisitas(!!error); setVisitas(data || []); });
   }, [pagina, abaInicial, tenantId]);
 
+  // Na tela aparecem as 200 visitas mais recentes; na planilha vão todas.
+  const exportar = async () => {
+    if (!pagina || !supabase || !leads) return;
+    setExportando(true);
+    try {
+      const todas: any[] = [];
+      for (let de = 0; !semVisitas; de += 1000) {
+        const { data, error } = await supabase.from("marketing_lp_visitas").select("criado_em,aparelho,origem,campanha").eq("tenant_id", tenantId).eq("pagina_id", pagina.id).order("criado_em", { ascending: false }).range(de, de + 999);
+        if (error) throw error;
+        todas.push(...(data || []));
+        if ((data?.length ?? 0) < 1000) break;
+      }
+      await exportarXlsx(nomeDaPlanilha(pagina.name, dataParaArquivo()), abasDaPagina(leads, todas));
+    } catch {
+      toast.error("Não foi possível gerar a planilha. Tente de novo.");
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const carregando = <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>;
   const vazio = (t: string) => <p className="text-sm text-slate-400 text-center py-10">{t}</p>;
 
   return (
     <Modal isOpen={!!pagina} onClose={onClose} maxWidth="max-w-2xl" title={pagina?.name || "Página"}>
       <div className="space-y-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {([["leads", `Leads${leads ? ` (${leads.length})` : ""}`], ["visitas", `Visitas${visitas && !semVisitas ? ` (${visitas.length})` : ""}`]] as const).map(([k, t]) => (
             <button key={k} type="button" onClick={() => setAba(k)} aria-pressed={aba === k} className={`px-3 h-9 rounded-lg text-xs font-bold border ${aba === k ? "border-orange-500 bg-orange-500/15 text-[var(--color-text-primary)]" : "border-white/10 text-slate-400"}`}>{t}</button>
           ))}
+          <button type="button" onClick={exportar} disabled={exportando || leads === null || visitas === null} className="ml-auto px-3 h-9 rounded-lg text-xs font-bold border border-white/10 text-[var(--color-text-primary)] flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+            {exportando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />} Exportar Excel
+          </button>
         </div>
         <div className="max-h-[55vh] overflow-y-auto">
           {aba === "leads" && (leads === null ? carregando : !leads.length ? vazio("Ninguém preencheu o formulário desta página ainda.") : (
