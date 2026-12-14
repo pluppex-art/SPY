@@ -16,6 +16,8 @@ import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
 import { chaveDeOrigem } from "../src/lib/origemLead.js";
 import { distribuirLead } from "./rodizioLeads.js";
+import { cartaoDaPagina, LEITOR_DE_LINK } from "./cartaoDaPagina.js";
+import { chaveDoEndereco } from "../src/lib/slugLP.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -152,6 +154,24 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     const { data } = await db!.from("marketing_landing_pages").select("*").eq("conteudo->>empresaSlug", m[1]).eq("conteudo->>slug", m[2]).eq("hospedada", true).is("deleted_at", null).order("created_at", { ascending: true }).limit(1);
     return data?.[0] ?? null;
   };
+
+  // Leitor de link (WhatsApp etc.) pedindo uma página de cliente: responde com o cartão da própria página.
+  app.use((req, res, next) => {
+    if ((req.method !== "GET" && req.method !== "HEAD") || !LEITOR_DE_LINK.test(String(req.headers["user-agent"] ?? ""))) return next();
+    const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "").split(",")[0].split(":")[0].trim().toLowerCase();
+    const porId = /^\/p\/([0-9a-f-]{36})\/?$/i.exec(req.path)?.[1] ?? "";
+    const chave = (UUID.test(porId) ? porId : chaveDoEndereco(host, req.path)).toLowerCase();
+    if (!chave) return next();
+    void limiter(req, res, async () => {
+      try {
+        const lp: any = db ? await acharPagina(chave) : null;
+        if (!lp || lp.hospedada !== true || lp.status !== "published") return void res.status(404).type("html").send("<!doctype html><title>Página não encontrada</title>");
+        const { data: tn } = await db!.from("tenants").select("name").eq("id", lp.tenant_id).maybeSingle();
+        const c = normalizarConteudoLP(lp.conteudo);
+        res.set("Cache-Control", "no-store").type("html").send(cartaoDaPagina({ nome: lp.name, empresa: tn?.name || "", html: c.html, favicon: c.favicon }, `https://${host}`, req.path));
+      } catch (e: any) { console.warn("[lp/cartao]", e?.message); res.status(500).end(); }
+    });
+  });
 
   /** Formulário da página controlado pelo sistema (campos e formato editados em Marketing › Formulários); null se a página usa o próprio. */
   const formularioDaPagina = async (lp: any) => {

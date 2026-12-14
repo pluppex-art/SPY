@@ -13,6 +13,16 @@
       "destination": "/api/index"
     },
     {
+      "source": "/p/:id",
+      "has": [{"type": "header", "key": "user-agent", "value": "(.*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|SkypeUriPreview).*|WhatsApp/.*)"}],
+      "destination": "/api/index"
+    },
+    {
+      "source": "/:pagina([a-z0-9][a-z0-9-]{1,38}[a-z0-9])",
+      "has": [{"type": "header", "key": "user-agent", "value": "(.*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|SkypeUriPreview).*|WhatsApp/.*)"}, {"type": "host", "value": "(?!(www|teste|app)\\.).+\\.spycrm\\.com\\.br"}],
+      "destination": "/api/index"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
