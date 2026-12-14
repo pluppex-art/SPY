@@ -169,7 +169,7 @@ function PaginaHtml({ id, cfg, previa }: { id: string; cfg: Cfg; previa: boolean
 
   return (
     <>
-      <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />
+      <iframe ref={frame} key={tela} title={cfg.titulo} srcDoc={doc} allow="autoplay" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" className="block w-full border-0" style={{ height: "100dvh", background: "#fff" }} />
       {/* YouTube, Vimeo e Drive não tocam dentro do iframe isolado: o player abre aqui, por cima da página. */}
       {verVideo && video?.tipo === "iframe" && (
         <div role="dialog" aria-modal="true" aria-label="Vídeo" onClick={() => setVerVideo(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
