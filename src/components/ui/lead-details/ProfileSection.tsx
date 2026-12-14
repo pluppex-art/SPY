@@ -15,6 +15,9 @@ import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
 import { ResumoAtendimentoCard } from "./ResumoAtendimentoCard";
 import { ContatoPessoalCard } from "./ContatoPessoalCard";
+import { UsuariosCard } from "./UsuariosCard";
+import { usuariosDoLead } from "../../../lib/usuariosDoLead";
+import { PLUPPEX_TENANT_ID } from "../../../lib/supabase";
 import { leadInterestEstimate } from "./LeadDetailsModal.helpers";
 
 interface ProfileSectionProps {
@@ -222,6 +225,11 @@ export function ProfileSection({
 
       {/* ── Etiqueta "Pessoal": o Assessor Secreto ignora o número ── */}
       {lead?.id && <ContatoPessoalCard key={`pessoal-${lead.id}`} leadId={lead.id} customFields={leadAtual?.customFields} updateLead={updateLead} />}
+
+      {/* ── Usuários: só a SPY vende por usuário; nas outras empresas aparece se já houver número ── */}
+      {lead?.id && (lead.tenant_id === PLUPPEX_TENANT_ID || usuariosDoLead(leadAtual?.customFields)) && (
+        <UsuariosCard key={`usuarios-${lead.id}`} leadId={lead.id} customFields={leadAtual?.customFields} updateLead={updateLead} />
+      )}
 
       {/* ── Main Data Form ── */}
       <ProfileDataForm
