@@ -24,6 +24,8 @@ export interface RepescagemAurora {
   numeroTeste: string;
   /** conversas que pararam antes desta data nunca são chamadas (evita disparo em massa ao ligar) */
   ativadoEm: string;
+  /** prazo próprio por funil, em minutos, pelo id do funil (ex.: Jantar 30, Cursos 1440); funil sem prazo usa `horas` */
+  minutosPorFunil: Record<string, number>;
 }
 
 export const MENSAGEM_REPESCAGEM = "Oi, {cliente}! Aqui é a Aurora, assistente de {vendedor}. Nossa conversa ficou parada: ainda posso te ajudar? Responda aqui e {vendedor} chama você pelo WhatsApp de sempre.";
@@ -34,7 +36,7 @@ export const numeroDaAurora = (tenantId: string) => "aurora-repescagem-" + tenan
 
 export const REPESCAGEM_PADRAO: RepescagemAurora = {
   ativo: false, horas: 48, inicio: "09:00", fim: "18:00", dias: [1, 2, 3, 4, 5, 6],
-  limiteDia: 10, intervaloDias: 30, mensagem: "", modoTeste: true, numeroTeste: "", ativadoEm: "",
+  limiteDia: 10, intervaloDias: 30, mensagem: "", modoTeste: true, numeroTeste: "", ativadoEm: "", minutosPorFunil: {},
 };
 
 /** Mensagem do que falta para poder salvar, ou null quando está tudo certo. */
@@ -43,6 +45,7 @@ export function erroRepescagem(c: RepescagemAurora): string | null {
   if (!(c.horas >= 1)) return "Informe depois de quantas horas sem resposta a Aurora deve chamar o cliente.";
   if (!(c.limiteDia >= 1 && c.limiteDia <= 30)) return "O limite por dia em cada número vai de 1 a 30.";
   if (!(c.intervaloDias >= 7)) return "Espere ao menos 7 dias para chamar o mesmo cliente de novo.";
+  if (Object.values(c.minutosPorFunil ?? {}).some((m) => !(m >= 1))) return "O prazo de cada funil precisa ser de pelo menos 1 minuto.";
   if (!c.dias.length) return "Marque ao menos um dia de envio.";
   if (!c.inicio || !c.fim || c.inicio >= c.fim) return "O fim do horário de envio precisa ser depois do início.";
   if (c.modoTeste && c.numeroTeste.replace(/\D/g, "").length < 10) return "No modo de teste, informe o número com DDD que vai fazer o papel de cliente.";

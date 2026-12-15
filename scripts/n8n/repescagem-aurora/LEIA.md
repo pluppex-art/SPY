@@ -15,6 +15,10 @@ conectada por QR na própria tela (`server/repescagemNumero.ts`). Sem número co
 | Regras | `regras.cjs` (nó "Decidir"), testes em `tests/crm/repescagemAurora.test.ts` |
 | Histórico | `aurora_audit_log`: `repescagem_chamada`, `repescagem_entregue`, `repescagem_falha`, `repescagem_resposta`, `repescagem_recusa` |
 
+## Prazo por funil
+
+`minutosPorFunil` (id do funil -> minutos) na configuração dá a cada funil um prazo próprio (ex.: Jantar 30, Cursos 1440). O fluxo lê o funil principal do lead em aberto (`lead_funis`, nó "Funis dos Leads"); funil sem prazo, lead sem funil e modo de teste usam o prazo geral (`horas`; 5 minutos no teste). Tela: Configurações › CRM › SLA › "Prazo por funil".
+
 ## Travas
 
 - Vem **desligada** e em **modo de teste** (só o número de teste faz o papel de cliente, após 5 minutos).
