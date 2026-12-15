@@ -9,7 +9,8 @@
  */
 import express, { type Express, type Request, type Response, type NextFunction, type RequestHandler } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { upsertLead } from "./leadUpsert.js";
+import { upsertLead, moverLeadParaEtapa, acharLead } from "./leadUpsert.js";
+import { timingSafeEqual } from "node:crypto";
 import { registrarAprovacaoConteudo } from "./aprovacaoConteudo.js";
 import { CAMPOS_PADRAO, normalizarCampos, telefoneBrValido, validarRespostas } from "../src/lib/formularioCampos.js";
 import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
@@ -76,6 +77,29 @@ export const corsPublicoMarketing: RequestHandler = (req: Request, res: Response
 };
 
 interface Deps { supabaseService: SupabaseClient | null; limiter: RequestHandler; /** Limite mais folgado só para os beacons de visita/clique/conversão (um clique rápido não pode gastar a cota da conversão). */ trackLimiter?: RequestHandler }
+
+/** Procura o primeiro valor de texto/número de uma das chaves (em qualquer nível do aviso). */
+function achar(o: any, chaves: string[], prof = 0): string {
+  if (!o || typeof o !== "object" || prof > 5) return "";
+  for (const k of Object.keys(o)) if (chaves.includes(k.toLowerCase()) && (typeof o[k] === "string" || typeof o[k] === "number") && String(o[k]).trim()) return String(o[k]).trim();
+  for (const k of Object.keys(o)) { if (o[k] && typeof o[k] === "object") { const r = achar(o[k], chaves, prof + 1); if (r) return r; } }
+  return "";
+}
+
+/** Entende o aviso de plataformas de pagamento (Hotmart, Kiwify, Eduzz e parecidas) sem depender de um formato só. */
+export function lerAvisoDePagamento(b: any): { tipo: "abandonou" | "aguardando" | "pagou" | "reembolsou" | null; email: string; telefone: string; nome: string; valor: number; bruto: string } {
+  const bruto = achar(b, ["event", "evento", "webhook_event_type", "event_type", "status", "order_status", "type"]).slice(0, 60);
+  const t = bruto.toLowerCase();
+  const tipo = /refund|chargeback|cancel|reembols|estorn/.test(t) ? "reembolsou"
+    : /abandon|shopping_cart|cart/.test(t) ? "abandonou"
+    : /waiting|pending|pix_created|billet|boleto|aguardando|pix_gerado/.test(t) ? "aguardando"
+    : /approved|paid|complete|aprovad|pago|pagou/.test(t) ? "pagou" : null;
+  const email = achar(b, ["email", "buyer_email", "customer_email"]).toLowerCase().slice(0, 200);
+  const telefone = achar(b, ["phone", "telefone", "mobile", "checkout_phone", "phone_number", "whatsapp", "cel", "celular"]).replace(/[^\d+]/g, "").slice(0, 20);
+  const nome = achar(b, ["full_name", "name", "nome", "buyer_name", "customer_name"]).replace(/[<>]/g, "").slice(0, 200);
+  const v = Number(achar(b, ["value", "valor", "price", "amount", "charge_amount", "total"]).replace(",", "."));
+  return { tipo: tipo as any, email, telefone, nome, valor: Number.isFinite(v) && v > 0 && v < 1e7 ? v : 0, bruto };
+}
 
 export function registerMarketingPublicRoutes(app: Express, { supabaseService: db, limiter, trackLimiter }: Deps) {
   // Aprovação de conteúdo pelo cliente (link público /aprovar/:token).
@@ -231,6 +255,43 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     } catch (e: any) {
       console.error("[lp/config]", e?.message);
       res.status(500).json({ error: "Não foi possível abrir a página agora." });
+    }
+  });
+
+  /**
+   * Aviso da plataforma de pagamento (Hotmart, Kiwify, Eduzz…) para esta página: POST /api/public/lp/:id/webhook?token=…
+   * O tipo do aviso (carrinho abandonado, Pix gerado, pago, reembolso) escolhe a regra da página: funil e etapa para onde o lead vai.
+   * Aviso sem regra configurada é ignorado (responde 200 para a plataforma não reenviar).
+   */
+  app.post("/api/public/lp/:id/webhook", limiter, async (req, res) => {
+    try {
+      if (!db) return res.status(503).json({ error: "Indisponível" });
+      const id = String(req.params.id);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).json({ error: "Não encontrado" });
+      const { data: lp } = await db.from("marketing_landing_pages").select("id,tenant_id,name,conteudo").eq("id", id).is("deleted_at", null).maybeSingle();
+      const conteudo = lp ? normalizarConteudoLP(lp.conteudo) : null;
+      const dado = Buffer.from(String(req.query.token ?? "")), certo = Buffer.from(conteudo?.webhookToken ?? "");
+      if (!lp || !conteudo || !certo.length || dado.length !== certo.length || !timingSafeEqual(dado, certo)) return res.status(401).json({ error: "Chave inválida" });
+      const aviso = lerAvisoDePagamento(req.body);
+      if (!aviso.tipo) return res.json({ success: true, ignorado: "evento desconhecido" });
+      const regra = conteudo.eventos[aviso.tipo];
+      if (!regra) return res.json({ success: true, ignorado: "sem regra para este evento" });
+      if (!aviso.email && !aviso.telefone) return res.json({ success: true, ignorado: "sem contato" });
+      const chave = `pagamento_${id.slice(0, 8)}`;
+      // Aviso atrasado de carrinho/Pix não puxa de volta quem já pagou.
+      if (aviso.tipo === "abandonou" || aviso.tipo === "aguardando") {
+        const l = await acharLead(db, lp.tenant_id, aviso.telefone, aviso.email);
+        if (l?.customFields && typeof l.customFields === "object" && (l.customFields as any)[chave] === "pagou") return res.json({ success: true, ignorado: "já pagou" });
+      }
+      const r = await moverLeadParaEtapa(db, lp.tenant_id, {
+        name: aviso.nome, email: aviso.email, phone: aviso.telefone, source: `Landing page: ${lp.name}`, funil: { id: regra.funilId, etapa: regra.etapa },
+        nota: `Pagamento (${lp.name}): ${aviso.tipo === "abandonou" ? "entrou no checkout e não pagou" : aviso.tipo === "aguardando" ? "gerou Pix/boleto e ainda não pagou" : aviso.tipo === "pagou" ? "pagou" : "reembolso/cancelamento"}${aviso.bruto ? ` [${aviso.bruto}]` : ""}.`,
+        value: aviso.tipo === "pagou" ? aviso.valor : undefined, marcas: { [chave]: aviso.tipo },
+      });
+      res.json({ success: true, movido: !!r });
+    } catch (e: any) {
+      console.error("[lp/webhook]", e?.message);
+      res.status(500).json({ error: "Falha ao processar" });
     }
   });
 

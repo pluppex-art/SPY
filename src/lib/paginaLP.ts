@@ -44,7 +44,19 @@ export interface ConteudoLP {
   funilId: string;
   /** Posição (0 = primeira) da etapa do funil em que o lead entra. */
   funilEtapa: number;
+  /** Chave secreta do endereço de webhook da página (plataforma de pagamento → SPY). */
+  webhookToken: string;
+  /** O que fazer com o lead a cada aviso da plataforma de pagamento: funil e etapa para onde ele vai. */
+  eventos: Partial<Record<EventoPagamento, { funilId: string; etapa: number }>>;
 }
+
+export const EVENTOS_PAGAMENTO = [
+  { id: "abandonou", nome: "Entrou no checkout e não pagou (carrinho abandonado)" },
+  { id: "aguardando", nome: "Gerou Pix ou boleto e ainda não pagou" },
+  { id: "pagou", nome: "Pagou (compra aprovada)" },
+  { id: "reembolsou", nome: "Pediu reembolso ou cancelou" },
+] as const;
+export type EventoPagamento = (typeof EVENTOS_PAGAMENTO)[number]["id"];
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
 export const HTML_LP_MAX = 300_000;
@@ -76,6 +88,8 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   irAposEnvio: "",
   funilId: "",
   funilEtapa: 0,
+  webhookToken: "",
+  eventos: {},
 };
 
 /** Endereço de destino depois do envio, já com os dados de quem preencheu (o checkout não pergunta de novo). */
@@ -130,6 +144,14 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     whatsappDe: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.whatsappDe ?? "")) ? String(raw.whatsappDe) : "",
     irAposEnvio: /^https:\/\/[^\s"'<>]+$/i.test(texto(raw?.irAposEnvio, 600)) ? texto(raw.irAposEnvio, 600) : "",
     funilId: /^[A-Za-z0-9_-]{1,80}$/.test(String(raw?.funilId ?? "")) ? String(raw.funilId) : "",
+    webhookToken: /^[A-Za-z0-9]{16,64}$/.test(String(raw?.webhookToken ?? "")) ? String(raw.webhookToken) : "",
+    eventos: Object.fromEntries(EVENTOS_PAGAMENTO.flatMap(({ id }) => {
+      const r = raw?.eventos?.[id];
+      const f = String(r?.funilId ?? "");
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(f)) return [];
+      const n = Number(r?.etapa);
+      return [[id, { funilId: f, etapa: Number.isInteger(n) && n >= 0 && n <= 60 ? n : 0 }]];
+    })),
     funilEtapa: Number.isInteger(Number(raw?.funilEtapa)) && Number(raw?.funilEtapa) >= 0 && Number(raw?.funilEtapa) <= 60 ? Number(raw.funilEtapa) : 0,
   };
 }
