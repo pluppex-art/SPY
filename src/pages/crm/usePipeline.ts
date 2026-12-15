@@ -8,7 +8,7 @@ import { useLocalization } from "../../contexts/LocalizationContext";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes";
-import { leadCity, cityKey, groupCities } from "../../lib/leadLocation";
+import { leadCity, cityKey, groupCities, CIDADES_EVENTO_KEY } from "../../lib/leadLocation";
 import { useSavedFunil } from "../../hooks/useSavedFunil";
 import { normalizeText } from "../../lib/utils";
 import { supabase } from "../../lib/supabase";
@@ -196,10 +196,20 @@ export function usePipeline() {
   // município na qualificação — ver CompanyBlock.tsx/NewLeadModal.tsx) — só
   // lista cidade que algum lead do pipeline atual realmente tem, nunca a
   // lista inteira de municípios do Brasil.
-  const citiesList = useMemo(() => [
-    "Todos",
-    ...groupCities(pipelineLeads.map((l: any) => leadCity(l))).map((g) => g.label), // "Palmas", "PALMAS" e "Palmas/TO" viram uma só
-  ], [pipelineLeads]);
+  // Se a empresa cadastrou as cidades com evento (Configurações › CRM › Origens), o filtro mostra só elas;
+  // cidade solta que veio do tráfego (ex.: Brasília, Boa Vista) não vira opção. Sem cadastro, mostra todas.
+  const cidadesEvento = appSettings?.[CIDADES_EVENTO_KEY] as string[] | undefined;
+  const citiesList = useMemo(() => {
+    const permitidas = Array.isArray(cidadesEvento) && cidadesEvento.length > 0
+      ? new Set(cidadesEvento.map((c) => cityKey(c)))
+      : null;
+    return [
+      "Todos",
+      ...groupCities(pipelineLeads.map((l: any) => leadCity(l)))
+        .filter((g) => !permitidas || permitidas.has(g.key))
+        .map((g) => g.label), // "Palmas", "PALMAS" e "Palmas/TO" viram uma só
+    ];
+  }, [pipelineLeads, cidadesEvento]);
 
   // Etapa selecionada que não existe mais no funil ativo (trocou de funil) volta pra "Todas".
   useEffect(() => {
