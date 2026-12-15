@@ -275,3 +275,6 @@
 .ck-loja.ck-claro .ck-resumo__topo h2, .ck-loja.ck-claro .ck-grade--loja form h2 { color: #0b1120; }
 .ck-loja.ck-claro .ck-acoes .sp-btn--primary { color: #ffffff; }
 .ck-loja.ck-claro .ck-qtd button { background: #ffffff; color: #0b1120; }
+.ck-valor { margin-bottom: 14px; }
+.ck-grade--loja > .ck-cartao > .ck-centro { max-width: 460px; width: 100%; margin-inline: auto; }
+@media (min-width: 920px) { .ck-grade--loja > .ck-cartao > .ck-centro { margin-inline: 0 auto; } }

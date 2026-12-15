@@ -472,7 +472,7 @@ export default function Checkout() {
     </>
   );
 
-  const lojinha = unica && !pedido && !obrigado;
+  const lojinha = unica && !obrigado;
 
   return (
     <div className={`sp-root sv ck${unica ? " ck-claro" : ""}${lojinha ? " ck-loja" : ""}`}>
@@ -703,7 +703,7 @@ export default function Checkout() {
                   <span className="ck-selo"><img src="/spy-icon.png" alt="" width={56} height={56} /></span>
                   <div><span>{lojinha ? "Assinar o SPY" : t.seuPedido}</span><h2>{lojinha ? "Inteligência Comercial" : (pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
                 </div>
-                {lojinha && !single && <div className="ck-escolhas">{escolhas}</div>}
+                {lojinha && !single && !pedido && <div className="ck-escolhas">{escolhas}</div>}
                 {detalhe?.plan.features.length ? (() => {
                   const lista = <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>;
                   return listaRecolhida
