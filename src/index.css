@@ -210,18 +210,18 @@ html.dark {
     height: 12px;
   }
   ::-webkit-scrollbar-track:horizontal {
-    background: rgba(156, 163, 175, 0.12);
+    background: rgba(255, 255, 255, 0.14);
     border-radius: 10px;
   }
   ::-webkit-scrollbar-thumb:horizontal {
-    background: rgba(156, 163, 175, 0.55);
+    background: rgba(226, 232, 240, 0.7);
     border-radius: 10px;
     border: 2px solid transparent;
     background-clip: padding-box;
     min-width: 48px;
   }
   ::-webkit-scrollbar-thumb:horizontal:hover {
-    background: rgba(156, 163, 175, 0.8);
+    background: rgba(248, 250, 252, 0.92);
     background-clip: padding-box;
   }
   /* "scrollbar-none" esconde a barra nos dois sentidos. Onde a área também rola para os lados, a barra volta
