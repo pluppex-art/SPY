@@ -7,13 +7,14 @@ import { supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
-import { Perguntas } from "../vendas/comum";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import { CheckoutBarraDoDono } from "./CheckoutBarraDoDono";
 import { useAuth } from "../../contexts/AuthContext";
 import { CartaoStripe, dataBr, ehCartaoAberto, type CartaoAberto } from "../../components/pagamento/CartaoStripe";
+import "../landing/landing.css";
+import "../vendas/vendas.css";
 import "./checkout.css";
 
 type Quote = {
@@ -180,7 +181,8 @@ export default function Checkout() {
 
   const [marcadosNoLink] = useState(() => Object.keys(marcadosNaUrl(params)));
   const { doPlano, adicionais, destaques } = useMemo(() => itensDosPassos(catalogo, marcadosNoLink, pagina.lugares), [catalogo, marcadosNoLink, pagina]);
-  const temAdicionais = adicionais.length > 0;
+  /** Os cartões de adicionais (Radar, Júlia…) ficam desligados na compra nova por enquanto: só plano e usuários. */
+  const temAdicionais = adicionais.length > 0 && (renovar || avulso);
   const etapas = renovar ? ["pagamento"] : avulso ? ["adicionais", "pagamento"] : single ? ["dados", "pagamento"] : temAdicionais ? ["plano", "adicionais", "dados", "pagamento"] : ["plano", "dados", "pagamento"];
   const NOMES: Record<string, string> = { plano: t.etapaPlano, adicionais: t.etapaAdicionais, dados: t.etapaDados, pagamento: t.etapaPagamento };
   const payIdx = etapas.length - 1;
@@ -399,7 +401,7 @@ export default function Checkout() {
   const voltar = (n: number) => (<button type="button" className="sp-btn sp-btn--outline" onClick={() => irPara(n)}><ArrowLeft size={18} aria-hidden="true" /> {t.botaoVoltar}</button>);
 
   // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
-  const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />;
+  const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : (metodo === "cartao" ? <CreditCard size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />);
   const seta = <ArrowRight size={18} aria-hidden="true" />;
   const rotuloPagar = metodo === "cartao" ? "Continuar para o cartão" : t.botaoPix;
   const acoes = renovar || pedido ? null
@@ -473,11 +475,11 @@ export default function Checkout() {
   const lojinha = unica && !pedido && !obrigado;
 
   return (
-    <div className={`sp-root sv ck${lojinha ? " ck-loja" : ""}`}>
+    <div className={`sp-root sv ck${unica ? " ck-claro" : ""}${lojinha ? " ck-loja" : ""}`}>
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
-            <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} decoding="async" />
+            <img className="sp-brand__img" src={unica ? "/logo-spy-inteligencia-comercial.svg" : "/logo-topbar.webp"} alt="SPY, Inteligência Comercial" width={unica ? 175 : 720} height={unica ? 64 : 320} decoding="async" />
           </Link>
           <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {lojinha && cartaoNoPedido ? "Pagamento seguro" : t.seloPagamento}</span>
         </div>
@@ -558,7 +560,7 @@ export default function Checkout() {
               {cartaoAberto && (
                 <div className="ck-cartao-form">
                   <p className="ck-texto">Cartão da mensalidade: {brl(cartaoAberto.valorCents)} por mês, a primeira cobrança em <strong>{dataBr(cartaoAberto.primeiraCobranca)}</strong>. Sem fidelidade: cancele quando quiser.</p>
-                  <CartaoStripe aberto={cartaoAberto} escuro classeBotao="sp-btn sp-btn--primary" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" onConfirmado={confirmarCartao} onCancelar={() => setCartaoAberto(null)} />
+                  <CartaoStripe aberto={cartaoAberto} escuro={!unica} classeBotao="sp-btn sp-btn--primary" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" onConfirmado={confirmarCartao} onCancelar={() => setCartaoAberto(null)} />
                 </div>
               )}
               {cartaoLigado && <p className="ck-aviso" role="status"><CheckCircle2 size={20} aria-hidden="true" /> Cartão cadastrado. A cobrança automática começa em {dataBr(cartaoLigado)}.</p>}
@@ -639,7 +641,7 @@ export default function Checkout() {
                     ) : cartaoPedido ? (
                       <div className="ck-cartao-form">
                         {renovaNoCartao && <p className="ck-texto">Depois deste pagamento, a mensalidade seguinte é cobrada automaticamente neste cartão. Sem fidelidade: cancele quando quiser.</p>}
-                        <CartaoStripe aberto={cartaoPedido} modo="pagamento" escuro classeBotao="sp-btn sp-btn--primary ck-largo" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" rotuloBotao={`Pagar ${brl(pedido!.totalCents)}`} onConfirmado={confirmarPagamentoCartao} />
+                        <CartaoStripe aberto={cartaoPedido} modo="pagamento" escuro={!unica} classeBotao="sp-btn sp-btn--primary ck-largo" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" rotuloBotao={`Pagar ${brl(pedido!.totalCents)}`} onConfirmado={confirmarPagamentoCartao} />
                         <button type="button" className="sp-btn sp-btn--outline ck-largo" onClick={novoPedido}>{t.botaoVoltar}</button>
                       </div>
                     ) : <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Abrindo o pagamento seguro…</p>}
@@ -749,15 +751,8 @@ export default function Checkout() {
             </div>
           )}
 
-          {aberto && !obrigado && !renovar && !avulso && pagina.mostrar.depois && (
-            <>
-              <h2 className="sp-h2 ck-titulo">{t.tituloDepois}</h2>
-              <Depois etapas={depois} />
-            </>
-          )}
         </div>
 
-        {aberto && !obrigado && !renovar && !avulso && pagina.mostrar.perguntas && pagina.perguntas.length > 0 && <Perguntas itens={pagina.perguntas} titulo={t.tituloPerguntas} />}
       </main>
 
       <footer className="sv-rodape">

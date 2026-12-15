@@ -258,3 +258,20 @@
 @media (min-width: 920px) { .ck-grade--loja > .ck-resumo > form.ck-cupom { display: flex; margin: 14px 0 0 auto; width: 100%; max-width: 460px; } }
 .ck-grade--loja .ck-resumo form.ck-cupom { display: flex; }
 .ck-grade--loja .ck-cupom input { flex: 1; min-width: 0; }
+
+/* Loja clara: branco com roxo (compra nova) */
+.sp-root.ck.ck-loja { background: #ffffff; }
+.ck-loja.ck-claro .ck-grade--loja > .ck-resumo { background: linear-gradient(180deg, #f5f3ff 0%, #ede9fe 100%); border-right: 1px solid #e4defc; }
+.ck-claro .ck-ciclo button[aria-checked="true"], .ck-claro .ck-faixas > [aria-checked="true"], .ck-claro .ck-plano__nome em { color: #ffffff; }
+.ck-claro .ck-ciclo button[aria-checked="true"] em { background: #ffffff; color: #15803d; }
+.ck-claro .ck-ciclo em { background: #dcfce7; color: #15803d; }
+.ck-claro .ck-promo, .ck-claro .ck-desconto, .ck-claro .ck-contas .ck-desconto dt, .ck-claro .ck-gratis, .ck-claro .ck-economia { color: #15803d; }
+.ck-loja.ck-claro .ck-escolhas .ck-plano { background: #ffffff; }
+.ck-loja.ck-claro .ck-plano[aria-checked="true"] { background: #ffffff; box-shadow: inset 0 0 0 1px var(--sp-brand), 0 10px 30px -18px var(--sp-glow); }
+.ck-loja.ck-claro .ck-faixas > * { background: #ffffff; color: #0b1120; }
+.ck-loja.ck-claro .ck-faixas > [aria-checked="true"] { background: var(--sp-brand); color: #ffffff; }
+.ck-loja.ck-claro .ck-metodo { background: #ffffff; }
+.ck-loja.ck-claro .ck-metodo[aria-checked="true"] { background: var(--sp-brand-tint); }
+.ck-loja.ck-claro .ck-resumo__topo h2, .ck-loja.ck-claro .ck-grade--loja form h2 { color: #0b1120; }
+.ck-loja.ck-claro .ck-acoes .sp-btn--primary { color: #ffffff; }
+.ck-loja.ck-claro .ck-qtd button { background: #ffffff; color: #0b1120; }
