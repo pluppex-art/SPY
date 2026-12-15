@@ -1,4 +1,5 @@
-import { Search, Filter, Briefcase, Zap, MapPin, Layers, Link2, Package } from "lucide-react";
+import { Search, Filter, Briefcase, Zap, MapPin, Layers, Link2, Package, Users } from "lucide-react";
+import { PORTES } from "../../../../lib/porteDoLead";
 import { DateRangeFilter } from "../../../../components/ui/DateRangeFilter";
 
 interface PipelineFilterBarProps {
@@ -15,6 +16,8 @@ interface PipelineFilterBarProps {
   companiesList: string[];
   productFilter: string;
   setProductFilter: (p: string) => void;
+  porteFilter: string;
+  setPorteFilter: (p: string) => void;
   productsList: { id: string; name: string }[];
   cityFilter: string;
   setCityFilter: (c: string) => void;
@@ -42,6 +45,7 @@ export function PipelineFilterBar({
   selectedFunilId, setSelectedFunilId, searchQuery, setSearchQuery,
   companyFilter, setCompanyFilter, companiesList,
   productFilter, setProductFilter, productsList,
+  porteFilter, setPorteFilter,
   cityFilter, setCityFilter, citiesList,
   clientFilter, setClientFilter, clientsList,
   sellerFilter, setSellerFilter, sellers,
@@ -119,6 +123,18 @@ export function PipelineFilterBar({
         >
           <option value="Todos" className="bg-[var(--color-surface-elevated)]">Todos os produtos</option>
           {productsList.map(p => <option key={p.id} value={p.id} className="bg-[var(--color-surface-elevated)]">{p.name}</option>)}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-1.5 bg-[var(--color-surface-elevated)] px-3 rounded-[var(--radius-control)] border border-[var(--color-border-default)] h-[42px] sm:h-[38px] min-w-0 sm:max-w-[180px] lg:flex-1 lg:basis-0 lg:min-w-[110px] lg:max-w-[150px]">
+        <Users className="w-3 h-3 text-[var(--color-text-muted)] shrink-0" />
+        <select
+          className="bg-transparent border-none text-[var(--color-text-primary)] focus:outline-none text-xs font-bold cursor-pointer w-full truncate"
+          value={porteFilter}
+          onChange={(e) => setPorteFilter(e.target.value)}
+        >
+          <option value="Todos" className="bg-[var(--color-surface-elevated)]">Todos os portes</option>
+          {PORTES.map(p => <option key={p} value={p} className="bg-[var(--color-surface-elevated)]">{p}</option>)}
         </select>
       </div>
 

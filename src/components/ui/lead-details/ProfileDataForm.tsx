@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  Mail, Phone, Building2, User, FileCheck, Briefcase, DollarSign, Lock, Edit, Search, Package, Repeat, MapPin, Factory,
+  Mail, Phone, Building2, User, FileCheck, Briefcase, DollarSign, Lock, Edit, Search, Package, Repeat, MapPin, Factory, Users,
 } from "lucide-react";
 import { formatCNPJ } from "../../../lib/utils";
 import { CityAutocomplete } from "../CityAutocomplete";
@@ -247,6 +247,25 @@ export function ProfileDataForm({
             onFocus={() => setIsEditingInline(true)}
             onChange={(e) => setCustomFieldsState((prev) => ({ ...prev, setor: e.target.value }))}
             className={isEditingInline ? inputActiveClass : viewCls(customFieldsState.setor ? "text-[var(--color-text-primary)] font-semibold" : "text-[var(--color-text-faint)]")}
+          />
+        </div>
+
+        <div className="p-3">
+          <div
+            className="text-[10px] font-bold text-[var(--color-text-faint)] mb-1 uppercase tracking-wider flex items-center gap-1"
+            title="Quantidade de colaboradores da empresa. Define o porte do lead (menos de 5 / 5 ou mais), usado no filtro do funil."
+          >
+            <Users className="w-3 h-3 text-[var(--color-text-muted)]" /> Nº de Colaboradores
+          </div>
+          <input
+            type="number"
+            min={0}
+            inputMode="numeric"
+            value={(customFieldsState.colaboradores as string | number | undefined) ?? ""}
+            placeholder="Não informado"
+            onFocus={() => setIsEditingInline(true)}
+            onChange={(e) => setCustomFieldsState((prev) => ({ ...prev, colaboradores: e.target.value === "" ? "" : Number(e.target.value) }))}
+            className={isEditingInline ? inputActiveClass : viewCls(customFieldsState.colaboradores ? "text-[var(--color-text-primary)] font-semibold" : "text-[var(--color-text-faint)]")}
           />
         </div>
 

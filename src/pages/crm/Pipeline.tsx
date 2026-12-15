@@ -68,6 +68,7 @@ export default function Pipeline() {
     leads, updateLead, tasks,
     clientFilter, setClientFilter, clientsList,
     productFilter, setProductFilter, productsList,
+    porteFilter, setPorteFilter,
     dateFrom, setDateFrom, dateTo, setDateTo,
     currentPipeline, switchPipeline,
     selectedFunilId, setSelectedFunilId,
@@ -182,10 +183,10 @@ export default function Pipeline() {
   const activeFilterCount =
     (searchQuery.trim() ? 1 : 0) + (companyFilter !== "Todos" ? 1 : 0) + (cityFilter !== "Todos" ? 1 : 0) +
     (clientFilter !== "Todos" ? 1 : 0) + (sellerFilter !== "Todos" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0) +
-    (stageFilter !== "Todas" ? 1 : 0) + (sourceFilter !== "Todas" ? 1 : 0) + (productFilter !== "Todos" ? 1 : 0);
+    (stageFilter !== "Todas" ? 1 : 0) + (sourceFilter !== "Todas" ? 1 : 0) + (productFilter !== "Todos" ? 1 : 0) + (porteFilter !== "Todos" ? 1 : 0);
   const clearFilters = () => {
     setSearchQuery(""); setCompanyFilter("Todos"); setCityFilter("Todos"); setClientFilter("Todos");
-    setSellerFilter("Todos"); setProductFilter("Todos"); setDateFrom(null); setDateTo(null); setStageFilter("Todas"); setSourceFilter("Todas");
+    setSellerFilter("Todos"); setProductFilter("Todos"); setPorteFilter("Todos"); setDateFrom(null); setDateTo(null); setStageFilter("Todas"); setSourceFilter("Todas");
   };
 
   const listaLeads = useMemo(() =>
@@ -239,6 +240,7 @@ export default function Pipeline() {
             companyFilter={companyFilter} setCompanyFilter={setCompanyFilter}
             companiesList={companiesList}
             productFilter={productFilter} setProductFilter={setProductFilter} productsList={productsList}
+            porteFilter={porteFilter} setPorteFilter={setPorteFilter}
             cityFilter={cityFilter} setCityFilter={setCityFilter} citiesList={citiesList}
             clientFilter={clientFilter}
             setClientFilter={setClientFilter} clientsList={clientsList}
