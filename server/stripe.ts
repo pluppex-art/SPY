@@ -70,8 +70,8 @@ export function stripeCartaoDoPedido(stripe: Stripe, chavePublica: string): Cart
       const pi = await stripe.paymentIntents.create({
         amount: c.valorCents, currency: "brl", customer: cliente.id, allowed_payment_method_types: ["card"],
         ...(c.recorrente ? { setup_future_usage: "off_session" as const } : {}),
-        receipt_email: c.email || undefined, description: c.descricao.slice(0, 500),
-        metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0" },
+        receipt_email: c.email || undefined, description: (c.taxaCents ? `${c.descricao} · inclui taxa do cartão` : c.descricao).slice(0, 500),
+        metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0", ...(c.taxaCents ? { taxa_cartao_cents: String(c.taxaCents) } : {}) },
       });
       return { id: pi.id };
     },

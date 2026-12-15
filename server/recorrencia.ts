@@ -5,6 +5,7 @@
 //  - Sem ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN no servidor, nada disso aparece.
 // Como configurar: docs/asaas-recorrencia.md.
 
+import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
 import axios from "axios";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cicloValido, itensGravados, precoDoCiclo, reprecificar, somaItens, type ItemVenda } from "../src/lib/catalogoSpy.js";
@@ -61,6 +62,9 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   const { db, recorrente } = deps;
   const gw = recorrente?.nome ?? "asaas";
   const quem = gw === "stripe" ? "O Stripe" : "O Asaas";
+  // A mensalidade no cartão (Stripe) leva a taxa do cartão repassada ao cliente; o valor do plano segue sem ela.
+  const taxa = taxaCartaoDoAmbiente();
+  const taxaDe = (baseCents: number) => (gw === "stripe" ? taxaDoCartaoCents(baseCents, taxa) : 0);
 
   async function carregar(tenantId: string) {
     const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
@@ -76,20 +80,22 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
 
   /** O que a tela mostra: se existe, se está ligada, quanto e quando seria a primeira cobrança. */
   async function estado(tenantId: string) {
-    const base = { disponivel: !!recorrente, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, primeiraCobranca: null as string | null };
+    const base = { disponivel: !!recorrente, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, taxaCents: 0, primeiraCobranca: null as string | null };
     if (!recorrente) return base;
     const { sub, plan } = await carregar(tenantId);
     if (!sub || !plan) return { ...base, motivo: "Sua empresa ainda não tem uma assinatura cadastrada. Fale com a gente." };
-    const valorCents = await mensalidade(sub, plan);
+    const mensal = await mensalidade(sub, plan);
+    const taxaCents = taxaDe(mensal);
+    const valorCents = mensal + taxaCents;
     const gateway = String(sub.gateway || "manual").toLowerCase();
-    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents };
-    const nao = (motivo: string) => ({ ...base, valorCents, motivo });
+    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents, taxaCents };
+    const nao = (motivo: string) => ({ ...base, valorCents, taxaCents, motivo });
     if (gateway !== "manual") return nao("Sua cobrança é feita por outro meio. Fale com a gente para trocar.");
     if (cicloValido(sub.ciclo) === "yearly") return nao("A cobrança automática vale para o plano mensal. O seu é anual.");
     if (!["active", "trial", "past_due"].includes(sub.status)) return nao("Sua assinatura está suspensa ou cancelada. Renove primeiro.");
-    if (valorCents < 100) return nao("Seu plano não tem mensalidade a cobrar.");
+    if (mensal < 100) return nao("Seu plano não tem mensalidade a cobrar.");
     const fim = new Date((sub.status === "trial" ? sub.trial_ends_at : sub.current_period_end) || 0).getTime();
-    return { ...base, podeAtivar: true, valorCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
+    return { ...base, podeAtivar: true, valorCents, taxaCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
   }
 
   /** Quem paga a empresa (administrador), para o cadastro do cartão. */
@@ -179,7 +185,8 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   async function atualizarValor(tenantId: string): Promise<{ ok: boolean; valorCents: number } | null> {
     const { sub, plan } = await carregar(tenantId);
     if (!sub || !plan || sub.gateway !== gw || !sub.gateway_subscription_id) return null;
-    const valorCents = await mensalidade(sub, plan);
+    const mensal = await mensalidade(sub, plan);
+    const valorCents = mensal + taxaDe(mensal);
     if (!recorrente) return { ok: false, valorCents };
     try { await recorrente.atualizarValor(String(sub.gateway_subscription_id), valorCents); return { ok: true, valorCents }; }
     catch (err: any) { console.error("[recorrencia] valor:", err?.response?.data || err?.message); return { ok: false, valorCents }; }

@@ -20,6 +20,7 @@ import { verificarRobo } from "./botCheckout.js";
 import { sendPlatformEmail } from "./mailer.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
+import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
 import { MINIMO_ASAAS_CENTS, PAGO_NA_COBRANCA, type CobrancaPix } from "./pixDaCobranca.js";
 import { nomeDoCobrador, pixDoAmbiente, recorrenciaDoAmbiente } from "./cobranca.js";
 import { MINIMO_STRIPE_CENTS, stripeEmTeste } from "./stripe.js";
@@ -117,6 +118,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const recorrente = recorrenteInformado !== undefined ? recorrenteInformado : recorrenciaDoAmbiente();
   /** Quem cobra, para os textos: Stripe ou Asaas. */
   const cobrador = nomeDoCobrador(pixDaCobranca ?? recorrente);
+  /** Taxa do cartão repassada ao cliente (o Pix não paga taxa). */
+  const taxaCartao = taxaCartaoDoAmbiente();
   const recorrencia = createRecorrencia({ db: db!, recorrente, publicAppUrl, catalogo: () => catalogo() });
   /** Aviso do Stripe de que o cartão foi confirmado dentro do SPY. Pedido que já não vale (409) não é erro: o Stripe não precisa reenviar. */
   const cartaoConcluido = async (tenantId: string, setupIntentId: string) => {
@@ -568,8 +571,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     /** Primeiro pagamento no cartão (Stripe), dentro da tela; `recorrente` guarda o cartão para a mensalidade. */
     metodo?: "pix" | "cartao"; recorrente?: boolean;
   };
-  type Aberto = { token: string; totalCents: number; pixPayload: string; status: string; expiresAt: string; automatico: boolean; cartao: boolean };
-  const dtoPedido = (p: any): Aberto => ({ token: p.token, totalCents: p.total_cents, pixPayload: p.pix_payload, status: p.status, expiresAt: p.expires_at, automatico: !!cobrancaDoPedido(p), cartao: !p.pix_payload });
+  type Aberto = { token: string; totalCents: number; pixPayload: string; status: string; expiresAt: string; automatico: boolean; cartao: boolean; taxaCents: number };
+  const dtoPedido = (p: any): Aberto => ({ token: p.token, totalCents: p.total_cents + (p.pix_payload ? 0 : taxaDoCartaoCents(p.total_cents, taxaCartao)), taxaCents: p.pix_payload ? 0 : taxaDoCartaoCents(p.total_cents, taxaCartao), pixPayload: p.pix_payload, status: p.status, expiresAt: p.expires_at, automatico: !!cobrancaDoPedido(p), cartao: !p.pix_payload });
   /** Apaga a cobrança no Asaas de um pedido que não vale mais, para não ser paga por engano. */
   const apagarCobranca = async (o: any) => {
     const id = cobrancaDoPedido(o);
@@ -624,7 +627,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       // Cartão não tem "Pix direto" de reserva: se o Stripe falhar, o pedido nem nasce e a pessoa pode tentar Pix.
       if (!pixDaCobranca?.cartao || n.totalCents < MINIMO_STRIPE_CENTS) return { ok: false, status: 400, error: "O cartão não está disponível agora. Pague pelo Pix." };
       try {
-        const c = await pixDaCobranca.cartao.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents, referencia: `ck:${token}`, descricao: `SPY: ${n.plan.name} (${n.empresa})`, recorrente: !!n.recorrente });
+        const c = await pixDaCobranca.cartao.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents + taxaDoCartaoCents(n.totalCents, taxaCartao), taxaCents: taxaDoCartaoCents(n.totalCents, taxaCartao), referencia: `ck:${token}`, descricao: `SPY: ${n.plan.name} (${n.empresa})`, recorrente: !!n.recorrente });
         txid = `${PREFIXO_STRIPE}${c.id}`; pixPayload = "";
       } catch (e: any) {
         console.error("[checkout] cartão:", e?.message);
@@ -691,13 +694,13 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       .eq("active", true).eq("show_on_site", true).order("sort_order").order("price_cents");
     const enabled = !!(cfg?.active && cfg.pix_key);
     if (cfg?.single_plan_code) {
-      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, pagina: lerPagina(cfg.pagina) }); } catch { /* cai na lista */ }
+      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, taxaCartao, pagina: lerPagina(cfg.pagina) }); } catch { /* cai na lista */ }
     }
     const plans = [];
     for (const p of data || []) {
       try { plans.push({ ...quoteJson(await quoteFor((p as any).code)), badge: (p as any).badge ?? null, highlight: !!(p as any).highlight }); } catch { /* plano sem cotação */ }
     }
-    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, pagina: lerPagina(cfg?.pagina) });
+    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, taxaCartao, pagina: lerPagina(cfg?.pagina) });
   });
 
   router.post("/quote", pub, async (req, res) => {
@@ -862,7 +865,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!data) return res.status(404).json({ error: "Pedido não encontrado." });
     // Só 'pending' expira sozinho; 'awaiting_confirmation' espera a conferência da equipe.
     const expirado = data.status === "pending" && new Date(data.expires_at).getTime() < Date.now();
-    res.json({ status: expirado ? "expired" : data.status, totalCents: data.total_cents, planName: data.plan_name, pixPayload: data.pix_payload, cartao: !data.pix_payload, nome: data.nome, email: data.email, kind: data.kind, emailEnviado: data.acesso_email_ok ?? null, empresa: data.empresa, ciclo: data.ciclo ?? "monthly", itens: itensGravados(data.itens), automatico: !!cobrancaDoPedido(data) });
+    res.json({ status: expirado ? "expired" : data.status, totalCents: data.total_cents + (data.pix_payload ? 0 : taxaDoCartaoCents(data.total_cents, taxaCartao)), taxaCents: data.pix_payload ? 0 : taxaDoCartaoCents(data.total_cents, taxaCartao), planName: data.plan_name, pixPayload: data.pix_payload, cartao: !data.pix_payload, nome: data.nome, email: data.email, kind: data.kind, emailEnviado: data.acesso_email_ok ?? null, empresa: data.empresa, ciclo: data.ciclo ?? "monthly", itens: itensGravados(data.itens), automatico: !!cobrancaDoPedido(data) });
   });
 
   /** Formulário do cartão do primeiro pagamento: devolve o segredo da cobrança que ainda espera o cartão. */
@@ -874,7 +877,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     try {
       const segredo = await pixDaCobranca.cartao.segredo(cobrancaDoPedido(o));
       if (!segredo) return res.status(409).json({ error: "Este pagamento não aceita mais o cartão. Refaça a compra." });
-      res.json({ clientSecret: segredo, chavePublica: pixDaCobranca.cartao.chavePublica, valorCents: o.total_cents });
+      res.json({ clientSecret: segredo, chavePublica: pixDaCobranca.cartao.chavePublica, valorCents: o.total_cents + taxaDoCartaoCents(o.total_cents, taxaCartao) });
     } catch (e: any) { console.error("[checkout] cartão segredo:", e?.message); res.status(502).json({ error: "Não foi possível abrir o formulário do cartão. Tente de novo." }); }
   });
 

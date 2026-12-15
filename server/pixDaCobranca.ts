@@ -9,7 +9,7 @@ export interface NovaCobrancaPix { nome: string; documento: string; email: strin
 /** Primeiro pagamento no cartão, dentro da tela do SPY (só o Stripe faz). */
 export interface CartaoDoPedido {
   chavePublica: string;
-  criar(c: NovaCobrancaPix & { recorrente: boolean }): Promise<{ id: string }>;
+  criar(c: NovaCobrancaPix & { recorrente: boolean; taxaCents?: number }): Promise<{ id: string }>;
   /** Segredo do formulário de uma cobrança que ainda espera o cartão; null se ela já não aceita pagamento. */
   segredo(id: string): Promise<string | null>;
 }

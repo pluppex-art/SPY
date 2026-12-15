@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
+import { taxaDoCartaoCents, TAXA_CARTAO_PADRAO, type TaxaCartao } from "../../lib/taxaCartao";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
@@ -28,7 +29,7 @@ type LinhaItem = { sku: string; nome: string; qtd: number; valorCents: number };
 /** Cotação de quem já é cliente e está comprando só adicionais (calculada no servidor). */
 type CotacaoAdicional = { ciclo: Ciclo; fim: string | null; temAssinatura: boolean; proporcional: boolean; itens: LinhaItem[]; recorrenteCents: number; setupCents: number; totalCents: number; catalogo: ItemVenda[]; ativos: string[]; empresa: string };
 type Dados = { nome: string; telefone: string; email: string; documento: string; empresa: string };
-type Pedido = { token: string; totalCents: number; pixPayload: string; status: string; automatico?: boolean; cartao?: boolean };
+type Pedido = { token: string; totalCents: number; pixPayload: string; status: string; automatico?: boolean; cartao?: boolean; taxaCents?: number };
 type Info = { kind: "new" | "renewal" | "addon"; emailEnviado: boolean | null; email: string };
 
 const LS_TOKEN = "spy_checkout_token";
@@ -93,6 +94,7 @@ export default function Checkout() {
   const [cartaoLigado, setCartaoLigado] = useState<string | null>(null);
   /** Primeiro pagamento no cartão (dentro da tela): disponível, escolhido, formulário aberto e pagamento enviado. */
   const [cartaoNoPedido, setCartaoNoPedido] = useState(false);
+  const [taxaCartao, setTaxaCartao] = useState<TaxaCartao>(TAXA_CARTAO_PADRAO);
   const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
   const [cartaoPedido, setCartaoPedido] = useState<CartaoAberto | null>(null);
   const [cartaoPago, setCartaoPago] = useState(false);
@@ -137,7 +139,7 @@ export default function Checkout() {
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
   const carregar = useCallback(() => (
-    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pixAutomatico?: boolean; cartaoNoPedido?: boolean; pagina?: unknown }>("/api/checkout/plans")
+    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pixAutomatico?: boolean; cartaoNoPedido?: boolean; taxaCartao?: TaxaCartao; pagina?: unknown }>("/api/checkout/plans")
       .then((r) => {
         setCatalogo(r.itens || []);
         const lida = lerPagina(r.pagina);
@@ -146,6 +148,7 @@ export default function Checkout() {
         setTemRecorrencia(!!r.recorrente);
         setPixAutomatico(!!r.pixAutomatico);
         setCartaoNoPedido(!!r.cartaoNoPedido);
+        if (r.taxaCartao) setTaxaCartao(r.taxaCartao);
         setHabilitado(r.enabled);
         setPlanos(r.plans);
         if (r.single) { setSingle(r.single); setCotacao(r.single); setPlanoCode(r.single.plan.code); return; }
@@ -388,7 +391,12 @@ export default function Checkout() {
   const aberto = planos !== null && habilitado;
   const pagando = !!pedido && passo === payIdx && !obrigado;
   // No pagamento vale o que está no pedido; o detalhamento só aparece se a cotação na tela for a mesma do pedido.
-  const detalhe = avulso ? null : pedido ? (cotacao && cotacao.totalCents === pedido.totalCents && cotacao.plan.name === pedidoPlano ? cotacao : null) : cotacao;
+  const detalhe = avulso ? null : pedido ? (cotacao && cotacao.totalCents === pedido.totalCents - (pedido.taxaCents ?? 0) && cotacao.plan.name === pedidoPlano ? cotacao : null) : cotacao;
+  /** Cartão: a taxa é repassada ao cliente (o Pix não paga). Antes do pedido é calculada aqui, igual ao servidor. */
+  const taxaPrevista = !pedido && metodo === "cartao" && detalhe ? taxaDoCartaoCents(detalhe.totalCents, taxaCartao) : 0;
+  const taxaMostrada = pedido ? (pedido.taxaCents ?? 0) : taxaPrevista;
+  const mensalBase = detalhe ? detalhe.priceCents + (detalhe.itensCents ?? 0) : 0;
+  const mensalNoCartao = mensalBase + (metodo === "cartao" || noCartao ? taxaDoCartaoCents(mensalBase, taxaCartao) : 0);
   const cicloDoResumo: Ciclo = detalhe?.ciclo ?? (detalhe?.plan.interval === "yearly" ? "yearly" : "monthly");
 
   const alerta = erro && <p role="alert" className="ck-erro">{erro}</p>;
@@ -738,11 +746,12 @@ export default function Checkout() {
                       {extra.setupCents > 0 && <div><dt>Implantação (uma vez)</dt><dd>{brl(extra.setupCents)}</dd></div>}
                     </>
                   )}
-                  {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
+                  {taxaMostrada > 0 && <div><dt>Taxa do cartão</dt><dd>{brl(taxaMostrada)}</dd></div>}
+                  {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents + taxaPrevista)}</dd></div>}
                 </dl>
                 {detalhe && detalhe.discountCents > 0 && <p className="ck-economia">Você economiza {brl(detalhe.discountCents)}{detalhe.promo?.label ? ` · ${detalhe.promo.label}` : ""}</p>}
                 {acoes && !lojinha && <div className="ck-acoes">{acoes}{alerta}</div>}
-                {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
+                {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(cicloDoResumo === "monthly" ? mensalNoCartao : mensalBase)}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
                   <p className="ck-nota">{extra.proporcional ? "Hoje você paga só os dias que faltam do período atual; na renovação entra o valor cheio." : `Hoje você paga o primeiro ${extra.ciclo === "yearly" ? "ano" : "mês"}.`}</p>
                 )}

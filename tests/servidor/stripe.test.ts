@@ -7,6 +7,7 @@ import { createSaas } from "../../server/saas.js";
 import { avisoDoStripe, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
 import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
 import { banco } from "./bancoDeMentira.js";
+import { TAXA_CARTAO_PADRAO, taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../../src/lib/taxaCartao.js";
 
 const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
 const evento = (type: string, object: any) => ({ id: `evt_${type.replace(/\W/g, "_")}`, type, data: { object } }) as any;
@@ -206,7 +207,7 @@ test("cartão dentro da tela: abre o formulário, confere o cartão no Stripe e 
   const sub = t.tenant_subscriptions[0];
   try {
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
-    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica, r.corpo.valorCents, typeof r.corpo.primeiraCobranca], [200, "seti_novo123_secret_x", "pk_test_abc", 98500, "string"]);
+    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica, r.corpo.valorCents, typeof r.corpo.primeiraCobranca], [200, "seti_novo123_secret_x", "pk_test_abc", 98500 + taxaDoCartaoCents(98500, TAXA_CARTAO_PADRAO), "string"]);
     assert.equal(r.corpo.url, undefined);
     const aberto = st.chamadas.find((c: any) => c[0] === "seti")[1];
     assert.deepEqual([aberto.usage, aberto.allowed_payment_method_types, aberto.metadata], ["off_session", ["card"], { tenantId: "cli", origem: "spy-recorrencia" }]);
@@ -224,7 +225,7 @@ test("cartão dentro da tela: abre o formulário, confere o cartão no Stripe e 
     assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "seti_novo123" })).status, 200);
     assert.deepEqual([sub.gateway, sub.gateway_subscription_id, sub.gateway_customer_id], ["stripe", "sub_site", "cus_9"]);
     const a = st.chamadas.find((c: any) => c[0] === "assinar");
-    assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[1].items[0].price_data.product, a[1].metadata.tenantId, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "prod_9", "cli", "spy-sub-seti_novo123"]);
+    assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[1].items[0].price_data.product, a[1].metadata.tenantId, a[2].idempotencyKey], ["cus_9", "pm_1", 102635, "prod_9", "cli", "spy-sub-seti_novo123"]);
     assert.ok(a[1].trial_end > Math.floor(Date.now() / 1000) + 19 * 86400); // primeira cobrança só no fim do período já pago
 
     // O aviso do Stripe chega depois da tela: não cria outra assinatura.
@@ -289,4 +290,28 @@ test("renovação automática depois do primeiro pagamento no cartão: só vale 
   assert.deepEqual(await site.ativar("pi_1", { ...dados, referencia: "ck:tok" }), { subscriptionId: "sub_site", customerId: "cus_9" });
   const a = st.chamadas.find((c: any) => c[0] === "assinar");
   assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "spy-sub-pi_1"]);
+});
+
+test("taxa do cartão: o que sobra depois da taxa do Stripe é o valor cheio; Pix e valor zero não pagam taxa", () => {
+  assert.deepEqual(TAXA_CARTAO_PADRAO, { percentual: 3.99, fixaCents: 39 });
+  // conferido contra o Stripe de teste: R$ 3.197,00 pagos no cartão cobraram R$ 127,95 de taxa; o líquido não pode ficar abaixo do valor cheio
+  for (const base of [19700, 98500, 548500, 319700, 100]) {
+    const total = base + taxaDoCartaoCents(base, TAXA_CARTAO_PADRAO);
+    const liquido = total - Math.round(total * 0.0399 + 39);
+    assert.ok(liquido >= base - 1 && liquido <= base + 2, `base ${base}: líquido ${liquido}`);
+  }
+  assert.equal(taxaDoCartaoCents(98500, TAXA_CARTAO_PADRAO), 4135);
+  assert.equal(taxaDoCartaoCents(0, TAXA_CARTAO_PADRAO), 0);
+  assert.equal(taxaDoCartaoCents(98500, { percentual: 0, fixaCents: 39 }), 0); // percentual 0 desliga o repasse
+  assert.deepEqual(taxaCartaoDoAmbiente({}), TAXA_CARTAO_PADRAO);
+  assert.deepEqual(taxaCartaoDoAmbiente({ TAXA_CARTAO_PERCENTUAL: "4,5", TAXA_CARTAO_FIXA_CENTS: "50" }), { percentual: 4.5, fixaCents: 50 });
+  assert.deepEqual(taxaCartaoDoAmbiente({ TAXA_CARTAO_PERCENTUAL: "abc", TAXA_CARTAO_FIXA_CENTS: "-1" }), TAXA_CARTAO_PADRAO);
+});
+
+test("cartão no primeiro pagamento leva a taxa no valor e avisa no Stripe", async () => {
+  const st = stripeDeMentira();
+  const taxa = taxaDoCartaoCents(548500, TAXA_CARTAO_PADRAO);
+  await stripePix(st, "pk_test_abc").cartao!.criar({ nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 548500 + taxa, taxaCents: taxa, referencia: "ck:tok", descricao: "SPY", recorrente: false });
+  const p = st.chamadas.at(-1)[1];
+  assert.deepEqual([p.amount, p.metadata.taxa_cartao_cents, p.description], [548500 + taxa, String(taxa), "SPY · inclui taxa do cartão"]);
 });
