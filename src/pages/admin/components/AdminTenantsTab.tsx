@@ -1,9 +1,10 @@
 import { BackupEmpresaModal } from "./BackupEmpresaModal";
 import { ExcluirEmpresaModal } from "./ExcluirEmpresaModal";
+import { OpenAIEmpresaModal } from "./OpenAIEmpresaModal";
 import type { Situacao } from "../../../lib/situacaoEmpresa";
 import { apiFetch } from "../../../lib/apiClient";
 import { useState, useEffect, useMemo } from "react";
-import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, LayoutGrid, ListFilter, Filter, X } from "lucide-react";
+import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, Sparkles, LayoutGrid, ListFilter, Filter, X } from "lucide-react";
 import {
   fetchTenantsDetailed,
   updateTenantInfo,
@@ -82,6 +83,7 @@ export function AdminTenantsTab({
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Situação de cada empresa (em dia, em atraso, desabilitada, pronta para exclusão), calculada no servidor.
+  const [openaiDe, setOpenaiDe] = useState<{ id: string; name: string } | null>(null);
   const [backupDe, setBackupDe] = useState<TenantItem | null>(null);
   const [situacoes, setSituacoes] = useState<Record<string, Situacao>>({});
   const [excluirDe, setExcluirDe] = useState<{ id: string; name: string } | null>(null);
@@ -502,6 +504,10 @@ export function AdminTenantsTab({
                     <Pencil className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />
                   </button>
 
+                  <button type="button" onClick={() => setOpenaiDe(tenant)} title="Projeto e limite da OpenAI" aria-label={`OpenAI de ${tenant.name}`}
+                    className="p-2 rounded-xl bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] transition-all cursor-pointer">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </button>
                   <button type="button" onClick={() => setBackupDe(tenant)} title="Backup da empresa" aria-label={`Backup de ${tenant.name}`}
                     className="p-2 rounded-xl bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] transition-all cursor-pointer">
                     <Archive className="w-3.5 h-3.5" />
@@ -610,6 +616,10 @@ export function AdminTenantsTab({
                           >
                             <Pencil className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />
                           </button>
+                          <button type="button" onClick={() => setOpenaiDe(tenant)} title="Projeto e limite da OpenAI" aria-label={`OpenAI de ${tenant.name}`}
+                    className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] transition-all cursor-pointer">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </button>
                           <button type="button" onClick={() => setBackupDe(tenant)} title="Backup da empresa" aria-label={`Backup de ${tenant.name}`}
                             className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-primary-blue)] transition-all cursor-pointer">
                             <Archive className="w-3.5 h-3.5" />
@@ -644,6 +654,7 @@ export function AdminTenantsTab({
 
       <ExcluirEmpresaModal empresa={excluirDe} onClose={() => setExcluirDe(null)} onMudou={() => void loadTenants()}
         onBackup={(e) => { setExcluirDe(null); setVoltarParaExclusao(e); setBackupDe({ ...e, niche: "" }); }} />
+      <OpenAIEmpresaModal empresa={openaiDe} onClose={() => setOpenaiDe(null)} />
       <BackupEmpresaModal empresa={backupDe} onClose={() => { setBackupDe(null); setExcluirDe(voltarParaExclusao); setVoltarParaExclusao(null); }} />
 
       {/* Edit Tenant & Admin Credentials Modal */}

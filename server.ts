@@ -73,6 +73,7 @@ import { criarSituacaoEmpresa } from "./server/situacaoEmpresa.js";
 import { registerBackupEmpresaRoutes } from "./server/backupEmpresa.js";
 import { registerExclusaoEmpresaRoutes } from "./server/exclusaoEmpresa.js";
 import { criarEmpresaSelecionada } from "./server/empresaSelecionada.js";
+import { criarProjeto as criarProjetoOpenAI, mudarLimite as mudarLimiteOpenAI, lerProjeto as lerProjetoOpenAI, LIMITE_PADRAO_USD } from "./server/openaiProjeto.js";
 import { MODULOS_PADRAO_EMPRESA } from "./src/lib/modulosPadrao.js";
 import { registerAgenteInternoGruposRoutes } from "./server/agenteInternoGrupos.js";
 import { registerDevAmbientesRoutes } from "./server/devAmbientes.js";
@@ -5571,6 +5572,33 @@ app.post("/api/admin/tenant/:tenantId/agentes", requireUser, requireMaster, asyn
   res.json(await acionarAgentes(tenantId));
 });
 
+// ── Projeto da OpenAI por empresa (só master): criar, ver e mudar o limite mensal ──────────────
+// A chave nasce e fica na credencial do n8n; aqui só passam identificadores e o limite em dólar.
+const ID_EMPRESA_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.get("/api/admin/tenant/:tenantId/openai", requireUser, requireMaster, async (req: any, res) => {
+  const tenantId = String(req.params.tenantId || "");
+  if (!ID_EMPRESA_RE.test(tenantId)) return res.status(400).json({ error: "Empresa inválida." });
+  if (!supabaseService) return res.status(503).json({ error: "Service role não configurada." });
+  res.json({ projeto: await lerProjetoOpenAI(supabaseService, tenantId), limitePadraoUsd: LIMITE_PADRAO_USD });
+});
+app.post("/api/admin/tenant/:tenantId/openai", requireUser, requireMaster, async (req: any, res) => {
+  const tenantId = String(req.params.tenantId || "");
+  if (!ID_EMPRESA_RE.test(tenantId)) return res.status(400).json({ error: "Empresa inválida." });
+  if (!supabaseService) return res.status(503).json({ error: "Service role não configurada." });
+  try {
+    const { data: t } = await supabaseService.from("tenants").select("name").eq("id", tenantId).maybeSingle();
+    if (!t?.name) return res.status(404).json({ error: "Empresa não encontrada." });
+    res.json(await criarProjetoOpenAI(supabaseService, { tenantId, empresa: t.name, limiteUsd: req.body?.limiteUsd }));
+  } catch (e: any) { res.status(502).json({ error: e?.message || "Não consegui criar o projeto na OpenAI." }); }
+});
+app.put("/api/admin/tenant/:tenantId/openai/limite", requireUser, requireMaster, async (req: any, res) => {
+  const tenantId = String(req.params.tenantId || "");
+  if (!ID_EMPRESA_RE.test(tenantId)) return res.status(400).json({ error: "Empresa inválida." });
+  if (!supabaseService) return res.status(503).json({ error: "Service role não configurada." });
+  try { res.json({ projeto: await mudarLimiteOpenAI(supabaseService, { tenantId, limiteUsd: req.body?.limiteUsd }) }); }
+  catch (e: any) { res.status(502).json({ error: e?.message || "Não consegui mudar o limite." }); }
+});
+
 app.post("/api/admin/tenant", requireUser, requireMaster, async (req: any, res) => {
   if (!supabaseService) return res.status(503).json({ error: "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor." });
 
@@ -5738,12 +5766,17 @@ app.post("/api/admin/tenant", requireUser, requireMaster, async (req: any, res) 
     provisionarRadarDaEmpresa(supabaseService, tenantData.id, tenantName.trim())
       .then((r) => { if (!r.ok) console.warn("[tenant-create] Radar da empresa não criado:", r.motivo); })
       .catch(() => {});
+    // Projeto da OpenAI da empresa (limite padrão de US$ 51/mês), criado ANTES de acionar o agente de implantação, que recebe
+    // o nome da credencial do n8n para usar no agente do cliente. Falhar aqui não atrapalha o cadastro; o botão na tela da empresa refaz.
+    const projetoOpenAI = criarProjetoOpenAI(supabaseService, { tenantId: tenantData.id, empresa: tenantName.trim() })
+      .then((r) => { if (r.criado) console.info("[tenant-create] Projeto da OpenAI criado:", r.projeto.project_id); return r.projeto; })
+      .catch((e: any) => { console.warn("[tenant-create] Projeto da OpenAI não criado:", e?.message); return null; });
     const implWebhookSecret = process.env.SPY_IMPLEMENTACAO_WEBHOOK_SECRET;
     if (!implWebhookSecret) {
       console.error("[tenant-create] SPY_IMPLEMENTACAO_WEBHOOK_SECRET nao configurada — agente de implementacao NAO foi acionado.");
     } else {
       // `agentes`: o que criar na pasta do cliente (os 4 de sempre + "chatbot" se o módulo foi contratado).
-      agentesDoTenant(supabaseService, tenantData.id).then((agentes) => fetch("https://n8n.spycrm.com.br/webhook/spy-agente-implementacao-tenant-criado", {
+      Promise.all([agentesDoTenant(supabaseService, tenantData.id), projetoOpenAI]).then(([agentes, openai]) => fetch("https://n8n.spycrm.com.br/webhook/spy-agente-implementacao-tenant-criado", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Webhook-Secret": implWebhookSecret },
         body: JSON.stringify({
@@ -5754,6 +5787,8 @@ app.post("/api/admin/tenant", requireUser, requireMaster, async (req: any, res) 
           phone: impl?.data?.resp_whatsapp || (iniciarWhatsapp === true ? telefoneGestor : ""),
           implementation_id: impl?.id || "",
           agentes,
+          // Credencial OpenAI própria da empresa no n8n (sem a chave): o agente do cliente deve usar esta.
+          openai: openai ? { project_id: openai.project_id, credential_id: openai.credential_id, credential_name: openai.credential_name, limite_usd: openai.limite_usd } : null,
         }),
       })).catch((e: any) => console.error("[tenant-create] Falha ao notificar agente de implementacao:", e?.message));
     }
