@@ -16,6 +16,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { tenantReadiness, buildEmpresaDados } from "../src/lib/implementationTenant.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
+import { openaiParaAgente } from "./openaiProjeto.js";
 import { provisionarRadarDaEmpresa } from "./radarWebhook.js";
 import { linkDeAcesso } from "./acessoDoCliente.js";
 import { linhasDeFunis, modeloDoEstilo, type ModeloDeFunil } from "../src/lib/modelosDeFunil.js";
@@ -158,12 +159,14 @@ export async function provisionTenantForImplementation(deps: ProvisionDeps, impl
   const secret = process.env.SPY_IMPLEMENTACAO_WEBHOOK_SECRET;
   if (!secret) problems.push("o agente de implementação NÃO foi acionado (SPY_IMPLEMENTACAO_WEBHOOK_SECRET não configurada)");
   else {
+    // Projeto da OpenAI da empresa (credencial no n8n) ANTES do aviso, para o agente ligar a Aurora dela; fora do prazo de 6 s do aviso.
+    const openai = deps.fetchImpl ? null : await openaiParaAgente(db, tenant.id, company);
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 6000);
     try {
       const r = await (deps.fetchImpl ?? fetch)(process.env.SPY_IMPLEMENTACAO_WEBHOOK_URL || WEBHOOK_DEFAULT, {
         method: "POST", headers: { "Content-Type": "application/json", "X-Webhook-Secret": secret }, signal: ac.signal,
-        body: JSON.stringify({ tenant_id: tenant.id, company, email, phone: String(data.resp_whatsapp || ""), implementation_id: impl.id, agentes: await agentesDoTenant(db, tenant.id) }),
+        body: JSON.stringify({ tenant_id: tenant.id, company, email, phone: String(data.resp_whatsapp || ""), implementation_id: impl.id, agentes: await agentesDoTenant(db, tenant.id), openai }),
       });
       agentTriggered = r.ok;
       if (!r.ok) problems.push(`o agente de implementação respondeu HTTP ${r.status}`);

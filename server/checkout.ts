@@ -24,6 +24,7 @@ import { MINIMO_ASAAS_CENTS, PAGO_NO_ASAAS, type AsaasPix } from "./asaasPix.js"
 import { nomeDoCobrador, pixDoAmbiente, recorrenciaDoAmbiente } from "./cobranca.js";
 import { MINIMO_STRIPE_CENTS, stripeEmTeste } from "./stripe.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
+import { openaiParaAgente } from "./openaiProjeto.js";
 import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
 import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
@@ -253,12 +254,14 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const secret = process.env.SPY_IMPLEMENTACAO_WEBHOOK_SECRET;
     if (!secret) return { ok: false, erro: "SPY_IMPLEMENTACAO_WEBHOOK_SECRET não configurada: agentes não acionados." };
     const url = process.env.SPY_IMPLEMENTACAO_WEBHOOK_URL || "https://n8n.spycrm.com.br/webhook/spy-agente-implementacao-tenant-criado";
+    // Projeto da OpenAI da empresa (credencial no n8n) ANTES do aviso, para o agente ligar a Aurora dela; fora do prazo de 6 s do aviso.
+    const openai = await openaiParaAgente(db, tenantId, o.empresa);
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 6000);
     try {
       const r = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json", "X-Webhook-Secret": secret }, signal: ac.signal,
-        body: JSON.stringify({ tenant_id: tenantId, company: o.empresa, email: o.email, phone: o.telefone, implementation_id: process.env.SPY_IMPLEMENTACAO_ID || "", agentes: await agentesDoTenant(db!, tenantId) }),
+        body: JSON.stringify({ tenant_id: tenantId, company: o.empresa, email: o.email, phone: o.telefone, implementation_id: process.env.SPY_IMPLEMENTACAO_ID || "", agentes: await agentesDoTenant(db!, tenantId), openai }),
       });
       if (!r.ok) return { ok: false, erro: `n8n respondeu HTTP ${r.status}` };
       return { ok: true, erro: null };
