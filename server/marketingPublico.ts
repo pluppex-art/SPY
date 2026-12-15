@@ -91,9 +91,10 @@ export function lerAvisoDePagamento(b: any): { tipo: "abandonou" | "aguardando" 
   const bruto = achar(b, ["event", "evento", "webhook_event_type", "event_type", "status", "order_status", "type"]).slice(0, 60);
   const t = bruto.toLowerCase();
   const tipo = /refund|chargeback|cancel|reembols|estorn/.test(t) ? "reembolsou"
-    : /abandon|shopping_cart|cart/.test(t) ? "abandonou"
-    : /waiting|pending|pix_created|billet|boleto|aguardando|pix_gerado/.test(t) ? "aguardando"
-    : /approved|paid|complete|aprovad|pago|pagou/.test(t) ? "pagou" : null;
+    : /abandon|shopping_cart|carrinho/.test(t) ? "abandonou"
+    : /unpaid|not_paid|nao_pago|não pago|nao pago|waiting|pending|aguardando|pix_created|pix_gerado|pix gerado|billet_printed|boleto_gerado|boleto gerado/.test(t) ? "aguardando"
+    : /approved|paid|complete|aprovad|pago|pagou|confirmad|realizad/.test(t) ? "pagou"
+    : /billet|boleto|pix/.test(t) ? "aguardando" : null;
   const email = achar(b, ["email", "buyer_email", "customer_email"]).toLowerCase().slice(0, 200);
   const telefone = achar(b, ["phone", "telefone", "mobile", "checkout_phone", "phone_number", "whatsapp", "cel", "celular"]).replace(/[^\d+]/g, "").slice(0, 20);
   const nome = achar(b, ["full_name", "name", "nome", "buyer_name", "customer_name"]).replace(/[<>]/g, "").slice(0, 200);
