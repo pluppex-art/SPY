@@ -419,18 +419,24 @@ export function createSaas(deps: Deps) {
    * Aplica um plano a um tenant: assinatura (teste ou ativa), módulos do plano e teto de IA.
    * Única regra usada tanto pela venda fechada (criação do ambiente) quanto pelo Admin.
    */
-  async function provisionPlan(tenantId: string, planId: string, by?: string) {
+  async function provisionPlan(tenantId: string, planId: string, by?: string, opcoes: { manterSituacao?: boolean } = {}) {
     if (!supabaseService) throw new Error("Service role não configurada.");
     const { data: plan } = await supabaseService.from("subscription_plans").select("*").eq("id", planId).maybeSingle();
     if (!plan) throw new Error("Plano inexistente.");
     const { data: current } = await supabaseService.from("tenant_subscriptions").select("status").eq("tenant_id", tenantId).maybeSingle();
     const trial = Number(plan.trial_days) > 0;
-    const row: any = {
-      tenant_id: tenantId, plan_id: plan.id, status: trial ? "trial" : "active", gateway: "manual", updated_at: new Date().toISOString(),
-      trial_ends_at: trial ? new Date(Date.now() + plan.trial_days * 86400_000).toISOString() : null,
-      suspended_at: null,
-    };
-    const { error: subErr } = await supabaseService.from("tenant_subscriptions").upsert(row, { onConflict: "tenant_id" });
+    // Troca de plano de quem já é cliente: só o plano muda; status, teste, vencimento e cobrança ficam como estão.
+    const manter = !!opcoes.manterSituacao && !!current;
+    const row: any = manter
+      ? { plan_id: plan.id, updated_at: new Date().toISOString() }
+      : {
+          tenant_id: tenantId, plan_id: plan.id, status: trial ? "trial" : "active", gateway: "manual", updated_at: new Date().toISOString(),
+          trial_ends_at: trial ? new Date(Date.now() + plan.trial_days * 86400_000).toISOString() : null,
+          suspended_at: null,
+        };
+    const { error: subErr } = manter
+      ? await supabaseService.from("tenant_subscriptions").update(row).eq("tenant_id", tenantId)
+      : await supabaseService.from("tenant_subscriptions").upsert(row, { onConflict: "tenant_id" });
     if (subErr) throw new Error("Erro ao salvar a assinatura.");
     const mods = plan.modules && typeof plan.modules === "object" ? plan.modules : {};
     if (Object.keys(mods).length > 0) {
@@ -443,9 +449,9 @@ export function createSaas(deps: Deps) {
       await supabaseService.from("tenant_ai_budget").upsert(
         { tenant_id: tenantId, monthly_token_limit: plan.ai_monthly_tokens, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" });
     }
-    await logEvent(tenantId, "plan_applied", { from_status: current?.status ?? null, to_status: row.status, amount_cents: plan.price_cents, payload: { by: by ?? null, plan: plan.code } });
+    await logEvent(tenantId, "plan_applied", { from_status: current?.status ?? null, to_status: manter ? current?.status ?? null : row.status, amount_cents: plan.price_cents, payload: { by: by ?? null, plan: plan.code, manterSituacao: manter } });
     invalidate(tenantId);
-    return { planCode: plan.code, status: row.status as string };
+    return { planCode: plan.code, status: (manter ? current?.status : row.status) as string };
   }
 
   /** Plano que o cliente comprou: procura, nas propostas do lead da implementação, um item cujo produto é um plano. */
@@ -467,7 +473,7 @@ export function createSaas(deps: Deps) {
       if (!planId) return res.status(400).json({ error: "Informe o plano." });
       const modulos = async () => (await supabaseService!.from("tenants").select("modules").eq("id", req.params.tenantId).maybeSingle()).data?.modules;
       const antes = deps.acionarAgentes && supabaseService ? await modulos() : null;
-      const aplicado = await provisionPlan(req.params.tenantId, planId, req.user.id);
+      const aplicado = await provisionPlan(req.params.tenantId, planId, req.user.id, { manterSituacao: req.body?.manterSituacao === true });
       // Só aqui (troca de plano pelo Admin): na criação da empresa quem chama o agente é o próprio cadastro.
       const agentes = deps.acionarAgentes && modulosDeAgenteNovos(antes, await modulos()).length ? await deps.acionarAgentes(req.params.tenantId) : undefined;
       res.json({ ...aplicado, ...(agentes ? { agentes } : {}) });

@@ -56,7 +56,7 @@ export const saasApi = {
   deleteCreditTier: (id: string) => send("DELETE", `/api/billing/credit-tiers/${encodeURIComponent(id)}`).then(json<{ ok: boolean }>),
   createPlanProduct: (id: string) => send("POST", `/api/billing/plans/${id}/create-product`).then(json<{ productId: string }>),
   createTierProduct: (id: string) => send("POST", `/api/billing/credit-tiers/${id}/create-product`).then(json<{ productId: string }>),
-  applyPlan: (tenantId: string, planId: string) => send("POST", `/api/billing/subscriptions/${tenantId}/apply-plan`, { planId }).then(json<{ planCode: string; status: string }>),
+  applyPlan: (tenantId: string, planId: string, manterSituacao = false) => send("POST", `/api/billing/subscriptions/${tenantId}/apply-plan`, { planId, manterSituacao }).then(json<{ planCode: string; status: string }>),
   saveSubscription: (tenantId: string, body: Record<string, any>) => send("PUT", `/api/billing/subscriptions/${tenantId}`, body).then(json<Subscription>),
   markPaid: (tenantId: string) => send("POST", `/api/billing/subscriptions/${tenantId}/mark-paid`).then(json<Subscription>),
   createAsaas: (tenantId: string, body: Record<string, any>) => send("POST", `/api/billing/subscriptions/${tenantId}/asaas`, body).then(json<{ subscriptionId: string }>),
