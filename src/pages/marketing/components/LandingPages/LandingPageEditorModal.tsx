@@ -8,6 +8,7 @@ import { useAuth } from "../../../../contexts/AuthContext";
 import { CONTEUDO_LP_PADRAO, normalizarConteudoLP, type ConteudoLP } from "../../../../lib/paginaLP";
 import { erroDosCampos, normalizarCampos } from "../../../../lib/formularioCampos";
 import { CamposLista, campoInput } from "../Formularios/CamposLista";
+import { FunilDosLeads } from "./FunilDosLeads";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 
@@ -110,6 +111,10 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
           <div><label className={rotulo}>Cor da página</label>
             <div className="mt-1 flex items-center gap-1.5">{CORES.map((k) => <button key={k} type="button" aria-label={`Cor ${k}`} onClick={() => set("cor", k)} className="w-7 h-7 rounded-full border-2" style={{ background: k, borderColor: c.cor === k ? "#fff" : "transparent" }} />)}
               <input type="color" value={c.cor} onChange={(e) => set("cor", e.target.value.toUpperCase())} className="w-8 h-8 bg-transparent" aria-label="Outra cor" /></div></div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FunilDosLeads funilId={c.funilId} etapa={c.funilEtapa} onChange={(f, e) => setC((x) => ({ ...x, funilId: f, funilEtapa: e }))} />
         </div>
 
         <div>

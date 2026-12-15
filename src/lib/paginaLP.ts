@@ -40,6 +40,10 @@ export interface ConteudoLP {
   whatsappDe: string;
   /** Endereço (https) para onde a pessoa vai depois do envio, como o checkout: leva nome, e-mail, telefone e a campanha. */
   irAposEnvio: string;
+  /** Funil do CRM em que os leads desta página entram (vazio = o funil comercial padrão da empresa). */
+  funilId: string;
+  /** Posição (0 = primeira) da etapa do funil em que o lead entra. */
+  funilEtapa: number;
 }
 
 /** Tamanho máximo de uma página em HTML guardada no banco. */
@@ -70,6 +74,8 @@ export const CONTEUDO_LP_PADRAO: ConteudoLP = {
   oculta: false,
   whatsappDe: "",
   irAposEnvio: "",
+  funilId: "",
+  funilEtapa: 0,
 };
 
 /** Endereço de destino depois do envio, já com os dados de quem preencheu (o checkout não pergunta de novo). */
@@ -123,5 +129,7 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
     oculta: raw?.oculta === true,
     whatsappDe: /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(String(raw?.whatsappDe ?? "")) ? String(raw.whatsappDe) : "",
     irAposEnvio: /^https:\/\/[^\s"'<>]+$/i.test(texto(raw?.irAposEnvio, 600)) ? texto(raw.irAposEnvio, 600) : "",
+    funilId: /^[A-Za-z0-9_-]{1,80}$/.test(String(raw?.funilId ?? "")) ? String(raw.funilId) : "",
+    funilEtapa: Number.isInteger(Number(raw?.funilEtapa)) && Number(raw?.funilEtapa) >= 0 && Number(raw?.funilEtapa) <= 60 ? Number(raw.funilEtapa) : 0,
   };
 }

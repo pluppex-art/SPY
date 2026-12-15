@@ -11,6 +11,7 @@ import { CONTEUDO_LP_PADRAO, HTML_LP_MAX, normalizarConteudoLP, whatsappValido, 
 import { faviconDoHtml, linksDaCasa, temFormulario, tituloDoHtml } from "../../../../lib/paginaHtml";
 import { campoInput } from "../Formularios/CamposLista";
 import { EditorDePartes } from "./EditorDePartes";
+import { FunilDosLeads } from "./FunilDosLeads";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 import { montarDocumento } from "../../../../lib/paginaHtml";
@@ -51,6 +52,8 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [videoUrl, setVideoUrl] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  const [funilId, setFunilId] = useState("");
+  const [funilEtapa, setFunilEtapa] = useState(0);
   const [favicon, setFavicon] = useState("");
   const [enviandoIcone, setEnviandoIcone] = useState(false);
   const { activeTenantId } = useAuth();
@@ -76,7 +79,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setId(pagina?.id ?? crypto.randomUUID());
     setNome(pagina?.name ?? "");
     setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
-    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setWhatsapp(c.whatsapp); setFavicon(c.favicon);
+    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setWhatsapp(c.whatsapp); setFavicon(c.favicon); setFunilId(c.funilId); setFunilEtapa(c.funilEtapa);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
     salvo.current = { html: pagina ? c.html : "", obrigado: pagina ? c.htmlObrigado : "" };
@@ -197,7 +200,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
       setAba("editar");
       return;
     }
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, ...normalizarConteudoLP(pagina?.conteudo), titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp) }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, ...normalizarConteudoLP(pagina?.conteudo), titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp), funilId, funilEtapa }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -283,6 +286,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
               <input className={campoInput + " mt-1"} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} maxLength={20} inputMode="tel" placeholder="(63) 99999-0000" />
               <p className="mt-1 text-xs text-white/50">Sem número, os botões de WhatsApp da página ficam escondidos.</p>
             </div>
+            <FunilDosLeads funilId={funilId} etapa={funilEtapa} onChange={(f, e) => { setFunilId(f); setFunilEtapa(e); }} />
             <div className="sm:col-span-2">
               <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
               <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
