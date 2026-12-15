@@ -100,3 +100,11 @@ export async function openaiParaAgente(db: Banco, tenantId: string, empresa: str
     return null;
   }
 }
+
+/** Liga a credencial da empresa na Aurora dela (empresas que já existem). Sem "aplicar", só mostra qual fluxo seria alterado. */
+export async function ligarNaAurora(db: Banco, a: { tenantId: string; empresa: string; aplicar: boolean }, deps: Deps = {}): Promise<{ aplicado: boolean; encontrados: string[]; motivo?: string }> {
+  const p = await lerProjeto(db, a.tenantId);
+  if (!p?.credential_id) throw new Error("Esta empresa ainda não tem credencial da OpenAI no n8n. Crie o projeto primeiro.");
+  const r = await chamarN8n("spy-openai-ligar-aurora", { company: a.empresa, credential_id: p.credential_id, credential_name: p.credential_name, aplicar: a.aplicar }, deps);
+  return { aplicado: r.aplicado === true, encontrados: Array.isArray(r.encontrados) ? r.encontrados.map(String) : [], motivo: r.motivo ? String(r.motivo) : undefined };
+}

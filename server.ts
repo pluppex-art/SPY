@@ -73,7 +73,7 @@ import { criarSituacaoEmpresa } from "./server/situacaoEmpresa.js";
 import { registerBackupEmpresaRoutes } from "./server/backupEmpresa.js";
 import { registerExclusaoEmpresaRoutes } from "./server/exclusaoEmpresa.js";
 import { criarEmpresaSelecionada } from "./server/empresaSelecionada.js";
-import { criarProjeto as criarProjetoOpenAI, mudarLimite as mudarLimiteOpenAI, lerProjeto as lerProjetoOpenAI, LIMITE_PADRAO_USD } from "./server/openaiProjeto.js";
+import { criarProjeto as criarProjetoOpenAI, mudarLimite as mudarLimiteOpenAI, lerProjeto as lerProjetoOpenAI, ligarNaAurora as ligarOpenAINaAurora, LIMITE_PADRAO_USD } from "./server/openaiProjeto.js";
 import { MODULOS_PADRAO_EMPRESA } from "./src/lib/modulosPadrao.js";
 import { registerAgenteInternoGruposRoutes } from "./server/agenteInternoGrupos.js";
 import { registerDevAmbientesRoutes } from "./server/devAmbientes.js";
@@ -5597,6 +5597,17 @@ app.put("/api/admin/tenant/:tenantId/openai/limite", requireUser, requireMaster,
   if (!supabaseService) return res.status(503).json({ error: "Service role não configurada." });
   try { res.json({ projeto: await mudarLimiteOpenAI(supabaseService, { tenantId, limiteUsd: req.body?.limiteUsd }) }); }
   catch (e: any) { res.status(502).json({ error: e?.message || "Não consegui mudar o limite." }); }
+});
+
+app.post("/api/admin/tenant/:tenantId/openai/aurora", requireUser, requireMaster, async (req: any, res) => {
+  const tenantId = String(req.params.tenantId || "");
+  if (!ID_EMPRESA_RE.test(tenantId)) return res.status(400).json({ error: "Empresa inválida." });
+  if (!supabaseService) return res.status(503).json({ error: "Service role não configurada." });
+  try {
+    const { data: t } = await supabaseService.from("tenants").select("name").eq("id", tenantId).maybeSingle();
+    if (!t?.name) return res.status(404).json({ error: "Empresa não encontrada." });
+    res.json(await ligarOpenAINaAurora(supabaseService, { tenantId, empresa: t.name, aplicar: req.body?.aplicar === true }));
+  } catch (e: any) { res.status(502).json({ error: e?.message || "Não consegui ligar na Aurora." }); }
 });
 
 app.post("/api/admin/tenant", requireUser, requireMaster, async (req: any, res) => {
