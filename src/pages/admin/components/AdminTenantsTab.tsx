@@ -1,10 +1,13 @@
 import { BackupEmpresaModal } from "./BackupEmpresaModal";
 import { ExcluirEmpresaModal } from "./ExcluirEmpresaModal";
 import { OpenAIEmpresaModal } from "./OpenAIEmpresaModal";
+import { TrocarPlanoModal } from "./TrocarPlanoModal";
+import { fmtDate, saasApi, STATUS_LABEL, type Plan, type Subscription } from "../../../lib/saasApi";
+import { supabase } from "../../../lib/supabase";
 import type { Situacao } from "../../../lib/situacaoEmpresa";
 import { apiFetch } from "../../../lib/apiClient";
 import { useState, useEffect, useMemo } from "react";
-import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, Sparkles, LayoutGrid, ListFilter, Filter, X } from "lucide-react";
+import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, Sparkles, Repeat, LayoutGrid, ListFilter, Filter, X } from "lucide-react";
 import {
   fetchTenantsDetailed,
   updateTenantInfo,
@@ -86,6 +89,25 @@ export function AdminTenantsTab({
   const [openaiDe, setOpenaiDe] = useState<{ id: string; name: string } | null>(null);
   const [backupDe, setBackupDe] = useState<TenantItem | null>(null);
   const [situacoes, setSituacoes] = useState<Record<string, Situacao>>({});
+  // Plano de cada empresa e o botão que o troca.
+  const [planoDe, setPlanoDe] = useState<{ id: string; name: string } | null>(null);
+  const [planos, setPlanos] = useState<Record<string, Plan>>({});
+  const [assinaturas, setAssinaturas] = useState<Record<string, Subscription>>({});
+  const loadPlanos = async () => {
+    try {
+      const [p, s] = await Promise.all([saasApi.plans(), supabase ? supabase.from("tenant_subscriptions").select("*") : Promise.resolve({ data: [] })]);
+      setPlanos(Object.fromEntries(p.map((x) => [x.id, x])));
+      setAssinaturas(Object.fromEntries(((s.data as Subscription[]) || []).map((x) => [x.tenant_id, x])));
+    } catch { /* sem a consulta, a lista não mostra o plano */ }
+  };
+  /** "3 usuários · Ativa · vence 12/01/2027" */
+  const resumoDoPlano = (id: string): { plano: string; situacao: string } => {
+    const sub = assinaturas[id];
+    if (!sub) return { plano: "Sem plano", situacao: "Sem assinatura" };
+    const nome = sub.plan_id ? planos[sub.plan_id]?.name ?? "Plano" : "Sem plano";
+    const data = sub.status === "trial" ? sub.trial_ends_at : sub.current_period_end;
+    return { plano: nome, situacao: `${STATUS_LABEL[sub.status] ?? sub.status}${data ? ` · ${sub.status === "trial" ? "teste até" : "vence"} ${fmtDate(data)}` : ""}` };
+  };
   const [excluirDe, setExcluirDe] = useState<{ id: string; name: string } | null>(null);
   const [voltarParaExclusao, setVoltarParaExclusao] = useState<{ id: string; name: string } | null>(null);
   // Exclusões que não terminaram: a empresa pode já ter sumido da lista.
@@ -107,6 +129,7 @@ export function AdminTenantsTab({
     setLoading(true);
     void loadSituacoes();
     void loadExclusoes();
+    void loadPlanos();
     try {
       const data = await fetchTenantsDetailed();
       if (data && data.length > 0) {
@@ -466,6 +489,18 @@ export function AdminTenantsTab({
                     </div>
                   </div>
 
+                  <div className="pt-2 border-t border-[var(--color-border-subtle)] flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[9px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider block">Plano</span>
+                      <span className="font-black text-[var(--color-text-primary)] block truncate">{resumoDoPlano(tenant.id).plano}</span>
+                      <span className="text-[10px] text-[var(--color-text-muted)] block truncate">{resumoDoPlano(tenant.id).situacao}</span>
+                    </div>
+                    <button type="button" onClick={() => setPlanoDe(tenant)} aria-label={`Trocar o plano de ${tenant.name}`}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[11px] font-bold text-[var(--color-text-primary)] cursor-pointer">
+                      <Repeat className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Trocar plano
+                    </button>
+                  </div>
+
                   {/* Active Modules Progress Bar */}
                   <div className="pt-2 border-t border-[var(--color-border-subtle)] space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
@@ -543,6 +578,7 @@ export function AdminTenantsTab({
                 <tr>
                   <th className="py-3 px-4">Organização / Tenant</th>
                   <th className="py-3 px-4">Nicho</th>
+                  <th className="py-3 px-4">Plano</th>
                   <th className="py-3 px-4">Módulos Ativos</th>
                   <th className="py-3 px-4">Segurança & RLS</th>
                   <th className="py-3 px-4">Status</th>
@@ -577,6 +613,12 @@ export function AdminTenantsTab({
                         <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${nicheBadge}`}>
                           {tenant.niche || "Geral"}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <button type="button" onClick={() => setPlanoDe(tenant)} aria-label={`Trocar o plano de ${tenant.name}`} title="Trocar plano" className="text-left cursor-pointer group/plano">
+                          <span className="font-bold text-[var(--color-text-primary)] block group-hover/plano:text-[var(--color-primary-blue)]">{resumoDoPlano(tenant.id).plano}</span>
+                          <span className="text-[10px] text-[var(--color-text-muted)] block">{resumoDoPlano(tenant.id).situacao}</span>
+                        </button>
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
@@ -655,6 +697,7 @@ export function AdminTenantsTab({
       <ExcluirEmpresaModal empresa={excluirDe} onClose={() => setExcluirDe(null)} onMudou={() => void loadTenants()}
         onBackup={(e) => { setExcluirDe(null); setVoltarParaExclusao(e); setBackupDe({ ...e, niche: "" }); }} />
       <OpenAIEmpresaModal empresa={openaiDe} onClose={() => setOpenaiDe(null)} />
+      <TrocarPlanoModal empresa={planoDe} onClose={() => setPlanoDe(null)} onMudou={() => void loadPlanos()} />
       <BackupEmpresaModal empresa={backupDe} onClose={() => { setBackupDe(null); setExcluirDe(voltarParaExclusao); setVoltarParaExclusao(null); }} />
 
       {/* Edit Tenant & Admin Credentials Modal */}
