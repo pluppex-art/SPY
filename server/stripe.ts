@@ -6,8 +6,8 @@
 //  - O cartão é digitado só na página do Stripe; o SPY nunca recebe os dados.
 // Como configurar: docs/stripe.md.
 import Stripe from "stripe";
-import type { AsaasApi, AssinaturaAsaas, CartaoNoSite } from "./recorrencia.js";
-import type { AsaasPix, CartaoDoPedido, NovaCobrancaPix, PagamentoAsaas } from "./asaasPix.js";
+import type { CobrancaRecorrente, AssinaturaCobranca, CartaoNoSite } from "./recorrencia.js";
+import type { CobrancaPix, CartaoDoPedido, NovaCobrancaPix, PagamentoCobranca } from "./pixDaCobranca.js";
 
 export const stripeDoServidor = (env: NodeJS.ProcessEnv = process.env): Stripe | null =>
   env.STRIPE_SECRET_KEY?.trim() ? new Stripe(env.STRIPE_SECRET_KEY.trim(), { timeout: 20_000, maxNetworkRetries: 1 }) : null;
@@ -19,7 +19,7 @@ export const stripeEmTeste = (env: NodeJS.ProcessEnv = process.env) => /^[sr]k_t
 export const MINIMO_STRIPE_CENTS = 50;
 
 /** Pix: cada cobrança é um PaymentIntent. O QR Code e o "copia e cola" vêm do próprio Stripe. */
-export function stripePix(stripe: Stripe, chavePublica = ""): AsaasPix {
+export function stripePix(stripe: Stripe, chavePublica = ""): CobrancaPix {
   return {
     nome: "stripe",
     ...(chavePublica ? { cartao: stripeCartaoDoPedido(stripe, chavePublica) } : {}),
@@ -41,7 +41,7 @@ export function stripePix(stripe: Stripe, chavePublica = ""): AsaasPix {
       }
       return { id: pi.id, copiaECola: String(codigo) };
     },
-    async consultar(id: string): Promise<PagamentoAsaas> {
+    async consultar(id: string): Promise<PagamentoCobranca> {
       const pi = await stripe.paymentIntents.retrieve(id);
       // Devolve no vocabulário que o checkout já entende: RECEIVED = o dinheiro entrou.
       return {
@@ -89,7 +89,7 @@ const MINIMO_ATE_PRIMEIRA_COBRANCA_S = 49 * 3600;
  * Mensalidade no cartão: Checkout do Stripe em modo assinatura. A interface é a do Asaas (o corpo do pedido segue o
  * formato antigo); aqui só se lê dele: o valor, o texto, a data da primeira cobrança, as voltas e a empresa.
  */
-export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): AsaasApi {
+export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): CobrancaRecorrente {
   return {
     nome: "stripe",
     ...(chavePublica ? { cartaoNoSite: stripeCartaoNoSite(stripe, chavePublica) } : {}),
@@ -115,7 +115,7 @@ export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): AsaasApi {
       if (!s.url) throw new Error("O Stripe não devolveu a página do cartão.");
       return { id: s.id, link: s.url };
     },
-    async assinatura(id: string): Promise<AssinaturaAsaas> {
+    async assinatura(id: string): Promise<AssinaturaCobranca> {
       const a = await stripe.subscriptions.retrieve(id);
       return { id: a.id, customer: typeof a.customer === "string" ? a.customer : a.customer?.id ?? null, checkoutSession: null, externalReference: a.metadata?.tenantId ?? null, deleted: a.status === "canceled" };
     },

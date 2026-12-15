@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { asaasBase, asaasDoAmbiente, type AsaasApi } from "../../server/recorrencia.js";
+import { asaasBase, asaasDoAmbiente, type CobrancaRecorrente } from "../../server/recorrencia.js";
 import { banco } from "./bancoDeMentira.js";
 
 const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
@@ -20,9 +20,9 @@ function cenario() {
   } as Record<string, any[]>;
 }
 
-function asaasDeMentira() {
+function recorrenteDeMentira() {
   const chamadas: any[] = [];
-  const api: AsaasApi & { chamadas: any[]; falhar: boolean } = {
+  const api: CobrancaRecorrente & { chamadas: any[]; falhar: boolean } = {
     chamadas, falhar: false,
     async criarCheckout(c) { chamadas.push(["checkout", c]); return { id: `chk_${chamadas.length}`, link: "https://asaas.com/checkoutSession/show?id=x" }; },
     async assinatura(id) { return { id, customer: "cus_1", checkoutSession: id === "sub_alheia" ? "outro" : "chk_1" }; },
@@ -32,14 +32,14 @@ function asaasDeMentira() {
   return api;
 }
 
-async function subir(t: Record<string, any[]>, asaas: AsaasApi | null) {
+async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | null) {
   const db = banco(t);
   const requireUser = (req: any, _res: any, next: any) => { req.user = { id: String(req.headers["x-usuario"] || "adm") }; next(); };
   const livre = (_r: any, _s: any, next: any) => next();
   const app = express();
   app.use(express.json());
-  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas }));
-  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas });
+  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", recorrente }));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
@@ -67,7 +67,7 @@ test("sem chave e token a recorrência não existe", async () => {
 });
 
 test("ligar: só o administrador; valor atual do catálogo; primeira cobrança no fim do período pago", async () => {
-  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
   try {
     assert.equal((await s.chamar("POST", "/checkout/recorrencia", {}, { "x-usuario": "col" })).status, 403);
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
@@ -83,7 +83,7 @@ test("ligar: só o administrador; valor atual do catálogo; primeira cobrança n
 });
 
 test("link do pedido: só depois do pagamento confirmado e concluído", async () => {
-  const t = cenario(); const s = await subir(t, asaasDeMentira());
+  const t = cenario(); const s = await subir(t, recorrenteDeMentira());
   try {
     assert.equal((await s.chamar("POST", "/checkout/order/tok/recorrencia", {})).status, 409);
     Object.assign(t.checkout_orders[0], { status: "paid", fulfilled_at: new Date().toISOString() });
@@ -92,7 +92,7 @@ test("link do pedido: só depois do pagamento confirmado e concluído", async ()
 });
 
 test("avisos do Asaas: liga a empresa, anda um mês por pagamento e cancelar não bloqueia quem pagou", async () => {
-  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
   const sub = t.tenant_subscriptions[0];
   try {
     await s.chamar("POST", "/checkout/recorrencia", {});
@@ -115,7 +115,7 @@ test("avisos do Asaas: liga a empresa, anda um mês por pagamento e cancelar nã
 });
 
 test("segunda assinatura é cancelada; cancelar pelo sistema desliga e volta atrás se o Asaas falhar", async () => {
-  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
   const sub = t.tenant_subscriptions[0];
   try {
     await s.chamar("POST", "/checkout/recorrencia", {});
@@ -134,7 +134,7 @@ test("segunda assinatura é cancelada; cancelar pelo sistema desliga e volta atr
 });
 
 test("quem paga no cartão compra adicional e o valor da assinatura acompanha", async () => {
-  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
   Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", itens: [] });
   Object.assign(t.checkout_orders[0], { kind: "addon", total_cents: 20000, itens: [{ sku: "SPY-ADD-RADAR", nome: "Radar", qtd: 1, mensalCents: 9990, implCents: 15000 }] });
   try {

@@ -18,7 +18,7 @@ import axios from "axios";
 import rateLimit from "express-rate-limit";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
-import { asaasBase, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
+import { asaasBase, vincularAssinatura, type CobrancaRecorrente } from "./recorrencia.js";
 import { recorrenciaDoAmbiente } from "./cobranca.js";
 import { avisoDoStripe, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
 import type Stripe from "stripe";
@@ -41,7 +41,7 @@ type Deps = {
   /** Cria os agentes do n8n quando o plano liga um módulo novo; ver server/agentesImplementacao.ts. */
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
   /** Cobrança recorrente; sem informar, usa as variáveis do servidor (ver server/recorrencia.ts). */
-  asaas?: AsaasApi | null;
+  recorrente?: CobrancaRecorrente | null;
   /** Cliente do Stripe; sem informar, usa STRIPE_SECRET_KEY. */
   stripe?: Stripe | null;
   /** Cartão confirmado dentro do SPY (aviso do Stripe): cria a assinatura se a tela não chegou a fazer. */
@@ -660,8 +660,8 @@ export function createSaas(deps: Deps) {
     const procurar = () => supabaseService!.from("tenant_subscriptions").select("*, plan:subscription_plans(*)").eq("gateway_subscription_id", subId).maybeSingle();
     let { data: sub } = await procurar();
     // Assinatura nascida no checkout do cartão: o primeiro aviso é que a liga à empresa.
-    const asaas = deps.asaas !== undefined ? deps.asaas : recorrenciaDoAmbiente();
-    if (!sub && asaas && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinaturaAsaas(supabaseService, asaas, subId))) ({ data: sub } = await procurar());
+    const recorrente = deps.recorrente !== undefined ? deps.recorrente : recorrenciaDoAmbiente();
+    if (!sub && recorrente && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinatura(supabaseService, recorrente, subId))) ({ data: sub } = await procurar());
     if (!sub) return res.json({ ok: true, ignored: "assinatura desconhecida" });
     const ref = `${evt}:${pay.id || subId}`;
     const { data: dup } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).eq("gateway_ref", ref).maybeSingle();

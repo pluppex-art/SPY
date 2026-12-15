@@ -129,8 +129,8 @@ async function subir(t: Record<string, any[]>, st: any, pagamentoDoCheckout?: (p
   app.use(express.json({ verify: (r: any, _res, buf) => { r.rawBody = buf; } }));
   const recorrencia = stripeRecorrencia(st, chavePublica);
   let roteador: any;
-  app.use("/api/checkout", (roteador = createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas: recorrencia, asaasPix: stripePix(st) })));
-  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas: recorrencia, stripe: st, pagamentoDoCheckout, cartaoConcluido: (t2: string, si: string) => roteador.cartaoConcluido(t2, si) });
+  app.use("/api/checkout", (roteador = createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", recorrente: recorrencia, cobrancaPix: stripePix(st) })));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: recorrencia, stripe: st, pagamentoDoCheckout, cartaoConcluido: (t2: string, si: string) => roteador.cartaoConcluido(t2, si) });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
