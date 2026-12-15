@@ -6,7 +6,7 @@
 //  - O cartão é digitado só na página do Stripe; o SPY nunca recebe os dados.
 // Como configurar: docs/stripe.md.
 import Stripe from "stripe";
-import type { AsaasApi, AssinaturaAsaas } from "./recorrencia.js";
+import type { AsaasApi, AssinaturaAsaas, CartaoNoSite } from "./recorrencia.js";
 import type { AsaasPix, NovaCobrancaPix, PagamentoAsaas } from "./asaasPix.js";
 
 export const stripeDoServidor = (env: NodeJS.ProcessEnv = process.env): Stripe | null =>
@@ -63,9 +63,10 @@ const MINIMO_ATE_PRIMEIRA_COBRANCA_S = 49 * 3600;
  * Mensalidade no cartão: Checkout do Stripe em modo assinatura. A interface é a do Asaas (o corpo do pedido segue o
  * formato antigo); aqui só se lê dele: o valor, o texto, a data da primeira cobrança, as voltas e a empresa.
  */
-export function stripeRecorrencia(stripe: Stripe): AsaasApi {
+export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): AsaasApi {
   return {
     nome: "stripe",
+    ...(chavePublica ? { cartaoNoSite: stripeCartaoNoSite(stripe, chavePublica) } : {}),
     async criarCheckout(corpo: Record<string, any>) {
       const item = corpo.items?.[0] ?? {};
       const centavos = Math.round(Number(item.value) * 100);
@@ -101,6 +102,41 @@ export function stripeRecorrencia(stripe: Stripe): AsaasApi {
         proration_behavior: "none",
         items: [{ id: item.id, price_data: { currency: "brl", unit_amount: valorCents, recurring: { interval: "month" }, product: typeof item.price.product === "string" ? item.price.product : item.price.product.id } }],
       });
+    },
+  };
+}
+
+/** Identifica, nos avisos do Stripe, o cartão cadastrado dentro do SPY. */
+export const ORIGEM_CARTAO = "spy-recorrencia";
+
+/**
+ * Cartão dentro da tela do SPY: o formulário é do Stripe (Payment Element) e o cartão vai direto para ele.
+ * O SPY guarda só o resultado: confere o cartão confirmado e cria a assinatura, que cobra no fim do período já pago.
+ */
+export function stripeCartaoNoSite(stripe: Stripe, chavePublica: string): CartaoNoSite {
+  return {
+    chavePublica,
+    async abrir({ tenantId, nome, email }) {
+      const cliente = await stripe.customers.create({ name: nome.slice(0, 100), email: email || undefined, metadata: { tenantId } });
+      const si = await stripe.setupIntents.create({ customer: cliente.id, usage: "off_session", allowed_payment_method_types: ["card"], metadata: { tenantId, origem: ORIGEM_CARTAO } });
+      if (!si.client_secret) throw new Error("O Stripe não devolveu o formulário do cartão.");
+      return { clientSecret: si.client_secret };
+    },
+    async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao }) {
+      const si = await stripe.setupIntents.retrieve(setupIntentId);
+      // Nunca confia no que a tela diz: o cartão tem de estar confirmado no Stripe e ter nascido para esta empresa.
+      if (si.status !== "succeeded" || si.metadata?.origem !== ORIGEM_CARTAO || si.metadata?.tenantId !== tenantId) throw new Error("Cartão não confirmado para esta empresa.");
+      const id = (x: any) => (typeof x === "string" ? x : x?.id) as string | undefined;
+      const cliente = id(si.customer), cartao = id(si.payment_method);
+      if (!cliente || !cartao) throw new Error("O cartão confirmado veio sem cliente.");
+      const primeira = new Date(`${primeiraCobranca}T12:00:00-03:00`).getTime() / 1000;
+      const produto = await stripe.products.create({ name: "Assinatura SPY", description: descricao, metadata: { tenantId } }, { idempotencyKey: `spy-prod-${si.id}` });
+      const a = await stripe.subscriptions.create({
+        customer: cliente, default_payment_method: cartao, metadata: { tenantId },
+        items: [{ price_data: { currency: "brl", unit_amount: valorCents, recurring: { interval: "month" }, product: produto.id } }],
+        trial_end: Math.max(Math.floor(Number.isFinite(primeira) ? primeira : 0), Math.floor(Date.now() / 1000) + 3600),
+      }, { idempotencyKey: `spy-sub-${si.id}` });
+      return { subscriptionId: a.id, customerId: cliente };
     },
   };
 }

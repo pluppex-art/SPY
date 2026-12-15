@@ -118,6 +118,11 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   /** Quem cobra, para os textos: Stripe ou Asaas. */
   const cobrador = nomeDoCobrador(pixAsaas ?? asaas);
   const recorrencia = createRecorrencia({ db: db!, asaas, publicAppUrl, catalogo: () => catalogo() });
+  /** Aviso do Stripe de que o cartão foi confirmado dentro do SPY. Pedido que já não vale (409) não é erro: o Stripe não precisa reenviar. */
+  const cartaoConcluido = async (tenantId: string, setupIntentId: string) => {
+    try { await recorrencia.concluirCartao(tenantId, setupIntentId); }
+    catch (e: any) { if (!(e instanceof ErroDeRecorrencia) || e.status >= 500) throw e; }
+  };
   /** Frase para a equipe quando uma compra muda o valor de quem paga no cartão. */
   const avisoDoCartao = (r: Awaited<ReturnType<typeof recorrencia.atualizarValor>>) =>
     !r ? "" : r.ok ? ` A cobrança automática passou para ${brl(r.valorCents)} por mês.` : ` ATENÇÃO: não foi possível mudar a cobrança automática; ajuste no ${cobrador} para ${brl(r.valorCents)} por mês.`;
@@ -889,6 +894,22 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     await recorrencia.iniciar(o.tenant_id, "/checkout").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
   });
 
+  // Cartão digitado dentro do SPY (Stripe): a tela confirma o cartão e chama aqui para criar a assinatura.
+  const SETUP_INTENT = /^seti_[A-Za-z0-9]{6,80}$/;
+  router.post("/recorrencia/concluir", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    if (!SETUP_INTENT.test(String(req.body?.setupIntentId || ""))) return res.status(400).json({ error: "Cartão inválido." });
+    await recorrencia.concluirCartao(eu.tenantId, req.body.setupIntentId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+  router.post("/order/:token/recorrencia/concluir", pubWrite, verificarRobo, async (req, res) => {
+    if (!db) return res.status(503).json({ error: "Indisponível." });
+    if (!SETUP_INTENT.test(String(req.body?.setupIntentId || ""))) return res.status(400).json({ error: "Cartão inválido." });
+    const { data: o } = await db.from("checkout_orders").select("status,kind,tenant_id,fulfilled_at").eq("token", String(req.params.token).slice(0, 80)).maybeSingle();
+    if (!o?.tenant_id || o.status !== "paid" || !o.fulfilled_at || o.kind === "addon") return res.status(409).json({ error: "O cartão é cadastrado depois que o pagamento é confirmado." });
+    await recorrencia.concluirCartao(o.tenant_id, req.body.setupIntentId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
   // "Já paguei": guarda o comprovante, move o pedido para 'awaiting_confirmation' e avisa a equipe para conferir o Pix e confirmar.
   // A empresa so e criada na confirmacao (/admin/orders/:id/confirm) — exceto com CHECKOUT_AUTO_FULFILL=true.
   router.post("/order/:token/paid", pubWrite, verificarRobo, async (req, res) => {
@@ -1351,5 +1372,5 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const chamarEquipe = (titulo: string, texto: string, detalhes: { label: string; value: string }[], telefone?: string) =>
     avisarEquipe("checkout_atencao", "warning", titulo, texto, detalhes, telefone);
 
-  return Object.assign(router, { receberDoAsaas, venderPorFora, chamarEquipe, baseDoEvento });
+  return Object.assign(router, { cartaoConcluido, receberDoAsaas, venderPorFora, chamarEquipe, baseDoEvento });
 }

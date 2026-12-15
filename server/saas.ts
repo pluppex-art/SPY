@@ -20,7 +20,7 @@ import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
 import { recorrenciaDoAmbiente } from "./cobranca.js";
-import { avisoDoStripe, stripeDoServidor } from "./stripe.js";
+import { avisoDoStripe, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
 import type Stripe from "stripe";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
 import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa, type LinhaDeUso, type LinhaDeUsoComEmpresa } from "./consumoIa.js";
@@ -44,6 +44,8 @@ type Deps = {
   asaas?: AsaasApi | null;
   /** Cliente do Stripe; sem informar, usa STRIPE_SECRET_KEY. */
   stripe?: Stripe | null;
+  /** Cartão confirmado dentro do SPY (aviso do Stripe): cria a assinatura se a tela não chegou a fazer. */
+  cartaoConcluido?: (tenantId: string, setupIntentId: string) => Promise<void>;
   /** Pix avulso do checkout pago no Asaas; true = o aviso era de um pedido do checkout. */
   pagamentoDoCheckout?: (pagamento: any) => Promise<boolean>;
 };
@@ -645,6 +647,12 @@ export function createSaas(deps: Deps) {
       let evento: Stripe.Event;
       try { evento = await stripe.events.retrieve(id); }
       catch (e: any) { if (e?.statusCode === 404 || e?.code === "resource_missing") return res.status(400).json({ error: "Evento desconhecido." }); throw e; }
+      if (evento.type === "setup_intent.succeeded") {
+        const si: any = evento.data.object;
+        if (si.metadata?.origem !== ORIGEM_CARTAO || !si.metadata?.tenantId || !deps.cartaoConcluido) return res.json({ ok: true, ignored: evento.type });
+        await deps.cartaoConcluido(String(si.metadata.tenantId), String(si.id));
+        return res.json({ ok: true, cartao: true });
+      }
       const aviso = avisoDoStripe(evento);
       if (!aviso) return res.json({ ok: true, ignored: evento.type });
       return await aplicarAviso(res, aviso.evt, aviso.pay, aviso.subId);

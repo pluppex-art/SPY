@@ -13,7 +13,15 @@ const sandbox = (env: NodeJS.ProcessEnv) => env.ASAAS_ENV === "sandbox";
 export const asaasBase = (env: NodeJS.ProcessEnv = process.env) => (sandbox(env) ? "https://api-sandbox.asaas.com/v3" : "https://api.asaas.com/v3");
 
 export interface AssinaturaAsaas { id: string; customer?: string | null; checkoutSession?: string | null; externalReference?: string | null; deleted?: boolean }
+/** Cartão digitado dentro da tela do SPY (Stripe): o cartão vai direto ao Stripe, o SPY só recebe a confirmação. */
+export interface CartaoNoSite {
+  chavePublica: string;
+  abrir(c: { tenantId: string; nome: string; email: string }): Promise<{ clientSecret: string }>;
+  /** Confere que o cartão foi confirmado para esta empresa e cria a assinatura (primeira cobrança em `primeiraCobranca`). */
+  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
+}
 export interface AsaasApi {
+  cartaoNoSite?: CartaoNoSite;
   /** Quem cobra (vai em tenant_subscriptions.gateway); sem informar, é o Asaas. */
   nome?: "asaas" | "stripe";
   criarCheckout(corpo: Record<string, unknown>): Promise<{ id: string; link: string }>;
@@ -84,13 +92,31 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     return { ...base, podeAtivar: true, valorCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
   }
 
-  /** Abre a página do Asaas para o cliente digitar o cartão. `voltar` é um caminho do próprio SPY. */
-  async function iniciar(tenantId: string, voltar: string): Promise<{ url: string }> {
+  /** Quem paga a empresa (administrador), para o cadastro do cartão. */
+  async function pagador(tenantId: string): Promise<{ nome: string; email: string }> {
+    const { data } = await db.from("users").select("name,email,active").eq("tenant_id", tenantId).eq("is_tenant_admin", true).limit(5);
+    const a: any = (data || []).find((u: any) => u.active !== false) ?? {};
+    return { nome: String(a.name || "Cliente SPY"), email: String(a.email || "") };
+  }
+
+  type CartaoAberto = { clientSecret: string; chavePublica: string; valorCents: number; primeiraCobranca: string };
+
+  /** Abre a página do cartão (Asaas/Stripe hospedado) ou, no Stripe com chave pública, o formulário dentro do SPY. `voltar` é um caminho do próprio SPY. */
+  async function iniciar(tenantId: string, voltar: string): Promise<{ url: string } | CartaoAberto> {
     const e = await estado(tenantId);
     if (!asaas) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
     if (e.ativa) throw new ErroDeRecorrencia("A cobrança automática já está ligada.");
     if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
     const { plan } = await carregar(tenantId);
+    if (asaas.cartaoNoSite) {
+      try {
+        const { clientSecret } = await asaas.cartaoNoSite.abrir({ tenantId, ...(await pagador(tenantId)) });
+        return { clientSecret, chavePublica: asaas.cartaoNoSite.chavePublica, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca! };
+      } catch (err: any) {
+        console.error("[recorrencia] cartão no site:", err?.message);
+        throw new ErroDeRecorrencia("Não foi possível abrir o cadastro do cartão. Tente de novo ou fale com a gente.", 502);
+      }
+    }
     const url = `${deps.publicAppUrl}${voltar}`;
     let criado: { id: string; link: string };
     try {
@@ -109,6 +135,26 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     const { error } = await db.from("app_settings").upsert({ tenant_id: tenantId, key: CHAVE, value: { checkouts, em: new Date().toISOString() } }, { onConflict: "tenant_id,key" });
     if (error) throw new ErroDeRecorrencia("Não foi possível iniciar a cobrança automática.", 500);
     return { url: criado.link };
+  }
+
+  /** O cartão foi confirmado no formulário: cria a assinatura e liga à empresa. Pode vir duas vezes (tela e aviso): a segunda não faz nada. */
+  async function concluirCartao(tenantId: string, setupIntentId: string): Promise<{ ok: true }> {
+    const cartao = asaas?.cartaoNoSite;
+    if (!cartao) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
+    const e = await estado(tenantId);
+    if (e.ativa) return { ok: true };
+    if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
+    const { plan } = await carregar(tenantId);
+    let feito: { subscriptionId: string; customerId: string | null };
+    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150) }); }
+    catch (err: any) {
+      console.error("[recorrencia] ativar cartão:", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível confirmar o cartão. Tente de novo ou fale com a gente.", 502);
+    }
+    const { error } = await db.from("tenant_subscriptions").update({ gateway: gw, gateway_subscription_id: feito.subscriptionId, gateway_customer_id: feito.customerId, updated_at: new Date().toISOString() }).eq("tenant_id", tenantId);
+    if (error) throw new ErroDeRecorrencia("O cartão foi aceito, mas não foi possível ligar a cobrança. Fale com a gente.", 500);
+    await db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `cartao:${feito.subscriptionId}`, payload: { action: "recorrencia_ligada_no_site" } });
+    return { ok: true };
   }
 
   async function cancelar(tenantId: string, por: string) {
@@ -139,7 +185,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     catch (err: any) { console.error("[recorrencia] valor:", err?.response?.data || err?.message); return { ok: false, valorCents }; }
   }
 
-  return { estado, iniciar, cancelar, atualizarValor };
+  return { estado, iniciar, concluirCartao, cancelar, atualizarValor };
 }
 
 /**
