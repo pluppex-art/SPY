@@ -37,6 +37,20 @@ export function OpenAIEmpresaModal({ empresa, onClose }: { empresa: { id: string
     finally { setSalvando(false); }
   }
 
+  const [aurora, setAurora] = useState<{ encontrados: string[]; motivo?: string } | null>(null);
+  async function ligar(aplicar: boolean) {
+    if (!empresa) return;
+    setSalvando(true);
+    try {
+      const r = await apiFetch(`/api/admin/tenant/${empresa.id}/openai/aurora`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aplicar }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.error || `Erro ${r.status}`);
+      if (aplicar && j.aplicado) { toast.success("Chave ligada na Aurora da empresa."); setAurora(null); }
+      else setAurora({ encontrados: j.encontrados ?? [], motivo: j.motivo });
+    } catch (e: any) { toast.error(e.message); }
+    finally { setSalvando(false); }
+  }
+
   const base = empresa ? `/api/admin/tenant/${empresa.id}/openai` : "";
   return (
     <Modal isOpen={!!empresa} onClose={onClose} title={`OpenAI · ${empresa?.name ?? ""}`}>
@@ -55,6 +69,19 @@ export function OpenAIEmpresaModal({ empresa, onClose }: { empresa: { id: string
               className="mt-1 w-full h-11 px-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]" />
             <span className="text-xs text-[var(--color-text-muted)]">Ao chegar no limite, a OpenAI bloqueia as chamadas da empresa até o mês virar ou o limite subir.</span>
           </label>
+          {projeto?.credential_name && (
+            <div className="rounded-xl border border-[var(--color-border-default)] p-3 space-y-2">
+              <p className="text-xs font-bold">Aurora desta empresa</p>
+              {aurora ? (
+                aurora.encontrados.length === 1 ? (
+                  <>
+                    <p className="text-xs">Vai trocar a chave da OpenAI do fluxo <b>{aurora.encontrados[0]}</b> por <b>{projeto.credential_name}</b>. A Aurora ao vivo passa a gastar desse projeto.</p>
+                    <Button disabled={salvando} onClick={() => ligar(true)}>{salvando ? "Ligando…" : "Confirmar e ligar"}</Button>
+                  </>
+                ) : <p className="text-xs text-[var(--color-text-muted)]">{aurora.motivo || (aurora.encontrados.length ? `Achei ${aurora.encontrados.length} fluxos com esse nome; não troco sem ter certeza.` : "Não achei a Aurora desta empresa no n8n.")}</p>
+              ) : <Button variant="outline" disabled={salvando} onClick={() => ligar(false)}>{salvando ? "Procurando…" : "Ligar na Aurora desta empresa"}</Button>}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
             {projeto

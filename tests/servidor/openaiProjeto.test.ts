@@ -61,3 +61,13 @@ test("sem projeto não dá para mudar o limite", async () => {
   const { db } = bancoFalso();
   await assert.rejects(mudarLimite(db, { tenantId: "t1", limiteUsd: 80 }, { segredo: "s" }), /não tem projeto/);
 });
+
+import { ligarNaAurora } from "../../server/openaiProjeto.js";
+test("ligarNaAurora: sem credencial recusa; com credencial chama o n8n com aplicar", async () => {
+  const mk = (v: any) => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: v ? { value: v } : null }) }) }) }) }) });
+  await assert.rejects(() => ligarNaAurora(mk(null), { tenantId: "t", empresa: "X", aplicar: false }, { segredo: "s" }), /credencial/);
+  let corpo: any = null;
+  const fetchImpl = (async (_u: string, o: any) => { corpo = JSON.parse(o.body); return new Response(JSON.stringify({ ok: true, aplicado: false, encontrados: ["[X] Aurora Core"] })); }) as any;
+  const r = await ligarNaAurora(mk({ project_id: "p", credential_id: "c1", credential_name: "OpenAI - X", limite_usd: 51, criado_em: "" }), { tenantId: "t", empresa: "X", aplicar: false }, { segredo: "s", fetchImpl });
+  assert.equal(corpo.credential_id, "c1"); assert.equal(corpo.aplicar, false); assert.deepEqual(r.encontrados, ["[X] Aurora Core"]);
+});
