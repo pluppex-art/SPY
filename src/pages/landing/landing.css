@@ -1291,8 +1291,7 @@ html:has(.sp-root) {
 .sp-shot { margin: 0; }
 
 /* ---------- abas ---------- */
-.sp-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-top: 32px; padding: 4px; background: var(--sp-panel-2); border-radius: 12px; width: fit-content; max-width: 100%; }
-.sp-tabs::-webkit-scrollbar { display: none; }
+.sp-tabs { display: flex; gap: 4px; overflow-x: auto; margin-top: 32px; padding: 4px; background: var(--sp-panel-2); border-radius: 12px; width: fit-content; max-width: 100%; }
 .sp-tab {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
   border: 0; background: transparent; border-radius: 10px; color: var(--sp-muted);

@@ -205,6 +205,25 @@ html.dark {
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(156, 163, 175, 0.4);
   }
+  /* Onde a tela rola para os lados, a barra tem que aparecer: mais grossa, com trilho e arraste fácil. */
+  ::-webkit-scrollbar:horizontal {
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track:horizontal {
+    background: rgba(156, 163, 175, 0.12);
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:horizontal {
+    background: rgba(156, 163, 175, 0.55);
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    min-width: 48px;
+  }
+  ::-webkit-scrollbar-thumb:horizontal:hover {
+    background: rgba(156, 163, 175, 0.8);
+    background-clip: padding-box;
+  }
 }
 
 /* Texto que QUEBRA linha no celular (nome/título/valor completos, sem "...") e só é cortado
@@ -352,6 +371,17 @@ html:not(.dark) ::-webkit-scrollbar-thumb {
 }
 html:not(.dark) ::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.2) !important;
+}
+html:not(.dark) ::-webkit-scrollbar-track:horizontal {
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+html:not(.dark) ::-webkit-scrollbar-thumb:horizontal {
+  background: rgba(15, 23, 42, 0.35) !important;
+  background-clip: padding-box !important;
+}
+html:not(.dark) ::-webkit-scrollbar-thumb:horizontal:hover {
+  background: rgba(15, 23, 42, 0.55) !important;
+  background-clip: padding-box !important;
 }
 
 /* Background mappings */
