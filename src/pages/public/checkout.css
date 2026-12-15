@@ -278,3 +278,4 @@
 .ck-valor { margin-bottom: 14px; }
 .ck-grade--loja > .ck-cartao > .ck-centro { max-width: 460px; width: 100%; margin-inline: auto; }
 @media (min-width: 920px) { .ck-grade--loja > .ck-cartao > .ck-centro { margin-inline: 0 auto; } }
+.ck-claro .sp-btn--primary { color: #ffffff; }
