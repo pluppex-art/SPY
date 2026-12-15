@@ -10,7 +10,7 @@ export function pixDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasPix | 
 
 export function recorrenciaDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasApi | null {
   const s = stripeDoServidor(env);
-  return s ? stripeRecorrencia(s) : asaasDoAmbiente(env);
+  return s ? stripeRecorrencia(s, env.STRIPE_PUBLISHABLE_KEY?.trim() || "") : asaasDoAmbiente(env);
 }
 
 /** Nome para falar com a equipe e com o cliente. */

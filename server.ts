@@ -679,6 +679,7 @@ const acionarAgentes = (tenantId: string) => acionarAgentesDoCliente({ db: supab
 const saas = createSaas({
   // O Pix do checkout usa os mesmos webhooks da cobrança (Stripe ou Asaas); o checkout é criado logo abaixo.
   pagamentoDoCheckout: (pagamento) => checkoutRouter.receberDoAsaas(pagamento),
+  cartaoConcluido: (tenantId, setupIntentId) => checkoutRouter.cartaoConcluido(tenantId, setupIntentId),
   acionarAgentes,
   situacao: (tenantId: string) => situacaoEmpresa.daEmpresa(tenantId),
   requireUser, requireMaster, supabase, supabaseService, supabaseUrl, supabaseKey,

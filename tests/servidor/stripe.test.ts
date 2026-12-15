@@ -26,8 +26,16 @@ function stripeDeMentira() {
       cancel: async (id: string) => { chamadas.push(["pi-cancel", id]); },
     },
     balance: { retrieve: async () => ({}) },
+    customers: { create: async (p: any) => { chamadas.push(["cliente", p]); return { id: "cus_9" }; } },
+    setupIntents: {
+      create: async (p: any) => { chamadas.push(["seti", p]); return { id: "seti_novo123", client_secret: "seti_novo123_secret_x" }; },
+      retrieve: async (id: string) => cheio.setups.get(id) ?? (() => { throw new Error("no si"); })(),
+    },
+    products: { create: async (p: any, o: any) => { chamadas.push(["produto", p, o]); return { id: "prod_9" }; } },
+    setups: new Map<string, any>(),
     checkout: { sessions: { create: async (p: any) => { chamadas.push(["sessao", p]); return { id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" }; } } },
     subscriptions: {
+      create: async (p: any, o: any) => { chamadas.push(["assinar", p, o]); return { id: "sub_site" }; },
       retrieve: async (id: string) => assinaturas.get(id) ?? (() => { throw new Error("no sub"); })(),
       cancel: async (id: string) => { chamadas.push(["cancelar", id]); },
       update: async (id: string, p: any) => { chamadas.push(["atualizar", id, p]); },
@@ -113,15 +121,16 @@ function cenario() {
   } as Record<string, any[]>;
 }
 
-async function subir(t: Record<string, any[]>, st: any, pagamentoDoCheckout?: (p: any) => Promise<boolean>) {
+async function subir(t: Record<string, any[]>, st: any, pagamentoDoCheckout?: (p: any) => Promise<boolean>, chavePublica = "") {
   const db = banco(t);
   const requireUser = (req: any, _res: any, next: any) => { req.user = { id: "adm" }; next(); };
   const livre = (_r: any, _s: any, next: any) => next();
   const app = express();
   app.use(express.json({ verify: (r: any, _res, buf) => { r.rawBody = buf; } }));
-  const recorrencia = stripeRecorrencia(st);
-  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas: recorrencia, asaasPix: stripePix(st) }));
-  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas: recorrencia, stripe: st, pagamentoDoCheckout });
+  const recorrencia = stripeRecorrencia(st, chavePublica);
+  let roteador: any;
+  app.use("/api/checkout", (roteador = createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas: recorrencia, asaasPix: stripePix(st) })));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas: recorrencia, stripe: st, pagamentoDoCheckout, cartaoConcluido: (t2: string, si: string) => roteador.cartaoConcluido(t2, si) });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
@@ -190,4 +199,58 @@ test("webhook: com a chave de assinatura configurada, corpo sem assinatura váli
     const com = await s.chamar("POST", "/billing/webhook/stripe", { id: "evt_pago" }, { "stripe-signature": cab });
     assert.equal(com.status, 200);
   } finally { delete process.env.STRIPE_WEBHOOK_SECRET; s.fechar(); }
+});
+
+test("cartão dentro da tela: abre o formulário, confere o cartão no Stripe e cria a assinatura uma vez só", async () => {
+  const t = cenario(); const st = stripeDeMentira(); const s = await subir(t, st, undefined, "pk_test_abc");
+  const sub = t.tenant_subscriptions[0];
+  try {
+    const r = await s.chamar("POST", "/checkout/recorrencia", {});
+    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica, r.corpo.valorCents, typeof r.corpo.primeiraCobranca], [200, "seti_novo123_secret_x", "pk_test_abc", 98500, "string"]);
+    assert.equal(r.corpo.url, undefined);
+    const aberto = st.chamadas.find((c: any) => c[0] === "seti")[1];
+    assert.deepEqual([aberto.usage, aberto.allowed_payment_method_types, aberto.metadata], ["off_session", ["card"], { tenantId: "cli", origem: "spy-recorrencia" }]);
+
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "qualquer" })).status, 400);
+    // cartão que o Stripe não confirmou, ou que nasceu para outra empresa: nada é criado
+    st.setups.set("seti_naoconfirmado1", { id: "seti_naoconfirmado1", status: "requires_payment_method", metadata: { tenantId: "cli", origem: "spy-recorrencia" } });
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "seti_naoconfirmado1" })).status, 502);
+    st.setups.set("seti_deoutra1", { id: "seti_deoutra1", status: "succeeded", customer: "cus_9", payment_method: "pm_1", metadata: { tenantId: "outra", origem: "spy-recorrencia" } });
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "seti_deoutra1" })).status, 502);
+    assert.equal(st.chamadas.some((c: any) => c[0] === "assinar"), false);
+    assert.equal(sub.gateway, "manual");
+
+    st.setups.set("seti_novo123", { id: "seti_novo123", status: "succeeded", customer: "cus_9", payment_method: "pm_1", metadata: { tenantId: "cli", origem: "spy-recorrencia" } });
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "seti_novo123" })).status, 200);
+    assert.deepEqual([sub.gateway, sub.gateway_subscription_id, sub.gateway_customer_id], ["stripe", "sub_site", "cus_9"]);
+    const a = st.chamadas.find((c: any) => c[0] === "assinar");
+    assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[1].items[0].price_data.product, a[1].metadata.tenantId, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "prod_9", "cli", "spy-sub-seti_novo123"]);
+    assert.ok(a[1].trial_end > Math.floor(Date.now() / 1000) + 19 * 86400); // primeira cobrança só no fim do período já pago
+
+    // O aviso do Stripe chega depois da tela: não cria outra assinatura.
+    const antes = st.chamadas.filter((c: any) => c[0] === "assinar").length;
+    const aviso = await s.aviso({ ...evento("setup_intent.succeeded", { id: "seti_novo123", metadata: { tenantId: "cli", origem: "spy-recorrencia" } }), id: "evt_seti_ok" });
+    assert.equal(aviso.status, 200);
+    assert.equal(st.chamadas.filter((c: any) => c[0] === "assinar").length, antes);
+  } finally { s.fechar(); }
+});
+
+test("cartão dentro da tela: se a tela fechar antes, o aviso do Stripe cria a assinatura; cartão de outra origem é ignorado", async () => {
+  const t = cenario(); const st = stripeDeMentira(); const s = await subir(t, st, undefined, "pk_test_abc");
+  try {
+    st.setups.set("seti_aviso01", { id: "seti_aviso01", status: "succeeded", customer: "cus_9", payment_method: "pm_1", metadata: { tenantId: "cli", origem: "spy-recorrencia" } });
+    const r = await s.aviso({ ...evento("setup_intent.succeeded", { id: "seti_aviso01", metadata: { tenantId: "cli", origem: "spy-recorrencia" } }), id: "evt_seti_aviso" });
+    assert.deepEqual([r.status, r.corpo.cartao], [200, true]);
+    assert.deepEqual([t.tenant_subscriptions[0].gateway, t.tenant_subscriptions[0].gateway_subscription_id], ["stripe", "sub_site"]);
+    const outro = await s.aviso({ ...evento("setup_intent.succeeded", { id: "seti_x", metadata: {} }), id: "evt_seti_outro" });
+    assert.equal(outro.corpo.ignored, "setup_intent.succeeded");
+  } finally { s.fechar(); }
+});
+
+test("sem chave pública, o cartão segue na página do Stripe (como antes)", async () => {
+  const t = cenario(); const st = stripeDeMentira(); const s = await subir(t, st);
+  try {
+    const r = await s.chamar("POST", "/checkout/recorrencia", {});
+    assert.deepEqual([r.status, r.corpo.url, r.corpo.clientSecret], [200, "https://checkout.stripe.com/c/pay/cs_1", undefined]);
+  } finally { s.fechar(); }
 });

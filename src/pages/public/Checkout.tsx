@@ -13,6 +13,7 @@ import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoC
 import { Adicionais, type Escolhidos } from "./CheckoutAdicionais";
 import { CheckoutBarraDoDono } from "./CheckoutBarraDoDono";
 import { useAuth } from "../../contexts/AuthContext";
+import { CartaoStripe, dataBr, ehCartaoAberto, type CartaoAberto } from "../../components/pagamento/CartaoStripe";
 import "./checkout.css";
 
 type Quote = {
@@ -87,6 +88,8 @@ export default function Checkout() {
   const dono = !!useAuth().user?.isMaster;
   const [params] = useSearchParams();
   const [passo, setPasso] = useState(0);
+  const [cartaoAberto, setCartaoAberto] = useState<CartaoAberto | null>(null);
+  const [cartaoLigado, setCartaoLigado] = useState<string | null>(null);
   const [dados, setDados] = useState<Dados>({ nome: "", telefone: "", email: "", documento: "", empresa: "" });
   const [planos, setPlanos] = useState<Quote[] | null>(null);
   const [single, setSingle] = useState<Quote | null>(null);
@@ -333,8 +336,17 @@ export default function Checkout() {
   const cadastrarCartao = async () => {
     if (!pedido) return;
     setOcupado(true); setErro("");
-    try { window.location.assign((await api<{ url: string }>(`/api/checkout/order/${pedido.token}/recorrencia`, {})).url); }
-    catch (e: any) { setErro(e.message); setOcupado(false); }
+    try {
+      const r = await api<{ url: string } | CartaoAberto>(`/api/checkout/order/${pedido.token}/recorrencia`, {});
+      if (ehCartaoAberto(r)) { setCartaoAberto(r); setOcupado(false); } // o cartão é digitado aqui mesmo, no formulário do Stripe
+      else window.location.assign(r.url);
+    } catch (e: any) { setErro(e.message); setOcupado(false); }
+  };
+  const confirmarCartao = async (setupIntentId: string) => {
+    if (!pedido || !cartaoAberto) return;
+    await api(`/api/checkout/order/${pedido.token}/recorrencia/concluir`, { setupIntentId });
+    setCartaoLigado(cartaoAberto.primeiraCobranca);
+    setCartaoAberto(null);
   };
 
   /** Cartão só para a mensalidade: o anual é pago de uma vez e os adicionais entram na assinatura que já existe. */
@@ -452,7 +464,7 @@ export default function Checkout() {
               {info?.kind === "new" && <Depois etapas={depois} feitos={pago ? 2 : 0} />}
               {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página de pagamento. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
               <div className="ck-botoes">
-                {pago && noCartao && info?.kind !== "addon" && (
+                {pago && noCartao && info?.kind !== "addon" && !cartaoAberto && !cartaoLigado && (
                   <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || (info?.kind === "new" && (info?.emailEnviado ?? null) === null)} onClick={() => void cadastrarCartao()}>
                     {ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <CreditCard size={18} aria-hidden="true" />} Cadastrar o cartão
                   </button>
@@ -460,6 +472,13 @@ export default function Checkout() {
                 {pago ? <Link to="/login" className={`sp-btn ${noCartao ? "sp-btn--outline" : "sp-btn--primary"}`}>Ir para o login <ArrowRight size={18} aria-hidden="true" /></Link>
                   : <Link to="/landing" className="sp-btn sp-btn--outline">Conhecer mais a plataforma</Link>}
               </div>
+              {cartaoAberto && (
+                <div className="ck-cartao-form">
+                  <p className="ck-texto">Cartão da mensalidade: {brl(cartaoAberto.valorCents)} por mês, a primeira cobrança em <strong>{dataBr(cartaoAberto.primeiraCobranca)}</strong>. Sem fidelidade: cancele quando quiser.</p>
+                  <CartaoStripe aberto={cartaoAberto} escuro classeBotao="sp-btn sp-btn--primary" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" onConfirmado={confirmarCartao} onCancelar={() => setCartaoAberto(null)} />
+                </div>
+              )}
+              {cartaoLigado && <p className="ck-aviso" role="status"><CheckCircle2 size={20} aria-hidden="true" /> Cartão cadastrado. A cobrança automática começa em {dataBr(cartaoLigado)}.</p>}
               {alerta}
             </section>
           )}
