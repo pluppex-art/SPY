@@ -9,6 +9,7 @@ import { CONTEUDO_LP_PADRAO, normalizarConteudoLP, type ConteudoLP } from "../..
 import { erroDosCampos, normalizarCampos } from "../../../../lib/formularioCampos";
 import { CamposLista, campoInput } from "../Formularios/CamposLista";
 import { FunilDosLeads } from "./FunilDosLeads";
+import { EventosDePagamento } from "./EventosDePagamento";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 
@@ -115,6 +116,7 @@ export function LandingPageEditorModal({ isOpen, onClose, pagina, onSalvar }: Pr
 
         <div className="grid gap-3 sm:grid-cols-2">
           <FunilDosLeads funilId={c.funilId} etapa={c.funilEtapa} onChange={(f, e) => setC((x) => ({ ...x, funilId: f, funilEtapa: e }))} />
+          <EventosDePagamento idPagina={id} token={c.webhookToken} eventos={c.eventos} onToken={(t) => setC((x) => ({ ...x, webhookToken: t }))} onEventos={(ev) => setC((x) => ({ ...x, eventos: ev }))} />
         </div>
 
         <div>

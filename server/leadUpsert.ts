@@ -175,6 +175,25 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
   return { id, criado: true };
 }
 
+/**
+ * Move o lead para a etapa de um funil escolhido (regra de webhook de pagamento). Se o lead não existe, cria já nessa etapa.
+ * Diferente do formulário público, aqui a mudança de etapa é intencional e vale mesmo que o lead esteja em outra.
+ */
+export async function moverLeadParaEtapa(db: SupabaseClient, tenantId: string, e: { name: string; email?: string; phone?: string; source: string; nota: string; value?: number; funil: { id: string; etapa: number }; marcas?: Record<string, string> }): Promise<{ id: string; criado: boolean; movido: boolean } | null> {
+  const etapa = await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa);
+  if (!etapa) return null;
+  const existente = await acharLead(db, tenantId, e.phone, e.email);
+  if (!existente) {
+    const r = await upsertLead(db, tenantId, { name: e.name || "Sem nome", email: e.email, phone: e.phone, source: e.source, nota: e.nota, papel: "entrada", value: e.value, funil: e.funil, customFields: e.marcas });
+    return { ...r, movido: true };
+  }
+  const upd: Record<string, any> = { notes: comNota(existente.notes, e.nota), updated_at: new Date().toISOString(), stageId: etapa.stageId, pipelineId: etapa.pipelineId, status: etapa.status };
+  if (e.value) upd.value = e.value;
+  if (e.marcas) upd.customFields = { ...(existente.customFields && typeof existente.customFields === "object" ? existente.customFields : {}), ...e.marcas };
+  await db.from("leads").update(upd).eq("id", existente.id);
+  return { id: existente.id as string, criado: false, movido: true };
+}
+
 /** Atualiza um lead ja conhecido (pelo id): nota + avanco de etapa. */
 export async function atualizarLeadPorId(db: SupabaseClient, tenantId: string, leadId: string, papel: Papel, nota: string, value?: number): Promise<void> {
   const { data: l } = await db.from("leads").select(COLS).eq("id", leadId).maybeSingle();

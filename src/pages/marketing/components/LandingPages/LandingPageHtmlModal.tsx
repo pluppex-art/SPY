@@ -12,6 +12,7 @@ import { faviconDoHtml, linksDaCasa, temFormulario, tituloDoHtml } from "../../.
 import { campoInput } from "../Formularios/CamposLista";
 import { EditorDePartes } from "./EditorDePartes";
 import { FunilDosLeads } from "./FunilDosLeads";
+import { EventosDePagamento } from "./EventosDePagamento";
 import { EnderecoPagina, type EstadoEndereco } from "./EnderecoPagina";
 import { gerarSlug } from "../../../../lib/slugLP";
 import { montarDocumento } from "../../../../lib/paginaHtml";
@@ -54,6 +55,8 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
   const [whatsapp, setWhatsapp] = useState("");
   const [funilId, setFunilId] = useState("");
   const [funilEtapa, setFunilEtapa] = useState(0);
+  const [webhookToken, setWebhookToken] = useState("");
+  const [eventos, setEventos] = useState<ConteudoLP["eventos"]>({});
   const [favicon, setFavicon] = useState("");
   const [enviandoIcone, setEnviandoIcone] = useState(false);
   const { activeTenantId } = useAuth();
@@ -79,7 +82,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
     setId(pagina?.id ?? crypto.randomUUID());
     setNome(pagina?.name ?? "");
     setHtml(pagina ? c.html : ""); setObrigado(pagina ? c.htmlObrigado : "");
-    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setWhatsapp(c.whatsapp); setFavicon(c.favicon); setFunilId(c.funilId); setFunilEtapa(c.funilEtapa);
+    setSlug(c.slug); setEmpresaSlug(c.empresaSlug); setSlugAuto(!c.slug); setVideoUrl(c.videoUrl); setPdfUrl(c.pdfUrl); setWhatsapp(c.whatsapp); setFavicon(c.favicon); setFunilId(c.funilId); setFunilEtapa(c.funilEtapa); setWebhookToken(c.webhookToken); setEventos(c.eventos);
     setPedido(""); setAjuste(""); setGerando(false); setSalvando(false);
     setModo(pagina ? "arquivo" : "ia");
     salvo.current = { html: pagina ? c.html : "", obrigado: pagina ? c.htmlObrigado : "" };
@@ -200,7 +203,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
       setAba("editar");
       return;
     }
-    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, ...normalizarConteudoLP(pagina?.conteudo), titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp), funilId, funilEtapa }) });
+    const ok = await onSalvar({ id, nome: nome.trim() || tituloDoHtml(html) || "Landing page", conteudo: normalizarConteudoLP({ ...CONTEUDO_LP_PADRAO, ...normalizarConteudoLP(pagina?.conteudo), titulo: tituloDoHtml(html) || nome.trim() || CONTEUDO_LP_PADRAO.titulo, html, htmlObrigado: obrigado, slug, empresaSlug, formSistema: normalizarConteudoLP(pagina?.conteudo).formSistema, favicon: favicon.trim(), videoUrl: videoUrl.trim(), pdfUrl: pdfUrl.trim(), whatsapp: whatsappValido(whatsapp), funilId, funilEtapa, webhookToken, eventos }) });
     setSalvando(false);
     if (ok) onClose();
   };
@@ -287,6 +290,7 @@ export function LandingPageHtmlModal({ isOpen, onClose, pagina, onSalvar, onMode
               <p className="mt-1 text-xs text-white/50">Sem número, os botões de WhatsApp da página ficam escondidos.</p>
             </div>
             <FunilDosLeads funilId={funilId} etapa={funilEtapa} onChange={(f, e) => { setFunilId(f); setFunilEtapa(e); }} />
+            <EventosDePagamento idPagina={id} token={webhookToken} eventos={eventos} onToken={setWebhookToken} onEventos={setEventos} />
             <div className="sm:col-span-2">
               <label className={rotulo}>Ícone da aba do navegador (logo do cliente)</label>
               <input ref={arqIcone} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarIcone(f); }} />
