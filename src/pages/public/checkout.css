@@ -217,3 +217,34 @@
 .ck-cartao > * + h2, .ck-cartao > form { margin-top: 0; }
 .ck-secao { display: block; }
 .ck-secao + .ck-secao { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--sp-line); }
+
+/* ===== Loja: compra nova no padrão das plataformas de assinatura (resumo à esquerda, dados e pagamento à direita) ===== */
+.ck-loja .ck-corpo { padding-block: 0; max-width: none; padding-inline: 0; }
+.ck-loja .ck-topo { border-bottom: 0; background: transparent; }
+.ck-grade--loja { max-width: none; gap: 0; min-height: calc(100vh - 140px); }
+.ck-grade--loja > .ck-cartao { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: clamp(24px, 5vw, 56px) clamp(20px, 5vw, 64px); align-self: stretch; }
+.ck-grade--loja > .ck-resumo { order: -1; background: var(--sp-bg-2); position: static; }
+.ck-grade--loja > .ck-cartao > form, .ck-grade--loja > .ck-resumo > * { max-width: 460px; margin-inline: auto; }
+@media (min-width: 920px) {
+  .ck-grade--loja { grid-template-columns: 1fr 1fr; }
+  .ck-grade--loja > .ck-resumo > * { margin-inline: auto 0; width: 100%; }
+  .ck-grade--loja > .ck-cartao > form { margin-inline: 0 auto; width: 100%; }
+  .ck-grade--loja > .ck-resumo { position: sticky; top: 0; align-self: start; min-height: calc(100vh - 140px); }
+}
+.ck-grade--loja .ck-resumo__topo { border: 0; padding-bottom: 8px; }
+.ck-grade--loja .ck-resumo__topo h2 { font-size: 28px; }
+.ck-escolhas { display: grid; gap: 4px; margin-top: 8px; }
+.ck-escolhas h2 { font: 700 13px/1 "Instrument Sans", sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--sp-muted); margin: 18px 0 10px; }
+.ck-escolhas .ck-secao + .ck-secao { border: 0; padding-top: 0; margin-top: 8px; }
+.ck-escolhas .ck-plano { background: var(--sp-panel); }
+.ck-grade--loja form h2 { font-size: 18px; margin-bottom: 16px; }
+.ck-grade--loja .ck-campos { grid-template-columns: 1fr; }
+.ck-grade--loja .ck-aceite { border: 0; padding: 0; margin-top: 18px; background: transparent !important; }
+.ck-pagar { margin-top: 24px; }
+.ck-pagar .ck-grupo { margin: 0 0 10px; color: var(--sp-muted); }
+.ck-metodo { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--sp-brand); box-shadow: inset 0 0 0 1px var(--sp-brand); border-radius: 12px; background: var(--sp-brand-tint); }
+.ck-metodo > span { display: grid; flex: 1; }
+.ck-metodo small { color: var(--sp-muted); font-size: 13px; }
+.ck-grade--loja .ck-acoes { margin-top: 24px; }
+.ck-grade--loja .ck-acoes .sp-btn { min-height: 52px; font-size: 16px; }
+.ck-grade--loja .ck-pagar + .ck-acoes::after, .ck-grade--loja .ck-acoes::after { content: ""; }

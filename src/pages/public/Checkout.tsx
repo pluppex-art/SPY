@@ -381,8 +381,74 @@ export default function Checkout() {
     : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} {t.botaoPix}</button> : null)
     : <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {t.botaoPix}</button>;
 
+  const escolhas = planos === null ? null : (
+    <>
+                {unica && !single && !pedido && (
+                  <div className="ck-secao">
+                    <h2>{t.tituloPlano}</h2>
+                    {pagina.mostrar.anual && (
+                      <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
+                        <button type="button" role="radio" aria-checked={ciclo === "monthly"} onClick={() => setCiclo("monthly")}>{t.rotuloMensal}</button>
+                        <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual} <em>{DESCONTO_ANUAL}% de desconto</em></button>
+                      </div>
+                    )}
+                    {temRecorrencia && ciclo === "monthly" && (
+                      <div className="ck-modos" role="radiogroup" aria-label="Como pagar os próximos meses">
+                        <button type="button" role="radio" aria-checked={modo === "avulso"} onClick={() => setModo("avulso")}>
+                          <strong>Um mês por vez</strong><span>Paga o Pix, usa 30 dias e renova quando quiser.</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked={modo === "recorrente"} onClick={() => setModo("recorrente")}>
+                          <strong>Recorrente no cartão</strong><span>Hoje é por Pix. Depois da confirmação você cadastra o cartão, e as próximas mensalidades são cobradas sozinhas.</span>
+                        </button>
+                      </div>
+                    )}
+                    <div className="ck-faixas" role="radiogroup" aria-label="Quantidade de usuários">
+                      {planos!.map((p) => (
+                        <button key={p.plan.code} type="button" role="radio" aria-checked={planoCode === p.plan.code} onClick={() => setPlanoCode(p.plan.code)}>{p.plan.name}</button>
+                      ))}
+                      {pagina.mostrar.enterprise && planos!.length > 0 && <Link to="/contato">Enterprise</Link>}
+                    </div>
+                    <div className="ck-planos">
+                      {planos!.filter((p) => p.plan.code === planoCode).map((p) => (
+                        <div key={p.plan.code} className="ck-plano" aria-live="polite" aria-checked="true">
+                          <span className="ck-plano__nome">SPY · {p.plan.name}{p.badge && <em><Star size={12} aria-hidden="true" /> {p.badge}</em>}</span>
+                          <span className="ck-plano__preco">
+                            {ciclo === "yearly"
+                              ? <><s>{brl(p.priceCents * 12)}</s> <strong>{brl(precoDoCiclo(p.priceCents, "yearly"))}</strong>/ano<small>equivale a {brl(Math.round(precoDoCiclo(p.priceCents, "yearly") / 12))} por mês</small></>
+                              : p.discountCents > 0 ? <><s>{brl(p.priceCents + p.setupCents)}</s> <strong>{brl(p.totalCents)}</strong></> : <><strong>{brl(p.priceCents)}</strong>/mês</>}
+                            {(ciclo === "yearly" || p.discountCents === 0) && p.setupCents > 0 && <small>+ {brl(p.setupCents)} de implantação</small>}
+                          </span>
+                          {p.plan.tagline && <span className="ck-plano__texto">{p.plan.tagline}</span>}
+                          {p.promo && ciclo === "monthly" && <span className="ck-promo"><Tag size={12} aria-hidden="true" /> {p.promo.label}</span>}
+                        </div>
+                      ))}
+                      {planos!.length === 0 && <p>Nenhum plano disponível no momento.</p>}
+                    </div>
+                    {doPlano.length > 0 && (
+                      <>
+                        <h3 className="ck-grupo">{t.tituloMaisGente}</h3>
+                        <Adicionais itens={doPlano} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
+                      </>
+                    )}
+                    {pagina.mostrar.enterprise && <p className="ck-nota">{t.textoEnterprise} <Link to="/contato" className="sp-link">{t.linkEnterprise}</Link></p>}
+                  </div>
+                )}
+
+                {unica && !single && temAdicionais && !pedido && (
+                  <div className="ck-secao">
+                    <h2>{t.tituloAdicionais}</h2>
+                    <p className="ck-texto">{t.textoAdicionais}</p>
+                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={destaques} />
+                  </div>
+                )}
+
+    </>
+  );
+
+  const lojinha = unica && !pedido && !obrigado;
+
   return (
-    <div className="sp-root sv ck">
+    <div className={`sp-root sv ck${lojinha ? " ck-loja" : ""}`}>
       <header className="sp-header ck-topo">
         <div className="sp-wrap ck-topo__barra">
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
@@ -394,7 +460,7 @@ export default function Checkout() {
       {dono && <CheckoutBarraDoDono plano={planoCode} />}
 
       <main ref={topo}>
-        <div className="ck-abertura">
+        {!lojinha && <div className="ck-abertura">
           {/* escondido até a página carregar, para não piscar o texto padrão antes do editado */}
           <div className="sp-wrap" style={planos === null ? { visibility: "hidden" } : undefined}>
             <h1>{obrigado ? (pago ? t.tituloConfirmado : t.tituloRecebido) : renovar ? t.tituloRenovar : avulso ? t.tituloAdicionar : t.titulo}</h1>
@@ -411,7 +477,7 @@ export default function Checkout() {
               })}
             </ol>}
           </div>
-        </div>
+        </div>}
 
         <div className="sp-wrap ck-corpo">
           {planos === null && <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Carregando…</p>}
@@ -475,67 +541,8 @@ export default function Checkout() {
           )}
 
           {aberto && !obrigado && (
-            <div className="ck-grade">
+            <div className={`ck-grade${lojinha ? " ck-grade--loja" : ""}`}>
               <div className="ck-cartao">
-                {unica && !single && !pedido && (
-                  <div className="ck-secao">
-                    <h2>1. {t.tituloPlano}</h2>
-                    {pagina.mostrar.anual && (
-                      <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
-                        <button type="button" role="radio" aria-checked={ciclo === "monthly"} onClick={() => setCiclo("monthly")}>{t.rotuloMensal}</button>
-                        <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual} <em>{DESCONTO_ANUAL}% de desconto</em></button>
-                      </div>
-                    )}
-                    {temRecorrencia && ciclo === "monthly" && (
-                      <div className="ck-modos" role="radiogroup" aria-label="Como pagar os próximos meses">
-                        <button type="button" role="radio" aria-checked={modo === "avulso"} onClick={() => setModo("avulso")}>
-                          <strong>Um mês por vez</strong><span>Paga o Pix, usa 30 dias e renova quando quiser.</span>
-                        </button>
-                        <button type="button" role="radio" aria-checked={modo === "recorrente"} onClick={() => setModo("recorrente")}>
-                          <strong>Recorrente no cartão</strong><span>Hoje é por Pix. Depois da confirmação você cadastra o cartão, e as próximas mensalidades são cobradas sozinhas.</span>
-                        </button>
-                      </div>
-                    )}
-                    <div className="ck-faixas" role="radiogroup" aria-label="Quantidade de usuários">
-                      {planos!.map((p) => (
-                        <button key={p.plan.code} type="button" role="radio" aria-checked={planoCode === p.plan.code} onClick={() => setPlanoCode(p.plan.code)}>{p.plan.name}</button>
-                      ))}
-                      {pagina.mostrar.enterprise && planos!.length > 0 && <Link to="/contato">Enterprise</Link>}
-                    </div>
-                    <div className="ck-planos">
-                      {planos!.filter((p) => p.plan.code === planoCode).map((p) => (
-                        <div key={p.plan.code} className="ck-plano" aria-live="polite" aria-checked="true">
-                          <span className="ck-plano__nome">SPY · {p.plan.name}{p.badge && <em><Star size={12} aria-hidden="true" /> {p.badge}</em>}</span>
-                          <span className="ck-plano__preco">
-                            {ciclo === "yearly"
-                              ? <><s>{brl(p.priceCents * 12)}</s> <strong>{brl(precoDoCiclo(p.priceCents, "yearly"))}</strong>/ano<small>equivale a {brl(Math.round(precoDoCiclo(p.priceCents, "yearly") / 12))} por mês</small></>
-                              : p.discountCents > 0 ? <><s>{brl(p.priceCents + p.setupCents)}</s> <strong>{brl(p.totalCents)}</strong></> : <><strong>{brl(p.priceCents)}</strong>/mês</>}
-                            {(ciclo === "yearly" || p.discountCents === 0) && p.setupCents > 0 && <small>+ {brl(p.setupCents)} de implantação</small>}
-                          </span>
-                          {p.plan.tagline && <span className="ck-plano__texto">{p.plan.tagline}</span>}
-                          {p.promo && ciclo === "monthly" && <span className="ck-promo"><Tag size={12} aria-hidden="true" /> {p.promo.label}</span>}
-                        </div>
-                      ))}
-                      {planos!.length === 0 && <p>Nenhum plano disponível no momento.</p>}
-                    </div>
-                    {doPlano.length > 0 && (
-                      <>
-                        <h3 className="ck-grupo">{t.tituloMaisGente}</h3>
-                        <Adicionais itens={doPlano} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos />
-                      </>
-                    )}
-                    {pagina.mostrar.enterprise && <p className="ck-nota">{t.textoEnterprise} <Link to="/contato" className="sp-link">{t.linkEnterprise}</Link></p>}
-                  </div>
-                )}
-
-                {unica && !single && temAdicionais && !pedido && (
-                  <div className="ck-secao">
-                    <h2>2. {t.tituloAdicionais}</h2>
-                    <p className="ck-texto">{t.textoAdicionais}</p>
-                    <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={destaques} />
-                  </div>
-                )}
-
                 {avulso && !pedido && (
                   semSessao ? (
                     <div className="ck-centro"><p>Entre na sua conta do SPY como administrador para contratar adicionais.</p><Link to="/login" className="sp-btn sp-btn--primary ck-largo">Entrar</Link></div>
@@ -550,7 +557,7 @@ export default function Checkout() {
 
                 {unica && !pedido && (
                   <form id="ck-form" className="ck-secao" noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
-                    <h2>{passoDados + 1}. {t.tituloDados}</h2>
+                    <h2>{lojinha ? "Seus dados" : `${passoDados + 1}. ${t.tituloDados}`}</h2>
                     <div className="ck-campos">
                       <label className="ck-inteiro">Nome completo<input id="ck-nome" autoComplete="name" value={dados.nome} onChange={set("nome")} /></label>
                       <label>Telefone (WhatsApp)<input id="ck-fone" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" value={dados.telefone} onChange={set("telefone")} /></label>
@@ -558,10 +565,15 @@ export default function Checkout() {
                       <label>CPF ou CNPJ<input id="ck-doc" inputMode="numeric" value={dados.documento} onChange={set("documento")} /></label>
                       <label>Nome da empresa<input id="ck-emp" autoComplete="organization" value={dados.empresa} onChange={set("empresa")} /></label>
                     </div>
+                    <div className="ck-pagar">
+                      <h3 className="ck-grupo">Forma de pagamento</h3>
+                      <div className="ck-metodo" aria-live="polite"><QrCode size={22} aria-hidden="true" /><span><strong>Pix</strong><small>Aprovação na hora, 24 horas por dia</small></span><Check size={18} aria-hidden="true" /></div>
+                    </div>
                     <label className="ck-aceite">
                       <input type="checkbox" checked={aceite} onChange={(e) => { setAceite(e.target.checked); setErro(""); }} />
                       <span>Li e concordo com os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e com a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>, e autorizo o uso dos meus dados para o cadastro, a cobrança e o contato sobre a minha assinatura (LGPD).</span>
                     </label>
+                    <div className="ck-acoes">{acoes}{alerta}</div>
                   </form>
                 )}
 
@@ -623,8 +635,9 @@ export default function Checkout() {
               <aside className="ck-cartao ck-resumo" aria-label="Seu pedido">
                 <div className="ck-resumo__topo">
                   <span className="ck-selo"><img src="/spy-icon.png" alt="" width={56} height={56} /></span>
-                  <div><span>{t.seuPedido}</span><h2>{(pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
+                  <div><span>{lojinha ? "Assinar o SPY" : t.seuPedido}</span><h2>{lojinha ? "Inteligência Comercial" : (pedido ? pedidoPlano : avulso ? "Adicionais" : cotacao?.plan.name) || "SPY"}</h2></div>
                 </div>
+                {lojinha && !single && <div className="ck-escolhas">{escolhas}</div>}
                 {detalhe?.plan.features.length ? (() => {
                   const lista = <ul className="ck-itens">{detalhe.plan.features.map((f) => (<li key={f}><Check size={16} aria-hidden="true" /> {f}</li>))}</ul>;
                   return listaRecolhida
@@ -662,7 +675,7 @@ export default function Checkout() {
                   {(pedido || detalhe || (avulso && extra)) && <div className="ck-total"><dt>{t.totalHoje}</dt><dd>{brl(pedido ? pedido.totalCents : avulso ? extra!.totalCents : detalhe!.totalCents)}</dd></div>}
                 </dl>
                 {detalhe && detalhe.discountCents > 0 && <p className="ck-economia">Você economiza {brl(detalhe.discountCents)}{detalhe.promo?.label ? ` · ${detalhe.promo.label}` : ""}</p>}
-                {acoes && <div className="ck-acoes">{acoes}{alerta}</div>}
+                {acoes && !lojinha && <div className="ck-acoes">{acoes}{alerta}</div>}
                 {detalhe && !single && <p className="ck-nota">Nas próximas cobranças: {brl(detalhe.priceCents + (detalhe.itensCents ?? 0))}{porCiclo(cicloDoResumo)}{noCartao ? " no cartão. Sem fidelidade: cancele quando quiser." : "."}</p>}
                 {avulso && extra && !pedido && extra.itens.length > 0 && (
                   <p className="ck-nota">{extra.proporcional ? "Hoje você paga só os dias que faltam do período atual; na renovação entra o valor cheio." : `Hoje você paga o primeiro ${extra.ciclo === "yearly" ? "ano" : "mês"}.`}</p>
