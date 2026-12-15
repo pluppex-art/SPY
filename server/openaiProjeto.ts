@@ -89,3 +89,14 @@ export async function mudarLimite(db: Banco, a: { tenantId: string; limiteUsd: u
   await gravar(db, a.tenantId, novo);
   return novo;
 }
+
+/** O que o agente de implantação recebe (sem a chave): a credencial OpenAI do n8n da empresa. Garante o projeto; se falhar, devolve null e o resto segue. */
+export async function openaiParaAgente(db: Banco, tenantId: string, empresa: string, deps: Deps = {}): Promise<Pick<ProjetoOpenAI, "project_id" | "credential_id" | "credential_name" | "limite_usd"> | null> {
+  try {
+    const { projeto } = await criarProjeto(db, { tenantId, empresa }, deps);
+    return { project_id: projeto.project_id, credential_id: projeto.credential_id, credential_name: projeto.credential_name, limite_usd: projeto.limite_usd };
+  } catch (e: any) {
+    console.warn("[openai-projeto] não criado para", tenantId, "-", e?.message);
+    return null;
+  }
+}
