@@ -147,9 +147,9 @@ export function AdminAssinaturasTab() {
           </div>
 
           <div className="border-t border-[var(--color-border-default)] pt-4 space-y-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">Cobrança automática (Asaas)</h4>
+            <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">Cobrança automática</h4>
             {selectedSub?.gateway_subscription_id ? (
-              <p className="text-sm">Cobrança recorrente criada no Asaas (<code className="text-xs">{selectedSub.gateway_subscription_id}</code>). Pagamentos confirmam a assinatura pelo webhook.</p>
+              <p className="text-sm">Cobrança recorrente ligada (<code className="text-xs">{selectedSub.gateway_subscription_id}</code>). Pagamentos confirmam a assinatura pelo webhook.</p>
             ) : (
               <div className="grid gap-2 md:grid-cols-5">
                 <input className={inputCls} placeholder="Nome do cliente" value={asaasForm.name} onChange={(e) => setAsaasForm({ ...asaasForm, name: e.target.value })} />
@@ -161,7 +161,7 @@ export function AdminAssinaturasTab() {
                 <Button variant="outline" disabled={busy || !selectedSub?.plan_id || !asaasForm.name || !asaasForm.cpfCnpj} onClick={() => run(() => saasApi.createAsaas(selected, asaasForm), "Cobrança criada no Asaas.")}>Gerar no Asaas</Button>
               </div>
             )}
-            <p className="text-xs text-[var(--color-text-muted)]">Requer ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN no servidor; webhook em <code>/api/billing/webhook/asaas</code>. Sem isso, use "Marcar como pago" (modo manual).</p>
+            <p className="text-xs text-[var(--color-text-muted)]">Pelo Stripe, o próprio cliente liga o cartão em Liberar módulos › Cobrança da assinatura. Este quadro é do Asaas (ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN). Sem cobrança automática, use "Marcar como pago" (modo manual).</p>
           </div>
         </Card>
       )}

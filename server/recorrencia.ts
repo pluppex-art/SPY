@@ -14,6 +14,8 @@ export const asaasBase = (env: NodeJS.ProcessEnv = process.env) => (sandbox(env)
 
 export interface AssinaturaAsaas { id: string; customer?: string | null; checkoutSession?: string | null; externalReference?: string | null; deleted?: boolean }
 export interface AsaasApi {
+  /** Quem cobra (vai em tenant_subscriptions.gateway); sem informar, é o Asaas. */
+  nome?: "asaas" | "stripe";
   criarCheckout(corpo: Record<string, unknown>): Promise<{ id: string; link: string }>;
   assinatura(id: string): Promise<AssinaturaAsaas>;
   cancelar(id: string): Promise<void>;
@@ -49,6 +51,8 @@ const diaEmSaoPaulo = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 
 export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | null; publicAppUrl: string; catalogo: () => Promise<ItemVenda[]> }) {
   const { db, asaas } = deps;
+  const gw = asaas?.nome ?? "asaas";
+  const quem = gw === "stripe" ? "O Stripe" : "O Asaas";
 
   async function carregar(tenantId: string) {
     const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
@@ -70,7 +74,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     if (!sub || !plan) return { ...base, motivo: "Sua empresa ainda não tem uma assinatura cadastrada. Fale com a gente." };
     const valorCents = await mensalidade(sub, plan);
     const gateway = String(sub.gateway || "manual").toLowerCase();
-    if (gateway === "asaas" && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents };
+    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents };
     const nao = (motivo: string) => ({ ...base, valorCents, motivo });
     if (gateway !== "manual") return nao("Sua cobrança é feita por outro meio. Fale com a gente para trocar.");
     if (cicloValido(sub.ciclo) === "yearly") return nao("A cobrança automática vale para o plano mensal. O seu é anual.");
@@ -110,7 +114,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   async function cancelar(tenantId: string, por: string) {
     if (!asaas) throw new ErroDeRecorrencia("A cobrança automática não está disponível. Fale com a gente.", 503);
     const { sub } = await carregar(tenantId);
-    const id = sub?.gateway === "asaas" ? String(sub.gateway_subscription_id || "") : "";
+    const id = sub?.gateway === gw ? String(sub.gateway_subscription_id || "") : "";
     if (!id) throw new ErroDeRecorrencia("Não há cobrança automática ligada.");
     // Desliga aqui antes: o aviso de "assinatura removida" do Asaas não encontra mais a empresa e não bloqueia ninguém.
     const trocar = (gateway: string, gid: string | null) => db.from("tenant_subscriptions").update({ gateway, gateway_subscription_id: gid, updated_at: new Date().toISOString() }).eq("tenant_id", tenantId);
@@ -119,8 +123,8 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     try { await asaas.cancelar(id); }
     catch (err: any) {
       console.error("[recorrencia] cancelar:", err?.response?.data || err?.message);
-      await trocar("asaas", id);
-      throw new ErroDeRecorrencia("O Asaas não confirmou o cancelamento. Tente de novo ou fale com a gente.", 502);
+      await trocar(gw, id);
+      throw new ErroDeRecorrencia(`${quem} não confirmou o cancelamento. Tente de novo ou fale com a gente.`, 502);
     }
     await db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `cancel:${id}`, payload: { action: "recorrencia_cancelada", by: por } });
   }
@@ -128,7 +132,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   /** Depois de uma compra: leva o novo valor para a cobrança automática. null = não há cobrança automática ligada. */
   async function atualizarValor(tenantId: string): Promise<{ ok: boolean; valorCents: number } | null> {
     const { sub, plan } = await carregar(tenantId);
-    if (!sub || !plan || sub.gateway !== "asaas" || !sub.gateway_subscription_id) return null;
+    if (!sub || !plan || sub.gateway !== gw || !sub.gateway_subscription_id) return null;
     const valorCents = await mensalidade(sub, plan);
     if (!asaas) return { ok: false, valorCents };
     try { await asaas.atualizarValor(String(sub.gateway_subscription_id), valorCents); return { ok: true, valorCents }; }
@@ -152,12 +156,13 @@ export async function vincularAssinaturaAsaas(db: SupabaseClient, asaas: AsaasAp
   const { data } = await db.from("tenant_subscriptions").select("gateway,gateway_subscription_id").eq("tenant_id", dono.tenant_id).maybeSingle();
   const sub: any = data;
   if (!sub) return false;
-  if (sub.gateway === "asaas" && sub.gateway_subscription_id && sub.gateway_subscription_id !== subId) {
+  const nome = asaas.nome ?? "asaas";
+  if (sub.gateway === nome && sub.gateway_subscription_id && sub.gateway_subscription_id !== subId) {
     console.error(`[recorrencia] segunda assinatura ${subId} para a empresa ${dono.tenant_id}: cancelando`);
     await asaas.cancelar(subId);
     return false;
   }
-  const { error } = await db.from("tenant_subscriptions").update({ gateway: "asaas", gateway_subscription_id: subId, gateway_customer_id: a.customer ?? null, updated_at: new Date().toISOString() }).eq("tenant_id", dono.tenant_id);
+  const { error } = await db.from("tenant_subscriptions").update({ gateway: nome, gateway_subscription_id: subId, gateway_customer_id: a.customer ?? null, updated_at: new Date().toISOString() }).eq("tenant_id", dono.tenant_id);
   if (error) throw new Error(error.message);
   return true;
 }

@@ -7,6 +7,8 @@ import { asaasBase } from "./recorrencia.js";
 export interface PagamentoAsaas { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean }
 export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string }
 export interface AsaasPix {
+  /** Quem cobra; sem informar, é o Asaas. */
+  nome?: "asaas" | "stripe";
   criar(c: NovaCobrancaPix): Promise<{ id: string; copiaECola: string }>;
   consultar(id: string): Promise<PagamentoAsaas>;
   cancelar(id: string): Promise<void>;

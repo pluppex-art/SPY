@@ -412,7 +412,7 @@ export default function Checkout() {
 
         <div className="sp-wrap ck-corpo">
           {planos === null && <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Carregando…</p>}
-          {params.get("cartao") === "ok" && <p className="ck-aviso" role="status"><CheckCircle2 size={20} aria-hidden="true" /> Cartão enviado ao Asaas. A confirmação pode levar alguns minutos.</p>}
+          {params.get("cartao") === "ok" && <p className="ck-aviso" role="status"><CheckCircle2 size={20} aria-hidden="true" /> Cartão enviado. A confirmação pode levar alguns minutos.</p>}
           {planos !== null && !habilitado && <p className="ck-aviso">O pagamento online ainda não está liberado. <Link to="/contato" className="sp-link">Fale com a gente</Link> e finalizamos juntos.</p>}
 
           {aberto && obrigado && (
@@ -450,7 +450,7 @@ export default function Checkout() {
                 <span>Valor do Pix <strong>{brl(pedido!.totalCents)}</strong></span>
               </div>
               {info?.kind === "new" && <Depois etapas={depois} feitos={pago ? 2 : 0} />}
-              {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página do Asaas. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
+              {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página de pagamento. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
               <div className="ck-botoes">
                 {pago && noCartao && info?.kind !== "addon" && (
                   <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || (info?.kind === "new" && (info?.emailEnviado ?? null) === null)} onClick={() => void cadastrarCartao()}>

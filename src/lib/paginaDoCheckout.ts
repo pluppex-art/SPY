@@ -55,8 +55,8 @@ export const GRUPOS_DE_TEXTO = [
     ["tituloComprovante", "Pedido do comprovante", "Depois de pagar, anexe o comprovante"],
     ["botaoPaguei", "Botão depois de anexar", "Já fiz o pagamento"],
     ["notaPix", "Aviso no fim", "O Pix vai direto para a conta da empresa. Validade: 24 horas."],
-    ["notaAutomatico", "Pix automático (Asaas): o que acontece", "Assim que o Pix cair, o acesso é liberado sozinho e esta tela atualiza."],
-    ["botaoConferir", "Pix automático (Asaas): botão", "Já paguei, conferir agora"],
+    ["notaAutomatico", "Pix automático: o que acontece", "Assim que o Pix cair, o acesso é liberado sozinho e esta tela atualiza."],
+    ["botaoConferir", "Pix automático: botão", "Já paguei, conferir agora"],
   ]) },
   { titulo: "Depois do envio", campos: campos([
     ["tituloRecebido", "Título com o comprovante enviado", "Pedido recebido!"],
@@ -87,7 +87,7 @@ export const PERGUNTAS_PADRAO: [pergunta: string, resposta: string][] = [
   ["O que o Assessor Secreto consegue ler?", "As conversas dos números de WhatsApp que a empresa conecta. A empresa deve avisar a equipe e tratar os dados conforme a LGPD."],
 ];
 
-/** Primeira etapa quando o Pix é conferido sozinho (Asaas) e o texto não foi personalizado. */
+/** Primeira etapa quando o Pix é conferido sozinho e o texto não foi personalizado. */
 export const DEPOIS_AUTOMATICO: [string, string] = ["Pagamento confirmado", "O Pix é conferido automaticamente, em poucos instantes."];
 
 /** Partes da página que podem ser desligadas. */

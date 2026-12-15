@@ -49,7 +49,7 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
             : estado.podeAtivar ? `Um mês por vez, por Pix. Se ligar a cobrança automática, o cartão passa a pagar ${valor}, a primeira em ${dataBr(estado.primeiraCobranca!)}. Cancele quando quiser.`
             : estado.motivo}
         </p>
-        {voltou && !estado.ativa && <p role="status" className="mt-1 text-xs font-bold text-[var(--color-text-primary)]">Cartão enviado ao Asaas. A confirmação pode levar alguns minutos.</p>}
+        {voltou && !estado.ativa && <p role="status" className="mt-1 text-xs font-bold text-[var(--color-text-primary)]">Cartão enviado. A confirmação pode levar alguns minutos.</p>}
         {erro && <p role="alert" className="mt-1 text-xs font-bold text-danger">{erro}</p>}
       </div>
       {estado.ativa ? (

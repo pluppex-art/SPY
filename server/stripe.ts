@@ -1,0 +1,133 @@
+// Stripe: cobrança do próprio SPY (Pix do checkout com baixa automática e mensalidade no cartão).
+// Ocupa o lugar do Asaas: mesmas duas peças (AsaasPix e AsaasApi, os nomes antigos das interfaces), outro fornecedor.
+//  - Liga com STRIPE_SECRET_KEY no servidor. Sem ela, nada do Stripe aparece e vale o que já existia.
+//  - STRIPE_WEBHOOK_SECRET (opcional, mas recomendado) confere a assinatura do aviso. Mesmo sem ele o aviso é só um
+//    "sinal": o servidor sempre relê o evento no Stripe pelo id e nunca usa o que veio no corpo da chamada.
+//  - O cartão é digitado só na página do Stripe; o SPY nunca recebe os dados.
+// Como configurar: docs/stripe.md.
+import Stripe from "stripe";
+import type { AsaasApi, AssinaturaAsaas } from "./recorrencia.js";
+import type { AsaasPix, NovaCobrancaPix, PagamentoAsaas } from "./asaasPix.js";
+
+export const stripeDoServidor = (env: NodeJS.ProcessEnv = process.env): Stripe | null =>
+  env.STRIPE_SECRET_KEY?.trim() ? new Stripe(env.STRIPE_SECRET_KEY.trim(), { timeout: 20_000, maxNetworkRetries: 1 }) : null;
+
+/** Chave de teste do Stripe (sk_test_… ou rk_test_…): nada é cobrado de verdade. */
+export const stripeEmTeste = (env: NodeJS.ProcessEnv = process.env) => /^[sr]k_test_/.test(env.STRIPE_SECRET_KEY?.trim() || "");
+
+/** O Pix do Stripe também não aceita abaixo de R$ 0,50. */
+export const MINIMO_STRIPE_CENTS = 50;
+
+/** Pix: cada cobrança é um PaymentIntent. O QR Code e o "copia e cola" vêm do próprio Stripe. */
+export function stripePix(stripe: Stripe): AsaasPix {
+  return {
+    nome: "stripe",
+    async criar(c: NovaCobrancaPix) {
+      const pi = await stripe.paymentIntents.create({
+        amount: c.valorCents,
+        currency: "brl",
+        allowed_payment_method_types: ["pix"],
+        payment_method_data: { type: "pix", billing_details: { name: c.nome.slice(0, 100), email: c.email || undefined, phone: c.telefone || undefined } },
+        payment_method_options: { pix: { expires_after_seconds: 24 * 3600 } },
+        confirm: true,
+        description: c.descricao.slice(0, 500),
+        metadata: { ref: c.referencia, documento: c.documento },
+      });
+      const codigo = (pi.next_action as any)?.pix_display_qr_code?.data;
+      if (!codigo) {
+        await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+        throw new Error("O Stripe não devolveu o código Pix.");
+      }
+      return { id: pi.id, copiaECola: String(codigo) };
+    },
+    async consultar(id: string): Promise<PagamentoAsaas> {
+      const pi = await stripe.paymentIntents.retrieve(id);
+      // Devolve no vocabulário que o checkout já entende: RECEIVED = o dinheiro entrou.
+      return {
+        id: pi.id,
+        status: pi.status === "succeeded" ? "RECEIVED" : pi.status.toUpperCase(),
+        value: (pi.status === "succeeded" ? pi.amount_received : pi.amount) / 100,
+        externalReference: pi.metadata?.ref ?? null,
+        deleted: pi.status === "canceled",
+      };
+    },
+    async cancelar(id: string) { await stripe.paymentIntents.cancel(id); },
+    async testar() { await stripe.balance.retrieve(); },
+  };
+}
+
+/** O Stripe só aceita data de fim de teste (primeira cobrança) a partir de 48 horas. */
+const MINIMO_ATE_PRIMEIRA_COBRANCA_S = 49 * 3600;
+
+/**
+ * Mensalidade no cartão: Checkout do Stripe em modo assinatura. A interface é a do Asaas (o corpo do pedido segue o
+ * formato antigo); aqui só se lê dele: o valor, o texto, a data da primeira cobrança, as voltas e a empresa.
+ */
+export function stripeRecorrencia(stripe: Stripe): AsaasApi {
+  return {
+    nome: "stripe",
+    async criarCheckout(corpo: Record<string, any>) {
+      const item = corpo.items?.[0] ?? {};
+      const centavos = Math.round(Number(item.value) * 100);
+      const primeira = new Date(`${corpo.subscription?.nextDueDate}T12:00:00-03:00`).getTime() / 1000;
+      const entao = Math.floor(Date.now() / 1000) + MINIMO_ATE_PRIMEIRA_COBRANCA_S;
+      const empresa = String(corpo.externalReference || "");
+      const s = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        allowed_payment_method_types: ["card"],
+        line_items: [{
+          quantity: 1,
+          price_data: { currency: "brl", unit_amount: centavos, recurring: { interval: "month" }, product_data: { name: String(item.name || "Assinatura SPY"), description: item.description ? String(item.description) : undefined } },
+        }],
+        subscription_data: { trial_end: Math.max(Math.floor(Number.isFinite(primeira) ? primeira : 0), entao), metadata: { tenantId: empresa } },
+        client_reference_id: empresa,
+        metadata: { tenantId: empresa },
+        success_url: String(corpo.callback?.successUrl),
+        cancel_url: String(corpo.callback?.cancelUrl),
+      });
+      if (!s.url) throw new Error("O Stripe não devolveu a página do cartão.");
+      return { id: s.id, link: s.url };
+    },
+    async assinatura(id: string): Promise<AssinaturaAsaas> {
+      const a = await stripe.subscriptions.retrieve(id);
+      return { id: a.id, customer: typeof a.customer === "string" ? a.customer : a.customer?.id ?? null, checkoutSession: null, externalReference: a.metadata?.tenantId ?? null, deleted: a.status === "canceled" };
+    },
+    async cancelar(id: string) { await stripe.subscriptions.cancel(id); },
+    async atualizarValor(id: string, valorCents: number) {
+      const a = await stripe.subscriptions.retrieve(id);
+      const item = a.items.data[0];
+      if (!item) throw new Error("A assinatura não tem item.");
+      await stripe.subscriptions.update(id, {
+        proration_behavior: "none",
+        items: [{ id: item.id, price_data: { currency: "brl", unit_amount: valorCents, recurring: { interval: "month" }, product: typeof item.price.product === "string" ? item.price.product : item.price.product.id } }],
+      });
+    },
+  };
+}
+
+export type AvisoDeCobranca = { evt: string; pay: Record<string, any>; subId?: string };
+
+/** Traduz o evento (já relido no Stripe) para o vocabulário que o servidor usa nos avisos de cobrança. null = não interessa. */
+export function avisoDoStripe(evento: Stripe.Event): AvisoDeCobranca | null {
+  const o: any = evento.data.object;
+  const sub = (f: any) => (typeof f === "string" ? f : f?.id) as string | undefined;
+  switch (evento.type) {
+    case "payment_intent.succeeded":
+      // Cobrança de assinatura também gera este evento; só interessa o Pix avulso do checkout.
+      if (o.invoice || !String(o.metadata?.ref || "").startsWith("ck:")) return null;
+      return { evt: "PAYMENT_RECEIVED", pay: { id: o.id, externalReference: o.metadata.ref, value: (o.amount_received ?? o.amount) / 100 } };
+    case "checkout.session.completed":
+      return o.mode === "subscription" && o.subscription ? { evt: "SUBSCRIPTION_CREATED", pay: {}, subId: sub(o.subscription) } : null;
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      const subId = sub(o.subscription) ?? sub(o.parent?.subscription_details?.subscription);
+      if (!subId) return null;
+      if (evento.type === "invoice.payment_failed") return { evt: "PAYMENT_OVERDUE", pay: { id: o.id, value: (o.amount_due ?? 0) / 100 }, subId };
+      return o.amount_paid > 0 ? { evt: "PAYMENT_RECEIVED", pay: { id: o.id, value: o.amount_paid / 100 }, subId } : null; // fatura zerada do período de teste
+    }
+    case "customer.subscription.deleted":
+      return { evt: "SUBSCRIPTION_DELETED", pay: {}, subId: o.id };
+    default:
+      return null;
+  }
+}
