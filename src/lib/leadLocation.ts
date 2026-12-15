@@ -68,3 +68,6 @@ export function groupCities(values: unknown[]): { key: string; label: string; co
     return { key, label: variantes[0][0], count: [...g.values()].reduce((x, y) => x + y, 0) };
   }).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
+
+/** Chave em app_settings com as cidades onde houve evento (lista editável em Configurações › CRM › Origens). */
+export const CIDADES_EVENTO_KEY = "crm_cidades_evento";
