@@ -10,7 +10,7 @@ import { getStageId } from "../src/lib/funnelIds.js";
 
 export type Papel = "entrada" | "proposta" | "ganho";
 
-export type Etapa = { stageId: string; pipelineId: "comercial"; status: string; funilId: string; indice: number; nome: string };
+export type Etapa = { stageId: string; pipelineId: "comercial" | "sdr"; status: string; funilId: string; indice: number; nome: string };
 
 /** Todas as formas de escrever o mesmo numero: com/sem 55 e com/sem o 9 depois do DDD. */
 export function phoneVariants(raw: unknown): string[] {
@@ -58,6 +58,20 @@ export async function etapaPorPapel(db: SupabaseClient, tenantId: string, papel:
   return { stageId: getStageId(f.id, indice), pipelineId: "comercial", status: statusDaEtapa(f.nomes[indice]), funilId: f.id, indice, nome: f.nomes[indice] };
 }
 
+/**
+ * Etapa de um funil ESCOLHIDO (pela página ou formulário), na posição pedida. Só vale funil da própria empresa, ativo e não arquivado;
+ * posição que não existe mais cai na primeira etapa. Sem funil válido devolve null (quem chama usa o padrão da empresa).
+ */
+export async function etapaDoFunil(db: SupabaseClient, tenantId: string, funilId: string, posicao = 0): Promise<Etapa | null> {
+  if (!funilId) return null;
+  const { data: f } = await db.from("crm_funis").select("id,tipo,etapas,etapas_config,ativo").eq("id", funilId).eq("tenant_id", tenantId).maybeSingle();
+  if (!f || (f as any).ativo === false || String((f as any).tipo ?? "").includes("arquivado")) return null;
+  const nomes: string[] = Array.isArray((f as any).etapas_config) && (f as any).etapas_config.length > 0 ? (f as any).etapas_config.map((e: any) => String(e.nome)) : (Array.isArray((f as any).etapas) ? (f as any).etapas.map(String) : []);
+  if (!nomes.length) return null;
+  const indice = Number.isInteger(posicao) && posicao >= 0 && posicao < nomes.length ? posicao : 0;
+  return { stageId: getStageId(String((f as any).id), indice), pipelineId: (f as any).tipo === "sdr_ia" ? "sdr" : "comercial", status: statusDaEtapa(nomes[indice]), funilId: String((f as any).id), indice, nome: nomes[indice] };
+}
+
 /** Acrescenta uma nota na lista de notas do lead (o app guarda as notas como JSON; texto antigo vira a primeira nota). */
 export function comNota(atual: unknown, texto: string, autor = "Sistema"): string {
   let lista: any[] = [];
@@ -89,6 +103,8 @@ export type EntradaLead = {
   customFields?: Record<string, string>;
   /** Origem pública (formulário/página aberta a qualquer pessoa): em lead que já existe só soma a nota e completa campos vazios; nunca reabre nem muda de etapa. */
   publico?: boolean;
+  /** Funil e etapa escolhidos para onde o lead entra (página/formulário). Sem isso (ou se o funil sumiu), vale o funil comercial padrão. */
+  funil?: { id: string; etapa: number };
 };
 
 const COLS = "id,name,email,phone,company,cnpj,city,state,status,stageId,pipelineId,notes,value,deleted_at,customFields";
@@ -115,7 +131,7 @@ export async function acharLead(db: SupabaseClient, tenantId: string, phone?: st
 
 /** Cria o lead ou atualiza o que ja existe. Devolve o id e se foi criado agora. */
 export async function upsertLead(db: SupabaseClient, tenantId: string, e: EntradaLead): Promise<{ id: string; criado: boolean }> {
-  const etapa = await etapaPorPapel(db, tenantId, e.papel);
+  const etapa = (e.funil?.id ? await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa) : null) ?? await etapaPorPapel(db, tenantId, e.papel);
 
   // Mesmo telefone OU e-mail (da empresa) = a mesma pessoa: atualiza o lead que já existe, nunca cria outro.
   const atualizar = async (existente: any) => {

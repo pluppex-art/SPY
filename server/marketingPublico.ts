@@ -108,6 +108,9 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
     }
   };
 
+  /** Funil e etapa que a página escolheu para os leads dela (undefined = padrão da empresa). */
+  const funilDaPagina = (conteudo: any) => { const c = normalizarConteudoLP(conteudo); return c.funilId ? { id: c.funilId, etapa: c.funilEtapa } : undefined; };
+
   /** Grava o lead marcado com a página/formulário (aparece na lista de quem preencheu) e entrega a alguém da equipe. */
   const entrou = async (tenantId: string, formId: string, e: Parameters<typeof upsertLead>[2]) => {
     const lead = await upsertLead(db!, tenantId, { ...e, customFields: { ...e.customFields, [chaveDeOrigem({ form: formId })]: new Date().toISOString() } });
@@ -131,7 +134,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const id = String(b.id ?? "");
       const tipo = String(b.tipo ?? "");
       if (!UUID.test(id) || !["view", "click", "conversion"].includes(tipo)) return res.send();
-      const { data: lp } = await db.from("marketing_landing_pages").select("id,tenant_id,name").eq("id", id).is("deleted_at", null).maybeSingle();
+      const { data: lp } = await db.from("marketing_landing_pages").select("id,tenant_id,name,conteudo").eq("id", id).is("deleted_at", null).maybeSingle();
       if (!lp) return res.send();
       if (tipo !== "conversion") await somar(id, tipo === "view" ? "views" : "clicks");
       else {
@@ -139,7 +142,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
         const v = validarContatoPublico(b);
         if (v.ok === true && !b.website) {
           await somar(id, "conversions");
-          await entrou(lp.tenant_id, `lp_${id}`, { name: v.contato.nome, email: v.contato.email, phone: v.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: notaDosCampos(b) || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
+          await entrou(lp.tenant_id, `lp_${id}`, { name: v.contato.nome, email: v.contato.email, phone: v.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: notaDosCampos(b) || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name }, funil: funilDaPagina(lp.conteudo) });
         }
       }
     } catch (e: any) { console.warn("[lp-track]", e?.message); }
@@ -252,7 +255,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       if (r.ok === false) return res.status(400).json({ error: r.erro });
       // Modo prévia (?previa=1): confere o formulário e mostra o resultado, sem criar lead nem contar conversão.
       if (b.previa === true || b.previa === "1") return res.json({ success: true, previa: true });
-      await entrou(lp.tenant_id, `lp_${id}`, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name } });
+      await entrou(lp.tenant_id, `lp_${id}`, { name: r.contato.nome, email: r.contato.email, phone: r.contato.telefone, source: `Landing page: ${lp.name}`, papel: "entrada", publico: true, nota: r.nota || `Converteu na landing page "${lp.name}".`, customFields: { ...sanitizarUtm(b), pagina_origem: lp.name }, funil: conteudo.funilId ? { id: conteudo.funilId, etapa: conteudo.funilEtapa } : undefined });
       await somar(id, "conversions");
       res.json({ success: true });
     } catch (e: any) {
