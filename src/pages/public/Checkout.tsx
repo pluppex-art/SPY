@@ -179,6 +179,8 @@ export default function Checkout() {
   const NOMES: Record<string, string> = { plano: t.etapaPlano, adicionais: t.etapaAdicionais, dados: t.etapaDados, pagamento: t.etapaPagamento };
   const payIdx = etapas.length - 1;
   const passoDados = etapas.indexOf("dados");
+  /** Compra nova: plano, adicionais e dados ficam numa página só (como nos checkouts de referência), sem etapas escondidas. */
+  const unica = !renovar && !avulso;
   const irPara = (n: number) => { setErro(""); setPasso(n); topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const cotacaoPronta = !!cotacao && cotada === chave;
   const marcar = (sku: string, qtd: number) => { setErro(""); setEscolhidos((e) => ({ ...e, [sku]: qtd })); };
@@ -377,18 +379,7 @@ export default function Checkout() {
   const seta = <ArrowRight size={18} aria-hidden="true" />;
   const acoes = renovar || pedido ? null
     : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} {t.botaoPix}</button> : null)
-    : passo === passoDados ? (
-      <>
-        <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {t.botaoPix}</button>
-        {!single && voltar(passoDados - 1)}
-      </>
-    ) : !single && passo === 0 ? <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(1)}>{t.botaoContinuar} {seta}</button>
-    : !single && temAdicionais && passo === 1 ? (
-      <>
-        <button type="button" className="sp-btn sp-btn--primary" disabled={!cotacaoPronta} onClick={() => irPara(passoDados)}>{adicionais.some((i) => (escolhidos[i.sku] || 0) > 0) ? t.botaoContinuar : t.botaoSemAdicionais} {seta}</button>
-        {voltar(0)}
-      </>
-    ) : null;
+    : <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {t.botaoPix}</button>;
 
   return (
     <div className="sp-root sv ck">
@@ -408,7 +399,7 @@ export default function Checkout() {
           <div className="sp-wrap" style={planos === null ? { visibility: "hidden" } : undefined}>
             <h1>{obrigado ? (pago ? t.tituloConfirmado : t.tituloRecebido) : renovar ? t.tituloRenovar : avulso ? t.tituloAdicionar : t.titulo}</h1>
             <p>{obrigado ? "Veja abaixo o que acontece agora." : avulso ? t.subtituloAdicionar : t.subtitulo}</p>
-            <ol className="ck-passos" aria-label="Etapas">
+            {!unica && <ol className="ck-passos" aria-label="Etapas">
               {etapas.map((etapa, i) => {
                 const feito = i < passo || obrigado;
                 return (
@@ -418,7 +409,7 @@ export default function Checkout() {
                   </li>
                 );
               })}
-            </ol>
+            </ol>}
           </div>
         </div>
 
@@ -486,8 +477,8 @@ export default function Checkout() {
           {aberto && !obrigado && (
             <div className="ck-grade">
               <div className="ck-cartao">
-                {!renovar && !avulso && !single && passo === 0 && (
-                  <>
+                {unica && !single && !pedido && (
+                  <div className="ck-secao">
                     <h2>1. {t.tituloPlano}</h2>
                     {pagina.mostrar.anual && (
                       <div className="ck-ciclo" role="radiogroup" aria-label="Forma de cobrança">
@@ -534,15 +525,15 @@ export default function Checkout() {
                       </>
                     )}
                     {pagina.mostrar.enterprise && <p className="ck-nota">{t.textoEnterprise} <Link to="/contato" className="sp-link">{t.linkEnterprise}</Link></p>}
-                  </>
+                  </div>
                 )}
 
-                {!renovar && !avulso && !single && temAdicionais && passo === 1 && (
-                  <>
+                {unica && !single && temAdicionais && !pedido && (
+                  <div className="ck-secao">
                     <h2>2. {t.tituloAdicionais}</h2>
                     <p className="ck-texto">{t.textoAdicionais}</p>
                     <Adicionais itens={adicionais} escolhidos={escolhidos} ciclo={ciclo} marcar={marcar} semGrupos destaques={destaques} />
-                  </>
+                  </div>
                 )}
 
                 {avulso && !pedido && (
@@ -557,8 +548,8 @@ export default function Checkout() {
                   )
                 )}
 
-                {!renovar && !avulso && passo === passoDados && !pedido && (
-                  <form id="ck-form" noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
+                {unica && !pedido && (
+                  <form id="ck-form" className="ck-secao" noValidate onSubmit={(e) => { e.preventDefault(); if (!dadosOk) setErro("Confira os campos: todos são obrigatórios, o CPF/CNPJ precisa estar completo e você precisa aceitar o uso dos dados."); else if (!ocupado && (single || cotacaoPronta)) void gerarPix(); }}>
                     <h2>{passoDados + 1}. {t.tituloDados}</h2>
                     <div className="ck-campos">
                       <label className="ck-inteiro">Nome completo<input id="ck-nome" autoComplete="name" value={dados.nome} onChange={set("nome")} /></label>

@@ -212,3 +212,8 @@
 .sp-root.ck.ck-claro input::placeholder { color: #64748b; }
 .sp-root.ck.ck-claro .ck-qr { border: 1px solid var(--sp-line); }
 .sp-root.ck.ck-claro .ck-seguro { color: #334155 !important; }
+
+/* compra nova numa página só: as seções do lado esquerdo se separam por uma linha */
+.ck-cartao > * + h2, .ck-cartao > form { margin-top: 0; }
+.ck-secao { display: block; }
+.ck-secao + .ck-secao { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--sp-line); }
