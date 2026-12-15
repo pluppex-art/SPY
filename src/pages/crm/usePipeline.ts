@@ -8,6 +8,7 @@ import { useLocalization } from "../../contexts/LocalizationContext";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes";
+import { leadPorte } from "../../lib/porteDoLead";
 import { leadCity, cityKey, groupCities, CIDADES_EVENTO_KEY } from "../../lib/leadLocation";
 import { useSavedFunil } from "../../hooks/useSavedFunil";
 import { normalizeText } from "../../lib/utils";
@@ -38,6 +39,7 @@ export function usePipeline() {
 
   const [clientFilter, setClientFilter] = useState("Todos");
   const [productFilter, setProductFilter] = useState("Todos");
+  const [porteFilter, setPorteFilter] = useState("Todos");
   const [dateFrom, setDateFrom] = useState<string | null>(null);
   const [dateTo, setDateTo] = useState<string | null>(null);
   // `clienteBase` (useData) já vem escopado ao tenant ativo — um fetch próprio
@@ -124,6 +126,7 @@ export function usePipeline() {
     setCityFilter("Todos");
     setClientFilter("Todos");
     setProductFilter("Todos");
+    setPorteFilter("Todos");
     setStageFilter("Todas");
     setSourceFilter("Todas");
     setSearchQuery("");
@@ -255,6 +258,8 @@ export function usePipeline() {
       const matchesCompany = companyFilter === "Todos" || item.company === companyFilter;
       const matchesCity    = cityFilter    === "Todos" || cityKey(leadCity(item)) === cityKey(cityFilter);
 
+      const matchesPorte   = porteFilter   === "Todos" || leadPorte(item) === porteFilter;
+
       const matchesProduct = productFilter === "Todos"
         || (Array.isArray(item.productIds) && item.productIds.map(String).includes(productFilter))
         || (Array.isArray(item.customFields?.produtosInteresseIds) && item.customFields.produtosInteresseIds.map(String).includes(productFilter))
@@ -296,6 +301,7 @@ export function usePipeline() {
         matchesCompany &&
         matchesCity &&
         matchesClient &&
+        matchesPorte &&
         matchesProduct &&
         matchesSearch
       );
@@ -316,7 +322,7 @@ export function usePipeline() {
       if (!db) return 1;
       return db > da ? 1 : db < da ? -1 : 0;
     }),
-  [leads, currentPipeline, activeFunil, activeFunilStageIds, isAllFunisSelected, sellerFilter, searchQuery, companyFilter, cityFilter, clientFilter, clientNameToId, products, productFilter, stageFilter, sourceFilter]);
+  [leads, currentPipeline, activeFunil, activeFunilStageIds, isAllFunisSelected, sellerFilter, searchQuery, companyFilter, cityFilter, clientFilter, clientNameToId, products, productFilter, porteFilter, stageFilter, sourceFilter]);
 
   // Mesma data de cadastro do filtro do Dashboard (leadDateIso: `date` ISO ou o created_at do banco) —
   // `item.date` sozinho é texto livre ("Hoje", "") e fazia o filtro de período não achar lead nenhum.
@@ -576,6 +582,7 @@ export function usePipeline() {
     leads, updateLead, tasks, addTask,
     clientFilter, setClientFilter, clientsList,
     productFilter, setProductFilter, productsList,
+    porteFilter, setPorteFilter,
     dateFrom, setDateFrom, dateTo, setDateTo,
     currentPipeline, setCurrentPipeline, switchPipeline,
     selectedFunilId, setSelectedFunilId: escolherFunil,
