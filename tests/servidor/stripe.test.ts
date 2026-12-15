@@ -4,7 +4,7 @@ import express from "express";
 import Stripe from "stripe";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { avisoDoStripe, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
+import { avisoDoStripe, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
 import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
 import { banco } from "./bancoDeMentira.js";
 
@@ -61,7 +61,7 @@ test("Pix: cria no Stripe em reais, devolve o copia e cola e reconhece o pagamen
   assert.deepEqual([c.id, c.copiaECola], ["pi_1", "000201-copia-e-cola"]);
   const p = st.chamadas[0][1];
   assert.deepEqual([p.amount, p.currency, p.allowed_payment_method_types, p.confirm, p.metadata.ref], [98500, "brl", ["pix"], true, "ck:tok"]);
-  assert.deepEqual(await pix.consultar("pi_1"), { id: "pi_1", status: "RECEIVED", value: 10, externalReference: "ck:tok", deleted: false });
+  assert.deepEqual(await pix.consultar("pi_1"), { id: "pi_1", status: "RECEIVED", value: 10, externalReference: "ck:tok", deleted: false, recorrente: false });
   await pix.cancelar("pi_1"); await pix.testar();
   assert.deepEqual(st.chamadas.at(-1), ["pi-cancel", "pi_1"]);
 });
@@ -253,4 +253,40 @@ test("sem chave pública, o cartão segue na página do Stripe (como antes)", as
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
     assert.deepEqual([r.status, r.corpo.url, r.corpo.clientSecret], [200, "https://checkout.stripe.com/c/pay/cs_1", undefined]);
   } finally { s.fechar(); }
+});
+
+test("cartão no primeiro pagamento: cria a cobrança só de cartão, guarda o cartão se a pessoa quiser renovar e só entrega o segredo enquanto espera o cartão", async () => {
+  const st = stripeDeMentira();
+  assert.equal(stripePix(st).cartao, undefined); // sem chave pública, nada de cartão na tela
+  const cartao = stripePix(st, "pk_test_abc").cartao!;
+  const base = { nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 98500, referencia: "ck:tok", descricao: "SPY" };
+  assert.deepEqual(await cartao.criar({ ...base, recorrente: true }), { id: "pi_1" });
+  const com = st.chamadas.at(-1)[1];
+  assert.deepEqual([com.amount, com.allowed_payment_method_types, com.customer, com.setup_future_usage, com.metadata], [98500, ["card"], "cus_9", "off_session", { ref: "ck:tok", documento: "123", recorrente: "1" }]);
+  await cartao.criar({ ...base, recorrente: false });
+  const sem = st.chamadas.at(-1)[1];
+  assert.deepEqual([sem.setup_future_usage, sem.metadata.recorrente], [undefined, "0"]);
+
+  st.paymentIntents.retrieve = async (id: string) => ({ id, status: "requires_payment_method", client_secret: "pi_1_secret_x" });
+  assert.equal(await cartao.segredo("pi_1"), "pi_1_secret_x");
+  st.paymentIntents.retrieve = async (id: string) => ({ id, status: "succeeded", client_secret: "pi_1_secret_x" });
+  assert.equal(await cartao.segredo("pi_1"), null);
+});
+
+test("renovação automática depois do primeiro pagamento no cartão: só vale cobrança paga, deste pedido e com renovação pedida", async () => {
+  const st = stripeDeMentira(); const site = stripeCartaoNoSite(st, "pk_test_abc");
+  const dados = { tenantId: "cli", valorCents: 98500, primeiraCobranca: "2027-01-15", descricao: "Mensalidade" };
+  const pago = (meta: any, status = "succeeded") => { st.paymentIntents.retrieve = async (id: string) => ({ id, status, customer: "cus_9", payment_method: "pm_1", metadata: meta }); };
+  pago({ ref: "ck:tok", recorrente: "1" }, "requires_payment_method");
+  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // não pago
+  pago({ ref: "ck:outro", recorrente: "1" });
+  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // de outro pedido
+  pago({ ref: "ck:tok", recorrente: "0" });
+  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // não pediu renovação
+  await assert.rejects(site.ativar("pi_1", dados)); // sem referência do pedido
+  assert.equal(st.chamadas.some((c: any) => c[0] === "assinar"), false);
+  pago({ ref: "ck:tok", recorrente: "1" });
+  assert.deepEqual(await site.ativar("pi_1", { ...dados, referencia: "ck:tok" }), { subscriptionId: "sub_site", customerId: "cus_9" });
+  const a = st.chamadas.find((c: any) => c[0] === "assinar");
+  assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "spy-sub-pi_1"]);
 });

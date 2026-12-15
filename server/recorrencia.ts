@@ -18,7 +18,7 @@ export interface CartaoNoSite {
   chavePublica: string;
   abrir(c: { tenantId: string; nome: string; email: string }): Promise<{ clientSecret: string }>;
   /** Confere que o cartão foi confirmado para esta empresa e cria a assinatura (primeira cobrança em `primeiraCobranca`). */
-  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
+  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string; referencia?: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
 }
 export interface AsaasApi {
   cartaoNoSite?: CartaoNoSite;
@@ -138,7 +138,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   }
 
   /** O cartão foi confirmado no formulário: cria a assinatura e liga à empresa. Pode vir duas vezes (tela e aviso): a segunda não faz nada. */
-  async function concluirCartao(tenantId: string, setupIntentId: string): Promise<{ ok: true }> {
+  async function concluirCartao(tenantId: string, setupIntentId: string, referencia?: string): Promise<{ ok: true }> {
     const cartao = asaas?.cartaoNoSite;
     if (!cartao) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
     const e = await estado(tenantId);
@@ -146,7 +146,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
     const { plan } = await carregar(tenantId);
     let feito: { subscriptionId: string; customerId: string | null };
-    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150) }); }
+    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150), referencia }); }
     catch (err: any) {
       console.error("[recorrencia] ativar cartão:", err?.message);
       throw new ErroDeRecorrencia("Não foi possível confirmar o cartão. Tente de novo ou fale com a gente.", 502);

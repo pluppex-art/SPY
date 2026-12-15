@@ -18,13 +18,16 @@ interface Props {
   classeBotao?: string;
   classeBotaoSecundario?: string;
   classeErro?: string;
+  /** "pagamento": o cartão paga um valor agora (checkout). Padrão: só guarda o cartão para a mensalidade. */
+  modo?: "guardar" | "pagamento";
+  rotuloBotao?: string;
 }
 
 /**
  * Formulário de cartão do Stripe (Payment Element) dentro da tela do SPY. Os dados do cartão vão direto do navegador
  * para o Stripe: o SPY só recebe a confirmação e cria a assinatura.
  */
-export function CartaoStripe({ aberto, escuro = false, onConfirmado, onCancelar, classeBotao = "", classeBotaoSecundario = "", classeErro = "" }: Props) {
+export function CartaoStripe({ aberto, escuro = false, onConfirmado, onCancelar, classeBotao = "", classeBotaoSecundario = "", classeErro = "", modo = "guardar", rotuloBotao }: Props) {
   const lugar = useRef<HTMLDivElement>(null);
   const stripe = useRef<Stripe | null>(null);
   const elementos = useRef<StripeElements | null>(null);
@@ -57,10 +60,12 @@ export function CartaoStripe({ aberto, escuro = false, onConfirmado, onCancelar,
     if (!stripe.current || !elementos.current || ocupado) return;
     setOcupado(true); setErro("");
     try {
-      const { error, setupIntent } = await stripe.current.confirmSetup({ elements: elementos.current, redirect: "if_required", confirmParams: { return_url: window.location.href } });
-      if (error) { setErro(error.message || "O cartão não foi aceito. Confira os dados ou use outro cartão."); return; }
-      if (!setupIntent || setupIntent.status !== "succeeded") { setErro("O cartão ainda não foi confirmado. Tente de novo."); return; }
-      await onConfirmado(setupIntent.id);
+      const opcoes = { elements: elementos.current, redirect: "if_required" as const, confirmParams: { return_url: window.location.href } };
+      const r = modo === "pagamento" ? await stripe.current.confirmPayment(opcoes) : await stripe.current.confirmSetup(opcoes);
+      if (r.error) { setErro(r.error.message || "O cartão não foi aceito. Confira os dados ou use outro cartão."); return; }
+      const intent = "paymentIntent" in r ? r.paymentIntent : (r as any).setupIntent;
+      if (!intent || (intent.status !== "succeeded" && !(modo === "pagamento" && intent.status === "processing"))) { setErro("O cartão ainda não foi confirmado. Tente de novo."); return; }
+      await onConfirmado(intent.id);
     } catch (e: any) {
       setErro(e?.message || "Não foi possível concluir. Tente de novo.");
     } finally {
@@ -76,7 +81,7 @@ export function CartaoStripe({ aberto, escuro = false, onConfirmado, onCancelar,
       <p style={{ fontSize: 12, opacity: 0.75, margin: "10px 0" }}><Lock size={12} aria-hidden="true" style={{ display: "inline", verticalAlign: "-1px" }} /> Os dados do cartão vão direto para o Stripe. O SPY não os recebe nem guarda.</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="submit" className={classeBotao} disabled={!pronto || ocupado}>
-          {ocupado && <Loader2 className="animate-spin" size={18} aria-hidden="true" />} Ativar cobrança automática
+          {ocupado && <Loader2 className="animate-spin" size={18} aria-hidden="true" />} {rotuloBotao || "Ativar cobrança automática"}
         </button>
         {onCancelar && <button type="button" className={classeBotaoSecundario} disabled={ocupado} onClick={onCancelar}>Agora não</button>}
       </div>

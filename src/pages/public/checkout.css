@@ -242,9 +242,19 @@
 .ck-grade--loja .ck-aceite { border: 0; padding: 0; margin-top: 18px; background: transparent !important; }
 .ck-pagar { margin-top: 24px; }
 .ck-pagar .ck-grupo { margin: 0 0 10px; color: var(--sp-muted); }
-.ck-metodo { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--sp-brand); box-shadow: inset 0 0 0 1px var(--sp-brand); border-radius: 12px; background: var(--sp-brand-tint); }
+.ck-metodos { display: grid; gap: 10px; }
+.ck-metodo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; border: 1px solid var(--sp-line-strong); border-radius: 12px; background: transparent; color: var(--sp-text); font: 500 15px/1.3 "Instrument Sans", system-ui, sans-serif; cursor: pointer; }
+.ck-metodo > svg:last-child { visibility: hidden; }
+.ck-metodo[aria-checked="true"] { border-color: var(--sp-brand); box-shadow: inset 0 0 0 1px var(--sp-brand); background: var(--sp-brand-tint); }
+.ck-metodo[aria-checked="true"] > svg:last-child { visibility: visible; }
+.ck-renovar { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; font-size: 13px; color: var(--sp-muted); cursor: pointer; }
+.ck-renovar input { width: 20px; height: 20px; flex: none; accent-color: var(--sp-brand); }
+.ck-cartao-form { text-align: left; }
 .ck-metodo > span { display: grid; flex: 1; }
 .ck-metodo small { color: var(--sp-muted); font-size: 13px; }
 .ck-grade--loja .ck-acoes { margin-top: 24px; }
 .ck-grade--loja .ck-acoes .sp-btn { min-height: 52px; font-size: 16px; }
 .ck-grade--loja .ck-pagar + .ck-acoes::after, .ck-grade--loja .ck-acoes::after { content: ""; }
+@media (min-width: 920px) { .ck-grade--loja > .ck-resumo > form.ck-cupom { display: flex; margin: 14px 0 0 auto; width: 100%; max-width: 460px; } }
+.ck-grade--loja .ck-resumo form.ck-cupom { display: flex; }
+.ck-grade--loja .ck-cupom input { flex: 1; min-width: 0; }

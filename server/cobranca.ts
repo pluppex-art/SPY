@@ -5,7 +5,7 @@ import { stripeDoServidor, stripePix, stripeRecorrencia } from "./stripe.js";
 
 export function pixDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasPix | null {
   const s = stripeDoServidor(env);
-  return s ? stripePix(s) : asaasPixDoAmbiente(env);
+  return s ? stripePix(s, env.STRIPE_PUBLISHABLE_KEY?.trim() || "") : asaasPixDoAmbiente(env);
 }
 
 export function recorrenciaDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasApi | null {

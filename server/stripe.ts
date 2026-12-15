@@ -7,7 +7,7 @@
 // Como configurar: docs/stripe.md.
 import Stripe from "stripe";
 import type { AsaasApi, AssinaturaAsaas, CartaoNoSite } from "./recorrencia.js";
-import type { AsaasPix, NovaCobrancaPix, PagamentoAsaas } from "./asaasPix.js";
+import type { AsaasPix, CartaoDoPedido, NovaCobrancaPix, PagamentoAsaas } from "./asaasPix.js";
 
 export const stripeDoServidor = (env: NodeJS.ProcessEnv = process.env): Stripe | null =>
   env.STRIPE_SECRET_KEY?.trim() ? new Stripe(env.STRIPE_SECRET_KEY.trim(), { timeout: 20_000, maxNetworkRetries: 1 }) : null;
@@ -19,9 +19,10 @@ export const stripeEmTeste = (env: NodeJS.ProcessEnv = process.env) => /^[sr]k_t
 export const MINIMO_STRIPE_CENTS = 50;
 
 /** Pix: cada cobrança é um PaymentIntent. O QR Code e o "copia e cola" vêm do próprio Stripe. */
-export function stripePix(stripe: Stripe): AsaasPix {
+export function stripePix(stripe: Stripe, chavePublica = ""): AsaasPix {
   return {
     nome: "stripe",
+    ...(chavePublica ? { cartao: stripeCartaoDoPedido(stripe, chavePublica) } : {}),
     async criar(c: NovaCobrancaPix) {
       const pi = await stripe.paymentIntents.create({
         amount: c.valorCents,
@@ -49,10 +50,35 @@ export function stripePix(stripe: Stripe): AsaasPix {
         value: (pi.status === "succeeded" ? pi.amount_received : pi.amount) / 100,
         externalReference: pi.metadata?.ref ?? null,
         deleted: pi.status === "canceled",
+        recorrente: pi.metadata?.recorrente === "1",
       };
     },
     async cancelar(id: string) { await stripe.paymentIntents.cancel(id); },
     async testar() { await stripe.balance.retrieve(); },
+  };
+}
+
+/**
+ * Primeiro pagamento no cartão: um PaymentIntent só de cartão. Com a renovação automática, o cartão fica guardado
+ * (setup_future_usage) para a assinatura cobrar o mês seguinte sem a pessoa digitar de novo.
+ */
+export function stripeCartaoDoPedido(stripe: Stripe, chavePublica: string): CartaoDoPedido {
+  return {
+    chavePublica,
+    async criar(c) {
+      const cliente = await stripe.customers.create({ name: c.nome.slice(0, 100), email: c.email || undefined, phone: c.telefone || undefined, metadata: { ref: c.referencia } });
+      const pi = await stripe.paymentIntents.create({
+        amount: c.valorCents, currency: "brl", customer: cliente.id, allowed_payment_method_types: ["card"],
+        ...(c.recorrente ? { setup_future_usage: "off_session" as const } : {}),
+        receipt_email: c.email || undefined, description: c.descricao.slice(0, 500),
+        metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0" },
+      });
+      return { id: pi.id };
+    },
+    async segredo(id) {
+      const pi = await stripe.paymentIntents.retrieve(id);
+      return pi.status === "requires_payment_method" || pi.status === "requires_confirmation" || pi.status === "requires_action" ? pi.client_secret : null;
+    },
   };
 }
 
@@ -122,10 +148,13 @@ export function stripeCartaoNoSite(stripe: Stripe, chavePublica: string): Cartao
       if (!si.client_secret) throw new Error("O Stripe não devolveu o formulário do cartão.");
       return { clientSecret: si.client_secret };
     },
-    async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao }) {
-      const si = await stripe.setupIntents.retrieve(setupIntentId);
+    async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao, referencia }) {
+      // Cartão do primeiro pagamento do checkout (pi_): vale se foi pago, é deste pedido e a pessoa pediu a renovação automática.
+      const si: any = setupIntentId.startsWith("pi_") ? await stripe.paymentIntents.retrieve(setupIntentId) : await stripe.setupIntents.retrieve(setupIntentId);
       // Nunca confia no que a tela diz: o cartão tem de estar confirmado no Stripe e ter nascido para esta empresa.
-      if (si.status !== "succeeded" || si.metadata?.origem !== ORIGEM_CARTAO || si.metadata?.tenantId !== tenantId) throw new Error("Cartão não confirmado para esta empresa.");
+      if (setupIntentId.startsWith("pi_")
+        ? (si.status !== "succeeded" || !referencia || si.metadata?.ref !== referencia || si.metadata?.recorrente !== "1")
+        : (si.status !== "succeeded" || si.metadata?.origem !== ORIGEM_CARTAO || si.metadata?.tenantId !== tenantId)) throw new Error("Cartão não confirmado para esta empresa.");
       const id = (x: any) => (typeof x === "string" ? x : x?.id) as string | undefined;
       const cliente = id(si.customer), cartao = id(si.payment_method);
       if (!cliente || !cartao) throw new Error("O cartão confirmado veio sem cliente.");

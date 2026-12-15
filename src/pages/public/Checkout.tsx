@@ -27,7 +27,7 @@ type LinhaItem = { sku: string; nome: string; qtd: number; valorCents: number };
 /** Cotação de quem já é cliente e está comprando só adicionais (calculada no servidor). */
 type CotacaoAdicional = { ciclo: Ciclo; fim: string | null; temAssinatura: boolean; proporcional: boolean; itens: LinhaItem[]; recorrenteCents: number; setupCents: number; totalCents: number; catalogo: ItemVenda[]; ativos: string[]; empresa: string };
 type Dados = { nome: string; telefone: string; email: string; documento: string; empresa: string };
-type Pedido = { token: string; totalCents: number; pixPayload: string; status: string; automatico?: boolean };
+type Pedido = { token: string; totalCents: number; pixPayload: string; status: string; automatico?: boolean; cartao?: boolean };
 type Info = { kind: "new" | "renewal" | "addon"; emailEnviado: boolean | null; email: string };
 
 const LS_TOKEN = "spy_checkout_token";
@@ -90,6 +90,11 @@ export default function Checkout() {
   const [passo, setPasso] = useState(0);
   const [cartaoAberto, setCartaoAberto] = useState<CartaoAberto | null>(null);
   const [cartaoLigado, setCartaoLigado] = useState<string | null>(null);
+  /** Primeiro pagamento no cartão (dentro da tela): disponível, escolhido, formulário aberto e pagamento enviado. */
+  const [cartaoNoPedido, setCartaoNoPedido] = useState(false);
+  const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
+  const [cartaoPedido, setCartaoPedido] = useState<CartaoAberto | null>(null);
+  const [cartaoPago, setCartaoPago] = useState(false);
   const [dados, setDados] = useState<Dados>({ nome: "", telefone: "", email: "", documento: "", empresa: "" });
   const [planos, setPlanos] = useState<Quote[] | null>(null);
   const [single, setSingle] = useState<Quote | null>(null);
@@ -131,7 +136,7 @@ export default function Checkout() {
   const chave = `${planoCode}|${ciclo}|${JSON.stringify(pedidoItens)}`;
 
   const carregar = useCallback(() => (
-    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pixAutomatico?: boolean; pagina?: unknown }>("/api/checkout/plans")
+    api<{ enabled: boolean; single: Quote | null; plans: Quote[]; itens?: ItemVenda[]; recorrente?: boolean; pixAutomatico?: boolean; cartaoNoPedido?: boolean; pagina?: unknown }>("/api/checkout/plans")
       .then((r) => {
         setCatalogo(r.itens || []);
         const lida = lerPagina(r.pagina);
@@ -139,6 +144,7 @@ export default function Checkout() {
         if (!lida.mostrar.anual) setCiclo("monthly");
         setTemRecorrencia(!!r.recorrente);
         setPixAutomatico(!!r.pixAutomatico);
+        setCartaoNoPedido(!!r.cartaoNoPedido);
         setHabilitado(r.enabled);
         setPlanos(r.plans);
         if (r.single) { setSingle(r.single); setCotacao(r.single); setPlanoCode(r.single.plan.code); return; }
@@ -193,6 +199,11 @@ export default function Checkout() {
 
   const mostrarPedido = useCallback(async (p: Pedido) => {
     setPedido(p); setStatus(p.status);
+    if (p.cartao) {
+      // Cartão: o formulário seguro do Stripe aparece na própria tela, no lugar do QR Code.
+      if (p.status === "pending") setCartaoPedido(await api<CartaoAberto>(`/api/checkout/order/${p.token}/cartao`, {}));
+      return;
+    }
     setQr(await QRCode.toDataURL(p.pixPayload, { margin: 1, width: 320, errorCorrectionLevel: "M" }));
   }, []);
 
@@ -203,14 +214,15 @@ export default function Checkout() {
     restaurado.current = true;
     const token = lsGet();
     if (renovar || avulso || !token) return;
-    api<{ status: string; totalCents: number; planName?: string; pixPayload: string; nome: string; email: string; kind: "new" | "renewal"; emailEnviado: boolean | null; empresa?: string; automatico?: boolean }>(`/api/checkout/order/${token}`)
+    api<{ status: string; totalCents: number; planName?: string; pixPayload: string; cartao?: boolean; nome: string; email: string; kind: "new" | "renewal"; emailEnviado: boolean | null; empresa?: string; automatico?: boolean }>(`/api/checkout/order/${token}`)
       .then(async (r) => {
         // So restaura pedido novo e ainda em andamento; renovacao nunca (computador compartilhado).
-        if (r.kind !== "new" || r.status === "expired" || r.status === "canceled" || r.status === "paid") { lsSet(""); return; }
+        if (r.kind !== "new" || r.status === "expired" || r.status === "canceled" || (r.status === "paid" && !params.has("payment_intent"))) { lsSet(""); return; }
         setDados((d) => ({ ...d, nome: r.nome, email: r.email, empresa: r.empresa || d.empresa }));
         setInfo({ kind: r.kind, emailEnviado: r.emailEnviado, email: r.email });
         setPedidoPlano(r.planName || "");
-        await mostrarPedido({ token, totalCents: r.totalCents, pixPayload: r.pixPayload, status: r.status, automatico: r.automatico });
+        if (r.cartao) setMetodo("cartao");
+        await mostrarPedido({ token, totalCents: r.totalCents, pixPayload: r.pixPayload, status: r.status, automatico: r.automatico, cartao: r.cartao });
         setPasso(etapas.length - 1);
       })
       .catch(() => lsSet(""));
@@ -272,7 +284,7 @@ export default function Checkout() {
   const gerarPix = async () => {
     setOcupado(true); setErro("");
     try {
-      const p = await api<Pedido>("/api/checkout/order", { planCode: planoCode, promoCode: cupom, ciclo, itens: pedidoItens, ...dados, documento: dados.documento.replace(/\D/g, ""), consentimento: aceite, politicaVersao: POLITICA_VERSAO });
+      const p = await api<Pedido>("/api/checkout/order", { planCode: planoCode, promoCode: cupom, ciclo, itens: pedidoItens, metodo, recorrente: metodo === "cartao" && modo === "recorrente" && ciclo === "monthly", ...dados, documento: dados.documento.replace(/\D/g, ""), consentimento: aceite, politicaVersao: POLITICA_VERSAO });
       lsSet(p.token);
       setInfo({ kind: "new", emailEnviado: null, email: dados.email });
       setPedidoPlano(cotacao?.plan.name || "");
@@ -351,13 +363,25 @@ export default function Checkout() {
     setCartaoAberto(null);
   };
 
+  /** O cartão foi aceito: o servidor confere o pagamento no Stripe e libera o acesso (a tela tenta até confirmar). */
+  const confirmarPagamentoCartao = async () => { setCartaoPago(true); setCartaoPedido(null); };
+  useEffect(() => {
+    if (!cartaoPago || !pedido || status !== "pending") return;
+    let vivo = true;
+    const conferir = () => api<{ status: string }>(`/api/checkout/order/${pedido.token}/paid`, {}).then((r) => { if (vivo) setStatus(r.status); }).catch(() => {});
+    void conferir();
+    const t = setInterval(() => void conferir(), 3000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [cartaoPago, pedido, status]);
+
   /** Cartão só para a mensalidade: o anual é pago de uma vez e os adicionais entram na assinatura que já existe. */
-  const noCartao = temRecorrencia && !avulso && !single && ciclo === "monthly" && modo === "recorrente";
+  const noCartao = temRecorrencia && !avulso && !single && ciclo === "monthly" && modo === "recorrente" && metodo === "pix";
+  const renovaNoCartao = !!pedido?.cartao && modo === "recorrente" && ciclo === "monthly";
   const pago = status === "paid";
   const conferindo = status === "awaiting_confirmation";
   const obrigado = !!pedido && (pago || conferindo);
   useEffect(() => { if (pago) lsSet(""); }, [pago]);
-  const novoPedido = () => { lsSet(""); setPedido(null); setQr(""); setStatus("pending"); setArquivo(null); setErro(""); if (renovar) window.location.reload(); else irPara(avulso ? 0 : passoDados); };
+  const novoPedido = () => { lsSet(""); setPedido(null); setQr(""); setCartaoPedido(null); setCartaoPago(false); setStatus("pending"); setArquivo(null); setErro(""); if (renovar) window.location.reload(); else irPara(avulso ? 0 : passoDados); };
 
   const aberto = planos !== null && habilitado;
   const pagando = !!pedido && passo === payIdx && !obrigado;
@@ -377,9 +401,10 @@ export default function Checkout() {
   // Os botões de avançar ficam logo abaixo do total, para a pessoa ver o valor antes de seguir.
   const iconeDoPix = ocupado ? <Loader2 className="ck-gira" size={18} aria-hidden="true" /> : <QrCode size={18} aria-hidden="true" />;
   const seta = <ArrowRight size={18} aria-hidden="true" />;
+  const rotuloPagar = metodo === "cartao" ? "Continuar para o cartão" : t.botaoPix;
   const acoes = renovar || pedido ? null
     : avulso ? (!semSessao && !erroExtra && extra ? <button type="button" className="sp-btn sp-btn--primary" disabled={ocupado || !extra.itens.length} onClick={() => void gerarPixAdicionais()}>{iconeDoPix} {t.botaoPix}</button> : null)
-    : <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {t.botaoPix}</button>;
+    : <button type="submit" form="ck-form" className="sp-btn sp-btn--primary" disabled={ocupado || (!single && !cotacaoPronta)}>{iconeDoPix} {rotuloPagar}</button>;
 
   const escolhas = planos === null ? null : (
     <>
@@ -392,7 +417,7 @@ export default function Checkout() {
                         <button type="button" role="radio" aria-checked={ciclo === "yearly"} onClick={() => setCiclo("yearly")}>{t.rotuloAnual} <em>{DESCONTO_ANUAL}% de desconto</em></button>
                       </div>
                     )}
-                    {temRecorrencia && ciclo === "monthly" && (
+                    {temRecorrencia && ciclo === "monthly" && metodo === "pix" && (
                       <div className="ck-modos" role="radiogroup" aria-label="Como pagar os próximos meses">
                         <button type="button" role="radio" aria-checked={modo === "avulso"} onClick={() => setModo("avulso")}>
                           <strong>Um mês por vez</strong><span>Paga o Pix, usa 30 dias e renova quando quiser.</span>
@@ -454,7 +479,7 @@ export default function Checkout() {
           <Link to="/landing" className="sp-brand" aria-label="SPY — conhecer a plataforma">
             <img className="sp-brand__img" src="/logo-topbar.webp" alt="SPY, Inteligência Comercial" width={720} height={320} decoding="async" />
           </Link>
-          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {t.seloPagamento}</span>
+          <span className="ck-seguro"><Lock size={16} aria-hidden="true" /> {lojinha && cartaoNoPedido ? "Pagamento seguro" : t.seloPagamento}</span>
         </div>
       </header>
       {dono && <CheckoutBarraDoDono plano={planoCode} />}
@@ -516,9 +541,10 @@ export default function Checkout() {
               )}
               <div className="ck-obrigado__pedido">
                 {pedidoPlano && info?.kind !== "addon" && <span>Plano <strong>{pedidoPlano}</strong></span>}
-                <span>Valor do Pix <strong>{brl(pedido!.totalCents)}</strong></span>
+                <span>{pedido!.cartao ? "Valor pago no cartão" : "Valor do Pix"} <strong>{brl(pedido!.totalCents)}</strong></span>
               </div>
               {info?.kind === "new" && <Depois etapas={depois} feitos={pago ? 2 : 0} />}
+              {renovaNoCartao && pago && <p className="ck-texto">Renovação automática ligada: a próxima mensalidade é cobrada neste mesmo cartão, sem fidelidade. Cancele quando quiser, no sistema.</p>}
               {noCartao && info?.kind !== "addon" && <p className="ck-texto">{pago ? "Falta um passo para a cobrança automática: cadastre o cartão na página de pagamento. Nada é cobrado antes do fim do período que você acabou de pagar." : "Quando o pagamento for confirmado, aparece aqui o botão para cadastrar o cartão. Você também pode fazer isso dentro do sistema, em Liberar módulos."}</p>}
               <div className="ck-botoes">
                 {pago && noCartao && info?.kind !== "addon" && !cartaoAberto && !cartaoLigado && (
@@ -567,7 +593,22 @@ export default function Checkout() {
                     </div>
                     <div className="ck-pagar">
                       <h3 className="ck-grupo">Forma de pagamento</h3>
-                      <div className="ck-metodo" aria-live="polite"><QrCode size={22} aria-hidden="true" /><span><strong>Pix</strong><small>Aprovação na hora, 24 horas por dia</small></span><Check size={18} aria-hidden="true" /></div>
+                      <div className="ck-metodos" role="radiogroup" aria-label="Forma de pagamento">
+                        <button type="button" role="radio" aria-checked={metodo === "pix"} className="ck-metodo" onClick={() => setMetodo("pix")}>
+                          <QrCode size={22} aria-hidden="true" /><span><strong>Pix</strong><small>Aprovação na hora, 24 horas por dia</small></span><Check size={18} aria-hidden="true" />
+                        </button>
+                        {cartaoNoPedido && (
+                          <button type="button" role="radio" aria-checked={metodo === "cartao"} className="ck-metodo" onClick={() => { setMetodo("cartao"); if (temRecorrencia && ciclo === "monthly") setModo("recorrente"); }}>
+                            <CreditCard size={22} aria-hidden="true" /><span><strong>Cartão de crédito</strong><small>Aprovação na hora, sem sair desta página</small></span><Check size={18} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      {metodo === "cartao" && temRecorrencia && ciclo === "monthly" && !single && (
+                        <label className="ck-renovar">
+                          <input type="checkbox" checked={modo === "recorrente"} onChange={(e) => setModo(e.target.checked ? "recorrente" : "avulso")} />
+                          <span>Renovar automaticamente todo mês neste cartão. Sem fidelidade: cancele quando quiser.</span>
+                        </label>
+                      )}
                     </div>
                     <label className="ck-aceite">
                       <input type="checkbox" checked={aceite} onChange={(e) => { setAceite(e.target.checked); setErro(""); }} />
@@ -584,6 +625,28 @@ export default function Checkout() {
                 )}
 
                 {pagando && (
+                  pedido!.cartao ? (
+                  <div className="ck-centro">
+                    <h2>Pagamento no cartão</h2>
+                    <p className="ck-valor">{brl(pedido!.totalCents)}</p>
+                    {status === "expired" || status === "canceled" ? (
+                      <>
+                        <p className="ck-erro">Este pedido {status === "canceled" ? "foi cancelado" : "expirou"}. Refaça a compra para continuar.</p>
+                        <button type="button" className="sp-btn sp-btn--primary ck-largo" onClick={novoPedido}>Voltar e refazer</button>
+                      </>
+                    ) : cartaoPago ? (
+                      <p className="ck-espera" role="status"><Loader2 className="ck-gira" size={18} aria-hidden="true" /> Pagamento aprovado. Estamos liberando o seu acesso…</p>
+                    ) : cartaoPedido ? (
+                      <div className="ck-cartao-form">
+                        {renovaNoCartao && <p className="ck-texto">Depois deste pagamento, a mensalidade seguinte é cobrada automaticamente neste cartão. Sem fidelidade: cancele quando quiser.</p>}
+                        <CartaoStripe aberto={cartaoPedido} modo="pagamento" escuro classeBotao="sp-btn sp-btn--primary ck-largo" classeBotaoSecundario="sp-btn sp-btn--outline" classeErro="ck-erro" rotuloBotao={`Pagar ${brl(pedido!.totalCents)}`} onConfirmado={confirmarPagamentoCartao} />
+                        <button type="button" className="sp-btn sp-btn--outline ck-largo" onClick={novoPedido}>{t.botaoVoltar}</button>
+                      </div>
+                    ) : <p className="ck-aviso"><Loader2 className="ck-gira" size={20} aria-hidden="true" /> Abrindo o pagamento seguro…</p>}
+                    {alerta}
+                    <p className="ck-nota"><Lock size={14} aria-hidden="true" /> Os dados do cartão vão direto para o Stripe. O SPY não os recebe nem guarda.</p>
+                  </div>
+                  ) : (
                   <div className="ck-centro">
                     <h2>{t.tituloPix}</h2>
                     {single && single.listCents > pedido!.totalCents && (
@@ -629,6 +692,7 @@ export default function Checkout() {
                     {alerta}
                     <p className="ck-nota"><Lock size={14} aria-hidden="true" /> {t.notaPix}</p>
                   </div>
+                  )
                 )}
               </div>
 

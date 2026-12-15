@@ -4,9 +4,17 @@
 import axios from "axios";
 import { asaasBase } from "./recorrencia.js";
 
-export interface PagamentoAsaas { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean }
+export interface PagamentoAsaas { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean; /** Cartão do checkout: a pessoa pediu a renovação automática. */ recorrente?: boolean }
 export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string }
+/** Primeiro pagamento no cartão, dentro da tela do SPY (só o Stripe faz). */
+export interface CartaoDoPedido {
+  chavePublica: string;
+  criar(c: NovaCobrancaPix & { recorrente: boolean }): Promise<{ id: string }>;
+  /** Segredo do formulário de uma cobrança que ainda espera o cartão; null se ela já não aceita pagamento. */
+  segredo(id: string): Promise<string | null>;
+}
 export interface AsaasPix {
+  cartao?: CartaoDoPedido;
   /** Quem cobra; sem informar, é o Asaas. */
   nome?: "asaas" | "stripe";
   criar(c: NovaCobrancaPix): Promise<{ id: string; copiaECola: string }>;
