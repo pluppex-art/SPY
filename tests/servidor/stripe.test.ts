@@ -1,0 +1,193 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import Stripe from "stripe";
+import { createCheckoutRouter } from "../../server/checkout.js";
+import { createSaas } from "../../server/saas.js";
+import { avisoDoStripe, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
+import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
+import { banco } from "./bancoDeMentira.js";
+
+const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
+const evento = (type: string, object: any) => ({ id: `evt_${type.replace(/\W/g, "_")}`, type, data: { object } }) as any;
+
+/** Stripe de mentira: guarda o que recebeu e devolve o que o teste preparou. */
+function stripeDeMentira() {
+  const chamadas: any[] = [];
+  const eventos = new Map<string, any>();
+  const assinaturas = new Map<string, any>();
+  const cheio: any = {
+    chamadas, eventos, assinaturas,
+    webhooks: new Stripe("sk_test_x").webhooks,
+    events: { retrieve: async (id: string) => { const e = eventos.get(id); if (!e) throw Object.assign(new Error("No such event"), { statusCode: 404, code: "resource_missing" }); return e; } },
+    paymentIntents: {
+      create: async (p: any) => { chamadas.push(["pi", p]); return { id: "pi_1", status: "requires_action", next_action: { pix_display_qr_code: { data: "000201-copia-e-cola" } } }; },
+      retrieve: async (id: string) => ({ id, status: "succeeded", amount: 1000, amount_received: 1000, metadata: { ref: "ck:tok" } }),
+      cancel: async (id: string) => { chamadas.push(["pi-cancel", id]); },
+    },
+    balance: { retrieve: async () => ({}) },
+    checkout: { sessions: { create: async (p: any) => { chamadas.push(["sessao", p]); return { id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" }; } } },
+    subscriptions: {
+      retrieve: async (id: string) => assinaturas.get(id) ?? (() => { throw new Error("no sub"); })(),
+      cancel: async (id: string) => { chamadas.push(["cancelar", id]); },
+      update: async (id: string, p: any) => { chamadas.push(["atualizar", id, p]); },
+    },
+  };
+  return cheio;
+}
+
+test("sem a chave do Stripe nada liga; com ela, o Stripe passa na frente do Asaas", () => {
+  assert.equal(stripeDoServidor({}), null);
+  assert.equal(pixDoAmbiente({}), null);
+  assert.equal(recorrenciaDoAmbiente({}), null);
+  assert.equal(pixDoAmbiente({ STRIPE_SECRET_KEY: "sk_test_x", ASAAS_API_KEY: "k", ASAAS_WEBHOOK_TOKEN: "t" })?.nome, "stripe");
+  assert.equal(recorrenciaDoAmbiente({ STRIPE_SECRET_KEY: "sk_test_x" })?.nome, "stripe");
+  assert.equal(recorrenciaDoAmbiente({ ASAAS_API_KEY: "k", ASAAS_WEBHOOK_TOKEN: "t" })?.nome ?? "asaas", "asaas");
+  assert.equal(stripeEmTeste({ STRIPE_SECRET_KEY: "sk_test_x" }), true);
+  assert.equal(stripeEmTeste({ STRIPE_SECRET_KEY: "sk_live_x" }), false);
+});
+
+test("Pix: cria no Stripe em reais, devolve o copia e cola e reconhece o pagamento", async () => {
+  const st = stripeDeMentira(); const pix = stripePix(st);
+  const c = await pix.criar({ nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 98500, referencia: "ck:tok", descricao: "SPY" });
+  assert.deepEqual([c.id, c.copiaECola], ["pi_1", "000201-copia-e-cola"]);
+  const p = st.chamadas[0][1];
+  assert.deepEqual([p.amount, p.currency, p.allowed_payment_method_types, p.confirm, p.metadata.ref], [98500, "brl", ["pix"], true, "ck:tok"]);
+  assert.deepEqual(await pix.consultar("pi_1"), { id: "pi_1", status: "RECEIVED", value: 10, externalReference: "ck:tok", deleted: false });
+  await pix.cancelar("pi_1"); await pix.testar();
+  assert.deepEqual(st.chamadas.at(-1), ["pi-cancel", "pi_1"]);
+});
+
+test("cartão: a página do Stripe cobra a mensalidade em reais só depois do período já pago", async () => {
+  const st = stripeDeMentira(); const rec = stripeRecorrencia(st);
+  const antes = Math.floor(Date.now() / 1000);
+  const r = await rec.criarCheckout({
+    externalReference: "cli", callback: { successUrl: "https://x/ok", cancelUrl: "https://x/volta" },
+    items: [{ name: "Assinatura SPY", description: "Mensalidade", value: 1084.9 }],
+    subscription: { cycle: "MONTHLY", nextDueDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(FIM)) },
+  });
+  assert.deepEqual(r, { id: "cs_1", link: "https://checkout.stripe.com/c/pay/cs_1" });
+  const p = st.chamadas[0][1];
+  assert.deepEqual([p.mode, p.allowed_payment_method_types, p.client_reference_id, p.subscription_data.metadata.tenantId], ["subscription", ["card"], "cli", "cli"]);
+  assert.deepEqual([p.line_items[0].price_data.unit_amount, p.line_items[0].price_data.currency, p.line_items[0].price_data.recurring], [108490, "brl", { interval: "month" }]);
+  assert.ok(p.subscription_data.trial_end > antes + 19 * 86400 && p.subscription_data.trial_end < antes + 21 * 86400);
+  // Vencendo amanhã, o Stripe não aceita menos de 48 horas: a data sobe para o mínimo dele.
+  await rec.criarCheckout({ externalReference: "cli", callback: { successUrl: "a", cancelUrl: "b" }, items: [{ value: 10 }], subscription: { nextDueDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 86_400_000)) } });
+  assert.ok(st.chamadas[1][1].subscription_data.trial_end >= antes + 48 * 3600);
+});
+
+test("cartão: ler, cancelar e mudar o valor da assinatura", async () => {
+  const st = stripeDeMentira(); const rec = stripeRecorrencia(st);
+  st.assinaturas.set("sub_1", { id: "sub_1", customer: "cus_1", status: "active", metadata: { tenantId: "cli" }, items: { data: [{ id: "si_1", price: { product: "prod_1" } }] } });
+  assert.deepEqual(await rec.assinatura("sub_1"), { id: "sub_1", customer: "cus_1", checkoutSession: null, externalReference: "cli", deleted: false });
+  await rec.atualizarValor("sub_1", 99900);
+  const u = st.chamadas.at(-1);
+  assert.deepEqual([u[1], u[2].proration_behavior, u[2].items[0].id, u[2].items[0].price_data.unit_amount, u[2].items[0].price_data.product], ["sub_1", "none", "si_1", 99900, "prod_1"]);
+  await rec.cancelar("sub_1");
+  assert.deepEqual(st.chamadas.at(-1), ["cancelar", "sub_1"]);
+});
+
+test("eventos do Stripe viram avisos de cobrança; o que não interessa é ignorado", () => {
+  assert.deepEqual(avisoDoStripe(evento("payment_intent.succeeded", { id: "pi_1", amount: 1000, amount_received: 1000, metadata: { ref: "ck:tok" } })), { evt: "PAYMENT_RECEIVED", pay: { id: "pi_1", externalReference: "ck:tok", value: 10 } });
+  assert.equal(avisoDoStripe(evento("payment_intent.succeeded", { id: "pi_2", invoice: "in_1", metadata: {} })), null); // cobrança de assinatura
+  assert.equal(avisoDoStripe(evento("payment_intent.succeeded", { id: "pi_3", metadata: { ref: "outra" } })), null);
+  assert.deepEqual(avisoDoStripe(evento("checkout.session.completed", { mode: "subscription", subscription: "sub_1" })), { evt: "SUBSCRIPTION_CREATED", pay: {}, subId: "sub_1" });
+  assert.equal(avisoDoStripe(evento("checkout.session.completed", { mode: "payment" })), null);
+  assert.deepEqual(avisoDoStripe(evento("invoice.paid", { id: "in_1", subscription: "sub_1", amount_paid: 108490 })), { evt: "PAYMENT_RECEIVED", pay: { id: "in_1", value: 1084.9 }, subId: "sub_1" });
+  assert.deepEqual(avisoDoStripe(evento("invoice.paid", { id: "in_2", parent: { subscription_details: { subscription: "sub_1" } }, amount_paid: 500 }))?.subId, "sub_1"); // versão nova da API
+  assert.equal(avisoDoStripe(evento("invoice.paid", { id: "in_3", subscription: "sub_1", amount_paid: 0 })), null); // fatura zerada do período de teste
+  assert.equal(avisoDoStripe(evento("invoice.payment_failed", { id: "in_4", subscription: "sub_1", amount_due: 500 }))?.evt, "PAYMENT_OVERDUE");
+  assert.deepEqual(avisoDoStripe(evento("customer.subscription.deleted", { id: "sub_1" })), { evt: "SUBSCRIPTION_DELETED", pay: {}, subId: "sub_1" });
+  assert.equal(avisoDoStripe(evento("charge.succeeded", {})), null);
+});
+
+function cenario() {
+  return {
+    subscription_plans: [{ id: "p5", code: "autopilot", name: "5 usuários", price_cents: 98500, billing_interval: "monthly", active: true, product_id: "prod5" }],
+    products: [{ id: "prod5", tenant_id: "dono", sku: "PLANO", price: 985, active: true }],
+    checkout_config: [{ id: "main", active: true, pix_key: "pix@exemplo.com", receiver_name: "SPY", receiver_city: "PALMAS", notify_email: "" }],
+    users: [{ id: "adm", name: "Ana", email: "ana@exemplo.com", tenant_id: "cli", is_tenant_admin: true, is_master: false, active: true }],
+    tenants: [{ id: "cli", name: "Cliente", modules: {} }],
+    tenant_subscriptions: [{ id: "s1", tenant_id: "cli", status: "active", gateway: "manual", gateway_subscription_id: null, ciclo: "monthly", current_period_end: FIM, plan_id: "p5", itens: [] }],
+    checkout_orders: [], app_settings: [], billing_events: [],
+  } as Record<string, any[]>;
+}
+
+async function subir(t: Record<string, any[]>, st: any, pagamentoDoCheckout?: (p: any) => Promise<boolean>) {
+  const db = banco(t);
+  const requireUser = (req: any, _res: any, next: any) => { req.user = { id: "adm" }; next(); };
+  const livre = (_r: any, _s: any, next: any) => next();
+  const app = express();
+  app.use(express.json({ verify: (r: any, _res, buf) => { r.rawBody = buf; } }));
+  const recorrencia = stripeRecorrencia(st);
+  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas: recorrencia, asaasPix: stripePix(st) }));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas: recorrencia, stripe: st, pagamentoDoCheckout });
+  app.use("/api/billing", saas.billingRouter);
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
+  const chamar = async (metodo: string, caminho: string, corpo?: any, headers: Record<string, string> = {}) => {
+    const r = await fetch(base + caminho, { method: metodo, headers: { "Content-Type": "application/json", ...headers }, body: corpo ? JSON.stringify(corpo) : undefined });
+    return { status: r.status, corpo: (await r.json()) as any };
+  };
+  const aviso = (e: any) => { st.eventos.set(e.id, e); return chamar("POST", "/billing/webhook/stripe", { id: e.id }); };
+  return { chamar, aviso, fechar: () => server.close() };
+}
+
+test("webhook: liga a empresa no cartão, anda um mês por pagamento e cancelar não bloqueia quem pagou", async () => {
+  const t = cenario(); const st = stripeDeMentira(); const s = await subir(t, st);
+  const sub = t.tenant_subscriptions[0];
+  st.assinaturas.set("sub_1", { id: "sub_1", customer: "cus_1", status: "trialing", metadata: { tenantId: "cli" }, items: { data: [] } });
+  st.assinaturas.set("sub_alheia", { id: "sub_alheia", customer: "cus_9", status: "active", metadata: { tenantId: "outra" }, items: { data: [] } });
+  try {
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia", {})).status, 200); // abre a página do Stripe
+    assert.equal(st.chamadas[0][0], "sessao");
+    await s.aviso(evento("checkout.session.completed", { mode: "subscription", subscription: "sub_alheia" }));
+    assert.equal(sub.gateway, "manual"); // assinatura de outra empresa não liga nada
+    const r = await s.aviso({ ...evento("checkout.session.completed", { mode: "subscription", subscription: "sub_1" }), id: "evt_cs_ok" });
+    assert.equal(r.status, 200);
+    assert.deepEqual([sub.gateway, sub.gateway_subscription_id, sub.current_period_end], ["stripe", "sub_1", FIM]);
+
+    const pago = { ...evento("invoice.paid", { id: "in_1", subscription: "sub_1", amount_paid: 98500 }), id: "evt_pago" };
+    await s.aviso(pago);
+    const mais1 = new Date(sub.current_period_end).getTime();
+    assert.ok(mais1 > new Date(FIM).getTime() + 27 * 86400_000 && mais1 < new Date(FIM).getTime() + 32 * 86400_000);
+    await s.aviso(pago); // o Stripe reenvia: não anda de novo
+    assert.equal(new Date(sub.current_period_end).getTime(), mais1);
+    await s.aviso({ ...evento("invoice.paid", { id: "in_0", subscription: "sub_1", amount_paid: 0 }), id: "evt_zero" });
+    assert.equal(new Date(sub.current_period_end).getTime(), mais1);
+
+    await s.aviso({ ...evento("invoice.payment_failed", { id: "in_2", subscription: "sub_1", amount_due: 98500 }), id: "evt_falha" });
+    assert.equal(sub.status, "past_due");
+
+    await s.aviso({ ...evento("customer.subscription.deleted", { id: "sub_1" }), id: "evt_fim" });
+    assert.deepEqual([sub.gateway, sub.gateway_subscription_id], ["manual", null]); // pagou até o fim do período: segue ativo
+  } finally { s.fechar(); }
+});
+
+test("webhook: o Pix do checkout chega ao pedido pela referência; o que o Stripe não conhece é recusado", async () => {
+  const t = cenario(); const st = stripeDeMentira(); const recebidos: any[] = [];
+  const s = await subir(t, st, async (p) => { recebidos.push(p); return true; });
+  try {
+    const r = await s.aviso({ ...evento("payment_intent.succeeded", { id: "pi_1", amount: 1000, amount_received: 1000, metadata: { ref: "ck:tok" } }), id: "evt_pix" });
+    assert.deepEqual([r.status, r.corpo.checkout], [200, true]);
+    assert.equal(recebidos[0].externalReference, "ck:tok");
+    assert.equal((await s.chamar("POST", "/billing/webhook/stripe", { id: "evt_inventado" })).status, 400); // não existe no Stripe
+    assert.equal((await s.chamar("POST", "/billing/webhook/stripe", { id: "'; drop table" })).status, 400);
+    assert.equal((await s.chamar("POST", "/billing/webhook/stripe", {})).status, 400);
+    assert.equal((await s.aviso({ ...evento("charge.succeeded", {}), id: "evt_outro" })).corpo.ignored, "charge.succeeded");
+  } finally { s.fechar(); }
+});
+
+test("webhook: com a chave de assinatura configurada, corpo sem assinatura válida é recusado", async () => {
+  const st = stripeDeMentira(); const s = await subir(cenario(), st);
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_teste";
+  try {
+    const corpo = JSON.stringify({ id: "evt_pago" });
+    st.eventos.set("evt_pago", { ...evento("charge.succeeded", {}), id: "evt_pago" });
+    const sem = await s.chamar("POST", "/billing/webhook/stripe", { id: "evt_pago" });
+    assert.equal(sem.status, 400);
+    const cab = st.webhooks.generateTestHeaderString({ payload: corpo, secret: "whsec_teste" });
+    const com = await s.chamar("POST", "/billing/webhook/stripe", { id: "evt_pago" }, { "stripe-signature": cab });
+    assert.equal(com.status, 200);
+  } finally { delete process.env.STRIPE_WEBHOOK_SECRET; s.fechar(); }
+});

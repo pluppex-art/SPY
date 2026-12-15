@@ -527,7 +527,8 @@ registrarWebhookWhatsAppOficial(
 // Vercel pre-parses the body before passing to Express — skip json() if already parsed
 app.use((req: any, res, next) => {
   if (req.body !== undefined) return next();
-  express.json({ limit: "5mb" })(req, res, next);
+  // O webhook do Stripe confere a assinatura sobre o corpo bruto: guarda os bytes só nessa rota.
+  express.json({ limit: "5mb", verify: (r: any, _res, buf) => { if (r.originalUrl?.startsWith("/api/billing/webhook/stripe")) r.rawBody = buf; } })(req, res, next);
 });
 
 // SPY_CORS_ORIGIN: lista separada por vírgula (ex.: "https://axis-crm.pluppex.com.br,http://localhost:5173").
@@ -676,7 +677,7 @@ registerPublicacaoRoutes(app, { requireUser, requireMaster, limiter: rateLimit({
 // Módulo com agente ligado numa empresa que já existe: chama o agente de implementação (ver server/agentesImplementacao.ts).
 const acionarAgentes = (tenantId: string) => acionarAgentesDoCliente({ db: supabaseService, tenantRaiz: "27ef95ee-84dd-499e-9f25-cd9baecb5fe4" }, tenantId);
 const saas = createSaas({
-  // O Pix do checkout usa o mesmo webhook do Asaas; o checkout é criado logo abaixo.
+  // O Pix do checkout usa os mesmos webhooks da cobrança (Stripe ou Asaas); o checkout é criado logo abaixo.
   pagamentoDoCheckout: (pagamento) => checkoutRouter.receberDoAsaas(pagamento),
   acionarAgentes,
   situacao: (tenantId: string) => situacaoEmpresa.daEmpresa(tenantId),

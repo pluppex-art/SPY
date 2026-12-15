@@ -18,7 +18,10 @@ import axios from "axios";
 import rateLimit from "express-rate-limit";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
-import { asaasBase, asaasDoAmbiente, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
+import { asaasBase, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
+import { recorrenciaDoAmbiente } from "./cobranca.js";
+import { avisoDoStripe, stripeDoServidor } from "./stripe.js";
+import type Stripe from "stripe";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
 import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa, type LinhaDeUso, type LinhaDeUsoComEmpresa } from "./consumoIa.js";
 
@@ -39,6 +42,8 @@ type Deps = {
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
   /** Cobrança recorrente; sem informar, usa as variáveis do servidor (ver server/recorrencia.ts). */
   asaas?: AsaasApi | null;
+  /** Cliente do Stripe; sem informar, usa STRIPE_SECRET_KEY. */
+  stripe?: Stripe | null;
   /** Pix avulso do checkout pago no Asaas; true = o aviso era de um pedido do checkout. */
   pagamentoDoCheckout?: (pagamento: any) => Promise<boolean>;
 };
@@ -579,6 +584,7 @@ export function createSaas(deps: Deps) {
   const asaasHeaders = () => ({ access_token: process.env.ASAAS_API_KEY || "", "Content-Type": "application/json", "User-Agent": "spy-crm" });
 
   router.post("/subscriptions/:tenantId/asaas", requireUser, requireMaster, async (req: any, res) => {
+    if (process.env.STRIPE_SECRET_KEY) return res.status(409).json({ error: "A cobrança automática agora é pelo Stripe: o cliente liga o cartão em Liberar módulos › Cobrança da assinatura." });
     if (!process.env.ASAAS_API_KEY) return res.status(503).json({ error: "ASAAS_API_KEY não configurada no servidor. Use o modo manual ou configure o gateway." });
     const tenantId = req.params.tenantId;
     const b = req.body || {};
@@ -616,51 +622,84 @@ export function createSaas(deps: Deps) {
       const evt = String(req.body?.event || "");
       const pay = req.body?.payment || {};
       const subId = pay.subscription || req.body?.subscription?.id;
-      if (!subId && /^PAYMENT_(CONFIRMED|RECEIVED)$/.test(evt) && deps.pagamentoDoCheckout && (await deps.pagamentoDoCheckout(pay))) return res.json({ ok: true, checkout: true });
-      if (!subId) return res.json({ ok: true, ignored: "sem assinatura" });
-      const procurar = () => supabaseService!.from("tenant_subscriptions").select("*, plan:subscription_plans(*)").eq("gateway_subscription_id", subId).maybeSingle();
-      let { data: sub } = await procurar();
-      // Assinatura nascida no checkout do cartão: o primeiro aviso é que a liga à empresa.
-      const asaas = deps.asaas !== undefined ? deps.asaas : asaasDoAmbiente();
-      if (!sub && asaas && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinaturaAsaas(supabaseService, asaas, subId))) ({ data: sub } = await procurar());
-      if (!sub) return res.json({ ok: true, ignored: "assinatura desconhecida" });
-      const ref = `${evt}:${pay.id || subId}`;
-      const { data: dup } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).eq("gateway_ref", ref).maybeSingle();
-      if (dup) return res.json({ ok: true, duplicate: true });
-
-      let to: string | null = null;
-      const patch: any = { updated_at: new Date().toISOString() };
-      if (evt === "PAYMENT_CONFIRMED" || evt === "PAYMENT_RECEIVED") {
-        // O cartão avisa "confirmado" e, dias depois, "recebido" do MESMO pagamento: o período só anda uma vez.
-        if (pay.id) {
-          const { data: ja } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).in("gateway_ref", [`PAYMENT_CONFIRMED:${pay.id}`, `PAYMENT_RECEIVED:${pay.id}`]).limit(1).maybeSingle();
-          if (ja) return res.json({ ok: true, duplicate: true });
-        }
-        to = "active";
-        const base = sub.current_period_end && new Date(sub.current_period_end) > new Date() ? new Date(sub.current_period_end) : new Date();
-        Object.assign(patch, { status: "active", last_payment_at: new Date().toISOString(), current_period_end: addPeriod(base, sub.ciclo === "yearly" ? "yearly" : sub.plan?.billing_interval ?? "monthly").toISOString(), suspended_at: null });
-      } else if (evt === "PAYMENT_OVERDUE") {
-        to = sub.status === "suspended" ? "suspended" : "past_due";
-        patch.status = to;
-      } else if (evt === "SUBSCRIPTION_DELETED" || evt === "SUBSCRIPTION_INACTIVATED") {
-        // Sem fidelidade: quem cancela usa até o fim do que pagou; depois segue a régua normal da cobrança manual.
-        if (sub.current_period_end && new Date(sub.current_period_end) > new Date()) {
-          await supabaseService.from("tenant_subscriptions").update({ gateway: "manual", gateway_subscription_id: null, updated_at: patch.updated_at }).eq("id", sub.id);
-        } else { to = "canceled"; patch.status = to; }
-      }
-      if (to) await supabaseService.from("tenant_subscriptions").update(patch).eq("id", sub.id);
-      await supabaseService.from("billing_events").insert({
-        tenant_id: sub.tenant_id, type: to === "active" ? "payment_confirmed" : evt === "PAYMENT_OVERDUE" ? "payment_overdue" : "gateway_webhook",
-        from_status: sub.status, to_status: to, amount_cents: pay.value != null ? Math.round(Number(pay.value) * 100) : null, gateway_ref: ref,
-        payload: { event: evt, paymentId: pay.id ?? null },
-      });
-      invalidate(sub.tenant_id);
-      res.json({ ok: true });
+      return await aplicarAviso(res, evt, pay, subId);
     } catch (err: any) {
       console.error("[asaas-webhook]", err?.message);
       res.status(500).json({ error: "Erro ao processar o webhook." });
     }
   });
+
+  // Webhook do Stripe. O corpo é só um "sinal": o evento é sempre relido no Stripe pelo id, então ninguém consegue
+  // inventar um pagamento. Com STRIPE_WEBHOOK_SECRET e o corpo bruto disponível, a assinatura também é conferida.
+  router.post("/webhook/stripe", async (req: any, res) => {
+    const stripe = deps.stripe !== undefined ? deps.stripe : stripeDoServidor();
+    if (!stripe || !supabaseService) return res.status(503).json({ error: "Indisponível." });
+    const segredo = process.env.STRIPE_WEBHOOK_SECRET?.trim() || "";
+    if (segredo && Buffer.isBuffer(req.rawBody)) {
+      try { stripe.webhooks.constructEvent(req.rawBody, String(req.headers["stripe-signature"] || ""), segredo); }
+      catch { return res.status(400).json({ error: "Assinatura inválida." }); }
+    }
+    const id = String(req.body?.id || "");
+    if (!/^evt_[A-Za-z0-9_]{1,100}$/.test(id)) return res.status(400).json({ error: "Evento inválido." });
+    try {
+      let evento: Stripe.Event;
+      try { evento = await stripe.events.retrieve(id); }
+      catch (e: any) { if (e?.statusCode === 404 || e?.code === "resource_missing") return res.status(400).json({ error: "Evento desconhecido." }); throw e; }
+      const aviso = avisoDoStripe(evento);
+      if (!aviso) return res.json({ ok: true, ignored: evento.type });
+      return await aplicarAviso(res, aviso.evt, aviso.pay, aviso.subId);
+    } catch (err: any) {
+      console.error("[stripe-webhook]", err?.message);
+      res.status(500).json({ error: "Erro ao processar o webhook." });
+    }
+  });
+
+  /**
+   * Aplica um aviso de cobrança (já no vocabulário do Asaas: PAYMENT_RECEIVED, PAYMENT_OVERDUE, SUBSCRIPTION_DELETED…).
+   * Serve para o Asaas e para o Stripe: cada rota só traduz o aviso dela.
+   */
+  async function aplicarAviso(res: Response, evt: string, pay: any, subId: string | undefined) {
+    if (!subId && /^PAYMENT_(CONFIRMED|RECEIVED)$/.test(evt) && deps.pagamentoDoCheckout && (await deps.pagamentoDoCheckout(pay))) return res.json({ ok: true, checkout: true });
+    if (!subId) return res.json({ ok: true, ignored: "sem assinatura" });
+    const procurar = () => supabaseService!.from("tenant_subscriptions").select("*, plan:subscription_plans(*)").eq("gateway_subscription_id", subId).maybeSingle();
+    let { data: sub } = await procurar();
+    // Assinatura nascida no checkout do cartão: o primeiro aviso é que a liga à empresa.
+    const asaas = deps.asaas !== undefined ? deps.asaas : recorrenciaDoAmbiente();
+    if (!sub && asaas && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinaturaAsaas(supabaseService, asaas, subId))) ({ data: sub } = await procurar());
+    if (!sub) return res.json({ ok: true, ignored: "assinatura desconhecida" });
+    const ref = `${evt}:${pay.id || subId}`;
+    const { data: dup } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).eq("gateway_ref", ref).maybeSingle();
+    if (dup) return res.json({ ok: true, duplicate: true });
+
+    let to: string | null = null;
+    const patch: any = { updated_at: new Date().toISOString() };
+    if (evt === "PAYMENT_CONFIRMED" || evt === "PAYMENT_RECEIVED") {
+      // O cartão avisa "confirmado" e, dias depois, "recebido" do MESMO pagamento: o período só anda uma vez.
+      if (pay.id) {
+        const { data: ja } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).in("gateway_ref", [`PAYMENT_CONFIRMED:${pay.id}`, `PAYMENT_RECEIVED:${pay.id}`]).limit(1).maybeSingle();
+        if (ja) return res.json({ ok: true, duplicate: true });
+      }
+      to = "active";
+      const base = sub.current_period_end && new Date(sub.current_period_end) > new Date() ? new Date(sub.current_period_end) : new Date();
+      Object.assign(patch, { status: "active", last_payment_at: new Date().toISOString(), current_period_end: addPeriod(base, sub.ciclo === "yearly" ? "yearly" : sub.plan?.billing_interval ?? "monthly").toISOString(), suspended_at: null });
+    } else if (evt === "PAYMENT_OVERDUE") {
+      to = sub.status === "suspended" ? "suspended" : "past_due";
+      patch.status = to;
+    } else if (evt === "SUBSCRIPTION_DELETED" || evt === "SUBSCRIPTION_INACTIVATED") {
+      // Sem fidelidade: quem cancela usa até o fim do que pagou; depois segue a régua normal da cobrança manual.
+      if (sub.current_period_end && new Date(sub.current_period_end) > new Date()) {
+        await supabaseService.from("tenant_subscriptions").update({ gateway: "manual", gateway_subscription_id: null, updated_at: patch.updated_at }).eq("id", sub.id);
+      } else { to = "canceled"; patch.status = to; }
+    }
+    if (to) await supabaseService.from("tenant_subscriptions").update(patch).eq("id", sub.id);
+    await supabaseService.from("billing_events").insert({
+      tenant_id: sub.tenant_id, type: to === "active" ? "payment_confirmed" : evt === "PAYMENT_OVERDUE" ? "payment_overdue" : "gateway_webhook",
+      from_status: sub.status, to_status: to, amount_cents: pay.value != null ? Math.round(Number(pay.value) * 100) : null, gateway_ref: ref,
+      payload: { event: evt, paymentId: pay.id ?? null },
+    });
+    invalidate(sub.tenant_id);
+    res.json({ ok: true });
+  }
 
   // ── LGPD ────────────────────────────────────────────────────────────────────
   const lgpd = Router();

@@ -10,7 +10,8 @@
   `402` e a **resposta automática por IA no WhatsApp para** (as mensagens recebidas continuam sendo salvas).
 - Admin → aba **Assinaturas & IA**: criar planos, definir assinatura, marcar como pago, suspender/reativar.
 
-## Asaas (opcional)
+## Stripe e Asaas (opcional)
+Com `STRIPE_SECRET_KEY` no servidor a cobrança é pelo Stripe (webhook `POST /api/billing/webhook/stripe`; ver `docs/stripe.md`). Sem ela, vale o Asaas abaixo.
 Variáveis no servidor: `ASAAS_API_KEY`, `ASAAS_ENV` (`sandbox` ou vazio = produção), `ASAAS_WEBHOOK_TOKEN`.
 Webhook: `POST /api/billing/webhook/asaas` com o header `asaas-access-token` = `ASAAS_WEBHOOK_TOKEN`.
 Eventos tratados: `PAYMENT_CONFIRMED/RECEIVED` (ativa e avança o período), `PAYMENT_OVERDUE` (atraso), `SUBSCRIPTION_DELETED/INACTIVATED` (cancela). Idempotente por pagamento.
