@@ -2,7 +2,7 @@
 // A Aurora chama, por um número só dela (que não conversa), o cliente que parou de responder; o vendedor é avisado
 // quando a mensagem chega ao cliente e quando ele responde ("levanta a mão").
 const PADRAO = { ativo: false, horas: 48, inicio: '09:00', fim: '18:00', dias: [1, 2, 3, 4, 5, 6], limiteDia: 10, intervaloDias: 30,
-  mensagem: '', modoTeste: true, numeroTeste: '', ativadoEm: '' };
+  mensagem: '', modoTeste: true, numeroTeste: '', ativadoEm: '', minutosPorFunil: {} };
 const MENSAGEM_PADRAO = 'Oi, {cliente}! Aqui é a Aurora, assistente de {vendedor}. Nossa conversa ficou parada: ainda posso te ajudar? Responda aqui e {vendedor} chama você pelo WhatsApp de sempre.';
 const COMO_SAIR = 'Para não receber mais este tipo de mensagem, responda SAIR.';
 const FUSO = -3 * 3600e3; // horário de Brasília
@@ -22,6 +22,9 @@ function config(v) {
   c.intervaloDias = Math.max(7, Number(c.intervaloDias) || PADRAO.intervaloDias);
   c.dias = Array.isArray(c.dias) && c.dias.length ? c.dias.map(Number) : PADRAO.dias;
   c.modoTeste = c.modoTeste !== false; // só envia a clientes quando o teste é desligado de propósito
+  // Prazo próprio por funil, em minutos (ex.: Jantar 30, Cursos 1440). Funil sem prazo usa `horas`.
+  const mpf = c.minutosPorFunil && typeof c.minutosPorFunil === 'object' && !Array.isArray(c.minutosPorFunil) ? c.minutosPorFunil : {};
+  c.minutosPorFunil = Object.fromEntries(Object.entries(mpf).map(([k, v]) => [k, Math.floor(Number(v))]).filter(([k, v]) => k && v >= 1));
   return c;
 }
 function noExpediente(t, c) {
@@ -67,10 +70,13 @@ const registros = (historico, acao) => historico.filter((h) => h.action === acao
 const modoDe = (c) => (c.modoTeste ? 't' : 'r');
 
 /** Clientes que pararam de responder e podem ser chamados (ainda sem conferir lead e vendedor). */
-function candidatos(msgs, historico, c, agora) {
+/** `funilDoCliente`: últimos 8 dígitos do telefone -> id do funil do lead em aberto (opcional; sem ele vale o prazo geral). */
+function candidatos(msgs, historico, c, agora, funilDoCliente) {
   const teste8 = c.modoTeste ? fone8(c.numeroTeste) : '';
   if (c.modoTeste && !teste8) return [];
-  const espera = c.modoTeste ? ESPERA_TESTE_MIN * 60e3 : c.horas * 3600e3;
+  const esperaGeral = c.modoTeste ? ESPERA_TESTE_MIN * 60e3 : c.horas * 3600e3;
+  // No modo de teste vale sempre a espera curta; fora dele, o funil do lead pode ter prazo próprio.
+  const esperaDe = (f8) => { const m = !c.modoTeste && c.minutosPorFunil && funilDoCliente ? c.minutosPorFunil[funilDoCliente[f8]] : 0; return m >= 1 ? m * 60e3 : esperaGeral; };
   const desde = c.ativadoEm ? Date.parse(c.ativadoEm) : NaN;
   if (!c.modoTeste && (!noExpediente(agora, c) || Number.isNaN(desde))) return []; // sem data de ativação não há envio em massa do histórico
   const modo = modoDe(c);
@@ -88,7 +94,7 @@ function candidatos(msgs, historico, c, agora) {
     if (doCliente.slice(-3).some((m) => recusa(m.text))) continue;
     const quando = Date.parse(ult.created_at);
     const parada = agora - quando;
-    if (parada < espera || parada > PARADA_MAXIMA_DIAS * DIA) continue;
+    if (parada < esperaDe(f8) || parada > PARADA_MAXIMA_DIAS * DIA) continue;
     if (!c.modoTeste && quando < desde) continue;
     const fone = paraZap(ult.fone);
     if (!fone || !ult.instancia) continue;

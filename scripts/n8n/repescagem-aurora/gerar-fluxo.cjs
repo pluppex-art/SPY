@@ -15,7 +15,11 @@ if (!simular && c.ativo !== true) return [];
 const linhas = (n) => { const l = $(n).all().map((i) => i.json); if (l.some((x) => x.error)) throw new Error('Repescagem: falha ao ler ' + n); return l.filter((x) => x.id); };
 const historico = linhas('Historico');
 const msgs = linhas('Mensagens').map((m) => ({ ...m, instancia: m.whatsapp_instance_id, fone: (m.chat_contacts && m.chat_contacts.phone) || '', nome: (m.chat_contacts && m.chat_contacts.name) || '' }));
-const cands = candidatos(msgs, historico, c, agora);
+const funisDosLeads = $('Funis dos Leads').all().map((i) => i.json);
+if (funisDosLeads.some((x) => x.error)) throw new Error('Repescagem: falha ao ler Funis dos Leads');
+const funilPorLead = {}; funisDosLeads.filter((x) => x.lead_id && x.funil_id).forEach((x) => { funilPorLead[x.lead_id] = x.funil_id; });
+const funilDoCliente = {}; linhas('Leads').forEach((l) => { const f8 = fone8(l.phone_digits); if (f8 && funilPorLead[l.id] && !funilDoCliente[f8]) funilDoCliente[f8] = funilPorLead[l.id]; });
+const cands = candidatos(msgs, historico, c, agora, funilDoCliente);
 const sessao = $('Numero da Aurora').first().json;
 const pend = $('Pendentes').all(); const conv = $('Conversa no Numero').all(); const noNumero = {};
 pend.forEach((p, i) => { const b = conv[i] && conv[i].json.body; if (p.json.chamada && Array.isArray(b)) noNumero[p.json.chamada] = b; });
@@ -59,6 +63,7 @@ ${ler('colaboradores', 'Colaboradores', empresa('colaboradores', 'id,user_id,nom
 ${ler('usuarios', 'Usuarios', empresa('users', 'id,name,active,phone') + '&deleted_at=is.null')}
 ${ler('empresaNome', 'Empresa', `${SB}tenants?id=eq.{{ ${T} }}&select=id,name`)}
 ${ler('leads', 'Leads', empresa('leads_com_contatos', 'id,name,clientName,status,phone_digits') + '&deleted_at=is.null&status=not.in.(Fechado,Ganho,Ganhou,Perdido,Desqualificado)&order=updated_at.desc', 10)}
+${ler('funisLeads', 'Funis dos Leads', empresa('lead_funis', 'lead_id,funil_id') + '&is_primary=eq.true', 10)}
 ${lerZap('numero', 'Numero da Aurora', 'https://waha.spycrm.com.br/api/sessions/' + nomeSessao, false, (x += 220), '')}
 ${codigo('pend', 'Pendentes', pendentes, (x += 220), 0)}
 ${lerZap('conversa', 'Conversa no Numero', 'https://waha.spycrm.com.br/api/' + nomeSessao + '/chats/{{ encodeURIComponent($json.chat) }}/messages?limit=20&downloadMedia=false', true, (x += 220), ', response: { response: { fullResponse: true } }')}
@@ -81,7 +86,7 @@ ${postar('avisar', 'Avisar o Vendedor', 'https://waha.spycrm.com.br/api/sendText
 ${codigo('respostas', 'Separar Respostas', `return $input.all().map((i) => i.json).filter((a) => a.tipo !== 'chamada').map((a) => ({ json: { tenant_id: $('Entrada').first().json.tenant_id, actor: 'aurora', action: 'repescagem_' + ({ mao: 'resposta', recusa: 'recusa', entregue: 'entregue' })[a.tipo], details: { f8: a.f8, modo: a.modo, chamada: a.chamada, instancia: a.instancia, cliente: a.cliente, lead_id: a.lead_id, vendedor: a.vendedor } } }));`, x, 480)}
 ${postar('regResposta', 'Registrar Resposta', SB + 'aurora_audit_log', '{{ JSON.stringify($json) }}', credSB, x + 220, 480)}
 export default workflow('repescagem-aurora-empresa', '[PLUPPEX AI OS] Repescagem Aurora (Empresa)')
-  .add(entrada).to(historico).to(mensagens).to(instancias).to(colaboradores).to(usuarios).to(empresaNome).to(leads).to(numero).to(pend).to(conversa).to(decidir).to(simulacao).to(trava).to(novos)
+  .add(entrada).to(historico).to(mensagens).to(instancias).to(colaboradores).to(usuarios).to(empresaNome).to(leads).to(funisLeads).to(numero).to(pend).to(conversa).to(decidir).to(simulacao).to(trava).to(novos)
   .add(novos).to(chamadas).to(enviar).to(resultado).to(regChamada)
   .add(novos).to(popups).to(criarPopup)
   .add(novos).to(avisos).to(avisar)

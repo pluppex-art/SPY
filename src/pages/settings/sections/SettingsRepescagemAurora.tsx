@@ -67,13 +67,22 @@ function NumeroDaAurora() {
 
 /** A Aurora chama o cliente que parou de responder; o vendedor é avisado quando a mensagem chega e quando ele responde. */
 export function RepescagemAuroraCard() {
-  const { appSettings, saveAppSetting } = useData();
+  const { appSettings, saveAppSetting, funis } = useData();
   const salvo: RepescagemAurora | undefined = appSettings?.[REPESCAGEM_KEY];
   const [local, setLocal] = useState<RepescagemAurora | null>(null);
   const [salvando, setSalvando] = useState(false);
   const c: RepescagemAurora = local ?? { ...REPESCAGEM_PADRAO, ...(salvo ?? {}) };
   const mudar = (p: Partial<RepescagemAurora>) => setLocal({ ...c, ...p });
   const numero = (v: string) => Math.max(0, parseInt(v, 10) || 0);
+  const funisComerciais = ((funis as any[]) || []).filter((f) => f?.id && f.tipo === "comercial" && f.ativo !== false);
+  const prazos = c.minutosPorFunil ?? {};
+  // Unidade escolhida em cada funil (a conta é sempre guardada em minutos); sem escolha, horas quando o prazo é múltiplo de 60.
+  const [unidades, setUnidades] = useState<Record<string, "min" | "h">>({});
+  // Prazo de um funil: número + unidade (minutos ou horas); guardado em minutos. Em branco = prazo geral.
+  const mudarPrazo = (funilId: string, minutos: number) => {
+    const { [funilId]: _antigo, ...resto } = prazos;
+    mudar({ minutosPorFunil: minutos >= 1 ? { ...resto, [funilId]: minutos } : resto });
+  };
 
   const salvar = async () => {
     const erro = erroRepescagem(c);
@@ -123,6 +132,32 @@ export function RepescagemAuroraCard() {
           </div>
         </div>
       </div>
+
+      {funisComerciais.length > 0 && (
+        <div className={BLOCO}>
+          <span className={ROTULO}>Prazo por funil</span>
+          <p className="text-[11px] text-[var(--color-text-muted)]">Cada funil pode esperar um tempo diferente antes de a Aurora chamar o cliente (ex.: Jantar 30 minutos, Cursos 24 horas). Em branco, vale o prazo geral de {c.horas} {c.horas === 1 ? "hora" : "horas"}.</p>
+          <div className="space-y-1.5">
+            {funisComerciais.map((f) => {
+              const min = prazos[f.id] ?? 0;
+              const emHoras = (unidades[f.id] ?? (min >= 60 && min % 60 === 0 ? "h" : "min")) === "h";
+              const valor = min ? (emHoras ? min / 60 : min) : 0;
+              return (
+                <div key={f.id} className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-[var(--color-text-primary)] min-w-[140px] flex-1 truncate">{f.nome}</span>
+                  <input type="number" min={1} aria-label={`Prazo do funil ${f.nome}`} placeholder="geral" value={valor || ""}
+                    onChange={(e) => { const n = numero(e.target.value); mudarPrazo(f.id, emHoras ? n * 60 : n); }} className={`${CAMPO} w-20 text-center`} />
+                  <select aria-label={`Unidade do prazo do funil ${f.nome}`} value={emHoras ? "h" : "min"}
+                    onChange={(e) => { const h = e.target.value === "h"; setUnidades((u) => ({ ...u, [f.id]: h ? "h" : "min" })); mudarPrazo(f.id, h ? valor * 60 : valor); }} className={CAMPO}>
+                    <option value="min">minutos</option>
+                    <option value="h">horas</option>
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className={BLOCO}>
         <span className={ROTULO}>Horário de envio</span>

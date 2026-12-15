@@ -124,3 +124,32 @@ test("no teste o aviso do vendedor vai para o número de teste", () => {
   assert.equal(a.popups.length, 0);
   assert.match(a.aviso.texto, /^\[TESTE\] Iria para Bruno/);
 });
+
+// Prazo por funil: Jantar 30 minutos, Cursos 24 horas; funil sem prazo usa o geral (48 h).
+const PRAZOS = R.config({ ativo: true, modoTeste: false, ativadoEm: ha(24 * 30), minutosPorFunil: { jantar: 30, cursos: 1440 } });
+const FUNIL = (id: string) => ({ "99990001": id });
+const PAROU = (horas: number) => [msg("contact", horas + 1), msg("human", horas)];
+
+test("prazo por funil: Jantar chama com 30 minutos de silêncio", () => {
+  assert.equal(R.candidatos(PAROU(0.6), [], PRAZOS, AGORA, FUNIL("jantar")).length, 1);
+  assert.equal(R.candidatos(PAROU(0.3), [], PRAZOS, AGORA, FUNIL("jantar")).length, 0); // 18 min: ainda não
+});
+
+test("prazo por funil: Cursos espera 24 horas", () => {
+  assert.equal(R.candidatos(PAROU(20), [], PRAZOS, AGORA, FUNIL("cursos")).length, 0);
+  assert.equal(R.candidatos(PAROU(25), [], PRAZOS, AGORA, FUNIL("cursos")).length, 1);
+});
+
+test("prazo por funil: funil sem prazo, lead sem funil ou sem a informação usam o prazo geral", () => {
+  assert.equal(R.candidatos(PAROU(25), [], PRAZOS, AGORA, FUNIL("outro")).length, 0);
+  assert.equal(R.candidatos(PAROU(25), [], PRAZOS, AGORA, {}).length, 0);
+  assert.equal(R.candidatos(PAROU(25), [], PRAZOS, AGORA).length, 0);
+  assert.equal(R.candidatos(PAROU(50), [], PRAZOS, AGORA, FUNIL("outro")).length, 1);
+});
+
+test("prazo por funil: configuração inválida é ignorada e o modo de teste mantém a espera curta", () => {
+  assert.deepEqual(R.config({ minutosPorFunil: { a: 30, b: 0, c: "x", d: -5, "": 10 } }).minutosPorFunil, { a: 30 });
+  assert.deepEqual(R.config({ minutosPorFunil: [1, 2] }).minutosPorFunil, {});
+  const teste = R.config({ ativo: true, numeroTeste: "63999990001", minutosPorFunil: { cursos: 1440 } });
+  assert.equal(R.candidatos([msg("contact", 0.3), msg("human", 0.2)], [], teste, AGORA, FUNIL("cursos")).length, 1);
+});
