@@ -226,8 +226,15 @@ html.dark {
   }
   /* "scrollbar-none" esconde a barra nos dois sentidos. Onde a área também rola para os lados, a barra volta
      (as colunas que só rolam para baixo continuam sem barra). */
-  .scrollbar-none:is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-auto"], [class*="overflow-scroll"]) {
+  .scrollbar-none:not(.sem-barra):is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-auto"], [class*="overflow-scroll"]) {
     scrollbar-width: auto !important;
+  }
+  /* "sem-barra": faixas curtas (abas de funil) rolam com o dedo/mouse, mas sem barra aparecendo. */
+  .sem-barra {
+    scrollbar-width: none !important;
+  }
+  .sem-barra::-webkit-scrollbar {
+    display: none !important;
   }
 }
 
