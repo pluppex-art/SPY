@@ -224,6 +224,11 @@ html.dark {
     background: rgba(156, 163, 175, 0.8);
     background-clip: padding-box;
   }
+  /* "scrollbar-none" esconde a barra nos dois sentidos. Onde a área também rola para os lados, a barra volta
+     (as colunas que só rolam para baixo continuam sem barra). */
+  .scrollbar-none:is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-auto"], [class*="overflow-scroll"]) {
+    scrollbar-width: auto !important;
+  }
 }
 
 /* Texto que QUEBRA linha no celular (nome/título/valor completos, sem "...") e só é cortado
