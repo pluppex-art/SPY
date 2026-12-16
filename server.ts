@@ -5423,6 +5423,44 @@ app.get("/api/admin/permission-check-log", requireUser, requireMaster, async (re
  * dar 500 por e-mail duplicado em users. Só master ou admin do tenant; o tenant vem do chamador
  * (master pode indicar outro tenant), nunca flags de privilégio vindas do corpo.
  */
+/**
+ * Vagas de usuário da empresa: quantos logins ativos existem (é o que o limite do plano conta), o limite do plano
+ * e os logins que não aparecem em nenhum cartão da equipe (ocupam vaga sem estar visíveis).
+ */
+app.get("/api/team/seats", requireUser, async (req: any, res) => {
+  if (!supabaseService) return res.status(503).json({ error: "Indisponível" });
+  const { data: caller } = await req.supabase.from("users").select("is_master, is_tenant_admin, tenant_id").eq("id", req.user.id).maybeSingle();
+  if (!caller) return res.status(403).json({ error: "Sem permissão" });
+  const alvo = typeof req.query.tenantId === "string" && req.query.tenantId && caller.is_master ? req.query.tenantId : caller.tenant_id;
+  const { data: us } = await supabaseService.from("users").select("id,name,email,is_master").eq("tenant_id", alvo).is("deleted_at", null).eq("active", true);
+  const { data: cs } = await supabaseService.from("colaboradores").select("user_id").eq("tenant_id", alvo).not("user_id", "is", null);
+  const comCartao = new Set((cs ?? []).map((c: any) => c.user_id));
+  const { data: sub } = await supabaseService.from("tenant_subscriptions").select("status, subscription_plans(limits)").eq("tenant_id", alvo).in("status", ["trial", "active", "past_due"]).limit(1).maybeSingle();
+  const lim = Number((sub as any)?.subscription_plans?.limits?.users);
+  const semCartao = (caller.is_master || caller.is_tenant_admin) ? (us ?? []).filter((u: any) => !u.is_master && !comCartao.has(u.id)).map((u: any) => ({ id: u.id, name: u.name, email: u.email })) : [];
+  res.json({ usados: (us ?? []).length, limite: Number.isFinite(lim) && lim > 0 ? lim : null, semCartao });
+});
+
+/** Libera a vaga de quem saiu da equipe: o login deixa de existir para o plano e não entra mais; o histórico (leads, notas) fica. */
+app.post("/api/admin/team-user/remove", requireUser, async (req: any, res) => {
+  if (!supabaseService) return res.status(503).json({ error: "Indisponível" });
+  const userId = typeof req.body?.userId === "string" ? req.body.userId : "";
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return res.status(400).json({ error: "Usuário inválido." });
+  if (userId === req.user.id) return res.status(400).json({ error: "Você não pode remover o seu próprio acesso." });
+  const { data: caller } = await req.supabase.from("users").select("is_master, is_tenant_admin, tenant_id").eq("id", req.user.id).maybeSingle();
+  if (!caller || (!caller.is_master && !caller.is_tenant_admin)) return res.status(403).json({ error: "Você não tem permissão para remover usuários." });
+  const { data: alvo } = await supabaseService.from("users").select("id,email,tenant_id,is_master,deleted_at").eq("id", userId).maybeSingle();
+  if (!alvo || (!caller.is_master && alvo.tenant_id !== caller.tenant_id)) return res.status(404).json({ error: "Usuário não encontrado." });
+  if (alvo.is_master) return res.status(403).json({ error: "Este acesso não pode ser removido por aqui." });
+  if (alvo.deleted_at) return res.json({ success: true });
+  const livre = `removido+${Date.now()}+${String(alvo.email ?? "").replace(/[^A-Za-z0-9@._-]/g, "")}`.slice(0, 200);
+  const { error } = await supabaseService.from("users").update({ active: false, deleted_at: new Date().toISOString(), email: livre }).eq("id", userId);
+  if (error) { console.error("[team-user/remove]", error.message); return res.status(500).json({ error: "Não foi possível liberar a vaga." }); }
+  // O login deixa de entrar e o e-mail fica livre para um novo cadastro.
+  await supabaseService.auth.admin.updateUserById(userId, { email: livre, ban_duration: "876000h" }).catch((e: any) => console.warn("[team-user/remove] auth:", e?.message));
+  res.json({ success: true });
+});
+
 app.post("/api/admin/team-user", requireUser, async (req: any, res) => {
   if (!supabaseService) return res.status(503).json({ error: "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor." });
   const { email, password, name, role, targetTenantId } = req.body ?? {};

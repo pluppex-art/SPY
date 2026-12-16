@@ -2,7 +2,7 @@ import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useState, useEffect, useRef } from "react";
 import { friendlyError } from "../../lib/friendlyError";
 import { PageContainer } from "../../components/PageContainer";
-import { UserPlus, PlusCircle } from "lucide-react";
+import { UserPlus, PlusCircle, Users } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { useData } from "../../contexts/DataContext";
 import { useRHColaboradores } from "./hooks/useRHColaboradores";
@@ -54,6 +54,17 @@ export default function RHColaboradores() {
   const squadsVis = squadsVisiveis(user, cargos || [], colaboradores as any[], squads as any[]);
   const colaboradoresVis = (colaboradores as any[]).filter((c) => idsVisiveis.has(c.id));
   const [isMembroModalOpen, setIsMembroModalOpen] = useState(false);
+  const [vagas, setVagas] = useState<{ usados: number; limite: number | null; semCartao: { id: string; name: string; email: string }[] } | null>(null);
+  const carregarVagas = async () => {
+    const r = await apiFetch(`/api/team/seats${activeTenantId ? `?tenantId=${encodeURIComponent(activeTenantId)}` : ""}`).catch(() => null);
+    if (r?.ok) setVagas(await r.json().catch(() => null));
+  };
+  useEffect(() => { carregarVagas(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [activeTenantId, colaboradores.length]);
+  const liberarVaga = async (u: { id: string; name: string; email: string }) => {
+    if (!(await confirmDialog({ title: "Liberar vaga", description: `${u.name} (${u.email}) tem acesso ao sistema mas não aparece na equipe. Remover esse acesso libera uma vaga do plano. Continuar?`, confirmText: "Liberar vaga" }))) return;
+    const r = await apiFetch("/api/admin/team-user/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: u.id }) }).catch(() => null);
+    if (r?.ok) { toast.success("Vaga liberada."); carregarVagas(); } else toast.error("Não foi possível liberar a vaga.");
+  };
   const [perfilColab, setPerfilColab] = useState<any | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [editingColab, setEditingColab] = useState<any | null>(null);
@@ -337,7 +348,15 @@ export default function RHColaboradores() {
       confirmText: "Desligar",
     }))) return;
     const ok = await deleteColaborador(colab.id);
-    if (ok) toast.success(`${colab.nome} foi removido da equipe.`);
+    if (ok) {
+      toast.success(`${colab.nome} foi removido da equipe.`);
+      // O login também sai: senão continuaria ocupando uma vaga do plano sem aparecer na lista.
+      if (colab.user_id) {
+        const r = await apiFetch("/api/admin/team-user/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: colab.user_id }) }).catch(() => null);
+        if (!r?.ok) toast.error("O colaborador saiu da equipe, mas o acesso dele ainda ocupa uma vaga. Libere pelo marcador de usuários.");
+        carregarVagas();
+      }
+    }
   };
 
   return (
@@ -346,6 +365,14 @@ export default function RHColaboradores() {
       description="Gerencie os colaboradores, organize os squads (times) por área e acompanhe metas e desempenho."
       actions={
         <div className="flex items-center gap-2">
+          {vagas && podeGerenciar && activeTab !== "grupos" && (
+            <span title={vagas.limite ? `${vagas.usados} de ${vagas.limite} acessos do plano em uso` : `${vagas.usados} acessos em uso`} className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-bold ${vagas.limite && vagas.usados >= vagas.limite ? "border-amber-400/50 text-amber-500" : "border-[var(--color-border-default)] text-[var(--color-text-secondary)]"}`}>
+              <Users className="w-3.5 h-3.5" /> {vagas.usados}{vagas.limite ? `/${vagas.limite}` : ""} Usuários
+              {vagas.semCartao.length > 0 && vagas.semCartao.map((u) => (
+                <button key={u.id} type="button" onClick={() => liberarVaga(u)} title={`${u.name} tem acesso mas não aparece na equipe. Clique para liberar a vaga.`} className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-500 hover:bg-amber-500/25">{u.name} sem cartão · liberar</button>
+              ))}
+            </span>
+          )}
           {activeTab === "grupos" ? null : activeTab === "squads" ? (podeGerenciar ? (
             <Button onClick={() => setIsNewSquadOpen(true)} className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs">
               <PlusCircle className="w-3.5 h-3.5" /> Criar Squad
