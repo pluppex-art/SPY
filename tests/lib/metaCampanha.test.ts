@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { explicarErroGestao, montarPedidos, paraUnidadeMenor, validarForm, type FormCampanha } from "../../src/lib/metaCampanha";
+import { explicarErroGestao, montarPedidos, paraUnidadeMenor, validarForm, type FormCampanha, urlTagsDaCampanha, situacaoDoAnuncio } from "../../src/lib/metaCampanha";
 
 const base: FormCampanha = {
   nome: "Black Friday", objetivo: "trafego", orcamentoDiario: 50, idadeMin: 25, idadeMax: 45, genero: "todos",
@@ -63,4 +63,17 @@ test("erros da Meta viram orientação", () => {
 test("anúncio criado no SPY já leva o utm_campaign que liga o lead à campanha", () => {
   const p = montarPedidos({ ...base, nome: "Black Friday — Convenção" } as any, { pixelId: "1", imageHash: "h", moeda: "BRL" } as any);
   assert.equal((p.criativo as any).url_tags, "utm_source=facebook&utm_medium=cpc&utm_campaign=black_friday_convencao");
+});
+
+test("parâmetros do anúncio: mantém os que já existem e só acrescenta os que faltam", () => {
+  assert.equal(urlTagsDaCampanha("Convenção 2026", "ref=abc&utm_source=instagram"), "ref=abc&utm_source=instagram&utm_medium=cpc&utm_campaign=convencao_2026");
+  assert.equal(urlTagsDaCampanha("X", "utm_campaign={{campaign.name}}"), "utm_campaign={{campaign.name}}&utm_source=facebook&utm_medium=cpc");
+});
+
+test("anúncio que já existe: já tem, o SPY altera (link) ou fica para a pessoa (post, vídeo)", () => {
+  assert.equal(situacaoDoAnuncio({ url_tags: "a=1&utm_campaign=x" }), "ja_tem");
+  assert.equal(situacaoDoAnuncio({ object_story_spec: { link_data: { link: "https://x.com" } } }), "pode");
+  assert.equal(situacaoDoAnuncio({ object_story_spec: { video_data: {} } }), "manual");
+  assert.equal(situacaoDoAnuncio({ object_story_id: "1_2" }), "manual");
+  assert.equal(situacaoDoAnuncio({ object_story_spec: { link_data: { link: "https://x.com" } }, asset_feed_spec: {} }), "manual");
 });

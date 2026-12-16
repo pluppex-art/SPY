@@ -89,6 +89,27 @@ export interface Pedidos {
 
 const META_OBJETIVO: Record<ObjetivoSpy, string> = { trafego: "OUTCOME_TRAFFIC", leads: "OUTCOME_LEADS", vendas: "OUTCOME_SALES" };
 
+/** utm_campaign da campanha: o nome sem acento, em minúsculas e com "_" (a mesma regra com que o SPY procura os leads). */
+export const slugUtm = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+/** Parâmetros de URL do anúncio. Os que o anúncio já tem ficam; só entram os que faltam. */
+export function urlTagsDaCampanha(nome: string, atual = ""): string {
+  const partes = String(atual || "").split("&").map((p) => p.trim()).filter(Boolean);
+  const tem = (k: string) => partes.some((p) => p.split("=")[0] === k);
+  if (!tem("utm_source")) partes.push("utm_source=facebook");
+  if (!tem("utm_medium")) partes.push("utm_medium=cpc");
+  if (!tem("utm_campaign")) partes.push(`utm_campaign=${slugUtm(nome)}`);
+  return partes.join("&");
+}
+
+/** Anúncio que já existe no Meta: já tem utm_campaign, dá para o SPY ajustar (anúncio de link) ou só a pessoa (post impulsionado, vídeo, catálogo…). */
+export type SituacaoAnuncio = "ja_tem" | "pode" | "manual";
+export function situacaoDoAnuncio(criativo: any): SituacaoAnuncio {
+  if (/(^|&)utm_campaign=/.test(String(criativo?.url_tags ?? ""))) return "ja_tem";
+  const link = criativo?.object_story_spec?.link_data;
+  return link && typeof link.link === "string" && !criativo?.asset_feed_spec ? "pode" : "manual";
+}
+
 /** Os quatro pedidos à Graph API. Tudo PAUSED; o orçamento fica na campanha. */
 export function montarPedidos(f: FormCampanha, ctx: Contexto): Pedidos {
   const nome = f.nome.trim();
@@ -111,7 +132,7 @@ export function montarPedidos(f: FormCampanha, ctx: Contexto): Pedidos {
   if (ehData(f.fim)) conjunto.end_time = `${f.fim}T23:59:00-0300`;
   const link = f.link.trim();
   // O SPY liga o lead à campanha pelo utm_campaign (nome da campanha sem acento): todo anúncio criado aqui já sai com ele.
-  const urlTags = `utm_source=facebook&utm_medium=cpc&utm_campaign=${nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
+  const urlTags = urlTagsDaCampanha(nome);
   return {
     campanha: {
       name: nome, objective: META_OBJETIVO[f.objetivo], status: "PAUSED", special_ad_categories: [],
