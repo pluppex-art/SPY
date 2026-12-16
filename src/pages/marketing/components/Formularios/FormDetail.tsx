@@ -148,7 +148,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {[
-          { label: "Total",      value: stats.total,    color: "text-indigo-500",  icon: <FileText     className="w-5 h-5" /> },
+          { label: "Pessoas (leads)", value: stats.total,    color: "text-indigo-500",  icon: <FileText     className="w-5 h-5" /> },
           { label: "Hoje",       value: stats.today,    color: "text-emerald-500", icon: <CheckCircle2 className="w-5 h-5" /> },
           { label: "Últimos 7d", value: stats.thisWeek, color: "text-blue-500",    icon: <TrendingUp   className="w-5 h-5" /> },
         ].map(s => (
