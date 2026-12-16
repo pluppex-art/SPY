@@ -104,21 +104,38 @@ export function urlTagsDaCampanha(nome: string, atual = "", trocar = false): str
 }
 
 /**
+ * O que copiar de um criativo para criar o novo, já com o parâmetro: anúncio de link, vídeo, imagem, catálogo/dinâmico
+ * (vão pelo `object_story_spec` e `asset_feed_spec`) e post impulsionado (vai pelo `object_story_id`). O Meta aceita
+ * `url_tags` em todos eles. `null` = criativo sem nada que o SPY consiga copiar.
+ */
+export function criativoParaCopia(criativo: any): Record<string, unknown> | null {
+  if (!criativo || typeof criativo !== "object") return null;
+  const copia: Record<string, unknown> = {};
+  if (criativo.object_story_spec && typeof criativo.object_story_spec === "object") copia.object_story_spec = criativo.object_story_spec;
+  if (criativo.asset_feed_spec && typeof criativo.asset_feed_spec === "object") copia.asset_feed_spec = criativo.asset_feed_spec;
+  if (criativo.degrees_of_freedom_spec && typeof criativo.degrees_of_freedom_spec === "object" && Object.keys(copia).length) copia.degrees_of_freedom_spec = criativo.degrees_of_freedom_spec;
+  if (!Object.keys(copia).length) {
+    const post = String(criativo.object_story_id || criativo.effective_object_story_id || "");
+    if (post) copia.object_story_id = post;
+  }
+  return Object.keys(copia).length ? copia : null;
+}
+
+/**
  * Anúncio que já existe no Meta: "ja_tem" (utm_campaign certo), "pode" (sem ele), "trocar" (tem um utm_campaign de outra campanha, por exemplo copiado)
- * ou "manual" (post impulsionado, vídeo, catálogo… só a pessoa altera). "pode" e "trocar" só valem para anúncio de link.
+ * ou "manual" (criativo do qual o SPY não consegue fazer cópia: só a pessoa altera). "pode" e "trocar" valem para qualquer criativo copiável.
  * Sem `campanha`, qualquer utm_campaign conta como certo.
  */
 export type SituacaoAnuncio = "ja_tem" | "pode" | "trocar" | "manual";
 export function situacaoDoAnuncio(criativo: any, campanha?: { id: string; nome: string }): SituacaoAnuncio {
   const valor = /(?:^|&)utm_campaign=([^&]*)/.exec(String(criativo?.url_tags ?? ""))?.[1];
-  const link = criativo?.object_story_spec?.link_data;
-  const ehLink = !!link && typeof link.link === "string" && !criativo?.asset_feed_spec;
+  const copiavel = criativoParaCopia(criativo) !== null;
   if (valor !== undefined) {
     let v = valor; try { v = decodeURIComponent(valor); } catch { /* fica como veio */ }
     const certo = !campanha || /\{\{\s*campaign\.(name|id)\s*\}\}/.test(v) || v === campanha.id || (slugUtm(v) !== "" && slugUtm(v) === slugUtm(campanha.nome));
-    return certo ? "ja_tem" : ehLink ? "trocar" : "manual";
+    return certo ? "ja_tem" : copiavel ? "trocar" : "manual";
   }
-  return ehLink ? "pode" : "manual";
+  return copiavel ? "pode" : "manual";
 }
 
 /** Os quatro pedidos à Graph API. Tudo PAUSED; o orçamento fica na campanha. */
