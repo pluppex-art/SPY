@@ -84,6 +84,14 @@ test("anúncio que já existe: já tem, o SPY altera (link) ou fica para a pesso
   assert.equal(situacaoDoAnuncio({ object_story_id: "1_2" }), "pode", "post impulsionado");
   assert.deepEqual(criativoParaCopia({ object_story_id: "1_2", effective_object_story_id: "1_2" }), { object_story_id: "1_2" });
   assert.deepEqual(criativoParaCopia({ effective_object_story_id: "9_9" }), { object_story_id: "9_9" });
+  assert.deepEqual(criativoParaCopia({ effective_object_story_id: "9_9", object_story_spec: { video_data: {} } }), { object_story_id: "9_9" }, "anúncio que já tem post reaproveita o post");
+  const video = { object_story_spec: { page_id: "p", video_data: { video_id: "v", image_url: "https://cdn/x.jpg", image_hash: "abc", message: "m" } } };
+  const copiaVideo: any = criativoParaCopia(video);
+  assert.equal(copiaVideo.object_story_spec.video_data.image_url, undefined, "vídeo: só image_hash, o Meta recusa os dois juntos");
+  assert.equal(copiaVideo.object_story_spec.video_data.image_hash, "abc");
+  assert.equal((video.object_story_spec.video_data as any).image_url, "https://cdn/x.jpg", "o original não é alterado");
+  const soUrl: any = criativoParaCopia({ object_story_spec: { video_data: { video_id: "v", image_url: "https://cdn/x.jpg" } } });
+  assert.equal(soUrl.object_story_spec.video_data.image_url, "https://cdn/x.jpg");
   const catalogo = { object_story_spec: { page_id: "p", template_data: {} }, asset_feed_spec: { bodies: [{ text: "a" }] } };
   assert.deepEqual(criativoParaCopia(catalogo), catalogo, "catálogo/dinâmico leva os dois blocos");
   assert.equal(situacaoDoAnuncio(catalogo), "pode");

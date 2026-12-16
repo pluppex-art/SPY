@@ -104,20 +104,25 @@ export function urlTagsDaCampanha(nome: string, atual = "", trocar = false): str
 }
 
 /**
- * O que copiar de um criativo para criar o novo, já com o parâmetro: anúncio de link, vídeo, imagem, catálogo/dinâmico
- * (vão pelo `object_story_spec` e `asset_feed_spec`) e post impulsionado (vai pelo `object_story_id`). O Meta aceita
- * `url_tags` em todos eles. `null` = criativo sem nada que o SPY consiga copiar.
+ * O que usar para criar o criativo novo, já com o parâmetro (`url_tags`, que o Meta aceita em todos os tipos).
+ * Se o anúncio já tem um post (post impulsionado, ou o post que o Meta cria por trás de todo anúncio de vídeo/link), reaproveita esse post
+ * pelo `object_story_id`: não cria post novo (o Meta recusa isso quando o app está em modo de programação) e a prova social fica.
+ * Sem post, copia `object_story_spec`/`asset_feed_spec` (catálogo e dinâmico). `null` = nada que o SPY consiga copiar.
  */
 export function criativoParaCopia(criativo: any): Record<string, unknown> | null {
   if (!criativo || typeof criativo !== "object") return null;
+  const post = String(criativo.effective_object_story_id || criativo.object_story_id || "");
+  if (post) return { object_story_id: post };
   const copia: Record<string, unknown> = {};
-  if (criativo.object_story_spec && typeof criativo.object_story_spec === "object") copia.object_story_spec = criativo.object_story_spec;
+  if (criativo.object_story_spec && typeof criativo.object_story_spec === "object") {
+    const spec = JSON.parse(JSON.stringify(criativo.object_story_spec));
+    // Ao ler um vídeo, o Meta devolve a capa em `image_url` e em `image_hash`; para criar, só um dos dois é aceito (fica o hash).
+    const v = spec.video_data;
+    if (v && typeof v === "object" && v.image_url && v.image_hash) delete v.image_url;
+    copia.object_story_spec = spec;
+  }
   if (criativo.asset_feed_spec && typeof criativo.asset_feed_spec === "object") copia.asset_feed_spec = criativo.asset_feed_spec;
   if (criativo.degrees_of_freedom_spec && typeof criativo.degrees_of_freedom_spec === "object" && Object.keys(copia).length) copia.degrees_of_freedom_spec = criativo.degrees_of_freedom_spec;
-  if (!Object.keys(copia).length) {
-    const post = String(criativo.object_story_id || criativo.effective_object_story_id || "");
-    if (post) copia.object_story_id = post;
-  }
   return Object.keys(copia).length ? copia : null;
 }
 
