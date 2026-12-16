@@ -110,6 +110,8 @@ export function montarPedidos(f: FormCampanha, ctx: Contexto): Pedidos {
   if (ehData(f.inicio)) conjunto.start_time = `${f.inicio}T00:00:00-0300`;
   if (ehData(f.fim)) conjunto.end_time = `${f.fim}T23:59:00-0300`;
   const link = f.link.trim();
+  // O SPY liga o lead à campanha pelo utm_campaign (nome da campanha sem acento): todo anúncio criado aqui já sai com ele.
+  const urlTags = `utm_source=facebook&utm_medium=cpc&utm_campaign=${nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
   return {
     campanha: {
       name: nome, objective: META_OBJETIVO[f.objetivo], status: "PAUSED", special_ad_categories: [],
@@ -118,6 +120,7 @@ export function montarPedidos(f: FormCampanha, ctx: Contexto): Pedidos {
     conjunto,
     criativo: {
       name: `${nome} · Criativo`,
+      url_tags: urlTags,
       object_story_spec: {
         page_id: f.paginaId,
         link_data: {

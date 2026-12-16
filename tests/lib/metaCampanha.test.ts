@@ -59,3 +59,8 @@ test("erros da Meta viram orientação", () => {
   assert.match(explicarErroGestao({ error: { code: 190, message: "expired" } }), /token expirou/);
   assert.match(explicarErroGestao({ error: { code: 100, message: "x", error_user_msg: "Orçamento muito baixo" } }), /Orçamento muito baixo/);
 });
+
+test("anúncio criado no SPY já leva o utm_campaign que liga o lead à campanha", () => {
+  const p = montarPedidos({ ...base, nome: "Black Friday — Convenção" } as any, { pixelId: "1", imageHash: "h", moeda: "BRL" } as any);
+  assert.equal((p.criativo as any).url_tags, "utm_source=facebook&utm_medium=cpc&utm_campaign=black_friday_convencao");
+});
