@@ -9,7 +9,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
-import { chaveDeOrigem } from "../../lib/origemLead";
+import { chaveDeOrigem, leadsDeOrigens, origemDaPagina } from "../../lib/origemLead";
 import { isLeadWon } from "../../lib/leadStatus";
 import { Globe, Plus, Link as LinkIcon, Pencil, ExternalLink, BarChart3, MousePointer2, TrendingUp, DollarSign, Award } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -86,28 +86,28 @@ export default function MarketingLandingPages() {
   // fabricadas em vez de zero.
   // Leads reais de cada página (a mesma regra da tela de Formulários): quem preencheu o formulário dela. `entradas` = quem
   // abriu esta página primeiro no site (ex.: a VSL ou a principal) e preencheu o formulário em outra.
-  const [leadsDasPaginas, setLeadsDasPaginas] = useState<any[] | null>(null);
-  const idsDasPaginas = (rawPages || []).map((p: any) => p.id).join(",");
+  // Mesma função da tela de Formulários (leadsDeOrigens): o número do cartão e o do formulário não têm como divergir.
+  const [leadsDasPaginas, setLeadsDasPaginas] = useState<Map<string, number> | null>(null);
+  const [entradasDasPaginas, setEntradasDasPaginas] = useState<Map<string, number>>(new Map());
+  const listaDasPaginas = (rawPages || []).map((p: any) => `${p.id}\u0001${p.name}`).join("\u0002");
   useEffect(() => {
-    if (!supabase || !activeTenantId || !idsDasPaginas) { setLeadsDasPaginas([]); return; }
+    if (!supabase || !activeTenantId || !listaDasPaginas) { setLeadsDasPaginas(new Map()); return; }
     let vivo = true;
-    const ids = idsDasPaginas.split(",");
-    const filtros = ['source.like."Landing page: *"', "customFields->>pagina_entrada_id.not.is.null", ...ids.map((id) => `customFields->>${chaveDeOrigem({ pagina: id })}.not.is.null`)].join(",");
-    supabase.from("leads").select("id,source,customFields").eq("tenant_id", activeTenantId).is("deleted_at", null).or(filtros).limit(5000)
-      .then(({ data, error }) => { if (vivo) setLeadsDasPaginas(error ? [] : data || []); });
+    const origens = listaDasPaginas.split("\u0002").map((x) => { const [id, nome] = x.split("\u0001"); return { id, ...origemDaPagina(id, nome) }; });
+    leadsDeOrigens(supabase, activeTenantId, origens).then((m) => { if (vivo) setLeadsDasPaginas(new Map(origens.map((o) => [o.id, m.get(o.chave)?.length ?? 0]))); }).catch(() => { if (vivo) setLeadsDasPaginas(new Map()); });
+    // Quem abriu esta página primeiro no site (ex.: a VSL) e preencheu o formulário em outra.
+    supabase.from("leads").select("e:customFields->>pagina_entrada_id").eq("tenant_id", activeTenantId).is("deleted_at", null).not("customFields->>pagina_entrada_id", "is", null).limit(5000)
+      .then(({ data }: any) => { if (!vivo) return; const m = new Map<string, number>(); for (const r of data || []) m.set(r.e, (m.get(r.e) ?? 0) + 1); setEntradasDasPaginas(m); });
     return () => { vivo = false; };
-  }, [idsDasPaginas, activeTenantId, leads?.length]);
+  }, [listaDasPaginas, activeTenantId, leads?.length]);
 
   const pages = useMemo(() => {
     return (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
       const views = p.views ?? 0;
       const clicks = p.clicks ?? 0;
-      const chave = chaveDeOrigem({ pagina: p.id });
-      const origem = `Landing page: ${p.name}`;
-      const doLead = (leadsDasPaginas || []);
       // Contagem real de leads; antes de carregar, cai no contador antigo da página.
-      const conversions = leadsDasPaginas === null ? (p.conversions ?? 0) : doLead.filter((l: any) => l.customFields?.[chave] != null || l.source === origem).length;
-      const entradas = doLead.filter((l: any) => l.customFields?.pagina_entrada_id === p.id).length;
+      const conversions = leadsDasPaginas === null ? (p.conversions ?? 0) : (leadsDasPaginas.get(p.id) ?? 0);
+      const entradas = entradasDasPaginas.get(p.id) ?? 0;
       const salesVal = Number(p.revenue ?? 0) || 0;
       const rate = views > 0 ? parseFloat(((conversions / views) * 100).toFixed(1)) : 0;
       return {
@@ -121,7 +121,7 @@ export default function MarketingLandingPages() {
         conversion_rate: rate,
       };
     });
-  }, [rawPages, leadsDasPaginas]);
+  }, [rawPages, leadsDasPaginas, entradasDasPaginas]);
 
   // Ranking: qual LP está vendendo mais
   const topSellingLP = useMemo(() => {

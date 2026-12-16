@@ -14,13 +14,30 @@ export function chaveDeOrigem(formOuPagina: { pagina?: string; form?: string }):
 
 export interface LeadDaOrigem { id: string; name: string; phone: string; email: string; seller: string; status: string; quando: string; entrada: string }
 
-/** Leads que preencheram: os marcados com a chave e os que nasceram com aquela origem (envios antigos). Mais recentes primeiro. */
-export async function leadsDaOrigem(db: any, tenantId: string, chave: string, source: string): Promise<LeadDaOrigem[]> {
-  const base = () => db.from("leads").select("id,name,phone,email,seller,status,created_at,customFields").eq("tenant_id", tenantId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1000);
-  const [marcados, daOrigem] = await Promise.all([base().not(`customFields->>${chave}`, "is", null), base().eq("source", source)]);
-  const vistos = new Map<string, LeadDaOrigem>();
-  for (const l of [...(marcados.data || []), ...(daOrigem.data || [])]) {
-    if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.customFields?.[chave] || l.created_at, entrada: l.customFields?.pagina_entrada || "" });
+/** A origem de uma landing page: a chave marcada no lead e o nome de origem gravado. Página e formulário dela usam a MESMA, para os números baterem. */
+export const origemDaPagina = (id: string, nome: string) => ({ chave: chaveDeOrigem({ pagina: id }), source: `Landing page: ${nome}` });
+
+const aspas = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/**
+ * Leads que preencheram cada origem (uma ou várias de uma vez): os marcados com a chave e os que nasceram com aquela origem (envios antigos).
+ * É a única regra de contagem: o cartão da landing page, o formulário e a lista de pessoas usam esta função. Mais recentes primeiro.
+ */
+export async function leadsDeOrigens(db: any, tenantId: string, origens: { chave: string; source: string }[]): Promise<Map<string, LeadDaOrigem[]>> {
+  const out = new Map<string, LeadDaOrigem[]>(origens.map((o) => [o.chave, []]));
+  if (!origens.length) return out;
+  const filtros = origens.flatMap((o) => [`customFields->>${o.chave}.not.is.null`, `source.eq.${aspas(o.source)}`]).join(",");
+  const { data } = await db.from("leads").select("id,name,phone,email,seller,status,created_at,customFields,source").eq("tenant_id", tenantId).is("deleted_at", null).or(filtros).order("created_at", { ascending: false }).limit(5000);
+  for (const l of data || []) {
+    for (const o of origens) {
+      if (l.customFields?.[o.chave] == null && l.source !== o.source) continue;
+      out.get(o.chave)!.push({ id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.customFields?.[o.chave] || l.created_at, entrada: l.customFields?.pagina_entrada || "" });
+    }
   }
-  return [...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1));
+  for (const lista of out.values()) lista.sort((a, b) => (a.quando < b.quando ? 1 : -1));
+  return out;
+}
+
+export async function leadsDaOrigem(db: any, tenantId: string, chave: string, source: string): Promise<LeadDaOrigem[]> {
+  return (await leadsDeOrigens(db, tenantId, [{ chave, source }])).get(chave) ?? [];
 }
