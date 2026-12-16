@@ -13,7 +13,7 @@ import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../../components/ui/table";
 import { useData } from "../../contexts/DataContext";
-import { canalDoLead } from "../../lib/canalAquisicao";
+import { canalDoLead, paginaDoLead } from "../../lib/canalAquisicao";
 import { Exibicao } from "../../components/ui/exibicao";
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -74,7 +74,8 @@ export default function MarketingCampanhasDados() {
     const m = new Map<string, { campanha: string; canal: string; leads: number; vendas: number; receita: number }>();
     for (const l of filtrados) {
       const canalNome = canalDoLead(l as any);
-      const campanha = String((l as any).customFields?.utm_campaign || "").trim() || "Sem campanha identificada";
+      const pagina = canalNome === "Landing page" ? paginaDoLead(l as any) : "";
+      const campanha = String((l as any).customFields?.utm_campaign || "").trim() || (pagina ? `Página: ${pagina}` : "Sem campanha identificada");
       const k = `${canalNome}||${campanha}`;
       const x = m.get(k) ?? { campanha, canal: canalNome, leads: 0, vendas: 0, receita: 0 };
       x.leads++;
@@ -113,7 +114,7 @@ export default function MarketingCampanhasDados() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub={canal === "todos" ? "todos os canais" : CANAIS.find((c) => c[0] === canal)?.[1]} hint="Leads que chegaram no período e canal escolhidos." />
+        <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub={canal === "todos" ? "todos os canais" : CANAIS.find((c) => c[0] === canal)?.[1]} hint="Leads novos criados no período e canal escolhidos. Quem já era lead e só preencheu um formulário de novo não entra aqui (nas Landing Pages e nos Formulários ele aparece, porque conta quem preencheu)." />
         <StatCard icon={Target} color="#10b981" label="Vendas fechadas" value={vendas} sub={vendas > 0 ? "leads com status Fechado" : "sem vendas no filtro"} hint="Leads do filtro que estão com status Fechado." />
         <StatCard icon={TrendingUp} color="#6366f1" label="Conversão" value={pct(conversao)} sub="dos leads viram venda" hint="Vendas fechadas dividido pelo total de leads do filtro." />
         <StatCard icon={DollarSign} color="#f59e0b" label="Receita" value={formatCurrency(receita)} sub={vendas > 0 ? `ticket médio ${formatCurrency(receita / vendas)}` : "—"} hint="Soma do valor dos leads fechados no filtro." />

@@ -10,3 +10,11 @@ test("guarda a página por onde a pessoa entrou no site (VSL, principal…)", ()
 test("entrada sem id válido é ignorada", () => {
   assert.deepEqual(sanitizarUtm({ pagina_entrada: "X", pagina_entrada_id: "!!!" }), {});
 });
+
+import { canalDoLead, paginaDoLead } from "../../src/lib/canalAquisicao.js";
+test("leads de landing page ficam num canal só, com o nome da página à parte", () => {
+  const l = { source: "Landing page: Convenção Empresarial — captação do PDF", customFields: {} };
+  assert.equal(canalDoLead(l), "Landing page");
+  assert.equal(paginaDoLead(l), "Convenção Empresarial — captação do PDF");
+  assert.equal(canalDoLead({ source: "Landing page: X", customFields: { utm_source: "facebook" } }), "Meta", "com UTM vale o canal do anúncio");
+});
