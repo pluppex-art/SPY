@@ -18,7 +18,8 @@ test("meta-utm: mostra o que muda, grava só nos anúncios de link e conta o que
     if (u.includes("/999?fields=account_id")) return j({ account_id: "123", name: "Black Friday" });
     if (u.includes("/999/ads")) return j({ data: [
       { id: "1", name: "Link A", creative: criativo() }, { id: "2", name: "Link B", creative: criativo() },
-      { id: "3", name: "Já tem", creative: criativo("utm_campaign=x") }, { id: "4", name: "Post", creative: { id: "c4", object_story_id: "1_2" } } ] });
+      { id: "3", name: "Já tem", creative: criativo("utm_campaign=black_friday") }, { id: "4", name: "Post", creative: { id: "c4", object_story_id: "1_2" } },
+      { id: "5", name: "Copiado", creative: criativo("utm_source=meta&utm_campaign=blindagem-30-11&utm_term={{placement}}") } ] });
     if (u.endsWith("/act_123/adcreatives")) return corpo.name.startsWith("Criativo") && chamadas.filter((c) => c.url.endsWith("/adcreatives")).length === 2 ? j({ error: { code: 100, message: "x" } }, false) : j({ id: "novo" + chamadas.length });
     if (init.method === "POST") return j({ success: true });
     return j({});
@@ -30,15 +31,19 @@ test("meta-utm: mostra o que muda, grava só nos anúncios de link e conta o que
   const pedir = async (corpo: any) => (await fetch(`http://127.0.0.1:${porta}/api/marketing/meta-utm?tenantId=t`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })).json() as Promise<any>;
   try {
     const previa = await pedir({ id: "999" });
-    assert.deepEqual([previa.total, previa.pode, previa.jaTem, previa.manual], [4, 2, 1, 1]);
+    assert.deepEqual([previa.total, previa.pode, previa.trocar, previa.jaTem, previa.manual], [5, 2, 1, 1, 1]);
+    assert.equal(previa.exemplo, "blindagem-30-11");
     assert.equal(previa.tags, "utm_source=facebook&utm_medium=cpc&utm_campaign=black_friday");
     assert.equal(chamadas.filter((c) => c.m === "POST").length, 0, "a prévia não grava nada");
     const r = await pedir({ id: "999", aplicar: true });
-    assert.equal(r.aplicados, 1); assert.equal(r.falhas.length, 1); assert.equal(r.manual, 1); assert.equal(r.jaTem, 1);
+    assert.equal(r.aplicados, 2); assert.equal(r.falhas.length, 1); assert.equal(r.manual, 1); assert.equal(r.jaTem, 1);
     const troca = chamadas.find((c) => c.m === "POST" && c.url.endsWith("/1"));
     assert.ok(troca?.corpo.creative.creative_id.startsWith("novo"));
     assert.ok(!chamadas.some((c) => c.m === "POST" && c.url.endsWith("/2")), "anúncio com criativo recusado não é trocado");
     assert.ok(!chamadas.some((c) => c.m === "POST" && (c.url.endsWith("/3") || c.url.endsWith("/4"))));
+    const copiado = chamadas.filter((c) => c.url.endsWith("/adcreatives")).map((c) => c.corpo.url_tags).find((t: string) => t.includes("utm_term"));
+    assert.equal(copiado, "utm_source=meta&utm_campaign=black_friday&utm_term={{placement}}&utm_medium=cpc", "troca o utm_campaign errado e mantém o resto");
+    assert.ok(chamadas.some((c) => c.m === "POST" && c.url.endsWith("/5")));
     assert.match(chamadas.find((c) => c.url.endsWith("/adcreatives"))!.corpo.url_tags, /utm_campaign=black_friday/);
   } finally { srv.close(); globalThis.fetch = original; }
 });

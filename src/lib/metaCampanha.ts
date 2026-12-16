@@ -92,22 +92,33 @@ const META_OBJETIVO: Record<ObjetivoSpy, string> = { trafego: "OUTCOME_TRAFFIC",
 /** utm_campaign da campanha: o nome sem acento, em minúsculas e com "_" (a mesma regra com que o SPY procura os leads). */
 export const slugUtm = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-/** Parâmetros de URL do anúncio. Os que o anúncio já tem ficam; só entram os que faltam. */
-export function urlTagsDaCampanha(nome: string, atual = ""): string {
+/** Parâmetros de URL do anúncio. Os que o anúncio já tem ficam; só entram os que faltam. Com `trocar`, o utm_campaign errado é substituído. */
+export function urlTagsDaCampanha(nome: string, atual = "", trocar = false): string {
   const partes = String(atual || "").split("&").map((p) => p.trim()).filter(Boolean);
   const tem = (k: string) => partes.some((p) => p.split("=")[0] === k);
+  if (trocar) for (let n = 0; n < partes.length; n++) if (partes[n].split("=")[0] === "utm_campaign") partes[n] = `utm_campaign=${slugUtm(nome)}`;
   if (!tem("utm_source")) partes.push("utm_source=facebook");
   if (!tem("utm_medium")) partes.push("utm_medium=cpc");
   if (!tem("utm_campaign")) partes.push(`utm_campaign=${slugUtm(nome)}`);
   return partes.join("&");
 }
 
-/** Anúncio que já existe no Meta: já tem utm_campaign, dá para o SPY ajustar (anúncio de link) ou só a pessoa (post impulsionado, vídeo, catálogo…). */
-export type SituacaoAnuncio = "ja_tem" | "pode" | "manual";
-export function situacaoDoAnuncio(criativo: any): SituacaoAnuncio {
-  if (/(^|&)utm_campaign=/.test(String(criativo?.url_tags ?? ""))) return "ja_tem";
+/**
+ * Anúncio que já existe no Meta: "ja_tem" (utm_campaign certo), "pode" (sem ele), "trocar" (tem um utm_campaign de outra campanha, por exemplo copiado)
+ * ou "manual" (post impulsionado, vídeo, catálogo… só a pessoa altera). "pode" e "trocar" só valem para anúncio de link.
+ * Sem `campanha`, qualquer utm_campaign conta como certo.
+ */
+export type SituacaoAnuncio = "ja_tem" | "pode" | "trocar" | "manual";
+export function situacaoDoAnuncio(criativo: any, campanha?: { id: string; nome: string }): SituacaoAnuncio {
+  const valor = /(?:^|&)utm_campaign=([^&]*)/.exec(String(criativo?.url_tags ?? ""))?.[1];
   const link = criativo?.object_story_spec?.link_data;
-  return link && typeof link.link === "string" && !criativo?.asset_feed_spec ? "pode" : "manual";
+  const ehLink = !!link && typeof link.link === "string" && !criativo?.asset_feed_spec;
+  if (valor !== undefined) {
+    let v = valor; try { v = decodeURIComponent(valor); } catch { /* fica como veio */ }
+    const certo = !campanha || /\{\{\s*campaign\.(name|id)\s*\}\}/.test(v) || v === campanha.id || (slugUtm(v) !== "" && slugUtm(v) === slugUtm(campanha.nome));
+    return certo ? "ja_tem" : ehLink ? "trocar" : "manual";
+  }
+  return ehLink ? "pode" : "manual";
 }
 
 /** Os quatro pedidos à Graph API. Tudo PAUSED; o orçamento fica na campanha. */

@@ -74,6 +74,13 @@ test("anúncio que já existe: já tem, o SPY altera (link) ou fica para a pesso
   assert.equal(situacaoDoAnuncio({ url_tags: "a=1&utm_campaign=x" }), "ja_tem");
   assert.equal(situacaoDoAnuncio({ object_story_spec: { link_data: { link: "https://x.com" } } }), "pode");
   assert.equal(situacaoDoAnuncio({ object_story_spec: { video_data: {} } }), "manual");
+  const camp = { id: "55", nome: "[ TIAGO ] [ C. LEADS ] CONVENÇAO 11/12" };
+  const link = { link: "https://x.com" };
+  assert.equal(situacaoDoAnuncio({ url_tags: "utm_campaign=blindagem-30-11", object_story_spec: { link_data: link } }, camp), "trocar", "utm copiado de outra campanha");
+  assert.equal(situacaoDoAnuncio({ url_tags: "utm_campaign=tiago_c_leads_convencao_11_12", object_story_spec: { link_data: link } }, camp), "ja_tem");
+  assert.equal(situacaoDoAnuncio({ url_tags: "utm_campaign={{campaign.name}}", object_story_spec: { link_data: link } }, camp), "ja_tem");
+  assert.equal(situacaoDoAnuncio({ url_tags: "utm_campaign=outro", object_story_spec: { video_data: {} } }, camp), "manual");
+  assert.equal(urlTagsDaCampanha(camp.nome, "utm_source=meta&utm_campaign=blindagem-30-11&utm_term={{placement}}", true), "utm_source=meta&utm_campaign=tiago_c_leads_convencao_11_12&utm_term={{placement}}&utm_medium=cpc");
   assert.equal(situacaoDoAnuncio({ object_story_id: "1_2" }), "manual");
   assert.equal(situacaoDoAnuncio({ object_story_spec: { link_data: { link: "https://x.com" } }, asset_feed_spec: {} }), "manual");
 });
