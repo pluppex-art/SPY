@@ -13,7 +13,7 @@ import { FormStepsEditor } from "./FormStepsEditor";
 import { FormCamposEditor } from "./FormCamposEditor";
 import { FormularioDaPagina } from "./FormularioDaPagina";
 import { normalizarCampos } from "../../../../lib/formularioCampos";
-import { chaveDeOrigem, leadsDaOrigem } from "../../../../lib/origemLead";
+import { chaveDeOrigem, leadsDaOrigem, origemDaPagina } from "../../../../lib/origemLead";
 import { equipeDoRodizio } from "../../../../lib/rodizio";
 
 export interface FormDefinition {
@@ -43,6 +43,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
   const [tipoEquipe,  setTipoEquipe] = useState<"SDR" | "Vendedor">("SDR");
   const [config,      setConfig]    = useState<FormRodizioConfig>({ current_index: 0, active_sdr_ids: null });
   const [stats,       setStats]     = useState<LeadStat>({ total: 0, today: 0, thisWeek: 0 });
+  const [envios,      setEnvios]    = useState(0);
   const [recentLeads, setRecent]    = useState<any[]>([]);
   const [loading,     setLoading]   = useState(true);
   const [saving,      setSaving]    = useState(false);
@@ -91,10 +92,15 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
     const today   = new Date(); today.setHours(0, 0, 0, 0);
     const weekAgo = new Date(today); weekAgo.setDate(weekAgo.getDate() - 7);
 
+    // Formulário de landing page: usa a mesma origem do cartão da página (nome ATUAL da página), então o número é o mesmo.
+    const paginaId = form.id.startsWith("lp_") ? form.id.slice(3) : "";
+    const pagina = paginaId ? (await supabase.from("marketing_landing_pages").select("name,conversions").eq("id", paginaId).eq("tenant_id", tenantId).maybeSingle()).data : null;
+    setEnvios(pagina ? Number(pagina.conversions ?? 0) : 0);
+    const origem = pagina ? origemDaPagina(paginaId, pagina.name) : { chave: chaveDeOrigem({ form: form.id }), source: form.source };
     const [colabRes, cfgRes, leads] = await Promise.all([
       supabase.from("colaboradores").select("id, nome, phone, cargo, cargos, departamento, status").eq("tenant_id", tenantId),
       supabase.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", `form_rodizio_${form.id}`).maybeSingle(),
-      leadsDaOrigem(supabase, tenantId, chaveDeOrigem({ form: form.id }), form.source),
+      leadsDaOrigem(supabase, tenantId, origem.chave, origem.source),
     ]);
 
     const equipe = equipeDoRodizio(colabRes.data || []);
@@ -156,6 +162,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
             <div className={`mb-2 sm:mb-4 ${s.color}`}>{s.icon}</div>
             <div className="text-lg sm:text-2xl font-display font-black text-[var(--color-text-primary)] mb-1 italic">{loading ? "—" : s.value}</div>
             <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider">{s.label}</div>
+            {s.label === "Pessoas (leads)" && !loading && envios > stats.total && <div className="text-[9px] font-bold text-[var(--color-text-muted)] mt-0.5" title="A mesma pessoa pode enviar o formulário mais de uma vez; ela conta uma vez só nos leads.">{envios} envios</div>}
           </div>
         ))}
       </div>
