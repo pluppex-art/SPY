@@ -115,6 +115,7 @@ export default function MarketingLandingPages() {
         views,
         clicks,
         conversions,
+        envios: p.conversions ?? 0,
         entradas,
         salesVal,
         conversion_rate: rate,
