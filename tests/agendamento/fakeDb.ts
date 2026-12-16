@@ -150,7 +150,7 @@ export function criarFakeDb(seed: Record<string, Row[]> = {}, opts: { agoraMs?: 
 export function criarFakeApp() {
   const rotas = new Map<string, any[]>();
   const reg = (metodo: string) => (caminho: string, ...h: any[]) => { rotas.set(`${metodo} ${caminho}`, h); };
-  const app: any = { get: reg("GET"), post: reg("POST"), put: reg("PUT"), patch: reg("PATCH"), all: (c: string, ...h: any[]) => { for (const m of ["GET", "POST", "PUT", "PATCH", "DELETE"]) rotas.set(`${m} ${c}`, h); } };
+  const app: any = { use: () => {}, get: reg("GET"), post: reg("POST"), put: reg("PUT"), patch: reg("PATCH"), all: (c: string, ...h: any[]) => { for (const m of ["GET", "POST", "PUT", "PATCH", "DELETE"]) rotas.set(`${m} ${c}`, h); } };
   const chamar = async (metodo: string, caminho: string, req: { params?: any; query?: any; body?: any; headers?: any; [k: string]: any } = {}) => {
     const h = rotas.get(`${metodo} ${caminho}`);
     if (!h) throw new Error(`rota não registrada: ${metodo} ${caminho}`);
