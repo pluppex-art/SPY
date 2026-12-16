@@ -40,5 +40,13 @@ export function canalDoLead(lead: { source?: string | null; customFields?: Recor
   if (utm) return utm;
   if (lead.customFields?.veio_do_meta_ads === "sim") return "Meta";
   if (lead.customFields?.veio_do_google_ads === "sim") return "Google";
+  // Cada página da empresa tinha virado um "canal" próprio ("Landing page: <nome>"); todas ficam juntas num canal só.
+  if (/^landing page\s*:/i.test(String(lead.source ?? ""))) return "Landing page";
   return limpar(lead.source, 60) || "Orgânico";
+}
+
+/** Nome da página/formulário de onde veio o lead, quando a origem cadastrada é "Landing page: <nome>". */
+export function paginaDoLead(lead: { source?: string | null; customFields?: Record<string, any> | null }): string {
+  const origem = /^landing page\s*:\s*(.+)$/i.exec(String(lead.source ?? ""))?.[1];
+  return limpar(origem || lead.customFields?.pagina_origem, 120);
 }
