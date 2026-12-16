@@ -198,13 +198,14 @@ export function registerMarketingAdsGestaoRoutes(app: Express, { requireUser, re
       const o = await daConta(c.token, c.conta, id, "name"); if (o.erro) return res.status(o.obj ? 502 : 403).json({ error: o.erro });
       const lista = await graph(c.token, "GET", `/${id}/ads?fields=id,name,creative{id,name,url_tags,object_story_spec,asset_feed_spec,object_story_id}&limit=100`);
       if (!lista.ok) return res.status(502).json({ error: explicarErroGestao(lista.j) });
-      const anuncios = (lista.j?.data || []).map((a: any) => ({ id: String(a.id), nome: String(a.name || a.id), criativo: a.creative, situacao: situacaoDoAnuncio(a.creative) }));
+      const anuncios = (lista.j?.data || []).map((a: any) => ({ id: String(a.id), nome: String(a.name || a.id), criativo: a.creative, situacao: situacaoDoAnuncio(a.creative, { id, nome: String(o.obj?.name ?? "") }) }));
       const conta = (s: string) => anuncios.filter((a: any) => a.situacao === s).length;
       const tags = urlTagsDaCampanha(String(o.obj?.name ?? ""));
-      if (!aplicar) return res.json({ ok: true, previa: true, tags, total: anuncios.length, pode: conta("pode"), jaTem: conta("ja_tem"), manual: conta("manual") });
+      const exemplo = (anuncios.find((a: any) => a.situacao === "trocar")?.criativo?.url_tags ?? "").match(/(?:^|&)utm_campaign=([^&]*)/)?.[1] ?? "";
+      if (!aplicar) return res.json({ ok: true, previa: true, tags, total: anuncios.length, pode: conta("pode"), trocar: conta("trocar"), exemplo, jaTem: conta("ja_tem"), manual: conta("manual") });
       let aplicados = 0; const falhas: { nome: string; motivo: string }[] = [];
-      for (const a of anuncios.filter((x: any) => x.situacao === "pode")) {
-        const novo = await graph(c.token, "POST", `/act_${c.conta}/adcreatives`, { name: `${String(a.criativo?.name || a.nome).slice(0, 80)} · UTM`, object_story_spec: a.criativo.object_story_spec, url_tags: urlTagsDaCampanha(String(o.obj?.name ?? ""), a.criativo?.url_tags) });
+      for (const a of anuncios.filter((x: any) => x.situacao === "pode" || x.situacao === "trocar")) {
+        const novo = await graph(c.token, "POST", `/act_${c.conta}/adcreatives`, { name: `${String(a.criativo?.name || a.nome).slice(0, 80)} · UTM`, object_story_spec: a.criativo.object_story_spec, url_tags: urlTagsDaCampanha(String(o.obj?.name ?? ""), a.criativo?.url_tags, a.situacao === "trocar") });
         if (!novo.ok) { falhas.push({ nome: a.nome, motivo: explicarErroGestao(novo.j) }); continue; }
         const troca = await graph(c.token, "POST", `/${a.id}`, { creative: { creative_id: String(novo.j.id) } });
         if (!troca.ok) { falhas.push({ nome: a.nome, motivo: explicarErroGestao(troca.j) }); continue; }
