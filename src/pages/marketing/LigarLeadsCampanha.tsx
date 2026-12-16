@@ -28,10 +28,10 @@ export function LigarLeadsCampanha({ id, nome }: { id: string; nome: string }) {
       const p = await chamar(false);
       if (p.total === 0) { toast.info("Esta campanha não tem anúncios."); return; }
       const mudam = p.pode + (p.trocar || 0);
-      if (mudam === 0) { toast.info(p.jaTem === p.total ? "Todos os anúncios já têm o utm_campaign." : `O SPY não consegue alterar estes ${p.manual} anúncios (post impulsionado, vídeo ou catálogo). Cole o parâmetro acima em cada um, em “Parâmetros de URL”.`, { duration: 9000 }); return; }
+      if (mudam === 0) { toast.info(p.jaTem === p.total ? "Todos os anúncios já têm o utm_campaign." : `O SPY não conseguiu ler o criativo destes ${p.manual} anúncios para copiá-los. Cole o parâmetro acima em cada um, em “Parâmetros de URL”.`, { duration: 9000 }); return; }
       const sim = await confirmDialog({
         title: "Gravar o parâmetro nos anúncios?",
-        description: `${mudam} anúncio(s) desta campanha vão ganhar “${p.tags}”.${p.trocar ? ` ${p.trocar} deles têm hoje outro utm_campaign (${decodeURIComponent(p.exemplo || "")}), que será substituído; se você usa esse nome em outro relatório, ele muda.` : ""} O SPY cria uma cópia do criativo com o parâmetro e troca no anúncio; o status (ligado ou pausado) não muda. O Meta pode mandar esses anúncios de novo para revisão e reiniciar a fase de aprendizado.${p.manual ? ` Outros ${p.manual} não dá para alterar por aqui.` : ""}${p.jaTem ? ` ${p.jaTem} já têm o parâmetro.` : ""}`,
+        description: `${mudam} anúncio(s) desta campanha vão ganhar “${p.tags}”.${p.trocar ? ` ${p.trocar} deles têm hoje outro utm_campaign (${decodeURIComponent(p.exemplo || "")}), que será substituído; se você usa esse nome em outro relatório, ele muda.` : ""} O SPY cria uma cópia do criativo com o parâmetro e troca no anúncio; o status (ligado ou pausado) não muda. O Meta pode mandar esses anúncios de novo para revisão e reiniciar a fase de aprendizado.${p.manual ? ` Outros ${p.manual} têm um criativo que o SPY não consegue copiar; neles, cole o parâmetro em “Parâmetros de URL”.` : ""}${p.jaTem ? ` ${p.jaTem} já têm o parâmetro.` : ""}`,
         confirmText: "Gravar nos anúncios", variant: "success",
       });
       if (!sim) return;
