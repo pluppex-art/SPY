@@ -5,7 +5,7 @@
  */
 import type { Express } from "express";
 import { modulosDoCargo } from "../src/lib/cargosUsuario.js";
-import { explicarErroGestao, montarPedidos, paraUnidadeMenor, validarForm, type FormCampanha } from "../src/lib/metaCampanha.js";
+import { explicarErroGestao, montarPedidos, paraUnidadeMenor, situacaoDoAnuncio, urlTagsDaCampanha, validarForm, type FormCampanha } from "../src/lib/metaCampanha.js";
 import { limparCacheMeta } from "./marketingAds.js";
 import { logAudit } from "./googleCalendar.js";
 
@@ -178,6 +178,45 @@ export function registerMarketingAdsGestaoRoutes(app: Express, { requireUser, re
       console.error("[meta-orcamento]", e?.message);
       res.status(502).json({ error: "Não foi possível falar com o Meta agora." });
     }
+  });
+
+  /**
+   * Põe o utm_campaign nos anúncios de uma campanha que já roda (é com ele que o SPY liga o lead à campanha).
+   * Sem "aplicar" só mostra o que mudaria. Com "aplicar", cada anúncio de link ganha um criativo novo igual ao antigo, com os
+   * parâmetros, e passa a usá-lo (o status do anúncio não muda). O que não for anúncio de link fica para a pessoa fazer no Meta.
+   */
+  app.post("/api/marketing/meta-utm", requireUser, ...guarda, async (req: any, res: any) => {
+    if (!supabaseService) return res.status(503).json({ error: "Servidor sem acesso ao banco." });
+    const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
+    if (!(await liberar(req, res, tenantId))) return;
+    const id = String(req.body?.id ?? ""), aplicar = req.body?.aplicar === true;
+    if (!ID.test(id)) return res.status(400).json({ error: "Pedido inválido." });
+    if (aplicar && emAndamento.has(`utm:${tenantId}`)) return res.status(429).json({ error: "Já tem uma alteração em andamento. Aguarde terminar." });
+    if (aplicar) emAndamento.add(`utm:${tenantId}`);
+    try {
+      const c = await credenciais(res, tenantId); if (!c) return;
+      const o = await daConta(c.token, c.conta, id, "name"); if (o.erro) return res.status(o.obj ? 502 : 403).json({ error: o.erro });
+      const lista = await graph(c.token, "GET", `/${id}/ads?fields=id,name,creative{id,name,url_tags,object_story_spec,asset_feed_spec,object_story_id}&limit=100`);
+      if (!lista.ok) return res.status(502).json({ error: explicarErroGestao(lista.j) });
+      const anuncios = (lista.j?.data || []).map((a: any) => ({ id: String(a.id), nome: String(a.name || a.id), criativo: a.creative, situacao: situacaoDoAnuncio(a.creative) }));
+      const conta = (s: string) => anuncios.filter((a: any) => a.situacao === s).length;
+      const tags = urlTagsDaCampanha(String(o.obj?.name ?? ""));
+      if (!aplicar) return res.json({ ok: true, previa: true, tags, total: anuncios.length, pode: conta("pode"), jaTem: conta("ja_tem"), manual: conta("manual") });
+      let aplicados = 0; const falhas: { nome: string; motivo: string }[] = [];
+      for (const a of anuncios.filter((x: any) => x.situacao === "pode")) {
+        const novo = await graph(c.token, "POST", `/act_${c.conta}/adcreatives`, { name: `${String(a.criativo?.name || a.nome).slice(0, 80)} · UTM`, object_story_spec: a.criativo.object_story_spec, url_tags: urlTagsDaCampanha(String(o.obj?.name ?? ""), a.criativo?.url_tags) });
+        if (!novo.ok) { falhas.push({ nome: a.nome, motivo: explicarErroGestao(novo.j) }); continue; }
+        const troca = await graph(c.token, "POST", `/${a.id}`, { creative: { creative_id: String(novo.j.id) } });
+        if (!troca.ok) { falhas.push({ nome: a.nome, motivo: explicarErroGestao(troca.j) }); continue; }
+        aplicados++;
+      }
+      limparCacheMeta(tenantId);
+      registrar(req, tenantId, "utm", { id, nome: o.obj?.name, aplicados, falhas: falhas.length, manual: conta("manual"), jaTem: conta("ja_tem") });
+      res.json({ ok: true, tags, aplicados, falhas, manual: conta("manual"), jaTem: conta("ja_tem") });
+    } catch (e: any) {
+      console.error("[meta-utm]", e?.message);
+      res.status(502).json({ error: "Não foi possível falar com o Meta agora." });
+    } finally { if (aplicar) emAndamento.delete(`utm:${tenantId}`); }
   });
 
   /** Copia uma campanha (com conjuntos e anúncios). A cópia nasce pausada. */

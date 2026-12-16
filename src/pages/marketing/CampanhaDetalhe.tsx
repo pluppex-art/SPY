@@ -11,6 +11,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
 import { apiFetch } from "../../lib/apiClient";
 import { parseCurrencyBR } from "../../lib/utils";
+import { LigarLeadsCampanha } from "./LigarLeadsCampanha";
 import { type Campanha, type Nivel, formatadores, leadDaCampanha, varianteStatus } from "./campanhasComum";
 
 interface Dia { data: string; gasto: number; impressoes: number; cliques: number; resultados: number }
@@ -178,6 +179,7 @@ export function CampanhaDetalhe({ campanha, dias, onFechar }: { campanha: Campan
               {aba === "anuncios" && tabela("ad")}
               {aba === "leads" && (
                 <div className="space-y-4">
+                  <LigarLeadsCampanha id={c.id} nome={c.nome} />
                   {doSpy.ls.length === 0 ? (
                     <EmptyState icon={Users} title="Nenhum lead ligado a esta campanha ainda" description={`O SPY liga o lead à campanha pelo parâmetro utm_campaign do link do anúncio. No Gerenciador de Anúncios, use nos parâmetros de URL: utm_source=facebook&utm_medium=cpc&utm_campaign={{campaign.name}} (ou o ID {{campaign.id}}). Leads de formulários e páginas do SPY que abrirem por esse link aparecem aqui.`} className="py-8" />
                   ) : (<>
