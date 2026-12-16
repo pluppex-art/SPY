@@ -5,7 +5,7 @@ import { normalizarCampos } from "../../lib/formularioCampos";
 import { LandingPageHtmlModal } from "./components/LandingPages/LandingPageHtmlModal";
 import { formatBRL } from "../../lib/dinheiro";
 import { friendlyError } from "../../lib/friendlyError";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
@@ -84,11 +84,30 @@ export default function MarketingLandingPages() {
   // 0 genuíno) era substituído por um número inventado (`1240 + idx*780`
   // etc.), fazendo toda landing page sem tráfego real mostrar estatísticas
   // fabricadas em vez de zero.
+  // Leads reais de cada página (a mesma regra da tela de Formulários): quem preencheu o formulário dela. `entradas` = quem
+  // abriu esta página primeiro no site (ex.: a VSL ou a principal) e preencheu o formulário em outra.
+  const [leadsDasPaginas, setLeadsDasPaginas] = useState<any[] | null>(null);
+  const idsDasPaginas = (rawPages || []).map((p: any) => p.id).join(",");
+  useEffect(() => {
+    if (!supabase || !activeTenantId || !idsDasPaginas) { setLeadsDasPaginas([]); return; }
+    let vivo = true;
+    const ids = idsDasPaginas.split(",");
+    const filtros = ['source.like."Landing page: *"', "customFields->>pagina_entrada_id.not.is.null", ...ids.map((id) => `customFields->>${chaveDeOrigem({ pagina: id })}.not.is.null`)].join(",");
+    supabase.from("leads").select("id,source,customFields").eq("tenant_id", activeTenantId).is("deleted_at", null).or(filtros).limit(5000)
+      .then(({ data, error }) => { if (vivo) setLeadsDasPaginas(error ? [] : data || []); });
+    return () => { vivo = false; };
+  }, [idsDasPaginas, activeTenantId, leads?.length]);
+
   const pages = useMemo(() => {
     return (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
       const views = p.views ?? 0;
       const clicks = p.clicks ?? 0;
-      const conversions = p.conversions ?? 0;
+      const chave = chaveDeOrigem({ pagina: p.id });
+      const origem = `Landing page: ${p.name}`;
+      const doLead = (leadsDasPaginas || []);
+      // Contagem real de leads; antes de carregar, cai no contador antigo da página.
+      const conversions = leadsDasPaginas === null ? (p.conversions ?? 0) : doLead.filter((l: any) => l.customFields?.[chave] != null || l.source === origem).length;
+      const entradas = doLead.filter((l: any) => l.customFields?.pagina_entrada_id === p.id).length;
       const salesVal = Number(p.revenue ?? 0) || 0;
       const rate = views > 0 ? parseFloat(((conversions / views) * 100).toFixed(1)) : 0;
       return {
@@ -96,16 +115,17 @@ export default function MarketingLandingPages() {
         views,
         clicks,
         conversions,
+        entradas,
         salesVal,
         conversion_rate: rate,
       };
     });
-  }, [rawPages]);
+  }, [rawPages, leadsDasPaginas]);
 
   // Ranking: qual LP está vendendo mais
   const topSellingLP = useMemo(() => {
     if (pages.length === 0) return null;
-    return [...pages].sort((a, b) => (b.salesVal || 0) - (a.salesVal || 0))[0];
+    return [...pages].filter((p: any) => p.status === "published").sort((a, b) => (b.salesVal || 0) - (a.salesVal || 0))[0] ?? null;
   }, [pages]);
 
   const pagesFiltradas = useMemo(() => {
@@ -117,15 +137,16 @@ export default function MarketingLandingPages() {
   }, [pages, busca, statusFiltro]);
 
   // Aggregate stats (refletem a lista filtrada)
-  const totalViews = useMemo(() => pagesFiltradas.reduce((acc: number, p: any) => acc + (p.views || 0), 0), [pagesFiltradas]);
-  const totalClicks = useMemo(() => pagesFiltradas.reduce((acc: number, p: any) => acc + (p.clicks || 0), 0), [pagesFiltradas]);
-  const totalConversions = useMemo(() => pagesFiltradas.reduce((acc: number, p: any) => acc + (p.conversions || 0), 0), [pagesFiltradas]);
-  const totalSalesVal = useMemo(() => pagesFiltradas.reduce((acc: number, p: any) => acc + (p.salesVal || 0), 0), [pagesFiltradas]);
+  const noAr = useMemo(() => pagesFiltradas.filter((p: any) => p.status === "published"), [pagesFiltradas]);
+  const totalViews = useMemo(() => noAr.reduce((acc: number, p: any) => acc + (p.views || 0), 0), [noAr]);
+  const totalClicks = useMemo(() => noAr.reduce((acc: number, p: any) => acc + (p.clicks || 0), 0), [noAr]);
+  const totalConversions = useMemo(() => noAr.reduce((acc: number, p: any) => acc + (p.conversions || 0), 0), [noAr]);
+  const totalSalesVal = useMemo(() => noAr.reduce((acc: number, p: any) => acc + (p.salesVal || 0), 0), [noAr]);
 
   // Chart data
   // Lead = quem preencheu o formulário da página. Venda = lead dessa página que chegou em "Ganho" (o `leads` do contexto já vale a etapa).
   const chartData = useMemo(() => {
-    return pages.slice(0, 6).map((p) => {
+    return pages.filter((p: any) => p.status === "published").slice(0, 6).map((p) => {
       const chave = chaveDeOrigem({ pagina: p.id });
       const origem = `Landing page: ${p.name}`;
       const vendas = (leads || []).filter((l: any) => (l.customFields?.[chave] != null || l.source === origem) && isLeadWon(l.status)).length;
@@ -311,9 +332,9 @@ export default function MarketingLandingPages() {
         <KpiFilterCard
           id="marketingLandingPages"
           kpis={[
-            { label: "Total Visitas", value: totalViews.toLocaleString("pt-BR"), icon: Globe, tone: "info" },
-            { label: "Total Cliques", value: totalClicks.toLocaleString("pt-BR"), icon: MousePointer2, tone: "accent" },
-            { label: "Conversões (Leads)", value: totalConversions.toLocaleString("pt-BR"), icon: TrendingUp, tone: "success" },
+            { label: "Visitas (páginas no ar)", value: totalViews.toLocaleString("pt-BR"), icon: Globe, tone: "info" },
+            { label: "Cliques (páginas no ar)", value: totalClicks.toLocaleString("pt-BR"), icon: MousePointer2, tone: "accent" },
+            { label: "Leads (páginas no ar)", value: totalConversions.toLocaleString("pt-BR"), icon: TrendingUp, tone: "success" },
             { label: "Vendas Geradas", value: formatBRL(totalSalesVal), icon: DollarSign, tone: "warning" },
           ]}
           activeCount={(busca.trim() ? 1 : 0) + (statusFiltro ? 1 : 0)}

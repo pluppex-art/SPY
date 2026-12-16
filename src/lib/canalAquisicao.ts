@@ -13,6 +13,10 @@ export function sanitizarUtm(raw: any): Record<string, string> {
   if (limpar(fonte.fbclid)) out.veio_do_meta_ads = "sim";
   const pagina = limpar(fonte.pagina_origem, 120);
   if (pagina) out.pagina_origem = pagina;
+  // Primeira página do site que a pessoa abriu na sessão (ex.: a VSL ou a página principal), antes de chegar ao formulário.
+  const entrada = limpar(fonte.pagina_entrada, 120);
+  const entradaId = limpar(fonte.pagina_entrada_id, 40).replace(/[^a-zA-Z0-9-]/g, "");
+  if (entrada && entradaId) { out.pagina_entrada = entrada; out.pagina_entrada_id = entradaId; }
   return out;
 }
 
