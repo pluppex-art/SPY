@@ -12,7 +12,7 @@ export function chaveDeOrigem(formOuPagina: { pagina?: string; form?: string }):
   return f.startsWith("lp_") ? `origem_lp_${limpo(f.slice(3))}` : `origem_form_${limpo(f)}`;
 }
 
-export interface LeadDaOrigem { id: string; name: string; phone: string; email: string; seller: string; status: string; quando: string }
+export interface LeadDaOrigem { id: string; name: string; phone: string; email: string; seller: string; status: string; quando: string; entrada: string }
 
 /** Leads que preencheram: os marcados com a chave e os que nasceram com aquela origem (envios antigos). Mais recentes primeiro. */
 export async function leadsDaOrigem(db: any, tenantId: string, chave: string, source: string): Promise<LeadDaOrigem[]> {
@@ -20,7 +20,7 @@ export async function leadsDaOrigem(db: any, tenantId: string, chave: string, so
   const [marcados, daOrigem] = await Promise.all([base().not(`customFields->>${chave}`, "is", null), base().eq("source", source)]);
   const vistos = new Map<string, LeadDaOrigem>();
   for (const l of [...(marcados.data || []), ...(daOrigem.data || [])]) {
-    if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.customFields?.[chave] || l.created_at });
+    if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.customFields?.[chave] || l.created_at, entrada: l.customFields?.pagina_entrada || "" });
   }
   return [...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1));
 }

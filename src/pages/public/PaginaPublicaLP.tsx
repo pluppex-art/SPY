@@ -17,6 +17,10 @@ function lerUtm(): Record<string, string> {
   const q = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
   const out: Record<string, string> = {};
   for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "gclid", "fbclid"]) { const v = q.get(k); if (v) out[k] = v.slice(0, 100); }
+  try {
+    const e = JSON.parse(sessionStorage.getItem("spy_lp_entrada") || "null");
+    if (e?.id && e?.nome) { out.pagina_entrada = String(e.nome).slice(0, 120); out.pagina_entrada_id = String(e.id).slice(0, 40); }
+  } catch { /* sem sessão */ }
   return out;
 }
 
@@ -53,6 +57,11 @@ export default function PaginaPublicaLP({ chave }: { chave?: string } = {}) {
     api(`/api/public/lp/${encodeURIComponent(busca)}?contar=${contar}&${de}`).then(setCfg).catch((e) => setFalha(e.message));
   }, [busca, previa]);
   useEffect(() => { if (cfg) document.title = cfg.titulo; }, [cfg]);
+  // A primeira página aberta na sessão é por onde a pessoa entrou no site: vai junto com o formulário para o lead saber (VSL, principal…).
+  useEffect(() => {
+    if (!cfg || previa) return;
+    try { if (!sessionStorage.getItem("spy_lp_entrada")) sessionStorage.setItem("spy_lp_entrada", JSON.stringify({ id: cfg.id, nome: cfg.nome })); } catch { /* sem sessão */ }
+  }, [cfg, previa]);
   // Ícone da aba = logo do cliente (campo da página ou o declarado no HTML); nunca o do SPY numa página de cliente.
   useEffect(() => { if (cfg) definirFavicon(cfg.favicon || (cfg.html ? faviconDoHtml(cfg.html) : "")); }, [cfg]);
 

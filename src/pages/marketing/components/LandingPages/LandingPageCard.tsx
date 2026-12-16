@@ -70,6 +70,12 @@ export function LandingPageCard({ page, index, onToggleStatus, onOpenTracking, o
             <span className="text-lg font-bold text-white">{page.conversions > 0 ? page.conversions.toLocaleString() : "—"}</span>
           <span className="text-[9px] font-bold text-blue-400">ver lista</span>
           </button>
+          {((page as any).entradas ?? 0) > 0 && (
+            <div className="flex flex-col items-center lg:items-start shrink-0" title="Leads que abriram esta página primeiro e preencheram o formulário em outra página do site">
+              <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1">Trouxe leads</span>
+              <span className="text-lg font-bold text-white">{(page as any).entradas.toLocaleString()}</span>
+            </div>
+          )}
           <div className="flex flex-col items-center lg:items-start shrink-0">
             <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest flex items-center gap-1 mb-1"><TrendingUp className="w-3 text-emerald-400" /> Tx Conv</span>
             <span className="text-lg font-bold text-emerald-400">{page.views > 0 ? `${page.conversion_rate ?? 0}%` : "—"}</span>

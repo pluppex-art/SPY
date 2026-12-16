@@ -69,6 +69,7 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[var(--color-text-primary)] truncate">{l.name}</p>
                     <p className="text-xs text-slate-400 truncate">{[l.phone, l.email].filter(Boolean).join(" · ")}</p>
+                    {l.entrada && l.entrada !== pagina?.name && <p className="text-[11px] text-blue-300 truncate">Entrou por: {l.entrada}</p>}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-xs text-slate-400">{quando(l.quando)}</p>
