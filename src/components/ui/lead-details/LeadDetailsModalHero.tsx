@@ -1,6 +1,6 @@
 import React from "react";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
-import { Trophy, ThumbsDown, X, Brain, ChevronRight, User, Check, CalendarPlus, Clock, TrendingUp } from "lucide-react";
+import { Trophy, ThumbsDown, X, Brain, ChevronRight, User, Check, CalendarPlus, Clock, TrendingUp, UserX } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import { toast } from "sonner";
 import { findWonStage } from "../../../lib/funilStages";
@@ -44,6 +44,7 @@ interface LeadDetailsModalHeroProps {
   funis?: any[];
   moveToFunil?: (funil: any) => void;
   onAgendarReuniao?: () => void;
+  marcarPerda: (status: "Perdido" | "Desqualificado") => void;
 }
 
 export function LeadDetailsModalHero({
@@ -69,6 +70,7 @@ export function LeadDetailsModalHero({
   funis = [],
   moveToFunil,
   onAgendarReuniao,
+  marcarPerda,
 }: LeadDetailsModalHeroProps) {
   const currentStageIdx = stagesDef.findIndex((s) => s.id === currentStageId);
   const calor = temperaturaDoLead(score, lead.status) ?? temperaturaDoLead(0)!;
@@ -84,7 +86,7 @@ export function LeadDetailsModalHero({
       <div className="relative shrink-0 bg-[var(--color-surface-elevated)] border-b border-[var(--color-border-default)] overflow-hidden">
         {/* Top action bar */}
         <div className="relative flex items-center justify-between px-5 pt-3.5 pb-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => {
                 const wonStage = findWonStage(stagesDef);
@@ -106,22 +108,16 @@ export function LeadDetailsModalHero({
               <Trophy className="w-3 h-3" /> Ganho
             </button>
             <button
-              onClick={() => {
-                updateLead(lead.id, {
-                  status: "Perdido",
-                  scoreIA: 10,
-                  score_ia: 10,
-                  temperature: "frio",
-                });
-                toast.warning("Lead marcado como Perdido.");
-                setAlterationLogs((prev) => [
-                  { id: Date.now().toString(), author: seller || "Sistema", desc: "MARCOU COMO PERDIDO (Score IA: 10)", time: "Agora" },
-                  ...prev,
-                ]);
-              }}
+              onClick={() => marcarPerda("Perdido")}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] border border-danger/30 bg-danger/10 hover:bg-danger/20 text-danger text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 cursor-pointer"
             >
               <ThumbsDown className="w-3 h-3" /> Perdido
+            </button>
+            <button
+              onClick={() => marcarPerda("Desqualificado")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] border border-slate-400/40 bg-slate-400/10 hover:bg-slate-400/20 text-slate-500 text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 cursor-pointer"
+            >
+              <UserX className="w-3 h-3" /> Desqualificado
             </button>
           </div>
 

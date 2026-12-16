@@ -162,6 +162,20 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
     toast.success(`Lead movido para o funil "${funil.nome}".`);
   };
 
+  // Perdido / Desqualificado: vai para a etapa de mesmo nome do funil (como no arrastar do Kanban) e pergunta o motivo.
+  // Funil sem essa etapa: só grava o status.
+  const marcarPerda = (status: "Perdido" | "Desqualificado") => {
+    const etapa = (stagesDef as any[]).find((s) => statusFromStageName(s.name) === status);
+    if (etapa) { moveToStage(etapa); return; }
+    void updateLead(lead.id, { status, scoreIA: 10, temperature: "frio" } as any);
+    setAlterationLogs((prev: any[]) => [
+      { id: Date.now().toString(), author: seller || "Sistema", desc: `MARCOU COMO ${status.toUpperCase()}`, time: "Agora" },
+      ...prev,
+    ]);
+    toast.warning(`Lead marcado como ${status}.`);
+    setPedirMotivo(true);
+  };
+
   const moveToStage = (stg: any) => {
     const etapaAntes = liveLead?.stageId;
     setCurrentStageId(stg.id);
@@ -244,6 +258,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
             funis={funis as any[]}
             moveToFunil={moveToFunil}
             onAgendarReuniao={() => setShowAgendarReuniao(true)}
+            marcarPerda={marcarPerda}
           />
 
           {/* ── Tab bar ── */}
@@ -396,7 +411,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
       )}
       <MotivoModal
         isOpen={pedirMotivo}
-        title="Por que o lead foi perdido?"
+        title={liveLead?.status === "Desqualificado" ? "Por que o lead foi desqualificado?" : "Por que o lead foi perdido?"}
         description="O motivo aparece na aba Ruptura da Central de Receita."
         opcoes={MOTIVOS_PERDA_LEAD}
         inicial={liveLead?.lost_reason}
