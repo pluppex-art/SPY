@@ -4,7 +4,7 @@ import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "../../../../components/ui/modal";
 import { supabase } from "../../../../lib/supabase";
-import { chaveDeOrigem, leadsDaOrigem, type LeadDaOrigem } from "../../../../lib/origemLead";
+import { leadsDeOrigens, origemDaPagina, type LeadDaOrigem } from "../../../../lib/origemLead";
 import { dataParaArquivo, exportarXlsx } from "../../../../lib/exportXlsx";
 import { abasDaPagina, nomeDaPlanilha } from "../../../../lib/planilhaDaPagina";
 
@@ -12,7 +12,7 @@ type Aba = "leads" | "visitas";
 const quando = (d: string) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Quem virou lead por esta página e quando ela foi visitada. */
-export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: { pagina: { id: string; name: string } | null; abaInicial: Aba; tenantId: string; onClose: () => void }) {
+export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: { pagina: { id: string; name: string; destinos?: { id: string; name: string }[] } | null; abaInicial: Aba; tenantId: string; onClose: () => void }) {
   const [aba, setAba] = useState<Aba>(abaInicial);
   const [leads, setLeads] = useState<LeadDaOrigem[] | null>(null);
   const [visitas, setVisitas] = useState<any[] | null>(null);
@@ -22,7 +22,9 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
   useEffect(() => {
     if (!pagina || !supabase) return;
     setAba(abaInicial); setLeads(null); setVisitas(null); setSemVisitas(false);
-    leadsDaOrigem(supabase, tenantId, chaveDeOrigem({ pagina: pagina.id }), `Landing page: ${pagina.name}`).then(setLeads).catch(() => setLeads([]));
+    // Página sem formulário: também lista quem preencheu o formulário da página para onde ela leva.
+    const origens = [pagina, ...(pagina.destinos ?? [])].map((p) => origemDaPagina(p.id, p.name));
+    leadsDeOrigens(supabase, tenantId, origens).then((m) => { const vistos = new Map<string, LeadDaOrigem>(); for (const o of origens) for (const l of m.get(o.chave) ?? []) if (!vistos.has(l.id)) vistos.set(l.id, l); setLeads([...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1))); }).catch(() => setLeads([]));
     supabase.from("marketing_lp_visitas").select("id,criado_em,aparelho,origem,campanha").eq("tenant_id", tenantId).eq("pagina_id", pagina.id).order("criado_em", { ascending: false }).limit(200)
       .then(({ data, error }) => { setSemVisitas(!!error); setVisitas(data || []); });
   }, [pagina, abaInicial, tenantId]);

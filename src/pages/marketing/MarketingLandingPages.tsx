@@ -1,6 +1,6 @@
 import { LandingPageEditorModal } from "./components/LandingPages/LandingPageEditorModal";
 import { enderecoDaPagina } from "../../lib/slugLP";
-import { camposDoHtml } from "../../lib/paginaHtml";
+import { camposDoHtml, linksDaCasa, temFormulario } from "../../lib/paginaHtml";
 import { normalizarCampos } from "../../lib/formularioCampos";
 import { LandingPageHtmlModal } from "./components/LandingPages/LandingPageHtmlModal";
 import { formatBRL } from "../../lib/dinheiro";
@@ -102,24 +102,27 @@ export default function MarketingLandingPages() {
   }, [listaDasPaginas, activeTenantId, leads?.length]);
 
   const pages = useMemo(() => {
-    return (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
+    const base = (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
       const views = p.views ?? 0;
       const clicks = p.clicks ?? 0;
       // Contagem real de leads; antes de carregar, cai no contador antigo da página.
       const conversions = leadsDasPaginas === null ? (p.conversions ?? 0) : (leadsDasPaginas.get(p.id) ?? 0);
       const entradas = entradasDasPaginas.get(p.id) ?? 0;
       const salesVal = Number(p.revenue ?? 0) || 0;
-      const rate = views > 0 ? parseFloat(((conversions / views) * 100).toFixed(1)) : 0;
-      return {
-        ...p,
-        views,
-        clicks,
-        conversions,
-        envios: p.conversions ?? 0,
-        entradas,
-        salesVal,
-        conversion_rate: rate,
-      };
+      return { ...p, views, clicks, conversions, envios: p.conversions ?? 0, entradas, salesVal };
+    });
+    // Página sem formulário (principal, VSL…): os leads dela são os que vieram por ela e, enquanto não há essa marca, os da página com formulário para onde ela leva.
+    const comForm = (p: any) => temFormulario(String(p.conteudo?.html ?? "")) || p.conteudo?.formSistema === true;
+    return base.map((p: any) => {
+      let destinos: { id: string; name: string }[] = [];
+      if (!comForm(p)) {
+        const links = new Set(linksDaCasa(String(p.conteudo?.html ?? "")));
+        destinos = base.filter((q: any) => q.id !== p.id && comForm(q) && q.conteudo?.slug && links.has(String(q.conteudo.slug).toLowerCase())).map((q: any) => ({ id: q.id, name: q.name }));
+      }
+      const via = destinos.reduce((t, d) => t + (base.find((q: any) => q.id === d.id)?.conversions ?? 0), 0);
+      const exibidos = comForm(p) ? p.conversions : p.entradas > 0 ? p.entradas : via;
+      const nota = comForm(p) ? "" : p.entradas > 0 ? "vieram por aqui" : via > 0 ? `pela ${destinos.map((d) => d.name.split("—").pop()!.trim().toLowerCase()).join(" e ")}` : "";
+      return { ...p, destinos, leadsExibidos: exibidos, leadsNota: nota, conversion_rate: p.views > 0 ? parseFloat(((exibidos / p.views) * 100).toFixed(1)) : 0 };
     });
   }, [rawPages, leadsDasPaginas, entradasDasPaginas]);
 
