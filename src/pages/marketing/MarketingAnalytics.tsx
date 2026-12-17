@@ -54,13 +54,31 @@ export default function MarketingAnalytics() {
   const gastoFiltro = useMemo(() => financeEntries.filter((f) => f.type === 'Pagar' && ehGastoMarketing(f.category) && f.status === 'Pago' && noPeriodo(f.date)).reduce((s, f) => s + f.value, 0), [financeEntries, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
   const fechadosLista = leadsFiltro.filter((l) => l.status === 'Fechado');
   const totalRevenue = fechadosLista.reduce((s, l) => s + parseCurrencyBR(l.value), 0);
-  // Investimento: o que o Meta Ads realmente gastou no período (da conta ligada); sem conta ligada, vale o que foi lançado no Financeiro.
+  // Investimento: UMA conta só, a mesma em todas as abas. Meta Ads = o que a conta de anúncios gastou de verdade; os outros canais = o que foi
+  // lançado em Aquisição (gasto por canal). Se nada disso existe, vale o que foi lançado como despesa de marketing no Financeiro.
   const gastoMeta = useGastoMeta(de, ate);
-  const usaMeta = gastoMeta.configurado && gastoMeta.gasto > 0;
-  const totalSpent = usaMeta ? gastoMeta.gasto : gastoFiltro;
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const gastoMetaAno = useGastoMeta(new Date(Date.now() - 364 * 86400_000).toISOString().slice(0, 10), hojeIso); // evolução mês a mês (até 12 meses)
+  const usaMeta = gastoMeta.configurado && !gastoMeta.erro && gastoMeta.gasto > 0;
+  const gastoPorCanal = useMemo(() => {
+    const m = new Map<string, number>();
+    const mesIni = de ? de.slice(0, 7) : "", mesFim = ate ? ate.slice(0, 7) : "";
+    for (const g of gastosLancados) {
+      if (!((!mesIni || g.month.slice(0, 7) >= mesIni) && (!mesFim || g.month.slice(0, 7) <= mesFim))) continue;
+      const c = normalizarCanal(g.source);
+      if (c) m.set(c, (m.get(c) ?? 0) + g.amount);
+    }
+    if (usaMeta) m.set("Meta", gastoMeta.gasto); // o do Meta vem direto da conta; não soma com o lançado à mão (seria duas vezes)
+    return m;
+  }, [gastosLancados, de, ate, usaMeta, gastoMeta.gasto]);
+  const gastoDosCanais = [...gastoPorCanal.values()].reduce((t, v) => t + v, 0);
+  const totalSpent = gastoDosCanais > 0 ? gastoDosCanais : gastoFiltro;
+  const fonteGasto = gastoDosCanais > 0 ? (usaMeta ? (gastoPorCanal.size > 1 ? "Meta Ads + gastos lançados" : "direto do Meta Ads") : "lançado em Aquisição") : "lançado no Financeiro";
   const totalLeads = leadsFiltro.length;
   const fechados = fechadosLista.length;
-  const cac = totalLeads > 0 ? totalSpent / totalLeads : 0;
+  // Custo por lead: divide só pelos leads dos canais em que houve gasto (gasto do Meta ÷ leads do Meta), não por todos.
+  const leadsComGasto = gastoDosCanais > 0 ? leadsFiltro.filter((l) => gastoPorCanal.has(canalDoLead(l as any))).length : totalLeads;
+  const cac = leadsComGasto > 0 ? totalSpent / leadsComGasto : 0;
   const avgDeal = fechados > 0 ? totalRevenue / fechados : 0;
   const roi = totalSpent > 0 ? totalRevenue / totalSpent : 0;
 
@@ -68,8 +86,9 @@ export default function MarketingAnalytics() {
   const performanceData = useMemo(() => {
     const months: Record<string, { revenue: number, leads: number, closed: number, spent: number }> = {};
     
-    // Processa leads
+    // Processa leads (a cópia visual de um card em outro funil não é lead a mais)
     leads.forEach(l => {
+      if ((l as any).customFields?.copia_de) return;
       try {
         const d = new Date(l.date || l.createdAt || '');
         if(isNaN(d.getTime())) return;
@@ -85,8 +104,15 @@ export default function MarketingAnalytics() {
       } catch {}
     });
 
-    // Processa gastos de mkt
-    financeEntries.forEach(f => {
+    // Gasto por mês: Meta Ads (direto da conta) + gastos lançados dos outros canais; sem nada disso, as despesas de marketing do Financeiro.
+    const metaPorMes = new Map<string, number>();
+    if (gastoMetaAno.configurado && !gastoMetaAno.erro) for (const d of gastoMetaAno.porDia) metaPorMes.set(d.data.slice(0, 7), (metaPorMes.get(d.data.slice(0, 7)) ?? 0) + d.gasto);
+    const usaMetaAno = metaPorMes.size > 0 && [...metaPorMes.values()].some((v) => v > 0);
+    const lancadoPorMes = new Map<string, number>();
+    for (const g of gastosLancados) { if (usaMetaAno && normalizarCanal(g.source) === "Meta") continue; const k = g.month.slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) lancadoPorMes.set(k, (lancadoPorMes.get(k) ?? 0) + g.amount); }
+    if (usaMetaAno || lancadoPorMes.size > 0) {
+      for (const [k, v] of [...metaPorMes.entries(), ...lancadoPorMes.entries()]) { if (!months[k]) months[k] = { revenue: 0, leads: 0, closed: 0, spent: 0 }; months[k].spent += v; }
+    } else financeEntries.forEach(f => {
       if (f.type !== 'Pagar' || f.status !== 'Pago') return;
       if (!ehGastoMarketing(f.category)) return;
       try {
@@ -104,7 +130,7 @@ export default function MarketingAnalytics() {
       revenue: data.revenue,
       cac: data.leads > 0 ? (data.spent / data.leads) : 0
     }));
-  }, [leads, financeEntries]);
+  }, [leads, financeEntries, gastosLancados, gastoMetaAno]);
 
   // Receita por origem (canal), no período.
   const clientSourceData = useMemo(() => {
@@ -128,14 +154,11 @@ export default function MarketingAnalytics() {
       if (l.status === 'Fechado') { x.fechados++; x.receita += parseCurrencyBR(l.value); }
       m.set(c, x);
     }
-    const gasto = new Map<string, number>();
-    const mesIni = de ? de.slice(0, 7) : "";
-    const mesFim = ate ? ate.slice(0, 7) : "";
-    for (const g of gastosLancados.filter((g) => (!mesIni || g.month.slice(0, 7) >= mesIni) && (!mesFim || g.month.slice(0, 7) <= mesFim))) { const c = normalizarCanal(g.source); if (c) gasto.set(c, (gasto.get(c) ?? 0) + g.amount); }
+    const gasto = gastoPorCanal;
     for (const c of gasto.keys()) if (!m.has(c)) m.set(c, { leads: 0, fechados: 0, receita: 0 });
     return [...m.entries()].map(([nome, x]) => ({ nome, ...x, gasto: gasto.get(nome) ?? 0, cpl: x.leads > 0 && (gasto.get(nome) ?? 0) > 0 ? (gasto.get(nome)! / x.leads) : 0, cac: x.fechados > 0 && (gasto.get(nome) ?? 0) > 0 ? (gasto.get(nome)! / x.fechados) : 0, taxa: x.leads > 0 ? (x.fechados / x.leads) * 100 : 0, ticket: x.fechados > 0 ? x.receita / x.fechados : 0 }))
       .sort((a, b) => b.receita - a.receita || b.leads - a.leads).slice(0, 12);
-  }, [leadsFiltro, gastosLancados, de, ate]);
+  }, [leadsFiltro, gastoPorCanal]);
 
   const sourceData = clientSourceData.map((s, i) => ({ ...s, color: COLORS[i % COLORS.length] }));
   const receitaCanais = sourceData.reduce((a, x) => a + x.revenue, 0);
@@ -154,7 +177,7 @@ export default function MarketingAnalytics() {
     >
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <DateRangeFilter dateFrom={de} setDateFrom={setDe} dateTo={ate} setDateTo={setAte} />
-        <span className="text-xs text-[var(--color-text-muted)]">{totalLeads} lead(s) · {fechados} venda(s) no período. Investimento: {usaMeta ? "direto do Meta Ads" : "lançado no Financeiro"}. A evolução mês a mês mostra todo o histórico.</span>
+        <span className="text-xs text-[var(--color-text-muted)]">{totalLeads} lead(s) · {fechados} venda(s) no período. Investimento: {fonteGasto}. A evolução mês a mês mostra todo o histórico.</span>
       </div>
 
       <Tabs value={aba} onValueChange={setAba}>
@@ -169,7 +192,7 @@ export default function MarketingAnalytics() {
         <TabsContent value="geral" className="space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <StatCard icon={DollarSign} color="#10b981" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={`${fechados} venda(s) fechada(s)`} hint="Soma dos leads com status Fechado no período." />
-            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={formatCurrency(cac)} sub={`${totalLeads} lead(s) · gasto ${formatCurrency(totalSpent)}`} hint="Investimento em marketing pago no período dividido pelo total de leads do período." />
+            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={formatCurrency(cac)} sub={`gasto ${formatCurrency(totalSpent)} ÷ ${leadsComGasto} lead(s)`} hint="Investimento do período dividido pelos leads dos canais em que houve gasto (o gasto do Meta Ads, pelos leads do Meta)." />
             <StatCard icon={Target} color="#6366f1" label="Ticket médio" value={formatCurrency(avgDeal)} sub={fechados > 0 ? "por venda fechada" : "sem vendas ainda"} hint="Receita dividida pelo número de vendas fechadas." />
             <StatCard icon={Activity} color="#3b82f6" label="Retorno (ROI)" value={<>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></>} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento em marketing, no período." />
           </div>
