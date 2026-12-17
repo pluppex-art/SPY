@@ -33,6 +33,7 @@ export default function MarketingCampanhasDados() {
     const ini = de ? new Date(`${de}T00:00:00`).getTime() : 0;
     const fim = ate ? new Date(`${ate}T23:59:59`).getTime() : Infinity;
     return leads.filter((l) => {
+      if ((l as any).customFields?.copia_de) return false; // cópia visual de card em outro funil: não é lead a mais
       const c = canalDoLead(l as any);
       const grupo = c === "Meta" ? "meta" : c === "Google" || c === "YouTube" ? "google" : "outros";
       if (canal !== "todos" && grupo !== canal) return false;

@@ -49,7 +49,7 @@ export default function MarketingAnalytics() {
     return () => { cancelled = true; };
   }, [activeTenantId]);
 
-  const leadsFiltro = useMemo(() => leads.filter((l) => noPeriodo(l.date || (l as any).createdAt)), [leads, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leadsFiltro = useMemo(() => leads.filter((l) => !(l as any).customFields?.copia_de && noPeriodo(l.date || (l as any).createdAt)), [leads, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
   const gastoFiltro = useMemo(() => financeEntries.filter((f) => f.type === 'Pagar' && ehGastoMarketing(f.category) && f.status === 'Pago' && noPeriodo(f.date)).reduce((s, f) => s + f.value, 0), [financeEntries, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
   const fechadosLista = leadsFiltro.filter((l) => l.status === 'Fechado');
   const totalRevenue = fechadosLista.reduce((s, l) => s + parseCurrencyBR(l.value), 0);
