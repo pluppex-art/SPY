@@ -28,10 +28,12 @@ const ORDENS: { v: string; l: string; k: Chave; asc: boolean }[] = [
 const FILTROS = [{ id: "todas", l: "Todas" }, { id: "ativas", l: "Ativas" }, { id: "pausadas", l: "Pausadas" }, { id: "outras", l: "Outras" }] as const;
 
 /** Lista de campanhas dos canais de anúncio (Meta Ads hoje) com resumo no topo. Clicar numa campanha abre o detalhe dela. */
-export function CampanhasLista() {
+export function CampanhasLista({ dias: diasPai, onDias }: { dias?: number; onDias?: (d: number) => void } = {}) {
   const { activeTenantId } = useAuth();
   const navigate = useNavigate();
-  const [dias, setDias] = useState(30);
+  const [diasProprio, setDiasProprio] = useState(30);
+  const dias = diasPai ?? diasProprio; // o período pode vir da página (os números do topo seguem o mesmo)
+  const setDias = (d: number) => { if (onDias) onDias(d); else setDiasProprio(d); };
   const [canal, setCanal] = useState<"meta" | "google">("meta");
   const iniciado = true; // abre já buscando (o servidor guarda a resposta por 10 minutos)
   const [dados, setDados] = useState<Resposta | null>(null);
