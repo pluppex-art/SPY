@@ -146,7 +146,9 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
     if (!existente.state && e.state) upd.state = e.state;
     if (e.value && (!existente.value || e.papel === "ganho")) upd.value = e.value;
     if (e.customFields && Object.keys(e.customFields).length) upd.customFields = { ...e.customFields, ...(existente.customFields && typeof existente.customFields === "object" ? existente.customFields : {}) };
-    if (!e.publico && etapa && devePassar(existente, etapa)) { upd.stageId = etapa.stageId; upd.pipelineId = etapa.pipelineId; upd.status = etapa.status; }
+    // Envio público nunca mexe no lead em andamento; só reabre quem estava Perdido/Desqualificado e se inscreveu de novo numa página com funil escolhido.
+    const reabre = !!e.publico && !!e.funil?.id && (existente.status === "Perdido" || existente.status === "Desqualificado");
+    if ((!e.publico || reabre) && etapa && devePassar(existente, etapa)) { upd.stageId = etapa.stageId; upd.pipelineId = etapa.pipelineId; upd.status = etapa.status; }
     else if (!e.publico && !etapa && e.papel === "ganho") upd.status = "Fechado";
     await db.from("leads").update(upd).eq("id", existente.id);
     return { id: existente.id as string, criado: false };
