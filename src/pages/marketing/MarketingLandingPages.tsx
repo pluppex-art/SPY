@@ -120,8 +120,8 @@ export default function MarketingLandingPages() {
         destinos = base.filter((q: any) => q.id !== p.id && comForm(q) && q.conteudo?.slug && links.has(String(q.conteudo.slug).toLowerCase())).map((q: any) => ({ id: q.id, name: q.name }));
       }
       const via = destinos.reduce((t, d) => t + (base.find((q: any) => q.id === d.id)?.conversions ?? 0), 0);
-      const exibidos = comForm(p) ? p.conversions : p.entradas > 0 ? p.entradas : via;
-      const nota = comForm(p) ? "" : p.entradas > 0 ? "vieram por aqui" : via > 0 ? `pela ${destinos.map((d) => d.name.split("—").pop()!.trim().toLowerCase()).join(" e ")}` : "";
+      const exibidos = comForm(p) ? p.conversions : destinos.length ? Math.max(via, p.entradas) : p.entradas;
+      const nota = comForm(p) ? "" : !destinos.length ? (p.entradas > 0 ? "vieram por aqui" : "") : via > 0 ? `pela ${destinos.map((d) => d.name.split("—").pop()!.trim().toLowerCase()).join(" e ")}` : "";
       return { ...p, destinos, leadsExibidos: exibidos, leadsNota: nota, conversion_rate: p.views > 0 ? parseFloat(((exibidos / p.views) * 100).toFixed(1)) : 0 };
     });
   }, [rawPages, leadsDasPaginas, entradasDasPaginas]);
