@@ -15,6 +15,7 @@ const VendaDireta = lazy(() => import("./pages/vendas/VendaDireta"));
 // próprio chunk pra quem visita /landing não baixar o bundle inteiro do CRM.
 const PoliticaPrivacidade = lazy(() => import("./pages/landing/pages/PoliticaPrivacidade"));
 const Termos = lazy(() => import("./pages/landing/pages/Termos"));
+const Contrato = lazy(() => import("./pages/landing/pages/Contrato"));
 const Contato = lazy(() => import("./pages/landing/pages/Contato"));
 // "Central de Receita" — redesenho do Dashboard principal (/app/dashboard),
 // pedido explícito do usuário. O Dashboard.tsx antigo continua no repo (não
@@ -289,6 +290,7 @@ function AppContent() {
         <Route path="/lp/*" element={<LpRedirect />} />
         <Route path="/privacidade" element={<PoliticaPrivacidade />} />
         <Route path="/termos" element={<Termos />} />
+        <Route path="/contrato" element={<Contrato />} />
         <Route path="/contato" element={<Contato />} />
         <Route path="/politica-de-privacidade" element={<Navigate to="/privacidade" replace />} />
         <Route path="/termos-de-uso" element={<Navigate to="/termos" replace />} />

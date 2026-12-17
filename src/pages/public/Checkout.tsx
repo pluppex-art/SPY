@@ -35,7 +35,7 @@ type Info = { kind: "new" | "renewal" | "addon"; emailEnviado: boolean | null; e
 const LS_TOKEN = "spy_checkout_token";
 /** Como a pessoa quer pagar os próximos meses; "recorrente" leva ao cadastro do cartão depois da confirmação. */
 type Modo = "avulso" | "recorrente";
-const POLITICA_VERSAO = "2026-11";
+const POLITICA_VERSAO = "2026-12";
 const lsGet = () => { try { return localStorage.getItem(LS_TOKEN) || ""; } catch { return ""; } };
 const lsSet = (v: string) => { try { if (v) localStorage.setItem(LS_TOKEN, v); else localStorage.removeItem(LS_TOKEN); } catch { /* sem armazenamento: segue sem */ } };
 
@@ -622,7 +622,7 @@ export default function Checkout() {
                     </div>
                     <label className="ck-aceite">
                       <input type="checkbox" checked={aceite} onChange={(e) => { setAceite(e.target.checked); setErro(""); }} />
-                      <span>Li e concordo com os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e com a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>, e autorizo o uso dos meus dados para o cadastro, a cobrança e o contato sobre a minha assinatura (LGPD).</span>
+                      <span>Li e concordo com o <a href="/contrato" target="_blank" rel="noopener noreferrer">Contrato de Assinatura</a>, os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>, e autorizo o uso dos meus dados para o cadastro, a cobrança e o contato sobre a minha assinatura (LGPD).</span>
                     </label>
                     <div className="ck-acoes">{acoes}{alerta}</div>
                   </form>
