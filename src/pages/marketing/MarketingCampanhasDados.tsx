@@ -116,31 +116,47 @@ export default function MarketingCampanhasDados() {
         <DateRangeFilter dateFrom={de} setDateFrom={setDe} dateTo={ate} setDateTo={setAte} />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub={canal === "todos" ? "todos os canais" : CANAIS.find((c) => c[0] === canal)?.[1]} hint="Leads novos criados no período e canal escolhidos. Quem já era lead e só preencheu um formulário de novo não entra aqui (nas Landing Pages e nos Formulários ele aparece, porque conta quem preencheu)." />
-        <StatCard icon={Target} color="#10b981" label="Vendas fechadas" value={vendas} sub={vendas > 0 ? "leads com status Fechado" : "sem vendas no filtro"} hint="Leads do filtro que estão com status Fechado." />
-        <StatCard icon={TrendingUp} color="#6366f1" label="Conversão" value={pct(conversao)} sub="dos leads viram venda" hint="Vendas fechadas dividido pelo total de leads do filtro." />
-        <StatCard icon={DollarSign} color="#f59e0b" label="Receita" value={formatCurrency(receita)} sub={vendas > 0 ? `ticket médio ${formatCurrency(receita / vendas)}` : "—"} hint="Soma do valor dos leads fechados no filtro." />
-      </div>
-
-      {(canal === "todos" || canal === "meta") && (
-        gastoMeta.configurado ? (() => {
-          const metaLeads = filtrados.filter((l) => canalDoLead(l as any) === "Meta");
-          const metaVendas = metaLeads.filter((l) => l.status === "Fechado");
-          const metaReceita = metaVendas.reduce((t, l) => t + parseCurrencyBR(l.value), 0);
-          const g = gastoMeta.gasto;
-          return (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-              <StatCard icon={DollarSign} color="#ef4444" label="Investido no Meta Ads" value={gastoMeta.carregando ? "…" : formatCurrency(g)} sub={gastoMeta.erro ? gastoMeta.erro : `${gastoMeta.cliques.toLocaleString("pt-BR")} cliques · ${gastoMeta.impressoes.toLocaleString("pt-BR")} impressões`} hint="Quanto a conta de anúncios do Meta gastou no período escolhido, direto do Meta." />
-              <StatCard icon={Users} color="#3b82f6" label="Custo por lead (Meta)" value={gastoMeta.carregando ? "…" : metaLeads.length > 0 && g > 0 ? formatCurrency(g / metaLeads.length) : "—"} sub={`${metaLeads.length} lead(s) do Meta`} hint="Investimento do Meta dividido pelos leads que vieram do Meta no período." />
-              <StatCard icon={Target} color="#10b981" label="Custo por venda (Meta)" value={gastoMeta.carregando ? "…" : metaVendas.length > 0 && g > 0 ? formatCurrency(g / metaVendas.length) : "—"} sub={metaVendas.length > 0 ? `${metaVendas.length} venda(s)` : "sem vendas do Meta"} hint="Investimento do Meta dividido pelas vendas fechadas de leads do Meta." />
-              <StatCard icon={TrendingUp} color="#6366f1" label="Retorno do Meta" value={gastoMeta.carregando ? "…" : g > 0 ? `${(metaReceita / g).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x` : "—"} sub={metaReceita > 0 ? `receita ${formatCurrency(metaReceita)}` : "sem receita do Meta"} hint="Receita das vendas de leads do Meta dividida pelo investimento." />
+      {/* Resumo: à esquerda quantos leads chegaram e por onde; à direita o que viraram (e, no Meta, quanto custou). */}
+      {(() => {
+        const comMeta = (canal === "todos" || canal === "meta") && gastoMeta.configurado;
+        const metaLeads = filtrados.filter((l) => canalDoLead(l as any) === "Meta");
+        const metaVendas = metaLeads.filter((l) => l.status === "Fechado");
+        const metaReceita = metaVendas.reduce((t, l) => t + parseCurrencyBR(l.value), 0);
+        const g = gastoMeta.gasto;
+        const carregandoMeta = gastoMeta.carregando;
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 mb-5">
+            <Card className="p-5 sm:p-6">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Leads no período</p>
+              <p className="mt-2 text-4xl font-black text-[var(--color-text-primary)] tabular-nums">{totalLeads}</p>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">{canal === "todos" ? "todos os canais" : CANAIS.find((c) => c[0] === canal)?.[1]}</p>
+              {porCanal.length > 0 && (
+                <ul className="mt-4 space-y-1.5">
+                  {porCanal.slice(0, 4).map((c) => (
+                    <li key={c.nome} className="flex items-center gap-2 text-xs">
+                      <span className="flex-1 min-w-0 truncate text-[var(--color-text-muted)]">{c.nome}</span>
+                      <span className="font-bold tabular-nums text-[var(--color-text-primary)]">{c.leads}</span>
+                      <span className="w-9 text-right text-[var(--color-text-faint)]">{totalLeads > 0 ? Math.round((c.leads / totalLeads) * 100) : 0}%</span>
+                    </li>))}
+                </ul>
+              )}
+            </Card>
+            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 content-start">
+              <StatCard icon={Target} color="#10b981" label="Vendas fechadas" value={vendas} sub={vendas > 0 ? "leads com status Fechado" : "sem vendas no filtro"} hint="Leads do filtro que estão com status Fechado." />
+              <StatCard icon={TrendingUp} color="#6366f1" label="Conversão" value={pct(conversao)} sub="dos leads viram venda" hint="Vendas fechadas dividido pelo total de leads do filtro." />
+              <StatCard icon={DollarSign} color="#f59e0b" label="Receita" value={formatCurrency(receita)} sub={vendas > 0 ? `ticket médio ${formatCurrency(receita / vendas)}` : "—"} hint="Soma do valor dos leads fechados no filtro." />
+              {comMeta && (<>
+                <StatCard icon={DollarSign} color="#ef4444" label="Investido no Meta" value={carregandoMeta ? "…" : formatCurrency(g)} sub={gastoMeta.erro ? gastoMeta.erro : `${gastoMeta.cliques.toLocaleString("pt-BR")} cliques`} hint="Quanto a conta de anúncios do Meta gastou no período escolhido, direto do Meta." />
+                <StatCard icon={Users} color="#3b82f6" label="Custo por lead (Meta)" value={carregandoMeta ? "…" : metaLeads.length > 0 && g > 0 ? formatCurrency(g / metaLeads.length) : "—"} sub={`${metaLeads.length} lead(s) do Meta`} hint="Investimento do Meta dividido pelos leads que vieram do Meta no período." />
+                <StatCard icon={TrendingUp} color="#8b5cf6" label="Retorno do Meta" value={carregandoMeta ? "…" : g > 0 ? `${(metaReceita / g).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x` : "—"} sub={metaVendas.length > 0 ? `${metaVendas.length} venda(s) · ${formatCurrency(metaReceita)}` : "sem vendas do Meta"} hint="Receita das vendas de leads do Meta dividida pelo investimento." />
+              </>)}
             </div>
-          );
-        })() : !gastoMeta.carregando && (
-          <p className="mb-5 text-xs text-[var(--color-text-muted)]">Para ver quanto foi investido, ligue a conta de anúncios do Meta em Configurações › Integrações.</p>
-        )
-      )}
+            {(canal === "todos" || canal === "meta") && !gastoMeta.configurado && !gastoMeta.carregando && (
+              <p className="lg:col-span-3 text-xs text-[var(--color-text-muted)]">Para ver quanto foi investido, ligue a conta de anúncios do Meta em Configurações › Integrações.</p>
+            )}
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5 mb-5">
         <Card className="p-4 sm:p-5 lg:col-span-3 min-w-0">
