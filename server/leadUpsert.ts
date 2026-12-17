@@ -129,6 +129,27 @@ export async function acharLead(db: SupabaseClient, tenantId: string, phone?: st
   return null;
 }
 
+/**
+ * Lead que já está em andamento em OUTRO funil e se inscreveu numa página com funil escolhido: o card original não sai do lugar;
+ * entra uma cópia visual dele na primeira etapa do funil da página (uma só por funil). A cópia leva `copia_de` e uma origem
+ * própria ("Cópia visual"), para não contar como lead a mais nas páginas e formulários nem ser achada no lugar do original.
+ */
+async function copiaVisualNoFunil(db: SupabaseClient, tenantId: string, original: any, etapa: Etapa, e: EntradaLead): Promise<void> {
+  try {
+    if (original.status === "Fechado" || original.customFields?.copia_de) return;
+    if (String(original.stageId || "").startsWith(`${etapa.funilId}-`)) return;
+    const { data: ja } = await db.from("leads").select("id").eq("tenant_id", tenantId).is("deleted_at", null).eq("customFields->>copia_de", original.id).like("stageId", `${etapa.funilId}-%`).limit(1);
+    if (ja?.length) return;
+    await db.from("leads").insert({
+      id: randomUUID(), tenant_id: tenantId, name: String(original.name || e.name || "").slice(0, 200), email: original.email || e.email || "", phone: original.phone || e.phone || "",
+      company: original.company || "", cnpj: original.cnpj || "", city: original.city || null, state: original.state || null,
+      source: `Cópia visual · ${e.source}`.slice(0, 200), status: etapa.status, stageId: etapa.stageId, pipelineId: etapa.pipelineId,
+      priority: "Média", value: 0, scoreIA: 50, notes: comNota("", `Cópia do card original (${original.stageId}) para acompanhar a inscrição em ${etapa.nome}.`),
+      date: new Date().toISOString().split("T")[0], customFields: { copia_de: original.id, copia_visual: true },
+    });
+  } catch { /* a cópia é só visual: se não der para criar (ex.: índice de telefone da empresa), o original segue como está */ }
+}
+
 /** Cria o lead ou atualiza o que ja existe. Devolve o id e se foi criado agora. */
 export async function upsertLead(db: SupabaseClient, tenantId: string, e: EntradaLead): Promise<{ id: string; criado: boolean }> {
   const etapa = (e.funil?.id ? await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa) : null) ?? await etapaPorPapel(db, tenantId, e.papel);
@@ -151,6 +172,7 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
     if ((!e.publico || reabre) && etapa && devePassar(existente, etapa)) { upd.stageId = etapa.stageId; upd.pipelineId = etapa.pipelineId; upd.status = etapa.status; }
     else if (!e.publico && !etapa && e.papel === "ganho") upd.status = "Fechado";
     await db.from("leads").update(upd).eq("id", existente.id);
+    if (e.publico && e.funil?.id && etapa && !reabre) await copiaVisualNoFunil(db, tenantId, existente, etapa, e);
     return { id: existente.id as string, criado: false };
   };
 
