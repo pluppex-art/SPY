@@ -24,7 +24,15 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
     setAba(abaInicial); setLeads(null); setVisitas(null); setSemVisitas(false);
     // Página sem formulário: também lista quem preencheu o formulário da página para onde ela leva.
     const origens = [pagina, ...(pagina.destinos ?? [])].map((p) => origemDaPagina(p.id, p.name));
-    leadsDeOrigens(supabase, tenantId, origens).then((m) => { const vistos = new Map<string, LeadDaOrigem>(); for (const o of origens) for (const l of m.get(o.chave) ?? []) if (!vistos.has(l.id)) vistos.set(l.id, l); setLeads([...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1))); }).catch(() => setLeads([]));
+    // Também entram os leads que ENTRARAM por esta página (marca pagina_entrada_id), mesmo tendo preenchido o formulário de outra.
+    const entraram = supabase.from("leads").select("id,name,phone,email,seller,status,created_at,customFields").eq("tenant_id", tenantId).is("deleted_at", null).eq("customFields->>pagina_entrada_id", pagina.id).order("created_at", { ascending: false }).limit(2000)
+      .then(({ data }: any) => (data || []) as any[], () => [] as any[]);
+    Promise.all([leadsDeOrigens(supabase, tenantId, origens), entraram]).then(([m, ent]) => {
+      const vistos = new Map<string, LeadDaOrigem>();
+      for (const o of origens) for (const l of m.get(o.chave) ?? []) if (!vistos.has(l.id)) vistos.set(l.id, l);
+      for (const l of ent) if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.created_at, entrada: l.customFields?.pagina_entrada || "" });
+      setLeads([...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1)));
+    }).catch(() => setLeads([]));
     supabase.from("marketing_lp_visitas").select("id,criado_em,aparelho,origem,campanha").eq("tenant_id", tenantId).eq("pagina_id", pagina.id).order("criado_em", { ascending: false }).limit(200)
       .then(({ data, error }) => { setSemVisitas(!!error); setVisitas(data || []); });
   }, [pagina, abaInicial, tenantId]);
