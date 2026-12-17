@@ -2,7 +2,7 @@ import { DateRangeFilter, thisMonthRange } from "../../components/ui/DateRangeFi
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CalendarDays, DollarSign, Inbox, MousePointerClick, Target, TrendingUp, Users } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar } from "recharts";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar, LabelList } from "recharts";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
 import { StatCard } from "../../components/ui/stat-card";
@@ -147,10 +147,10 @@ export default function MarketingCampanhasDados() {
             <div style={{ height: Math.max(180, porCanal.length * 34) }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={porCanal} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
-                  <XAxis type="number" hide allowDecimals={false} />
+                  <XAxis type="number" hide allowDecimals={false} domain={[0, (max: number) => Math.ceil(max * 1.15)]} />
                   <YAxis type="category" dataKey="nome" {...eixo} width={84} />
                   <Tooltip cursor={{ fill: "rgba(37, 99, 235, 0.05)" }} contentStyle={tooltipStyle} />
-                  <Bar dataKey="leads" fill="#2563EB" radius={[0, 6, 6, 0]} name="Leads" maxBarSize={20} />
+                  <Bar dataKey="leads" fill="#2563EB" radius={[0, 6, 6, 0]} name="Leads" maxBarSize={20}><LabelList dataKey="leads" position="right" style={{ fontSize: 12, fontWeight: 700, fill: "var(--color-text-primary)" }} /></Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
