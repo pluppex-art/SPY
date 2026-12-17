@@ -1,4 +1,5 @@
 import { ehGastoMarketing } from "../../lib/gastoMarketing";
+import { useGastoMeta } from "../../lib/useGastoMeta";
 import { canalDoLead, normalizarCanal } from "../../lib/canalAquisicao";
 import { supabase } from "../../lib/supabase";
 import { PageContainer } from "../../components/PageContainer";
@@ -53,7 +54,10 @@ export default function MarketingAnalytics() {
   const gastoFiltro = useMemo(() => financeEntries.filter((f) => f.type === 'Pagar' && ehGastoMarketing(f.category) && f.status === 'Pago' && noPeriodo(f.date)).reduce((s, f) => s + f.value, 0), [financeEntries, de, ate]); // eslint-disable-line react-hooks/exhaustive-deps
   const fechadosLista = leadsFiltro.filter((l) => l.status === 'Fechado');
   const totalRevenue = fechadosLista.reduce((s, l) => s + parseCurrencyBR(l.value), 0);
-  const totalSpent = gastoFiltro;
+  // Investimento: o que o Meta Ads realmente gastou no período (da conta ligada); sem conta ligada, vale o que foi lançado no Financeiro.
+  const gastoMeta = useGastoMeta(de, ate);
+  const usaMeta = gastoMeta.configurado && gastoMeta.gasto > 0;
+  const totalSpent = usaMeta ? gastoMeta.gasto : gastoFiltro;
   const totalLeads = leadsFiltro.length;
   const fechados = fechadosLista.length;
   const cac = totalLeads > 0 ? totalSpent / totalLeads : 0;
@@ -150,7 +154,7 @@ export default function MarketingAnalytics() {
     >
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <DateRangeFilter dateFrom={de} setDateFrom={setDe} dateTo={ate} setDateTo={setAte} />
-        <span className="text-xs text-[var(--color-text-muted)]">{totalLeads} lead(s) · {fechados} venda(s) no período. A evolução mês a mês mostra todo o histórico.</span>
+        <span className="text-xs text-[var(--color-text-muted)]">{totalLeads} lead(s) · {fechados} venda(s) no período. Investimento: {usaMeta ? "direto do Meta Ads" : "lançado no Financeiro"}. A evolução mês a mês mostra todo o histórico.</span>
       </div>
 
       <Tabs value={aba} onValueChange={setAba}>

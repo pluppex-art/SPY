@@ -15,6 +15,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from ".
 import { useData } from "../../contexts/DataContext";
 import { canalDoLead, paginaDoLead } from "../../lib/canalAquisicao";
 import { Exibicao } from "../../components/ui/exibicao";
+import { useGastoMeta } from "../../lib/useGastoMeta";
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const CANAIS = [["todos", "Todos os canais"], ["meta", "Meta Ads"], ["google", "Google Ads"], ["outros", "Outros"]] as const;
@@ -43,6 +44,7 @@ export default function MarketingCampanhasDados() {
     });
   }, [leads, canal, de, ate]);
 
+  const gastoMeta = useGastoMeta(de, ate);
   const totalLeads = filtrados.length;
   const fechadosLista = useMemo(() => filtrados.filter((l) => l.status === "Fechado"), [filtrados]);
   const vendas = fechadosLista.length;
@@ -120,6 +122,25 @@ export default function MarketingCampanhasDados() {
         <StatCard icon={TrendingUp} color="#6366f1" label="Conversão" value={pct(conversao)} sub="dos leads viram venda" hint="Vendas fechadas dividido pelo total de leads do filtro." />
         <StatCard icon={DollarSign} color="#f59e0b" label="Receita" value={formatCurrency(receita)} sub={vendas > 0 ? `ticket médio ${formatCurrency(receita / vendas)}` : "—"} hint="Soma do valor dos leads fechados no filtro." />
       </div>
+
+      {(canal === "todos" || canal === "meta") && (
+        gastoMeta.configurado ? (() => {
+          const metaLeads = filtrados.filter((l) => canalDoLead(l as any) === "Meta");
+          const metaVendas = metaLeads.filter((l) => l.status === "Fechado");
+          const metaReceita = metaVendas.reduce((t, l) => t + parseCurrencyBR(l.value), 0);
+          const g = gastoMeta.gasto;
+          return (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+              <StatCard icon={DollarSign} color="#ef4444" label="Investido no Meta Ads" value={gastoMeta.carregando ? "…" : formatCurrency(g)} sub={gastoMeta.erro ? gastoMeta.erro : `${gastoMeta.cliques.toLocaleString("pt-BR")} cliques · ${gastoMeta.impressoes.toLocaleString("pt-BR")} impressões`} hint="Quanto a conta de anúncios do Meta gastou no período escolhido, direto do Meta." />
+              <StatCard icon={Users} color="#3b82f6" label="Custo por lead (Meta)" value={gastoMeta.carregando ? "…" : metaLeads.length > 0 && g > 0 ? formatCurrency(g / metaLeads.length) : "—"} sub={`${metaLeads.length} lead(s) do Meta`} hint="Investimento do Meta dividido pelos leads que vieram do Meta no período." />
+              <StatCard icon={Target} color="#10b981" label="Custo por venda (Meta)" value={gastoMeta.carregando ? "…" : metaVendas.length > 0 && g > 0 ? formatCurrency(g / metaVendas.length) : "—"} sub={metaVendas.length > 0 ? `${metaVendas.length} venda(s)` : "sem vendas do Meta"} hint="Investimento do Meta dividido pelas vendas fechadas de leads do Meta." />
+              <StatCard icon={TrendingUp} color="#6366f1" label="Retorno do Meta" value={gastoMeta.carregando ? "…" : g > 0 ? `${(metaReceita / g).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x` : "—"} sub={metaReceita > 0 ? `receita ${formatCurrency(metaReceita)}` : "sem receita do Meta"} hint="Receita das vendas de leads do Meta dividida pelo investimento." />
+            </div>
+          );
+        })() : !gastoMeta.carregando && (
+          <p className="mb-5 text-xs text-[var(--color-text-muted)]">Para ver quanto foi investido, ligue a conta de anúncios do Meta em Configurações › Integrações.</p>
+        )
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5 mb-5">
         <Card className="p-4 sm:p-5 lg:col-span-3 min-w-0">
