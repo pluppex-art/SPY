@@ -15,9 +15,9 @@ export function EventosDePagamento({ idPagina, token, eventos, onToken, onEvento
   useEffect(() => { if (!token) onToken(crypto.randomUUID().replace(/-/g, "")); }, [token, onToken]);
   const lista = useMemo(() => (funis as any[]).filter((f) => f && f.ativo !== false && !String(f.tipo ?? "").includes("arquivado")), [funis]);
   const url = `${typeof window !== "undefined" ? window.location.origin : ""}/api/public/lp/${idPagina}/webhook?token=${token}`;
-  const trocar = (id: string, funilId: string, etapa: number) => {
+  const trocar = (id: string, funilId: string, etapa: number, horas?: number) => {
     const novo = { ...eventos } as any;
-    if (!funilId) delete novo[id]; else novo[id] = { funilId, etapa };
+    if (!funilId) delete novo[id]; else novo[id] = { funilId, etapa, ...(id === "semPagar" ? { horas: horas ?? novo[id]?.horas ?? 24 } : {}) };
     onEventos(novo);
   };
   return (
@@ -50,6 +50,13 @@ export function EventosDePagamento({ idPagina, token, eventos, onToken, onEvento
                 {etapas.map((n, i) => <option key={i} value={i}>{n}</option>)}
               </select>
             </div>
+            {ev.id === "semPagar" && r && (
+              <div className="mt-2 flex items-center gap-2 text-xs text-white/60">
+                <span>Mover depois de</span>
+                <input type="number" min={1} max={720} className={campoInput + " w-20"} value={r.horas ?? 24} onChange={(e) => trocar(ev.id, r.funilId, r.etapa, Math.min(720, Math.max(1, Math.round(Number(e.target.value) || 1))))} />
+                <span>horas sem pagar (só quem ainda não pagou e está numa etapa anterior).</span>
+              </div>
+            )}
           </div>
         );
       })}
