@@ -47,7 +47,7 @@ export default function MarketingTrafego() {
 
   return (
     <PageContainer
-      title="Gestão de Tráfego Pago"
+      title="Tráfego Pago"
       subtitle="Planeje e acompanhe as campanhas de anúncios: onde rodam, quanto investem e em que etapa estão. Use o quadro para ver por etapa ou o calendário para ver por data de início."
       actions={erro === "tabela" ? undefined : (
         <div className={HEADER_ACTIONS}>

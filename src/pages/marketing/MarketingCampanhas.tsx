@@ -54,8 +54,8 @@ export default function MarketingCampanhas() {
 
   return (
     <PageContainer
-      title="Gestão de Campanhas & Tráfego"
-      subtitle="Acompanhe o retorno (ROI), as conversões e as conexões ativas do Meta Ads e do Google Ads."
+      title="Campanhas de Mkt"
+      subtitle="Os anúncios que estão rodando no Meta Ads e no Google Ads: quanto gastaram, resultados e conexões ativas. Para planejar campanhas futuras, use Tráfego Pago."
       actions={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => navigate("/app/marketing/dados-campanhas")} variant="outline" className="gap-2 text-xs font-bold">

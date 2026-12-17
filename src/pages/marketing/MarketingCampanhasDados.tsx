@@ -107,7 +107,7 @@ export default function MarketingCampanhasDados() {
   return (
     <PageContainer
       title="Dados de Campanhas"
-      subtitle="Como os leads chegam por canal e campanha, e quanto viram venda. Use os filtros para ver só o Meta Ads, só o Google Ads ou os demais."
+      subtitle="De onde vêm os leads (canal e campanha), quanto o Meta Ads investiu e quanto isso virou venda. Para o resultado geral do marketing, veja Análises de Marketing."
       actions={<Link to="/app/marketing/campanhas"><Button variant="outline" className="gap-2 text-xs font-bold"><ArrowLeft className="w-3.5 h-3.5" /> Voltar para Campanhas</Button></Link>}
     >
       <div className="flex flex-wrap items-center gap-3 mb-5">

@@ -184,17 +184,22 @@ export default function MarketingAnalytics() {
         <TabsList>
           <TabsTrigger value="geral" className="gap-1.5"><LayoutDashboard className="w-3.5 h-3.5" /> Visão geral</TabsTrigger>
           <TabsTrigger value="canais" className="gap-1.5"><Megaphone className="w-3.5 h-3.5" /> Canais</TabsTrigger>
-          <TabsTrigger value="investimento" className="gap-1.5"><Wallet className="w-3.5 h-3.5" /> Investimento</TabsTrigger>
+          <TabsTrigger value="investimento" className="gap-1.5"><Wallet className="w-3.5 h-3.5" /> Gastos por canal</TabsTrigger>
           <TabsTrigger value="email" className="gap-1.5"><Mail className="w-3.5 h-3.5" /> E-mail</TabsTrigger>
           <TabsTrigger value="links" className="gap-1.5"><Link2 className="w-3.5 h-3.5" /> Links rastreados</TabsTrigger>
         </TabsList>
 
         <TabsContent value="geral" className="space-y-5">
+          {/* Do investimento ao retorno, na ordem do funil: o que entrou, o que saiu e o que voltou. */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <StatCard icon={DollarSign} color="#10b981" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={`${fechados} venda(s) fechada(s)`} hint="Soma dos leads com status Fechado no período." />
-            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={formatCurrency(cac)} sub={`gasto ${formatCurrency(totalSpent)} ÷ ${leadsComGasto} lead(s)`} hint="Investimento do período dividido pelos leads dos canais em que houve gasto (o gasto do Meta Ads, pelos leads do Meta)." />
-            <StatCard icon={Target} color="#6366f1" label="Ticket médio" value={formatCurrency(avgDeal)} sub={fechados > 0 ? "por venda fechada" : "sem vendas ainda"} hint="Receita dividida pelo número de vendas fechadas." />
-            <StatCard icon={Activity} color="#3b82f6" label="Retorno (ROI)" value={<>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></>} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento em marketing, no período." />
+            <StatCard icon={Wallet} color="#ef4444" label="Investido" value={gastoMeta.carregando && gastoDosCanais === 0 ? "…" : formatCurrency(totalSpent)} sub={gastoMeta.erro && !usaMeta && gastoMeta.configurado ? "Meta Ads indisponível agora" : fonteGasto} hint="Quanto foi gasto em marketing no período: Meta Ads direto da conta de anúncios, outros canais pelo que foi lançado em Aquisição; sem isso, as despesas de marketing do Financeiro." />
+            <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub="novos no período" hint="Leads novos criados no período (todos os canais). A cópia visual de um card em outro funil não conta." />
+            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={cac > 0 ? formatCurrency(cac) : "—"} sub={totalSpent > 0 ? `${formatCurrency(totalSpent)} ÷ ${leadsComGasto} lead(s)` : "lance os gastos para calcular"} hint="Investimento do período dividido pelos leads dos canais em que houve gasto (o gasto do Meta Ads, pelos leads do Meta)." />
+            <StatCard icon={Activity} color="#6366f1" label="Conversão" value={`${(totalLeads > 0 ? (fechados / totalLeads) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} sub="dos leads viram venda" hint="Vendas fechadas dividido pelos leads do período." />
+            <StatCard icon={Target} color="#10b981" label="Vendas" value={fechados} sub={fechados > 0 ? "leads com status Fechado" : "sem vendas no período"} hint="Leads do período com status Fechado." />
+            <StatCard icon={DollarSign} color="#f59e0b" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={fechados > 0 ? `ticket médio ${formatCurrency(avgDeal)}` : "—"} hint="Soma do valor dos leads fechados no período. Ticket médio = receita dividida pelas vendas." />
+            <StatCard icon={BarChart2} color="#0ea5e9" label="Custo por venda (CAC)" value={totalSpent > 0 && fechados > 0 ? formatCurrency(totalSpent / fechados) : "—"} sub={fechados > 0 ? `${fechados} venda(s)` : "sem vendas"} hint="Investimento dividido pelas vendas fechadas no período." />
+            <StatCard icon={PieChartIcon} color="#8b5cf6" label="Retorno (ROI)" value={totalSpent > 0 ? <>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></> : "—"} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento do período." />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
