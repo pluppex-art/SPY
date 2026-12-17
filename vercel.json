@@ -23,11 +23,6 @@
       "destination": "/api/index"
     },
     {
-      "source": "/",
-      "has": [{"type": "host", "value": "negocioforadacurva\\.spycrm\\.com\\.br"}],
-      "destination": "/api/index"
-    },
-    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
