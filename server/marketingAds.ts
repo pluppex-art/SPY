@@ -158,26 +158,35 @@ export function registerMarketingAdsRoutes(app: Express, { requireUser, resolveR
   app.get("/api/marketing/meta-gasto", requireUser, async (req: any, res: any) => {
     if (!supabaseService) return res.status(503).json({ error: "Servidor sem acesso ao banco." });
     const tenantId = await resolveRequestedTenantId(req, res); if (!tenantId) return;
-    const dias = Math.min(90, Math.max(1, Number(req.query.dias) || 30));
+    // Período: ou os últimos N dias, ou um intervalo escolhido (de/ate em AAAA-MM-DD, até 366 dias, sem passar de hoje).
+    const dataOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) && !Number.isNaN(Date.parse(String(v)));
+    const hoje = new Date();
+    let ate = new Date(hoje), de = new Date(Date.now() - (Math.min(90, Math.max(1, Number(req.query.dias) || 30)) - 1) * 86400_000);
+    if (dataOk(req.query.de) && dataOk(req.query.ate)) {
+      de = new Date(`${req.query.de}T12:00:00Z`); ate = new Date(`${req.query.ate}T12:00:00Z`);
+      if (ate > hoje) ate = new Date(hoje);
+      if (de > ate) de = new Date(ate);
+      if (ate.getTime() - de.getTime() > 365 * 86400_000) de = new Date(ate.getTime() - 365 * 86400_000);
+    }
+    const dias = Math.round((ate.getTime() - de.getTime()) / 86400_000) + 1;
     try {
       const { data: s } = await supabaseService.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", "integracoes_meta_ads").maybeSingle();
       const conta = String(s?.value?.accountId ?? "").replace(/\D/g, "");
       const token = String(s?.value?.adsToken ?? "").trim();
       if (!conta || !token) return res.json({ configurado: false });
-      const chave = `${tenantId}:${dias}`;
+      const iso = (d: Date) => d.toISOString().slice(0, 10);
+      const chave = `${tenantId}:${iso(de)}:${iso(ate)}`;
       const c = cache.get(chave);
       if (c && Date.now() - c.em < CACHE_MS) return res.json(c.dados);
 
-      const ate = new Date(); const de = new Date(Date.now() - (dias - 1) * 86400_000);
-      const iso = (d: Date) => d.toISOString().slice(0, 10);
-      const url = `${GRAPH}/act_${conta}/insights?fields=spend,impressions,clicks&time_increment=1&limit=100&time_range=${encodeURIComponent(JSON.stringify({ since: iso(de), until: iso(ate) }))}`;
+      const url = `${GRAPH}/act_${conta}/insights?fields=spend,impressions,clicks&time_increment=1&limit=400&time_range=${encodeURIComponent(JSON.stringify({ since: iso(de), until: iso(ate) }))}`;
       const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok) {
         const msg = String(j?.error?.message || "");
         return res.status(502).json({ configurado: true, error: /token|session|expired|permission|OAuth/i.test(msg) ? "O token do Meta Ads expirou ou não tem permissão de leitura (ads_read). Gere outro em Integrações." : "O Meta não respondeu agora. Tente de novo em instantes." });
       }
-      const dados = { configurado: true, dias, ...resumirInsights(j?.data || []), atualizadoEm: new Date().toISOString() };
+      const dados = { configurado: true, dias, de: iso(de), ate: iso(ate), ...resumirInsights(j?.data || []), atualizadoEm: new Date().toISOString() };
       cache.set(chave, { em: Date.now(), dados });
       res.json(dados);
     } catch (e: any) {
