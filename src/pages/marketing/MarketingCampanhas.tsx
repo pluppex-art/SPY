@@ -10,17 +10,12 @@ import { Users, DollarSign, Target, ArrowUpRight, Facebook, Globe, Plus, Setting
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
-import { apiFetch } from "../../lib/apiClient";
+import { useGastoMeta } from "../../lib/useGastoMeta";
+import { canalDoLead } from "../../lib/canalAquisicao";
 
 import { HelpTip } from "../../components/ui/help-tip";
 import { CampanhasLista } from "./CampanhasLista";
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-
-interface CampanhasServerSummary {
-  totalLeads: number; closedLeads: number; totalRevenue: number; totalSpent: number; cpa: number;
-  trafficData: { name: string; leads: number; spend: number }[];
-  bySource: { source: string; leads: number; closed: number }[];
-}
 
 export default function MarketingCampanhas() {
   const navigate = useNavigate();
@@ -28,51 +23,34 @@ export default function MarketingCampanhas() {
   const { activeTenantId } = useAuth();
   const { formatCurrency } = useLocalization();
 
-  // KPIs/gráficos/tabela-por-origem vêm de um cache no Redis-SPY quando
-  // disponível (GET /api/marketing/campanhas-summary) — mesma fórmula,
-  // calculada sobre a base inteira do tenant em vez do array já em memória.
-  // Puramente aditivo: cálculo client-side abaixo continua como fallback.
-  const [serverSummary, setServerSummary] = useState<CampanhasServerSummary | null>(null);
-  useEffect(() => {
-    setServerSummary(null);
-    if (!activeTenantId) return;
-    let cancelled = false;
-    apiFetch(`/api/marketing/campanhas-summary?tenantId=${encodeURIComponent(activeTenantId)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { if (!cancelled && data) setServerSummary(data); })
-      .catch(() => { /* silencioso — cálculo client-side abaixo já cobre */ });
-    return () => { cancelled = true; };
-  }, [activeTenantId]);
-
   // Status das integrações vem do Supabase (app_settings, via DataContext),
   // gravado pela Central de Integrações.
   const metaConfig = appSettings?.integracoes_meta_ads ?? { connected: false, pixelId: "" };
   const googleConfig = appSettings?.integracoes_google_ads ?? { connected: false, measurementId: "" };
 
-  // Cada métrica abaixo prefere o valor cacheado do servidor quando
-  // disponível, senão cai pro cálculo client-side de sempre (mesma fórmula).
-  const totalLeads = serverSummary?.totalLeads ?? leads.length;
-  const closedLeads = serverSummary?.closedLeads ?? leads.filter((l) => l.status === "Fechado").length;
-
-  const totalRevenueClient = useMemo(
-    () =>
-      leads
-        .filter((l) => l.status === "Fechado")
-        .reduce((s, l) => s + parseCurrencyBR(l.value), 0),
-    [leads]
-  );
-  const totalRevenue = serverSummary?.totalRevenue ?? totalRevenueClient;
-
-  const totalSpentClient = useMemo(
-    () =>
-      financeEntries
-        .filter((f) => f.type === "Pagar" && f.status === "Pago" && ehGastoMarketing(f.category))
-        .reduce((s, f) => s + f.value, 0),
-    [financeEntries]
-  );
-  const totalSpent = serverSummary?.totalSpent ?? totalSpentClient;
-
-  const cpa = serverSummary?.cpa ?? (totalLeads > 0 ? totalSpent / totalLeads : 0);
+  // Os quatro números do topo seguem o MESMO período da lista de campanhas logo abaixo (últimos N dias), para não divergirem.
+  const [dias, setDias] = useState(30);
+  const { de, ate } = useMemo(() => {
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const fim = new Date();
+    return { de: iso(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() - (dias - 1))), ate: iso(fim) };
+  }, [dias]);
+  const gastoMeta = useGastoMeta(de, ate);
+  const doPeriodo = useMemo(() => leads.filter((l: any) => {
+    if (l.customFields?.copia_de) return false; // cópia visual de card não é lead a mais
+    const d = String(l.date || l.createdAt || "").slice(0, 10);
+    return d >= de && d <= ate;
+  }), [leads, de, ate]);
+  const metaLeads = doPeriodo.filter((l: any) => canalDoLead(l) === "Meta");
+  const totalLeads = doPeriodo.length;
+  const closedLeads = doPeriodo.filter((l) => l.status === "Fechado").length;
+  const totalRevenue = doPeriodo.filter((l) => l.status === "Fechado").reduce((t, l) => t + parseCurrencyBR(l.value), 0);
+  const gastoLancado = useMemo(() => financeEntries.filter((f) => f.type === "Pagar" && f.status === "Pago" && ehGastoMarketing(f.category) && String(f.date || "").slice(0, 10) >= de && String(f.date || "").slice(0, 10) <= ate).reduce((t, f) => t + f.value, 0), [financeEntries, de, ate]);
+  const usaMeta = gastoMeta.configurado && !gastoMeta.erro;
+  const totalSpent = usaMeta ? gastoMeta.gasto : gastoLancado;
+  // Custo por lead: o gasto do Meta só se divide pelos leads do Meta; o gasto lançado no Financeiro, por todos.
+  const baseCpl = usaMeta ? metaLeads.length : totalLeads;
+  const cpa = baseCpl > 0 && totalSpent > 0 ? totalSpent / baseCpl : 0;
 
   return (
     <PageContainer
@@ -219,28 +197,28 @@ export default function MarketingCampanhas() {
             value: formatCurrency(totalSpent),
             icon: DollarSign,
             color: "text-rose-500",
-            sub: "Despesas pagas de marketing e anúncios",
+            sub: usaMeta ? `Meta Ads · últimos ${dias} dias` : `Lançado no Financeiro · últimos ${dias} dias`,
           },
           {
             label: "Receita Gerada",
             value: formatCurrency(totalRevenue),
             icon: ArrowUpRight,
             color: "text-emerald-500",
-            sub: "Negócios fechados em Vendas",
+            sub: `Negócios fechados · últimos ${dias} dias`,
           },
           {
-            label: "CPA Médio",
+            label: "Custo por lead",
             value: cpa > 0 ? formatCurrency(cpa) : "—",
             icon: Target,
             color: "text-amber-500",
-            sub: "Custo por lead adquirido",
+            sub: usaMeta ? `Gasto do Meta ÷ ${metaLeads.length} lead(s) do Meta` : `Custo por lead · últimos ${dias} dias`,
           },
           {
             label: "Leads Gerados",
             value: totalLeads.toString(),
             icon: Users,
             color: "text-[var(--color-primary-blue)]",
-            sub: `${closedLeads} negócios ganhos`,
+            sub: `${closedLeads} negócios ganhos · últimos ${dias} dias`,
           },
         ].map((kpi, i) => (
           <Card key={i} className="p-3.5 sm:p-5 hover:border-[var(--color-border-default)]/80 transition-all">
@@ -261,7 +239,7 @@ export default function MarketingCampanhas() {
       </div>
 
       {/* Campanhas do Meta Ads: abre já buscando; o servidor guarda a resposta por 10 minutos */}
-      <div className="mb-8"><CampanhasLista /></div>
+      <div className="mb-8"><CampanhasLista dias={dias} onDias={setDias} /></div>
 
     </PageContainer>
   );
