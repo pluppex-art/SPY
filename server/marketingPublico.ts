@@ -17,6 +17,11 @@ import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
 import { chaveDeOrigem } from "../src/lib/origemLead.js";
 import { cronAutorizado } from "./cronAuth.js";
+
+/** Subdomínio -> código de verificação de domínio do Meta (Business). */
+const VERIFICACAO_META: Record<string, string> = {
+  "negocioforadacurva.spycrm.com.br": "7uf2b1gzc3igjy79t8n9ocjz757394",
+};
 import { distribuirLead } from "./rodizioLeads.js";
 import { cartaoDaPagina, LEITOR_DE_LINK } from "./cartaoDaPagina.js";
 import { chaveDoEndereco } from "../src/lib/slugLP.js";
@@ -173,6 +178,28 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       }
     } catch (e: any) { console.warn("[lp-track]", e?.message); }
     res.send();
+  });
+
+  /**
+   * Verificação de domínio do Meta (Business): a etiqueta tem de estar no <head> da página inicial DAQUELE subdomínio, e só dele
+   * (não vai para o app inteiro, senão a empresa poderia verificar o domínio principal do SPY). A página inicial continua sendo
+   * o app de sempre: o servidor lê o index.html publicado e só acrescenta a etiqueta. Cada subdomínio novo entra em VERIFICACAO_META.
+   */
+  app.get("/", async (req, res) => {
+    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase().split(":")[0];
+    const codigo = VERIFICACAO_META[host];
+    if (!codigo) return res.status(404).end();
+    const etiqueta = `<meta name="facebook-domain-verification" content="${codigo}" />`;
+    res.set("Cache-Control", "public, max-age=0, must-revalidate").type("html");
+    try {
+      const r = await fetch(`https://${host}/index.html`, { signal: AbortSignal.timeout(5000) });
+      const html = await r.text();
+      if (!r.ok || !/<head[^>]*>/i.test(html)) throw new Error("index.html indisponível");
+      return res.send(html.replace(/<head[^>]*>/i, (m) => `${m}\n    ${etiqueta}`));
+    } catch {
+      // Sem o app por baixo, ainda entrega a etiqueta para a verificação passar e leva a pessoa para o app.
+      return res.send(`<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8" />${etiqueta}<meta http-equiv="refresh" content="0;url=/index.html" /></head><body></body></html>`);
+    }
   });
 
   /** Acha a página pelo id (/p/<id>) ou pelo endereço próprio ("empresa.pagina", de <empresa>.<domínio>/<página>). */
