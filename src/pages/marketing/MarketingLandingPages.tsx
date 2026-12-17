@@ -102,7 +102,7 @@ export default function MarketingLandingPages() {
   }, [listaDasPaginas, activeTenantId, leads?.length]);
 
   const pages = useMemo(() => {
-    const base = (rawPages || []).filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
+    const base = (rawPages || []).map((p: any) => {
       const views = p.views ?? 0;
       const clicks = p.clicks ?? 0;
       // Contagem real de leads; antes de carregar, cai no contador antigo da página.
@@ -113,7 +113,8 @@ export default function MarketingLandingPages() {
     });
     // Página sem formulário (principal, VSL…): os leads dela são os que vieram por ela e, enquanto não há essa marca, os da página com formulário para onde ela leva.
     const comForm = (p: any) => temFormulario(String(p.conteudo?.html ?? "")) || p.conteudo?.formSistema === true;
-    return base.map((p: any) => {
+    // As páginas escondidas da lista (inscrição, garantia…) entram na conta dos destinos; só não aparecem como cartão.
+    return base.filter((p: any) => p.conteudo?.oculta !== true).map((p: any) => {
       let destinos: { id: string; name: string }[] = [];
       if (!comForm(p)) {
         const links = new Set(linksDaCasa(String(p.conteudo?.html ?? "")));
