@@ -30,7 +30,7 @@ export function PessoasDaPaginaModal({ pagina, abaInicial, tenantId, onClose }: 
     Promise.all([leadsDeOrigens(supabase, tenantId, origens), entraram]).then(([m, ent]) => {
       const vistos = new Map<string, LeadDaOrigem>();
       for (const o of origens) for (const l of m.get(o.chave) ?? []) if (!vistos.has(l.id)) vistos.set(l.id, l);
-      for (const l of ent) if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: l.created_at, entrada: l.customFields?.pagina_entrada || "" });
+      for (const l of ent) if (!vistos.has(l.id)) vistos.set(l.id, { id: l.id, name: l.name || "", phone: l.phone || "", email: l.email || "", seller: l.seller || "", status: l.status || "", quando: Object.entries(l.customFields || {}).filter(([k, v]) => k.startsWith("origem_lp_") && typeof v === "string").map(([, v]) => v as string).sort().pop() || l.created_at, entrada: l.customFields?.pagina_entrada || "" });
       setLeads([...vistos.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1)));
     }).catch(() => setLeads([]));
     supabase.from("marketing_lp_visitas").select("id,criado_em,aparelho,origem,campanha").eq("tenant_id", tenantId).eq("pagina_id", pagina.id).order("criado_em", { ascending: false }).limit(200)
