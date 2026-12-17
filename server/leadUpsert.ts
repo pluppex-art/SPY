@@ -203,18 +203,40 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
  * Move o lead para a etapa de um funil escolhido (regra de webhook de pagamento). Se o lead não existe, cria já nessa etapa.
  * Diferente do formulário público, aqui a mudança de etapa é intencional e vale mesmo que o lead esteja em outra.
  */
-export async function moverLeadParaEtapa(db: SupabaseClient, tenantId: string, e: { name: string; email?: string; phone?: string; source: string; nota: string; value?: number; funil: { id: string; etapa: number }; marcas?: Record<string, string> }): Promise<{ id: string; criado: boolean; movido: boolean } | null> {
+export async function moverLeadParaEtapa(db: SupabaseClient, tenantId: string, e: { name: string; email?: string; phone?: string; source: string; nota: string; value?: number; funil: { id: string; etapa: number }; marcas?: Record<string, string>; /** Só avança: não mexe em quem já está nesta etapa ou além, nem em quem não tem card neste funil. */ soAvanca?: boolean }): Promise<{ id: string; criado: boolean; movido: boolean } | null> {
   const etapa = await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa);
   if (!etapa) return null;
   const existente = await acharLead(db, tenantId, e.phone, e.email);
+  if (!existente && e.soAvanca) return null;
   if (!existente) {
     const r = await upsertLead(db, tenantId, { name: e.name || "Sem nome", email: e.email, phone: e.phone, source: e.source, nota: e.nota, papel: "entrada", value: e.value, funil: e.funil, customFields: e.marcas });
     return { ...r, movido: true };
   }
-  const upd: Record<string, any> = { notes: comNota(existente.notes, e.nota), updated_at: new Date().toISOString(), stageId: etapa.stageId, pipelineId: etapa.pipelineId, status: etapa.status };
-  if (e.value) upd.value = e.value;
-  if (e.marcas) upd.customFields = { ...(existente.customFields && typeof existente.customFields === "object" ? existente.customFields : {}), ...e.marcas };
-  await db.from("leads").update(upd).eq("id", existente.id);
+  const agora = new Date().toISOString();
+  const marcas = e.marcas ? { ...(existente.customFields && typeof existente.customFields === "object" ? existente.customFields : {}), ...e.marcas } : undefined;
+  // Qual card anda: o que já está neste funil (o próprio lead ou a cópia visual dele). Se o lead só existe em OUTRO funil, o original fica
+  // onde está e a cópia visual entra/anda no funil da página.
+  const doFunil = String(existente.stageId || "").startsWith(`${etapa.funilId}-`) ? existente : (await db.from("leads").select(COLS).eq("tenant_id", tenantId).is("deleted_at", null).eq("customFields->>copia_de", existente.id).like("stageId", `${etapa.funilId}-%`).limit(1)).data?.[0];
+  const alvo = { stageId: etapa.stageId, pipelineId: etapa.pipelineId, status: etapa.status };
+  if (e.soAvanca) {
+    const atual = doFunil ? Number(String(doFunil.stageId).slice(etapa.funilId.length + 1)) : NaN;
+    if (!doFunil || doFunil.status === "Fechado" || (Number.isFinite(atual) && atual >= etapa.indice)) return { id: existente.id as string, criado: false, movido: false };
+  }
+  if (doFunil) {
+    await db.from("leads").update({ ...alvo, notes: comNota(doFunil.notes, e.nota), updated_at: agora, ...(e.value ? { value: e.value } : {}) }).eq("id", doFunil.id);
+    if (doFunil.id !== existente.id) await db.from("leads").update({ notes: comNota(existente.notes, e.nota), updated_at: agora, ...(marcas ? { customFields: marcas } : {}) }).eq("id", existente.id);
+    else if (marcas) await db.from("leads").update({ customFields: marcas }).eq("id", existente.id);
+    return { id: existente.id as string, criado: false, movido: true };
+  }
+  await db.from("leads").update({ notes: comNota(existente.notes, e.nota), updated_at: agora, ...(marcas ? { customFields: marcas } : {}) }).eq("id", existente.id);
+  try {
+    await db.from("leads").insert({
+      id: randomUUID(), tenant_id: tenantId, name: String(existente.name || e.name || "").slice(0, 200), email: existente.email || e.email || "", phone: existente.phone || e.phone || "",
+      company: existente.company || "", cnpj: existente.cnpj || "", city: existente.city || null, state: existente.state || null,
+      source: `Cópia visual · ${e.source}`.slice(0, 200), ...alvo, priority: "Média", value: e.value ?? 0, scoreIA: 50, notes: comNota("", e.nota),
+      date: agora.split("T")[0], customFields: { copia_de: existente.id, copia_visual: true },
+    });
+  } catch { /* sem como criar a cópia (ex.: índice de telefone da empresa): o original segue como está */ }
   return { id: existente.id as string, criado: false, movido: true };
 }
 

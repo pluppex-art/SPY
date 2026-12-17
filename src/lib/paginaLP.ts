@@ -47,7 +47,7 @@ export interface ConteudoLP {
   /** Chave secreta do endereço de webhook da página (plataforma de pagamento → SPY). */
   webhookToken: string;
   /** O que fazer com o lead a cada aviso da plataforma de pagamento: funil e etapa para onde ele vai. */
-  eventos: Partial<Record<EventoPagamento, { funilId: string; etapa: number }>>;
+  eventos: Partial<Record<EventoPagamento, { funilId: string; etapa: number; /** Só em "semPagar": depois de quantas horas sem pagar o lead muda de etapa. */ horas?: number }>>;
 }
 
 export const EVENTOS_PAGAMENTO = [
@@ -55,6 +55,7 @@ export const EVENTOS_PAGAMENTO = [
   { id: "aguardando", nome: "Gerou Pix ou boleto e ainda não pagou" },
   { id: "pagou", nome: "Pagou (compra aprovada)" },
   { id: "reembolsou", nome: "Pediu reembolso ou cancelou" },
+  { id: "semPagar", nome: "Passou o prazo e não pagou (ex.: Repescagem)" },
 ] as const;
 export type EventoPagamento = (typeof EVENTOS_PAGAMENTO)[number]["id"];
 
@@ -150,7 +151,8 @@ export function normalizarConteudoLP(raw: any): ConteudoLP {
       const f = String(r?.funilId ?? "");
       if (!/^[A-Za-z0-9_-]{1,80}$/.test(f)) return [];
       const n = Number(r?.etapa);
-      return [[id, { funilId: f, etapa: Number.isInteger(n) && n >= 0 && n <= 60 ? n : 0 }]];
+      const h = Number(r?.horas);
+      return [[id, { funilId: f, etapa: Number.isInteger(n) && n >= 0 && n <= 60 ? n : 0, ...(id === "semPagar" ? { horas: Number.isInteger(h) && h >= 1 && h <= 720 ? h : 24 } : {}) }]];
     })),
     funilEtapa: Number.isInteger(Number(raw?.funilEtapa)) && Number(raw?.funilEtapa) >= 0 && Number(raw?.funilEtapa) <= 60 ? Number(raw.funilEtapa) : 0,
   };

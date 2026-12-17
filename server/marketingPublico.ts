@@ -16,6 +16,7 @@ import { CAMPOS_PADRAO, normalizarCampos, telefoneBrValido, validarRespostas } f
 import { normalizarConteudoLP } from "../src/lib/paginaLP.js";
 import { sanitizarUtm } from "../src/lib/canalAquisicao.js";
 import { chaveDeOrigem } from "../src/lib/origemLead.js";
+import { cronAutorizado } from "./cronAuth.js";
 import { distribuirLead } from "./rodizioLeads.js";
 import { cartaoDaPagina, LEITOR_DE_LINK } from "./cartaoDaPagina.js";
 import { chaveDoEndereco } from "../src/lib/slugLP.js";
@@ -292,6 +293,39 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       res.json({ success: true, movido: !!r });
     } catch (e: any) {
       console.error("[lp/webhook]", e?.message);
+      res.status(500).json({ error: "Falha ao processar" });
+    }
+  });
+
+  /**
+   * Rotina do agendador (a cada poucos minutos): quem se inscreveu numa página e, passado o prazo da regra "Passou o prazo e não pagou",
+   * ainda não pagou (nem pediu reembolso) vai para o funil e a etapa da regra (ex.: Repescagem). Só avança o card, nunca volta.
+   */
+  app.get("/api/cron/lp-sem-pagamento", async (req, res) => {
+    try {
+      if (!db || !(await cronAutorizado(req, db))) return res.status(401).json({ error: "unauthorized" });
+      const { data: paginas } = await db.from("marketing_landing_pages").select("id,tenant_id,name,conteudo").eq("status", "published").is("deleted_at", null).limit(500);
+      let movidos = 0;
+      for (const lp of paginas ?? []) {
+        const c = normalizarConteudoLP(lp.conteudo);
+        const regra = c.eventos.semPagar;
+        if (!regra) continue;
+        const limite = Date.now() - (regra.horas ?? 24) * 3600_000, minimo = Date.now() - 30 * 86400_000;
+        const chaveOrigem = chaveDeOrigem({ pagina: lp.id }), chavePag = `pagamento_${String(lp.id).slice(0, 8)}`;
+        const { data: leads } = await db.from("leads").select("id,name,email,phone,customFields").eq("tenant_id", lp.tenant_id).is("deleted_at", null).not(`customFields->>${chaveOrigem}`, "is", null).limit(2000);
+        for (const l of leads ?? []) {
+          const cf: any = l.customFields && typeof l.customFields === "object" ? l.customFields : {};
+          if (cf.copia_de) continue;
+          const quando = Date.parse(String(cf[chaveOrigem] ?? ""));
+          if (!Number.isFinite(quando) || quando > limite || quando < minimo) continue;
+          if (["pagou", "reembolsou", "semPagar"].includes(String(cf[chavePag] ?? ""))) continue;
+          const r = await moverLeadParaEtapa(db, lp.tenant_id, { name: String(l.name ?? ""), email: l.email || undefined, phone: l.phone || undefined, source: `Landing page: ${lp.name}`, funil: { id: regra.funilId, etapa: regra.etapa }, soAvanca: true, nota: `Passou o prazo de ${regra.horas ?? 24}h e ainda não pagou (${lp.name}).`, marcas: { [chavePag]: "semPagar" } });
+          if (r?.movido) movidos++;
+        }
+      }
+      res.json({ success: true, movidos });
+    } catch (e: any) {
+      console.error("[lp/sem-pagamento]", e?.message);
       res.status(500).json({ error: "Falha ao processar" });
     }
   });
