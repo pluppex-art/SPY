@@ -190,16 +190,29 @@ export default function MarketingAnalytics() {
         </TabsList>
 
         <TabsContent value="geral" className="space-y-5">
-          {/* Do investimento ao retorno, na ordem do funil: o que entrou, o que saiu e o que voltou. */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <StatCard icon={Wallet} color="#ef4444" label="Investido" value={gastoMeta.carregando && gastoDosCanais === 0 ? "…" : formatCurrency(totalSpent)} sub={gastoMeta.erro && !usaMeta && gastoMeta.configurado ? "Meta Ads indisponível agora" : fonteGasto} hint="Quanto foi gasto em marketing no período: Meta Ads direto da conta de anúncios, outros canais pelo que foi lançado em Aquisição; sem isso, as despesas de marketing do Financeiro." />
-            <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub="novos no período" hint="Leads novos criados no período (todos os canais). A cópia visual de um card em outro funil não conta." />
-            <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead (CPL)" value={cac > 0 ? formatCurrency(cac) : "—"} sub={totalSpent > 0 ? `${formatCurrency(totalSpent)} ÷ ${leadsComGasto} lead(s)` : "lance os gastos para calcular"} hint="Investimento do período dividido pelos leads dos canais em que houve gasto (o gasto do Meta Ads, pelos leads do Meta)." />
-            <StatCard icon={Activity} color="#6366f1" label="Conversão" value={`${(totalLeads > 0 ? (fechados / totalLeads) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} sub="dos leads viram venda" hint="Vendas fechadas dividido pelos leads do período." />
-            <StatCard icon={Target} color="#10b981" label="Vendas" value={fechados} sub={fechados > 0 ? "leads com status Fechado" : "sem vendas no período"} hint="Leads do período com status Fechado." />
-            <StatCard icon={DollarSign} color="#f59e0b" label="Receita do marketing" value={formatCurrency(totalRevenue)} sub={fechados > 0 ? `ticket médio ${formatCurrency(avgDeal)}` : "—"} hint="Soma do valor dos leads fechados no período. Ticket médio = receita dividida pelas vendas." />
-            <StatCard icon={BarChart2} color="#0ea5e9" label="Custo por venda (CAC)" value={totalSpent > 0 && fechados > 0 ? formatCurrency(totalSpent / fechados) : "—"} sub={fechados > 0 ? `${fechados} venda(s)` : "sem vendas"} hint="Investimento dividido pelas vendas fechadas no período." />
-            <StatCard icon={PieChartIcon} color="#8b5cf6" label="Retorno (ROI)" value={totalSpent > 0 ? <>{roi.toFixed(1)}<span className="text-sm text-[var(--color-text-muted)]">x</span></> : "—"} sub={roi > 0 ? `cada R$ 1 investido volta R$ ${roi.toFixed(2).replace(".", ",")}` : "lance os gastos para calcular"} hint="Receita dividida pelo investimento do período." />
+          {/* Resumo: à esquerda a resposta principal (o dinheiro voltou?); à direita os números que explicam. */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+            <Card className="p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Retorno do período</p>
+                <p className="mt-2 text-4xl font-black text-[var(--color-text-primary)] tabular-nums">{totalSpent > 0 ? <>{roi.toFixed(1).replace(".", ",")}<span className="text-xl text-[var(--color-text-muted)]">x</span></> : "—"}</p>
+                <p className="mt-1 text-xs text-[var(--color-text-muted)]">{totalSpent > 0 ? (roi >= 1 ? `Cada R$ 1 investido voltou R$ ${roi.toFixed(2).replace(".", ",")}.` : "Ainda não voltou o que foi investido.") : "Lance ou conecte os gastos para calcular o retorno."}</p>
+              </div>
+              <dl className="mt-5 space-y-2 text-sm">
+                <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">Investido</dt><dd className="font-bold tabular-nums text-rose-500">{formatCurrency(totalSpent)}</dd></div>
+                <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">Receita</dt><dd className="font-bold tabular-nums text-emerald-500">{formatCurrency(totalRevenue)}</dd></div>
+                <div className="flex items-center justify-between border-t border-[var(--color-border-subtle,var(--color-border-default))] pt-2"><dt className="font-bold text-[var(--color-text-primary)]">Resultado</dt><dd className={`font-black tabular-nums ${totalRevenue - totalSpent >= 0 ? "text-emerald-500" : "text-rose-500"}`}>{formatCurrency(totalRevenue - totalSpent)}</dd></div>
+              </dl>
+              <p className="mt-3 text-[10px] text-[var(--color-text-faint)]">Investimento: {fonteGasto}.</p>
+            </Card>
+            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+              <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub="novos no período" hint="Leads novos criados no período (todos os canais). A cópia visual de um card em outro funil não conta." />
+              <StatCard icon={TrendingUp} color="#f43f5e" label="Custo por lead" value={cac > 0 ? formatCurrency(cac) : "—"} sub={totalSpent > 0 ? `${formatCurrency(totalSpent)} ÷ ${leadsComGasto} lead(s)` : "sem gasto lançado"} hint="Investimento do período dividido pelos leads dos canais em que houve gasto (o gasto do Meta Ads, pelos leads do Meta)." />
+              <StatCard icon={Activity} color="#6366f1" label="Conversão" value={`${(totalLeads > 0 ? (fechados / totalLeads) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} sub="dos leads viram venda" hint="Vendas fechadas dividido pelos leads do período." />
+              <StatCard icon={Target} color="#10b981" label="Vendas" value={fechados} sub={fechados > 0 ? "leads com status Fechado" : "sem vendas no período"} hint="Leads do período com status Fechado." />
+              <StatCard icon={DollarSign} color="#f59e0b" label="Ticket médio" value={fechados > 0 ? formatCurrency(avgDeal) : "—"} sub={fechados > 0 ? "por venda fechada" : "sem vendas ainda"} hint="Receita dividida pelas vendas fechadas." />
+              <StatCard icon={BarChart2} color="#0ea5e9" label="Custo por venda" value={totalSpent > 0 && fechados > 0 ? formatCurrency(totalSpent / fechados) : "—"} sub={fechados > 0 ? `${fechados} venda(s)` : "sem vendas"} hint="Investimento dividido pelas vendas fechadas no período (CAC)." />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
@@ -264,6 +277,23 @@ export default function MarketingAnalytics() {
               )}
             </Card>
           </div>
+          <Card className="p-4 sm:p-6">
+            <div className="flex items-center justify-between mb-1">
+              <h3 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2"><Megaphone className="w-4 h-4 text-[var(--color-primary-blue)]" /> Quais canais trazem resultado</h3>
+              <button type="button" onClick={() => setAba("canais")} className="text-[11px] font-bold text-[var(--color-primary-blue)] cursor-pointer bg-transparent border-none">ver tabela completa</button>
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)] mb-4">Os 5 canais com mais leads no período: quantos leads, quantas vendas e quanto custa cada lead.</p>
+            {canais.length === 0 ? <EmptyState icon={Users} title="Ainda não há leads no período" description="Quando os primeiros leads chegarem, os canais aparecem aqui." className="py-6" /> : (
+              <ul className="space-y-3">
+                {[...canais].sort((a, b) => b.leads - a.leads).slice(0, 5).map((c) => (
+                  <li key={c.nome} className="grid grid-cols-[110px_1fr_auto] sm:grid-cols-[140px_1fr_auto] items-center gap-3 text-xs">
+                    <span className="font-bold text-[var(--color-text-primary)] truncate">{c.nome}</span>
+                    <div className="h-2 rounded-full bg-[var(--color-surface-sunken)] overflow-hidden"><div className="h-full rounded-full bg-[var(--color-primary-blue)]" style={{ width: `${Math.max(3, (c.leads / maxLeadsCanal) * 100)}%` }} /></div>
+                    <span className="tabular-nums text-[var(--color-text-muted)] text-right whitespace-nowrap"><b className="text-[var(--color-text-primary)]">{c.leads}</b> lead(s) · <b className="text-emerald-500">{c.fechados}</b> venda(s){c.cpl > 0 ? ` · ${formatCurrency(c.cpl)}/lead` : ""}</span>
+                  </li>))}
+              </ul>
+            )}
+          </Card>
           {melhorCanal && <p className="text-xs text-[var(--color-text-muted)]">💡 Melhor conversão: <b className="text-[var(--color-text-primary)]">{melhorCanal.nome}</b> ({melhorCanal.taxa.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% dos leads viram venda). Veja todos na aba <button onClick={() => setAba("canais")} className="underline text-[var(--color-primary-blue)] font-bold">Canais</button>.</p>}
         </TabsContent>
 
