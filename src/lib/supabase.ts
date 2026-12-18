@@ -570,16 +570,16 @@ export async function createTenantAdmin(
  * empresas parceiras (editar/excluir), que precisa do id (não só do nome
  * usado por fetchTenants) e do nicho para pré-preencher o formulário de edição.
  */
-export async function fetchTenantsDetailed(): Promise<{ id: string; name: string; niche: string; primary_color: string | null; plan: string | null }[]> {
+export async function fetchTenantsDetailed(): Promise<{ id: string; name: string; niche: string; primary_color: string | null; plan: string | null; created_at?: string | null }[]> {
   if (!supabase) return [];
   try {
     const { data, error } = await supabase
       .from('tenants')
-      .select('id, name, niche, primary_color, plan')
+      .select('id, name, niche, primary_color, plan, created_at')
       .eq('status', 'Active')
       .order('name', { ascending: true });
     if (error || !data) return [];
-    return data as { id: string; name: string; niche: string; primary_color: string | null; plan: string | null }[];
+    return data as { id: string; name: string; niche: string; primary_color: string | null; plan: string | null; created_at?: string | null }[];
   } catch {
     return [];
   }

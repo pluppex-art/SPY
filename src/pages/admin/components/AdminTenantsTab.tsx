@@ -28,6 +28,17 @@ interface TenantItem {
   niche: string;
   primary_color?: string | null;
   status?: string;
+  created_at?: string | null;
+}
+
+/** "há 3 meses", "há 12 dias": quanto tempo a empresa é cliente. */
+function diasComoCliente(iso: string): string {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (!Number.isFinite(d) || d < 0) return "";
+  if (d < 1) return "hoje";
+  if (d < 31) return `há ${d} dia${d > 1 ? "s" : ""}`;
+  if (d < 365) { const m = Math.floor(d / 30); return `há ${m} ${m > 1 ? "meses" : "mês"}`; }
+  const a = Math.floor(d / 365); return `há ${a} ano${a > 1 ? "s" : ""}`;
 }
 
 const NICHES_LIST = [
@@ -495,6 +506,10 @@ export function AdminTenantsTab({
                       <span className="font-black text-[var(--color-text-primary)] block truncate">{resumoDoPlano(tenant.id).plano}</span>
                       <span className="text-[10px] text-[var(--color-text-muted)] block truncate">{resumoDoPlano(tenant.id).situacao}</span>
                     </div>
+                    <div className="shrink-0 text-right">
+                      <span className="text-[9px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider block">Cliente desde</span>
+                      <span className="font-black text-[var(--color-text-primary)] block">{tenant.created_at ? fmtDate(tenant.created_at) : "—"}</span>
+                    </div>
                     <button type="button" onClick={() => setPlanoDe(tenant)} aria-label={`Trocar o plano de ${tenant.name}`}
                       className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] text-[11px] font-bold text-[var(--color-text-primary)] cursor-pointer">
                       <Repeat className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" /> Trocar plano
@@ -579,6 +594,7 @@ export function AdminTenantsTab({
                   <th className="py-3 px-4">Organização / Tenant</th>
                   <th className="py-3 px-4">Nicho</th>
                   <th className="py-3 px-4">Plano</th>
+                  <th className="py-3 px-4">Cliente desde</th>
                   <th className="py-3 px-4">Módulos Ativos</th>
                   <th className="py-3 px-4">Segurança & RLS</th>
                   <th className="py-3 px-4">Status</th>
@@ -619,6 +635,10 @@ export function AdminTenantsTab({
                           <span className="font-bold text-[var(--color-text-primary)] block group-hover/plano:text-[var(--color-primary-blue)]">{resumoDoPlano(tenant.id).plano}</span>
                           <span className="text-[10px] text-[var(--color-text-muted)] block">{resumoDoPlano(tenant.id).situacao}</span>
                         </button>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-bold text-[var(--color-text-primary)] block">{tenant.created_at ? fmtDate(tenant.created_at) : "—"}</span>
+                        {tenant.created_at && <span className="text-[10px] text-[var(--color-text-muted)] block">{diasComoCliente(tenant.created_at)}</span>}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
