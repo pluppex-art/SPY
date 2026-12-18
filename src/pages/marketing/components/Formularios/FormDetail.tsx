@@ -167,10 +167,10 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
         ))}
       </div>
 
-      <div className="flex gap-1 p-1 bg-white/[0.03] border border-white/5 rounded-xl w-fit max-w-full overflow-x-auto scrollbar-none">
+      <div className="flex gap-1 p-1 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-xl w-fit max-w-full overflow-x-auto scrollbar-none">
         {TABS.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
-            className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all shrink-0 whitespace-nowrap ${tab === t.key ? "bg-white/10 text-white" : "text-slate-500 hover:text-slate-300"}`}>
+            className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all shrink-0 whitespace-nowrap ${tab === t.key ? "bg-[var(--color-surface-elevated)] shadow-sm text-[var(--color-text-primary)]" : "text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]"}`}>
             {t.icon} {t.label}
           </button>
         ))}
@@ -190,15 +190,15 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
           {/* Formulário criado no sistema: mostra as perguntas de verdade (o link público não pode ser embutido aqui). */}
           {tab === "visualizar" && !daPagina && form.hospedado && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-white/10 bg-white/[0.03]">
-                <p className="text-xs text-slate-300">{form.passoAPasso !== false ? "Passo a passo: uma pergunta por vez." : "Todas as perguntas na mesma tela."}</p>
-                <a href={form.previewUrl} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-orange-400 hover:underline inline-flex items-center gap-1 break-all">Abrir formulário <ExternalLink className="w-3 h-3" /></a>
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]">
+                <p className="text-xs text-[var(--color-text-muted)]">{form.passoAPasso !== false ? "Passo a passo: uma pergunta por vez." : "Todas as perguntas na mesma tela."}</p>
+                <a href={form.previewUrl} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-orange-500 hover:underline inline-flex items-center gap-1 break-all">Abrir formulário <ExternalLink className="w-3 h-3" /></a>
               </div>
               <ol className="space-y-2">
                 {normalizarCampos(form.campos).map((c, i) => (
-                  <li key={c.id} className="rounded-2xl border border-white/10 bg-[var(--color-surface-elevated)] p-3.5">
+                  <li key={c.id} className="rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-3.5">
                     <p className="text-sm font-bold text-[var(--color-text-primary)]">{i + 1}. {c.label}{c.obrigatorio ? " *" : ""}</p>
-                    {c.opcoes?.length ? <p className="text-xs text-slate-400 mt-1">{c.opcoes.join(" · ")}</p> : null}
+                    {c.opcoes?.length ? <p className="text-xs text-[var(--color-text-muted)] mt-1">{c.opcoes.join(" · ")}</p> : null}
                   </li>
                 ))}
               </ol>
@@ -218,7 +218,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
                       className={`flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all text-left ${
                         viewFormat === "passo_a_passo"
                           ? "bg-orange-600 text-white shadow-md"
-                          : "text-slate-400 hover:text-white"
+                          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
                       }`}
                     >
                       🏃 Passo a Passo (Corridinha)
@@ -229,7 +229,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
                       className={`flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all text-left ${
                         viewFormat === "scroll"
                           ? "bg-orange-600 text-white shadow-md"
-                          : "text-slate-400 hover:text-white"
+                          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
                       }`}
                     >
                       📜 Scroll Contínuo (Google Forms)
@@ -240,7 +240,7 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
                       className={`flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all text-left ${
                         viewFormat === "iframe"
                           ? "bg-orange-600 text-white shadow-md"
-                          : "text-slate-400 hover:text-white"
+                          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
                       }`}
                     >
                       📱 Iframe Real
@@ -250,24 +250,24 @@ export function FormDetail({ form, tenantId }: { form: FormDefinition; tenantId:
 
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   <a href={form.previewUrl} target="_blank" rel="noopener noreferrer"
-                    className="text-[11px] font-bold text-orange-400 hover:underline inline-flex items-center gap-1 break-all min-w-0">
+                    className="text-[11px] font-bold text-orange-500 hover:underline inline-flex items-center gap-1 break-all min-w-0">
                     {form.previewUrl} <ExternalLink className="w-3 h-3" />
                   </a>
                   {viewFormat === "iframe" && (
                     <button onClick={() => setIframeKey(k => k + 1)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-black text-slate-300 hover:text-white uppercase tracking-widest transition-all">
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-lg text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] uppercase tracking-widest transition-all">
                       <RefreshCw className="w-3 h-3" /> Recarregar
                     </button>
                   )}
                 </div>
                 <details className="mt-3 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
-                  <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest text-slate-300">Receber os leads deste formulário em Vendas</summary>
-                  <p className="text-[11px] text-slate-400 mt-2">Faça o seu formulário (no site ou em outra ferramenta) enviar os dados para o endereço abaixo. O lead entra em Vendas com a origem “{form.source}” e quem já existe é só atualizado.</p>
-                  <pre className="mt-2 text-[10px] font-mono whitespace-pre-wrap break-all p-2 rounded-lg bg-slate-900 text-slate-300">{`POST ${typeof window !== "undefined" ? window.location.origin : ""}/api/public/forms/${form.id}/submit
+                  <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Receber os leads deste formulário em Vendas</summary>
+                  <p className="text-[11px] text-[var(--color-text-muted)] mt-2">Faça o seu formulário (no site ou em outra ferramenta) enviar os dados para o endereço abaixo. O lead entra em Vendas com a origem “{form.source}” e quem já existe é só atualizado.</p>
+                  <pre className="mt-2 text-[10px] font-mono whitespace-pre-wrap break-all p-2 rounded-lg bg-slate-900 text-[var(--color-text-muted)]">{`POST ${typeof window !== "undefined" ? window.location.origin : ""}/api/public/forms/${form.id}/submit
 Content-Type: application/json
 
 { "name": "Maria Silva", "phone": "63999990000", "email": "maria@exemplo.com", "message": "texto livre" }`}</pre>
-                  <p className="text-[11px] text-slate-500 mt-2">Obrigatório: nome e (WhatsApp ou e-mail). Qualquer outro campo de texto vira nota do lead. Inclua um campo escondido chamado <code>website</code> vazio: se vier preenchido, o envio é descartado como spam.</p>
+                  <p className="text-[11px] text-[var(--color-text-faint)] mt-2">Obrigatório: nome e (WhatsApp ou e-mail). Qualquer outro campo de texto vira nota do lead. Inclua um campo escondido chamado <code>website</code> vazio: se vier preenchido, o envio é descartado como spam.</p>
                 </details>
               </div>
 
@@ -278,10 +278,10 @@ Content-Type: application/json
                     {/* Header / Progress */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-orange-400">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-orange-500">
                           Etapa {currentStep + 1} de {stepsList.length}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400">
+                        <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
                           {Math.round(((currentStep + 1) / stepsList.length) * 100)}% concluído
                         </span>
                       </div>
@@ -296,10 +296,10 @@ Content-Type: application/json
                     {/* Step Content */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
                       <div className="space-y-1">
-                        <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">
+                        <span className="text-[10px] font-black text-orange-500 uppercase tracking-widest">
                           {stepsList[currentStep]?.subtitle}
                         </span>
-                        <h4 className="text-lg font-black text-white">
+                        <h4 className="text-lg font-black text-[var(--color-text-primary)]">
                           {stepsList[currentStep]?.title}
                         </h4>
                       </div>
@@ -307,13 +307,13 @@ Content-Type: application/json
                       {currentStep === 0 && (
                         <div className="space-y-3">
                           <div>
-                            <label className="text-[10px] font-bold uppercase text-slate-400">Seu Nome Completo</label>
+                            <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">Seu Nome Completo</label>
                             <input
                               type="text"
                               value={stepData.nome}
                               onChange={e => setStepData({ ...stepData, nome: e.target.value })}
                               placeholder="Ex: João da Silva"
-                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:border-orange-500 outline-none"
+                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-[var(--color-text-primary)] text-sm focus:border-orange-500 outline-none"
                             />
                           </div>
                         </div>
@@ -322,23 +322,23 @@ Content-Type: application/json
                       {currentStep === 1 && (
                         <div className="space-y-3">
                           <div>
-                            <label className="text-[10px] font-bold uppercase text-slate-400">E-mail Principal</label>
+                            <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">E-mail Principal</label>
                             <input
                               type="email"
                               value={stepData.email}
                               onChange={e => setStepData({ ...stepData, email: e.target.value })}
                               placeholder="joao@empresa.com.br"
-                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:border-orange-500 outline-none"
+                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-[var(--color-text-primary)] text-sm focus:border-orange-500 outline-none"
                             />
                           </div>
                           <div>
-                            <label className="text-[10px] font-bold uppercase text-slate-400">WhatsApp / Telefone</label>
+                            <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">WhatsApp / Telefone</label>
                             <input
                               type="text"
                               value={stepData.telefone}
                               onChange={e => setStepData({ ...stepData, telefone: e.target.value })}
                               placeholder="(11) 99999-9999"
-                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:border-orange-500 outline-none"
+                              className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-[var(--color-text-primary)] text-sm focus:border-orange-500 outline-none"
                             />
                           </div>
                         </div>
@@ -358,13 +358,13 @@ Content-Type: application/json
                               onClick={() => setStepData({ ...stepData, perfil: item.value })}
                               className={`p-3.5 rounded-xl border text-left transition-all ${
                                 stepData.perfil === item.value
-                                  ? "bg-orange-500/20 border-orange-500 ring-1 ring-orange-500/40 text-white"
-                                  : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                                  ? "bg-orange-500/20 border-orange-500 ring-1 ring-orange-500/40 text-[var(--color-text-primary)]"
+                                  : "bg-slate-950 border-slate-800 text-[var(--color-text-muted)] hover:border-slate-700"
                               }`}
                             >
                               <div className="text-xl mb-1">{item.icon}</div>
-                              <div className="text-xs font-black text-white">{item.label}</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">{item.desc}</div>
+                              <div className="text-xs font-black text-[var(--color-text-primary)]">{item.label}</div>
+                              <div className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{item.desc}</div>
                             </button>
                           ))}
                         </div>
@@ -372,13 +372,13 @@ Content-Type: application/json
 
                       {currentStep === 3 && (
                         <div className="space-y-3">
-                          <p className="text-xs text-slate-300 leading-relaxed">
+                          <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
                             Confirme o envio da sua inscrição para entrar imediatamente no pipeline comercial e receber o atendimento de um SDR qualificado.
                           </p>
-                          <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1 text-xs text-slate-400">
-                            <div><strong className="text-white">Nome:</strong> {stepData.nome || "Não informado"}</div>
-                            <div><strong className="text-white">Contato:</strong> {stepData.email || "—"} | {stepData.telefone || "—"}</div>
-                            <div><strong className="text-white">Perfil:</strong> {stepData.perfil || "—"}</div>
+                          <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1 text-xs text-[var(--color-text-muted)]">
+                            <div><strong className="text-[var(--color-text-primary)]">Nome:</strong> {stepData.nome || "Não informado"}</div>
+                            <div><strong className="text-[var(--color-text-primary)]">Contato:</strong> {stepData.email || "—"} | {stepData.telefone || "—"}</div>
+                            <div><strong className="text-[var(--color-text-primary)]">Perfil:</strong> {stepData.perfil || "—"}</div>
                           </div>
                         </div>
                       )}
@@ -389,7 +389,7 @@ Content-Type: application/json
                           type="button"
                           disabled={currentStep === 0}
                           onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
-                          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all"
+                          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none text-[var(--color-text-primary)] rounded-xl text-xs font-black uppercase tracking-wider transition-all"
                         >
                           ← Voltar
                         </button>
@@ -409,7 +409,7 @@ Content-Type: application/json
                               toast.info("Pré-visualização: nada foi enviado. Os leads reais chegam pelo formulário publicado.");
                               setCurrentStep(0);
                             }}
-                            className="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg"
+                            className="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-[var(--color-text-primary)] rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg"
                           >
                             ✓ Testar envio (pré-visualização)
                           </button>
@@ -424,38 +424,38 @@ Content-Type: application/json
               {viewFormat === "scroll" && (
                 <div className="rounded-2xl border border-slate-700 bg-slate-950 p-6 shadow-2xl space-y-6 max-w-2xl mx-auto">
                   <div className="border-b border-slate-800 pb-4">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-orange-400">Formulário Contínuo</span>
-                    <h3 className="text-xl font-black text-white mt-1">{form.name}</h3>
-                    <p className="text-xs text-slate-400 mt-1">{form.description}</p>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-orange-500">Formulário Contínuo</span>
+                    <h3 className="text-xl font-black text-[var(--color-text-primary)] mt-1">{form.name}</h3>
+                    <p className="text-xs text-[var(--color-text-muted)] mt-1">{form.description}</p>
                   </div>
 
                   <div className="space-y-5">
                     {/* Seção 1 */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">1. Identificação & Contato</h4>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">1. Identificação & Contato</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[10px] font-bold uppercase text-slate-400">Nome Completo *</label>
+                          <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">Nome Completo *</label>
                           <input
                             type="text"
                             placeholder="Seu nome"
-                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white text-xs focus:border-orange-500 outline-none"
+                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[var(--color-text-primary)] text-xs focus:border-orange-500 outline-none"
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold uppercase text-slate-400">E-mail *</label>
+                          <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">E-mail *</label>
                           <input
                             type="email"
                             placeholder="seuemail@empresa.com"
-                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white text-xs focus:border-orange-500 outline-none"
+                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[var(--color-text-primary)] text-xs focus:border-orange-500 outline-none"
                           />
                         </div>
                         <div className="sm:col-span-2">
-                          <label className="text-[10px] font-bold uppercase text-slate-400">WhatsApp / Telefone com DDD *</label>
+                          <label className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">WhatsApp / Telefone com DDD *</label>
                           <input
                             type="text"
                             placeholder="(11) 98888-8888"
-                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white text-xs focus:border-orange-500 outline-none"
+                            className="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[var(--color-text-primary)] text-xs focus:border-orange-500 outline-none"
                           />
                         </div>
                       </div>
@@ -463,7 +463,7 @@ Content-Type: application/json
 
                     {/* Seção 2 */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">2. Perfil e Momento Atual</h4>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">2. Perfil e Momento Atual</h4>
                       <div className="space-y-2">
                         {[
                           "Tenho uma ideia de negócio e quero começar do jeito certo",
@@ -481,11 +481,11 @@ Content-Type: application/json
 
                     {/* Seção 3 */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">3. Mensagem ou Detalhes Adicionais</h4>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">3. Mensagem ou Detalhes Adicionais</h4>
                       <textarea
                         rows={3}
                         placeholder="Conte brevemente sobre o seu momento comercial..."
-                        className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-xs focus:border-orange-500 outline-none resize-none"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-[var(--color-text-primary)] text-xs focus:border-orange-500 outline-none resize-none"
                       />
                     </div>
 
@@ -503,7 +503,7 @@ Content-Type: application/json
               {/* Modo: Iframe Real */}
               {viewFormat === "iframe" && (
                 <div className="rounded-2xl overflow-hidden border border-white/8 bg-[var(--color-surface)]">
-                  <div className="flex items-center gap-2 px-4 py-3 bg-white/[0.03] border-b border-white/5">
+                  <div className="flex items-center gap-2 px-4 py-3 bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-default)]">
                     <div className="flex gap-1.5">
                       <div className="w-3 h-3 rounded-full bg-rose-500/60" />
                       <div className="w-3 h-3 rounded-full bg-amber-500/60" />
@@ -511,8 +511,8 @@ Content-Type: application/json
                     </div>
                     <div className="flex-1 flex justify-center">
                       <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-md">
-                        <Smartphone className="w-3 h-3 text-slate-500" />
-                        <span className="text-[10px] text-slate-400 font-medium">{form.previewUrl}</span>
+                        <Smartphone className="w-3 h-3 text-[var(--color-text-faint)]" />
+                        <span className="text-[10px] text-[var(--color-text-muted)] font-medium">{form.previewUrl}</span>
                       </div>
                     </div>
                   </div>
@@ -545,38 +545,38 @@ Content-Type: application/json
             <div className="space-y-5">
               {nextSdr && (
                 <div className="flex items-center gap-4 p-5 bg-emerald-500/5 border border-emerald-500/15 rounded-2xl">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-xs font-black text-white shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-xs font-black text-[var(--color-text-primary)] shrink-0">
                     {nextSdr.nome.split(" ").map((n: string) => n[0]).join("").substring(0, 2)}
                   </div>
                   <div className="flex-1">
-                    <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mb-0.5">Próximo na fila</p>
-                    <p className="text-sm font-black text-white">{nextSdr.nome}</p>
-                    <p className="text-[10px] text-slate-500">{nextSdr.phone ? `${nextSdr.phone} · ` : ""}Lead #{config.current_index + 1}</p>
+                    <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-0.5">Próximo na fila</p>
+                    <p className="text-sm font-black text-[var(--color-text-primary)]">{nextSdr.nome}</p>
+                    <p className="text-[10px] text-[var(--color-text-faint)]">{nextSdr.phone ? `${nextSdr.phone} · ` : ""}Lead #{config.current_index + 1}</p>
                   </div>
                   <button onClick={() => saveConfig({ ...config, current_index: 0 })} disabled={saving}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-black text-slate-400 hover:text-white hover:bg-white/10 transition-all uppercase tracking-widest disabled:opacity-50">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-[var(--color-border-default)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-white/10 transition-all uppercase tracking-widest disabled:opacity-50">
                     <RotateCcw className="w-3 h-3" /> Reset
                   </button>
                 </div>
               )}
 
-              <div className="bg-[var(--color-surface-elevated)]/80 border border-white/5 rounded-2xl overflow-hidden">
-                <div className="flex items-center gap-3 p-5 border-b border-white/5">
+              <div className="bg-[var(--color-surface-elevated)]/80 border border-[var(--color-border-default)] rounded-2xl overflow-hidden">
+                <div className="flex items-center gap-3 p-5 border-b border-[var(--color-border-default)]">
                   <div className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/20">
-                    <Users className="w-3.5 h-3.5 text-orange-400" />
+                    <Users className="w-3.5 h-3.5 text-orange-500" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-[11px] font-black text-white uppercase tracking-widest">{tipoEquipe === "SDR" ? "SDRs no Rodízio" : "Vendedores no Rodízio"}</h3>
-                    <p className="text-[10px] text-slate-500 mt-0.5">{tipoEquipe === "SDR" ? "Cada lead novo vai para o próximo SDR ligado abaixo." : "Sem SDR cadastrado: cada lead novo vai para o próximo vendedor ligado abaixo."}</p>
+                    <h3 className="text-[11px] font-black text-[var(--color-text-primary)] uppercase tracking-widest">{tipoEquipe === "SDR" ? "SDRs no Rodízio" : "Vendedores no Rodízio"}</h3>
+                    <p className="text-[10px] text-[var(--color-text-faint)] mt-0.5">{tipoEquipe === "SDR" ? "Cada lead novo vai para o próximo SDR ligado abaixo." : "Sem SDR cadastrado: cada lead novo vai para o próximo vendedor ligado abaixo."}</p>
                   </div>
-                  {saving && <RefreshCw className="w-4 h-4 text-slate-500 animate-spin" />}
+                  {saving && <RefreshCw className="w-4 h-4 text-[var(--color-text-faint)] animate-spin" />}
                 </div>
                 {loading ? (
-                  <div className="p-10 flex justify-center"><RefreshCw className="w-5 h-5 text-slate-600 animate-spin" /></div>
+                  <div className="p-10 flex justify-center"><RefreshCw className="w-5 h-5 text-[var(--color-text-faint)] animate-spin" /></div>
                 ) : sdrs.length === 0 ? (
                   <div className="p-10 flex flex-col items-center gap-2 opacity-40">
-                    <Users className="w-8 h-8 text-slate-600" />
-                    <p className="text-xs font-black text-slate-500 uppercase">Nenhum SDR ou vendedor ativo</p>
+                    <Users className="w-8 h-8 text-[var(--color-text-faint)]" />
+                    <p className="text-xs font-black text-[var(--color-text-faint)] uppercase">Nenhum SDR ou vendedor ativo</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.04]">
@@ -586,20 +586,20 @@ Content-Type: application/json
                       const initials = sdr.nome.split(" ").map((n: string) => n[0]).join("").substring(0, 2);
                       return (
                         <div key={sdr.id} className={`flex items-center gap-4 px-5 py-4 transition-opacity ${isActive ? "" : "opacity-40"}`}>
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-[10px] font-black text-white shrink-0">{initials}</div>
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-[10px] font-black text-[var(--color-text-primary)] shrink-0">{initials}</div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-black text-white">{sdr.nome}</span>
+                              <span className="text-sm font-black text-[var(--color-text-primary)]">{sdr.nome}</span>
                               {isNext && isActive && (
-                                <span className="text-[9px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase flex items-center gap-1">
+                                <span className="text-[9px] font-black text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase flex items-center gap-1">
                                   <CheckCircle2 className="w-2.5 h-2.5" /> Próximo
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-slate-500 mt-0.5">{sdr.phone}</p>
+                            <p className="text-[10px] text-[var(--color-text-faint)] mt-0.5">{sdr.phone}</p>
                           </div>
                           <button onClick={() => toggleSdr(sdr.id)} disabled={saving}>
-                            {isActive ? <ToggleRight className="w-7 h-7 text-emerald-400" /> : <ToggleLeft className="w-7 h-7 text-slate-600" />}
+                            {isActive ? <ToggleRight className="w-7 h-7 text-emerald-500" /> : <ToggleLeft className="w-7 h-7 text-[var(--color-text-faint)]" />}
                           </button>
                         </div>
                       );
@@ -609,9 +609,9 @@ Content-Type: application/json
               </div>
 
               <div className="flex items-center justify-between">
-                <p className="text-[10px] text-slate-600">Salvo no Supabase · Sincronizado em tempo real.</p>
+                <p className="text-[10px] text-[var(--color-text-faint)]">Salvo no Supabase · Sincronizado em tempo real.</p>
                 <Link to="/app/configuracoes/crm/rodizio"
-                  className="flex items-center gap-1.5 text-[10px] text-slate-500 hover:text-white font-black uppercase tracking-widest transition-colors">
+                  className="flex items-center gap-1.5 text-[10px] text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] font-black uppercase tracking-widest transition-colors">
                   <Settings className="w-3 h-3" /> Config. Avançada
                 </Link>
               </div>
@@ -620,25 +620,25 @@ Content-Type: application/json
 
           {tab === "leads" && (
             <div className="space-y-4">
-              <div className="bg-[var(--color-surface-elevated)]/80 border border-white/5 rounded-2xl overflow-hidden">
-                <div className="flex items-center gap-3 p-5 border-b border-white/5">
+              <div className="bg-[var(--color-surface-elevated)]/80 border border-[var(--color-border-default)] rounded-2xl overflow-hidden">
+                <div className="flex items-center gap-3 p-5 border-b border-[var(--color-border-default)]">
                   <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20">
                     <FileText className="w-3.5 h-3.5 text-blue-400" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-[11px] font-black text-white uppercase tracking-widest">Últimas Inscrições</h3>
-                    <p className="text-[10px] text-slate-500 mt-0.5">Quem preencheu este formulário</p>
+                    <h3 className="text-[11px] font-black text-[var(--color-text-primary)] uppercase tracking-widest">Últimas Inscrições</h3>
+                    <p className="text-[10px] text-[var(--color-text-faint)] mt-0.5">Quem preencheu este formulário</p>
                   </div>
-                  <button onClick={loadAll} disabled={loading} className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/5 transition-colors">
-                    <RefreshCw className={`w-4 h-4 text-slate-500 ${loading ? "animate-spin" : ""}`} />
+                  <button onClick={loadAll} disabled={loading} className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] hover:bg-white/5 transition-colors">
+                    <RefreshCw className={`w-4 h-4 text-[var(--color-text-faint)] ${loading ? "animate-spin" : ""}`} />
                   </button>
                 </div>
                 {loading ? (
-                  <div className="p-10 flex justify-center"><RefreshCw className="w-5 h-5 text-slate-600 animate-spin" /></div>
+                  <div className="p-10 flex justify-center"><RefreshCw className="w-5 h-5 text-[var(--color-text-faint)] animate-spin" /></div>
                 ) : recentLeads.length === 0 ? (
                   <div className="p-10 flex flex-col items-center gap-2 opacity-40">
-                    <FileText className="w-8 h-8 text-slate-600" />
-                    <p className="text-xs font-black text-slate-500 uppercase">Nenhuma inscrição ainda</p>
+                    <FileText className="w-8 h-8 text-[var(--color-text-faint)]" />
+                    <p className="text-xs font-black text-[var(--color-text-faint)] uppercase">Nenhuma inscrição ainda</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.04]">
@@ -647,14 +647,14 @@ Content-Type: application/json
                       const dt = new Date(lead.created_at);
                       return (
                         <div key={i} className="flex items-center gap-4 px-5 py-3.5">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-[10px] font-black text-white shrink-0">{initials}</div>
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-[10px] font-black text-[var(--color-text-primary)] shrink-0">{initials}</div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-black text-white truncate">{lead.name}</p>
-                            <p className="text-[10px] text-slate-500 truncate">{lead.email}{lead.seller ? ` · com ${lead.seller}` : ""}</p>
+                            <p className="text-sm font-black text-[var(--color-text-primary)] truncate">{lead.name}</p>
+                            <p className="text-[10px] text-[var(--color-text-faint)] truncate">{lead.email}{lead.seller ? ` · com ${lead.seller}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <p className="text-[11px] font-bold text-white">{dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</p>
-                            <p className="text-[10px] text-slate-500">{dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
+                            <p className="text-[11px] font-bold text-[var(--color-text-primary)]">{dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</p>
+                            <p className="text-[10px] text-[var(--color-text-faint)]">{dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
                           </div>
                         </div>
                       );
@@ -663,7 +663,7 @@ Content-Type: application/json
                 )}
               </div>
               <Link to="/app/pipeline"
-                className="flex items-center justify-center gap-2 w-full p-3 bg-white/[0.03] border border-white/5 rounded-xl text-[11px] font-black text-slate-400 hover:text-white hover:bg-white/[0.06] transition-all uppercase tracking-widest">
+                className="flex items-center justify-center gap-2 w-full p-3 bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-xl text-[11px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-white/[0.06] transition-all uppercase tracking-widest">
                 Ver todos na Central de Vendas <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>

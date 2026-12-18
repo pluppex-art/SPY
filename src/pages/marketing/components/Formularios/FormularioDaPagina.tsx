@@ -63,23 +63,23 @@ export function FormularioDaPagina({ form }: { form: { id: string; name: string;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-white/10 bg-white/[0.03]">
-        <p className="text-xs text-slate-300">Este formulário é o da página <b>{pg?.nome || form.name.replace(/^Formulário — /, "")}</b>. {controla ? "Vale o que está na aba Campos e botão." : "Para mudar os campos ou o botão, use a aba Campos e botão."}{controla && <> <button type="button" onClick={voltarAoOriginal} disabled={trocando} className="underline font-bold text-orange-400 disabled:opacity-50">Voltar ao formulário original</button></>}</p>
-        <a href={`${form.previewUrl.startsWith("http") ? form.previewUrl : `https://${form.previewUrl}`}${form.previewUrl.includes("?") ? "&" : "?"}previa=1`} target="_blank" rel="noopener noreferrer" className="text-[11px] font-bold text-orange-400 hover:underline inline-flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)]">
+        <p className="text-xs text-[var(--color-text-muted)]">Este formulário é o da página <b>{pg?.nome || form.name.replace(/^Formulário — /, "")}</b>. {controla ? "Vale o que está na aba Campos e botão." : "Para mudar os campos ou o botão, use a aba Campos e botão."}{controla && <> <button type="button" onClick={voltarAoOriginal} disabled={trocando} className="underline font-bold text-orange-500 disabled:opacity-50">Voltar ao formulário original</button></>}</p>
+        <a href={`${form.previewUrl.startsWith("http") ? form.previewUrl : `https://${form.previewUrl}`}${form.previewUrl.includes("?") ? "&" : "?"}previa=1`} target="_blank" rel="noopener noreferrer" className="text-[11px] font-bold text-orange-500 hover:underline inline-flex items-center gap-1">
           Abrir a página em modo prévia <ExternalLink className="w-3 h-3" />
         </a>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-[var(--color-surface-elevated)] p-4">
+      <div className="rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-4">
         <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-3">Campos que a página pede ({campos.length})</p>
-        {campos.length === 0 ? <p className="text-xs text-slate-400">{pg ? "A página não tem campos de formulário." : "Carregando…"}</p> : (
+        {campos.length === 0 ? <p className="text-xs text-[var(--color-text-muted)]">{pg ? "A página não tem campos de formulário." : "Carregando…"}</p> : (
           <ul className="divide-y divide-white/5">
             {campos.map((c) => (
               <li key={c.id} className="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-sm font-semibold text-[var(--color-text-primary)]">{c.label}</span>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-white/5 text-slate-400">{TIPO[c.tipo] || c.tipo}</span>
-                {c.obrigatorio && <span className="text-[10px] font-black uppercase tracking-wider text-rose-400">Obrigatório</span>}
-                {c.tipo === "opcoes" && c.opcoes?.length ? <span className="text-xs text-slate-400">{c.opcoes.join(" · ")}</span> : null}
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-white/5 text-[var(--color-text-muted)]">{TIPO[c.tipo] || c.tipo}</span>
+                {c.obrigatorio && <span className="text-[10px] font-black uppercase tracking-wider text-rose-500">Obrigatório</span>}
+                {c.tipo === "opcoes" && c.opcoes?.length ? <span className="text-xs text-[var(--color-text-muted)]">{c.opcoes.join(" · ")}</span> : null}
               </li>
             ))}
           </ul>
@@ -87,10 +87,10 @@ export function FormularioDaPagina({ form }: { form: { id: string; name: string;
       </div>
 
       {falha && <p className="text-xs text-amber-400 p-3 rounded-xl border border-amber-500/20 bg-amber-500/5">{falha} A página precisa estar Online para aparecer aqui.</p>}
-      {!pg && !falha && <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>}
+      {!pg && !falha && <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-muted)]" /></div>}
       {pg?.html && (
-        <div className="rounded-2xl overflow-hidden border border-white/10">
-          <div className="flex items-center gap-2 px-4 py-2 bg-white/[0.03] border-b border-white/5 text-[10px] text-slate-400"><ShieldCheck className="w-3.5 h-3.5" /> Prévia da página como ela está no ar. Nada é enviado nem contado.</div>
+        <div className="rounded-2xl overflow-hidden border border-[var(--color-border-default)]">
+          <div className="flex items-center gap-2 px-4 py-2 bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-default)] text-[10px] text-[var(--color-text-muted)]"><ShieldCheck className="w-3.5 h-3.5" /> Prévia da página como ela está no ar. Nada é enviado nem contado.</div>
           <iframe key={versao} ref={frame} title={form.name} srcDoc={montarDocumento(pg.html, { videoUrl: pg.videoUrl, pdfUrl: pg.pdfUrl, formulario: pg.formulario })} sandbox="allow-scripts allow-forms" className="w-full bg-white" style={{ height: "620px", border: "none" }} />
         </div>
       )}
