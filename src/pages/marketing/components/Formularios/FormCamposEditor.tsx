@@ -67,36 +67,36 @@ export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-        <span className="text-[11px] text-slate-400">Link para divulgar:</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] p-3">
+        <span className="text-[11px] text-[var(--color-text-muted)]">Link para divulgar:</span>
         <code className="text-[11px] text-orange-300 break-all">{link}</code>
-        <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado."))} className="text-[11px] font-bold text-slate-300 hover:text-white flex items-center gap-1"><Copy className="w-3.5 h-3.5" />Copiar</button>
+        <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado."))} className="text-[11px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] flex items-center gap-1"><Copy className="w-3.5 h-3.5" />Copiar</button>
       </div>
 
-      {idPagina && !controlado && <p className="text-xs text-slate-300 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3">Hoje a página usa o formulário que veio dentro dela. Ao <b>salvar</b>, passa a usar estas perguntas, este botão e este formato.</p>}
+      {idPagina && !controlado && <p className="text-xs text-[var(--color-text-muted)] rounded-xl border border-orange-500/30 bg-orange-500/5 p-3">Hoje a página usa o formulário que veio dentro dela. Ao <b>salvar</b>, passa a usar estas perguntas, este botão e este formato.</p>}
 
       <CamposLista campos={campos} setCampos={setCampos} />
 
       {idPagina && (
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-3">
+        <div className="rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] p-3 space-y-3">
           <div className="grid sm:grid-cols-[1fr_auto] gap-3">
-            <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Texto do botão</label><input className={input + " mt-1"} value={botao.texto} maxLength={60} onChange={(e) => setBotao({ ...botao, texto: e.target.value })} placeholder={atualNaPagina || "Enviar"} /></div>
-            <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cor do botão</label>
+            <div><label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Texto do botão</label><input className={input + " mt-1"} value={botao.texto} maxLength={60} onChange={(e) => setBotao({ ...botao, texto: e.target.value })} placeholder={atualNaPagina || "Enviar"} /></div>
+            <div><label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Cor do botão</label>
               <div className="flex items-center gap-2 mt-1 h-9">
-                <input type="color" value={botao.cor || "#22c55e"} onChange={(e) => setBotao({ ...botao, cor: e.target.value })} aria-label="Cor do botão" className="h-9 w-14 rounded-lg border border-white/10 bg-transparent cursor-pointer" />
-                {botao.cor ? <button type="button" onClick={() => setBotao({ ...botao, cor: "" })} className="text-[11px] font-bold text-orange-400 hover:underline">Usar a da página</button> : <span className="text-[11px] text-slate-400">A da página</span>}
+                <input type="color" value={botao.cor || "#22c55e"} onChange={(e) => setBotao({ ...botao, cor: e.target.value })} aria-label="Cor do botão" className="h-9 w-14 rounded-lg border border-[var(--color-border-default)] bg-transparent cursor-pointer" />
+                {botao.cor ? <button type="button" onClick={() => setBotao({ ...botao, cor: "" })} className="text-[11px] font-bold text-orange-500 hover:underline">Usar a da página</button> : <span className="text-[11px] text-[var(--color-text-muted)]">A da página</span>}
               </div>
             </div>
           </div>
-          <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Texto abaixo do botão</label><input className={input + " mt-1"} value={botao.nota} maxLength={200} onChange={(e) => setBotao({ ...botao, nota: e.target.value })} placeholder="Deixe vazio para manter o que a página já tem" /></div>
+          <div><label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Texto abaixo do botão</label><input className={input + " mt-1"} value={botao.nota} maxLength={200} onChange={(e) => setBotao({ ...botao, nota: e.target.value })} placeholder="Deixe vazio para manter o que a página já tem" /></div>
         </div>
       )}
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mensagem depois de enviar</label><input className={input + " mt-1"} value={mensagem} maxLength={300} onChange={(e) => setMensagem(e.target.value)} placeholder="Recebemos suas informações! Em breve entraremos em contato." /></div>
-        <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Formato</label>
+        <div><label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Mensagem depois de enviar</label><input className={input + " mt-1"} value={mensagem} maxLength={300} onChange={(e) => setMensagem(e.target.value)} placeholder="Recebemos suas informações! Em breve entraremos em contato." /></div>
+        <div><label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Formato</label>
           <div className="grid grid-cols-2 gap-2 mt-1">
-            {[["Passo a passo", true], ["Tudo na mesma página", false]].map(([n, v]) => <button key={String(n)} type="button" onClick={() => setPassoAPasso(v as boolean)} className={`h-9 rounded-lg border text-[11px] font-bold ${passoAPasso === v ? "border-orange-500 bg-orange-500/15 text-white" : "border-white/10 text-slate-400"}`}>{n as string}</button>)}
+            {[["Passo a passo", true], ["Tudo na mesma página", false]].map(([n, v]) => <button key={String(n)} type="button" onClick={() => setPassoAPasso(v as boolean)} className={`h-9 rounded-lg border text-[11px] font-bold ${passoAPasso === v ? "border-orange-500 bg-orange-500/15 text-[var(--color-text-primary)]" : "border-[var(--color-border-default)] text-[var(--color-text-muted)]"}`}>{n as string}</button>)}
           </div>
         </div>
       </div>

@@ -18,9 +18,9 @@ interface NovoFormularioModalProps {
   onSave: (payload: NovoFormularioPayload) => void | Promise<void>;
 }
 
-const labelClass = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
+const labelClass = "text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider";
 const inputClass =
-  "w-full bg-[var(--color-surface)] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all";
+  "w-full bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-xl px-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all";
 
 export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioModalProps) {
   const [name, setName] = useState("");
@@ -56,11 +56,11 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
       title={
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center mt-0.5">
-            <FileText className="w-4 h-4 text-orange-400" />
+            <FileText className="w-4 h-4 text-orange-500" />
           </div>
           <div className="leading-tight">
-            <div className="text-base font-black text-white">Novo Formulário</div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-0.5">
+            <div className="text-base font-black text-[var(--color-text-primary)]">Novo Formulário</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mt-0.5">
               Landing page ou formulário externo de captação
             </div>
           </div>
@@ -77,7 +77,7 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
     >
       <form id="novo-formulario-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center justify-between pb-1">
-          <span className="text-[10px] text-slate-500">Ou use um modelo padrão:</span>
+          <span className="text-[10px] text-[var(--color-text-faint)]">Ou use um modelo padrão:</span>
           <button
             type="button"
             onClick={() => {
@@ -87,7 +87,7 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
               setSource("landing_empreenda");
               setHospedar(false);
             }}
-            className="text-[10px] font-black text-orange-400 hover:text-orange-300 hover:underline uppercase tracking-wider"
+            className="text-[10px] font-black text-orange-500 hover:text-orange-300 hover:underline uppercase tracking-wider"
           >
             Preencher com E-EMPREENDA+
           </button>
@@ -102,8 +102,8 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
         </div>
         <div className="grid grid-cols-2 gap-2">
           {[[true, "Criar aqui no sistema", "Montamos o formulário e geramos o link para você divulgar."], [false, "Já tenho uma página", "Cadastre o endereço de um formulário que já existe."]].map(([v, t, d]) => (
-            <button key={String(v)} type="button" onClick={() => setHospedar(v as boolean)} className={`p-3 rounded-xl border text-left cursor-pointer ${hospedar === v ? "bg-orange-500/15 border-orange-500 ring-1 ring-orange-500/30" : "bg-[var(--color-surface)] border-white/10"}`}>
-              <span className="text-xs block font-black text-white">{t as string}</span><span className="text-[10px] text-slate-400 block mt-0.5">{d as string}</span>
+            <button key={String(v)} type="button" onClick={() => setHospedar(v as boolean)} className={`p-3 rounded-xl border text-left cursor-pointer ${hospedar === v ? "bg-orange-500/15 border-orange-500 ring-1 ring-orange-500/30" : "bg-[var(--color-surface)] border-[var(--color-border-default)]"}`}>
+              <span className="text-xs block font-black text-[var(--color-text-primary)]">{t as string}</span><span className="text-[10px] text-[var(--color-text-muted)] block mt-0.5">{d as string}</span>
             </button>))}
         </div>
         {!hospedar && <div>
@@ -118,12 +118,12 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
               onClick={() => setLayoutMode("scroll")}
               className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 layoutMode === "scroll"
-                  ? "bg-orange-500/15 border-orange-500 text-white font-bold ring-1 ring-orange-500/30"
-                  : "bg-[var(--color-surface)] border-white/10 text-slate-400 hover:text-white"
+                  ? "bg-orange-500/15 border-orange-500 text-[var(--color-text-primary)] font-bold ring-1 ring-orange-500/30"
+                  : "bg-[var(--color-surface)] border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
               }`}
             >
-              <span className="text-xs block font-black text-white">📜 Scroll Contínuo</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
+              <span className="text-xs block font-black text-[var(--color-text-primary)]">📜 Scroll Contínuo</span>
+              <span className="text-[10px] text-[var(--color-text-muted)] block mt-0.5">
                 Estilo Google Forms — todas as perguntas na mesma página.
               </span>
             </button>
@@ -133,12 +133,12 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
               onClick={() => setLayoutMode("passo_a_passo")}
               className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 layoutMode === "passo_a_passo"
-                  ? "bg-orange-500/15 border-orange-500 text-white font-bold ring-1 ring-orange-500/30"
-                  : "bg-[var(--color-surface)] border-white/10 text-slate-400 hover:text-white"
+                  ? "bg-orange-500/15 border-orange-500 text-[var(--color-text-primary)] font-bold ring-1 ring-orange-500/30"
+                  : "bg-[var(--color-surface)] border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
               }`}
             >
-              <span className="text-xs block font-black text-white">🏃 Passo a Passo (Corridinha)</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
+              <span className="text-xs block font-black text-[var(--color-text-primary)]">🏃 Passo a Passo (Corridinha)</span>
+              <span className="text-[10px] text-[var(--color-text-muted)] block mt-0.5">
                 Estilo Typeform — uma pergunta por vez, sequencial.
               </span>
             </button>
@@ -148,7 +148,7 @@ export function NovoFormularioModal({ isOpen, onClose, onSave }: NovoFormularioM
         <div>
           <label className={labelClass}>Source (identificador dos leads){hospedar ? "" : " *"}</label>
           <input type="text" value={source} onChange={(e) => setSource(e.target.value)} placeholder={hospedar ? `Automático: ${sourceFinal || "form_nome"}` : "Ex: landing_curso_vendas"} className={inputClass} required={!hospedar} />
-          <p className="text-[10px] text-slate-500 mt-1.5">Deve bater com o campo "source" gravado nos leads criados por esse formulário.</p>
+          <p className="text-[10px] text-[var(--color-text-faint)] mt-1.5">Deve bater com o campo "source" gravado nos leads criados por esse formulário.</p>
         </div>
       </form>
     </Modal>
