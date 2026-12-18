@@ -4,9 +4,9 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Users, DollarSign, Target, ArrowUpRight, Facebook, Globe, Plus, Settings, BarChart3 } from "lucide-react";
+import { Users, DollarSign, Target, TrendingUp, Facebook, Globe, Plus, Settings, BarChart3 } from "lucide-react";
+import { StatCard } from "../../components/ui/stat-card";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLocalization } from "../../contexts/LocalizationContext";
@@ -51,6 +51,7 @@ export default function MarketingCampanhas() {
   // Custo por lead: o gasto do Meta só se divide pelos leads do Meta; o gasto lançado no Financeiro, por todos.
   const baseCpl = usaMeta ? metaLeads.length : totalLeads;
   const cpa = baseCpl > 0 && totalSpent > 0 ? totalSpent / baseCpl : 0;
+  const roi = totalSpent > 0 ? totalRevenue / totalSpent : 0;
 
   return (
     <PageContainer
@@ -71,171 +72,45 @@ export default function MarketingCampanhas() {
         </div>
       }
     >
-      {/* Channels Status Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-        {/* Meta Ads Card */}
-        <Card
-          className={`p-5 flex flex-col justify-between transition-all duration-200 ${
-            metaConfig.connected
-              ? "border-[var(--color-primary-blue)]/40 shadow-sm"
-              : "opacity-90"
-          }`}
-        >
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-                  metaConfig.connected
-                    ? "bg-blue-600/10 text-blue-500 border-blue-500/20"
-                    : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] border-[var(--color-border-default)]"
-                }`}
-              >
-                <Facebook className="w-5 h-5" />
-              </div>
-              <Badge
-                variant={metaConfig.connected ? "success" : "neutral"}
-                dot
-                dotPulse={metaConfig.connected}
-              >
-                {metaConfig.connected ? "Pixel Ativo" : "Desconectado"}
-              </Badge>
-            </div>
-            <h4 className="font-bold text-[var(--color-text-primary)] text-base mb-1">
-              Meta Ads (Facebook & Instagram)
-            </h4>
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              {metaConfig.connected
-                ? `Pixel ${metaConfig.pixelId || "Ativo"} e CAPI sincronizados`
-                : "Conecte sua conta para rastrear visitantes e conversões"}
-            </p>
-          </div>
-          <div className="mt-4 pt-3.5 border-t border-[var(--color-border-subtle)] flex justify-between items-center">
-            <span className="text-[11px] font-mono text-[var(--color-text-faint)]">
-              {metaConfig.connected ? "Rastreamento OK" : "Aguardando conexão"}
-            </span>
-            <Button
-              onClick={() => navigate("/app/configuracoes/integracoes/apps")}
-              variant="outline"
-              size="sm"
-              className="text-xs font-bold h-7"
-            >
-              Configurar
-            </Button>
-          </div>
-        </Card>
-
-        {/* Google Ads Card */}
-        <Card
-          className={`p-5 flex flex-col justify-between transition-all duration-200 ${
-            googleConfig.connected
-              ? "border-emerald-500/40 shadow-sm"
-              : "opacity-90"
-          }`}
-        >
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-                  googleConfig.connected
-                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                    : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] border-[var(--color-border-default)]"
-                }`}
-              >
-                <Globe className="w-5 h-5" />
-              </div>
-              <Badge
-                variant={googleConfig.connected ? "success" : "neutral"}
-                dot
-                dotPulse={googleConfig.connected}
-              >
-                {googleConfig.connected ? "Tag Ativa" : "Desconectado"}
-              </Badge>
-            </div>
-            <h4 className="font-bold text-[var(--color-text-primary)] text-base mb-1">
-              Google Ads & Analytics
-            </h4>
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              {googleConfig.connected
-                ? `Tag ${googleConfig.measurementId || "G-Tag"} conectada`
-                : "Acompanhe palavras-chave, conversões e Enhanced Tags"}
-            </p>
-          </div>
-          <div className="mt-4 pt-3.5 border-t border-[var(--color-border-subtle)] flex justify-between items-center">
-            <span className="text-[11px] font-mono text-[var(--color-text-faint)]">
-              {googleConfig.connected ? "Tag OK" : "Aguardando conexão"}
-            </span>
-            <Button
-              onClick={() => navigate("/app/configuracoes/integracoes/apps")}
-              variant="outline"
-              size="sm"
-              className="text-xs font-bold h-7"
-            >
-              Configurar
-            </Button>
-          </div>
-        </Card>
-
-        {/* Nova Conexão Card */}
-        <Card
-          onClick={() => navigate("/app/configuracoes/integracoes/apps")}
-          className="p-5 border-dashed border-[var(--color-border-default)] flex flex-col justify-center items-center text-center cursor-pointer hover:border-[var(--color-primary-blue)]/50 hover:bg-[var(--color-surface-sunken)]/40 transition-all"
-        >
-          <div className="w-10 h-10 rounded-full bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] flex items-center justify-center mb-2 text-[var(--color-text-muted)]">
-            <Plus className="w-5 h-5" />
-          </div>
-          <h4 className="font-bold text-[var(--color-text-primary)] text-sm mb-0.5">
-            Nova Integração de Tráfego
-           <HelpTip label="Sobre Nova Integração de Tráfego">Conecte outras fontes de tráfego pago, como TikTok Ads, LinkedIn, Taboola ou webhooks, para trazer os resultados para dentro do SPY.</HelpTip></h4>
-        </Card>
+      {/* Conexões: faixa curta, só para saber se cada canal está ligado */}
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        {([
+          { nome: "Meta Ads", Icone: Facebook, ok: !!metaConfig.connected, detalhe: metaConfig.connected ? `Pixel ${metaConfig.pixelId || "ativo"}` : "não conectado", cor: "text-blue-500 bg-blue-600/10 border-blue-500/20" },
+          { nome: "Google Ads", Icone: Globe, ok: !!googleConfig.connected, detalhe: googleConfig.connected ? `Tag ${googleConfig.measurementId || "ativa"}` : "não conectado", cor: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20" },
+        ]).map((c) => (
+          <button key={c.nome} type="button" onClick={() => navigate("/app/configuracoes/integracoes/apps")} className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface)] hover:border-[var(--color-primary-blue)]/50 transition-colors cursor-pointer text-left">
+            <span className={`w-7 h-7 rounded-full flex items-center justify-center border ${c.ok ? c.cor : "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] border-[var(--color-border-default)]"}`}><c.Icone className="w-3.5 h-3.5" /></span>
+            <span className="leading-tight"><span className="block text-xs font-bold text-[var(--color-text-primary)]">{c.nome}</span><span className="block text-[10px] text-[var(--color-text-muted)]">{c.detalhe}</span></span>
+            <span className={`w-2 h-2 rounded-full ${c.ok ? "bg-emerald-500" : "bg-[var(--color-text-faint)]"}`} aria-label={c.ok ? "Conectado" : "Desconectado"} />
+          </button>
+        ))}
+        <button type="button" onClick={() => navigate("/app/configuracoes/integracoes/apps")} className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-dashed border-[var(--color-border-default)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-primary-blue)]/50 transition-colors cursor-pointer">
+          <Plus className="w-3.5 h-3.5" /> Nova integração
+          <HelpTip label="Sobre Nova Integração de Tráfego">Conecte outras fontes de tráfego pago, como TikTok Ads, LinkedIn, Taboola ou webhooks, para trazer os resultados para dentro do SPY.</HelpTip>
+        </button>
       </div>
 
-      {/* Real KPI cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        {[
-          {
-            label: "Total Investido",
-            value: formatCurrency(totalSpent),
-            icon: DollarSign,
-            color: "text-rose-500",
-            sub: usaMeta ? `Meta Ads · últimos ${dias} dias` : `Lançado no Financeiro · últimos ${dias} dias`,
-          },
-          {
-            label: "Receita Gerada",
-            value: formatCurrency(totalRevenue),
-            icon: ArrowUpRight,
-            color: "text-emerald-500",
-            sub: `Negócios fechados · últimos ${dias} dias`,
-          },
-          {
-            label: "Custo por lead",
-            value: cpa > 0 ? formatCurrency(cpa) : "—",
-            icon: Target,
-            color: "text-amber-500",
-            sub: usaMeta ? `Gasto do Meta ÷ ${metaLeads.length} lead(s) do Meta` : `Custo por lead · últimos ${dias} dias`,
-          },
-          {
-            label: "Leads Gerados",
-            value: totalLeads.toString(),
-            icon: Users,
-            color: "text-[var(--color-primary-blue)]",
-            sub: `${closedLeads} negócios ganhos · últimos ${dias} dias`,
-          },
-        ].map((kpi, i) => (
-          <Card key={i} className="p-3.5 sm:p-5 hover:border-[var(--color-border-default)]/80 transition-all">
-            <div className="flex items-center justify-between mb-2">
-              <kpi.icon className={`w-5 h-5 ${kpi.color}`} />
-              <span className="text-[10px] font-bold text-[var(--color-text-faint)] uppercase tracking-wider">
-                {kpi.label}
-              </span>
-            </div>
-            <div className="text-lg sm:text-2xl font-display font-black text-[var(--color-text-primary)] mb-1 italic">
-              {kpi.value}
-            </div>
-            <div className="text-[10px] text-[var(--color-text-muted)] truncate">
-              {kpi.sub}
-            </div>
-          </Card>
-        ))}
+      {/* Resumo: à esquerda a resposta principal (o anúncio deu retorno?); à direita os números que explicam. Período = o mesmo da lista abaixo. */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 mb-8">
+        <Card className="p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Retorno dos anúncios · {dias} dias</p>
+            <p className="mt-2 text-4xl font-black text-[var(--color-text-primary)] tabular-nums">{totalSpent > 0 ? <>{roi.toFixed(1).replace(".", ",")}<span className="text-xl text-[var(--color-text-muted)]">x</span></> : "—"}</p>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{totalSpent > 0 ? (roi >= 1 ? `Cada R$ 1 investido voltou R$ ${roi.toFixed(2).replace(".", ",")}.` : "Ainda não voltou o que foi investido.") : usaMeta ? "Sem gasto no Meta neste período." : "Conecte o Meta Ads ou lance os gastos para calcular o retorno."}</p>
+          </div>
+          <dl className="mt-5 space-y-2 text-sm">
+            <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">Investido</dt><dd className="font-bold tabular-nums text-rose-500">{formatCurrency(totalSpent)}</dd></div>
+            <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">Receita</dt><dd className="font-bold tabular-nums text-emerald-500">{formatCurrency(totalRevenue)}</dd></div>
+            <div className="flex items-center justify-between border-t border-[var(--color-border-subtle,var(--color-border-default))] pt-2"><dt className="font-bold text-[var(--color-text-primary)]">Resultado</dt><dd className={`font-black tabular-nums ${totalRevenue - totalSpent >= 0 ? "text-emerald-500" : "text-rose-500"}`}>{formatCurrency(totalRevenue - totalSpent)}</dd></div>
+          </dl>
+          <p className="mt-3 text-[10px] text-[var(--color-text-faint)]">Investimento: {usaMeta ? "gasto real do Meta Ads" : "lançado no Financeiro"}.</p>
+        </Card>
+        <div className="lg:col-span-2 grid grid-cols-2 gap-3 sm:gap-4">
+          <StatCard icon={Users} color="#3b82f6" label="Leads" value={totalLeads} sub={`${metaLeads.length} vieram do Meta`} caption={`Últimos ${dias} dias`} hint="Leads novos do período, de todos os canais. A cópia visual de um card em outro funil não conta." />
+          <StatCard icon={Target} color="#f59e0b" label="Custo por lead" value={cpa > 0 ? formatCurrency(cpa) : "—"} sub={cpa > 0 ? (usaMeta ? `Meta ÷ ${metaLeads.length} lead(s) do Meta` : `÷ ${totalLeads} lead(s)`) : "sem gasto no período"} caption={`Últimos ${dias} dias`} hint="Gasto do período dividido pelos leads. Com o Meta conectado, o gasto do Meta é dividido só pelos leads que vieram do Meta." />
+          <StatCard icon={TrendingUp} color="#10b981" label="Vendas" value={closedLeads} sub={totalLeads > 0 ? `${((closedLeads / totalLeads) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% dos leads` : "sem leads"} caption={`Últimos ${dias} dias`} hint="Leads do período com status Fechado, e a parte que eles representam dos leads." />
+          <StatCard icon={DollarSign} color="#6366f1" label="Custo por venda" value={totalSpent > 0 && closedLeads > 0 ? formatCurrency(totalSpent / closedLeads) : "—"} sub={closedLeads > 0 ? `ticket médio ${formatCurrency(totalRevenue / closedLeads)}` : "sem vendas ainda"} caption={`Últimos ${dias} dias`} hint="Investimento dividido pelas vendas fechadas no período." />
+        </div>
       </div>
 
       {/* Campanhas do Meta Ads: abre já buscando; o servidor guarda a resposta por 10 minutos */}
