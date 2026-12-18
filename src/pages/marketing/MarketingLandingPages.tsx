@@ -312,8 +312,8 @@ export default function MarketingLandingPages() {
 
   return (
     <PageContainer
-      title="Gestão & Analytics de Landing Pages"
-      description="Acompanhe conversão, cliques e qual página vende mais, e conecte as páginas de captura (LPs) dos clientes."
+      title="Landing Pages"
+      subtitle="Suas páginas de captura: visitas, cliques, leads e vendas de cada uma, e qual delas vende mais."
       actions={
         <div className="flex items-center gap-2 flex-wrap">
           <Button
@@ -354,27 +354,27 @@ export default function MarketingLandingPages() {
         {/* ── PAINEL DE GRÁFICOS E RANKING DA LP QUE MAIS VENDE ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Gráfico Comparativo de Desempenho */}
-          <Card className="lg:col-span-2 p-5 bg-[var(--color-surface-elevated)] border border-white/10 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+          <Card className="lg:col-span-2 p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-[var(--color-border-default)] pb-3">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-blue-400" />
-                <h4 className="text-xs font-black uppercase text-white tracking-wider">
+                <BarChart3 className="w-4 h-4 text-[var(--color-primary-blue)]" />
+                <h4 className="text-xs font-black uppercase text-[var(--color-text-primary)] tracking-wider">
                   Comparativo de Performance por Landing Page
                 </h4>
               </div>
-              <span className="text-[10px] text-slate-400 font-mono">Visitas, cliques, leads e vendas (lead em Ganho)</span>
+              <span className="text-[10px] text-[var(--color-text-muted)] font-mono">Visitas, cliques, leads e vendas (lead em Ganho)</span>
             </div>
 
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle, rgba(128,128,128,.2))" />
+                  <XAxis dataKey="name" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} />
+                  <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#0f172a",
-                      border: "1px solid rgba(255,255,255,0.1)",
+                      backgroundColor: "var(--color-surface-elevated)",
+                      border: "1px solid var(--color-border-default)",
                       borderRadius: "8px",
                       fontSize: "11px",
                     }}
@@ -390,13 +390,13 @@ export default function MarketingLandingPages() {
           </Card>
 
           {/* Card: Landing Page Campeã de Vendas */}
-          <Card className="p-5 bg-gradient-to-br from-emerald-950/30 via-[var(--color-surface-elevated)] to-blue-950/20 border border-emerald-500/30 shadow-md flex flex-col justify-between space-y-4">
+          <Card className="p-5 bg-emerald-500/5 border border-emerald-500/30 shadow-md flex flex-col justify-between space-y-4">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-white/5">
-                <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-400">
-                  <Award className="w-4 h-4 text-emerald-400" /> LP Campeã de Vendas
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border-default)]">
+                <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-500">
+                  <Award className="w-4 h-4 text-emerald-500" /> LP Campeã de Vendas
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-500 px-2 py-0.5 rounded-full border border-emerald-500/30">
                   #1 em Conversão
                 </span>
               </div>
@@ -404,33 +404,33 @@ export default function MarketingLandingPages() {
               {topSellingLP ? (
                 <div className="space-y-3 pt-3">
                   <div>
-                    <h5 className="text-base font-black text-white">{topSellingLP.name}</h5>
-                    <p className="text-xs text-blue-400 font-mono truncate">{topSellingLP.url}</p>
+                    <h5 className="text-base font-black text-[var(--color-text-primary)]">{topSellingLP.name}</h5>
+                    <p className="text-xs text-[var(--color-primary-blue)] font-mono truncate">{topSellingLP.url}</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-2">
-                    <div className="p-2.5 rounded-xl bg-black/30 border border-white/5">
-                      <span className="text-[9px] text-slate-400 uppercase font-bold block">Faturamento Gerado</span>
-                      <span className="text-sm font-black font-mono text-emerald-400">
+                    <div className="p-2.5 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)]">
+                      <span className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold block">Faturamento Gerado</span>
+                      <span className="text-sm font-black font-mono text-emerald-500">
                         R$ {(topSellingLP.salesVal || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                       </span>
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-black/30 border border-white/5">
-                      <span className="text-[9px] text-slate-400 uppercase font-bold block">Taxa de Conversão</span>
-                      <span className="text-sm font-black font-mono text-white">
+                    <div className="p-2.5 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)]">
+                      <span className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold block">Taxa de Conversão</span>
+                      <span className="text-sm font-black font-mono text-[var(--color-text-primary)]">
                         {topSellingLP.conversion_rate}%
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 text-xs text-slate-300">
+                  <div className="p-2.5 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-muted)]">
                     Total de <strong>{topSellingLP.conversions}</strong> clientes convertidos a partir de{" "}
                     <strong>{topSellingLP.clicks}</strong> cliques registrados.
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 pt-4">Nenhuma landing page com vendas registradas ainda.</p>
+                <p className="text-xs text-[var(--color-text-muted)] pt-4">Nenhuma landing page com vendas registradas ainda.</p>
               )}
             </div>
 
@@ -439,7 +439,7 @@ export default function MarketingLandingPages() {
               variant="outline"
               size="sm"
               onClick={() => setIsConnectModalOpen(true)}
-              className="w-full text-xs font-bold gap-1.5 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+              className="w-full text-xs font-bold gap-1.5 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
             >
               <LinkIcon className="w-3.5 h-3.5" /> Conectar Mais Páginas
             </Button>
@@ -452,18 +452,18 @@ export default function MarketingLandingPages() {
             ao editar pra quem não é a própria Pluppex) ── */}
         {activeTenantId === PLUPPEX_TENANT_ID && (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-          <Card className="p-5 bg-gradient-to-r from-orange-500/5 to-transparent border border-orange-500/20 hover:border-orange-500/40 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <Card className="p-5 bg-orange-500/5 border border-orange-500/20 hover:border-orange-500/40 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4 flex-1">
-              <div className="p-3 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0">
+              <div className="p-3 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-500 shrink-0">
                 <Globe className="w-6 h-6" />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-1">
-                  <h4 className="font-bold text-white text-base">E-EMPREENDA+ (Oficial)</h4>
-                  <span className="text-[9px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase">
+                  <h4 className="font-bold text-[var(--color-text-primary)] text-base">E-EMPREENDA+ (Oficial)</h4>
+                  <span className="text-[9px] font-black text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase">
                     Online
                   </span>
-                  <span className="text-[9px] font-black text-orange-400 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded-full uppercase">
+                  <span className="text-[9px] font-black text-orange-500 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded-full uppercase">
                     Conectado
                   </span>
                 </div>
@@ -471,7 +471,7 @@ export default function MarketingLandingPages() {
                   href={PREVIEW_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-blue-400 hover:text-blue-300 hover:underline flex items-center gap-1"
+                  className="text-xs text-[var(--color-primary-blue)] hover:opacity-80 hover:underline flex items-center gap-1"
                 >
                   <LinkIcon className="w-3 h-3" /> {PREVIEW_URL.replace("https://", "")}
                 </a>
@@ -482,7 +482,7 @@ export default function MarketingLandingPages() {
                 variant="ghost"
                 size="icon"
                 asChild
-                className="hover:bg-white/5 text-slate-400 hover:text-white"
+                className="hover:bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
                 title="Abrir site"
               >
                 <a href={PREVIEW_URL} target="_blank" rel="noreferrer">
@@ -502,7 +502,7 @@ export default function MarketingLandingPages() {
 
         {/* ── LISTA DE LANDING PAGES ── */}
         <div className="flex justify-between items-center pt-4">
-          <h3 className="text-base font-black text-white">Todas as Páginas ({pagesFiltradas.length})</h3>
+          <h3 className="text-base font-black text-[var(--color-text-primary)]">Todas as Páginas ({pagesFiltradas.length})</h3>
         </div>
 
         <div className="grid grid-cols-1 gap-4">
@@ -537,12 +537,12 @@ export default function MarketingLandingPages() {
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleConnectClientLP} className="space-y-4">
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
             Conecte a página externa do cliente para monitorar visualizações, cliques e receber leads diretamente em Vendas.
           </p>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+            <label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider block mb-1">
               Nome da Landing Page / Campanha *
             </label>
             <input
@@ -551,12 +551,12 @@ export default function MarketingLandingPages() {
               value={clientLPName}
               onChange={(e) => setClientLPName(e.target.value)}
               placeholder="Ex: Lançamento Mentoria Dr. Silva"
-              className="w-full bg-[var(--color-surface-sunken)] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-xl px-3 py-2 text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+            <label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider block mb-1">
               URL / Domínio da Página *
             </label>
             <input
@@ -565,18 +565,18 @@ export default function MarketingLandingPages() {
               value={clientLPDomain}
               onChange={(e) => setClientLPDomain(e.target.value)}
               placeholder="Ex: www.drsilva.com.br/mentoria"
-              className="w-full bg-[var(--color-surface-sunken)] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
+              className="w-full bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-xl px-3 py-2 text-xs text-[var(--color-text-primary)] font-mono focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+            <label className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider block mb-1">
               Vincular a um Cliente de Vendas (Opcional)
             </label>
             <select
               value={clientSelected}
               onChange={(e) => setClientSelected(e.target.value)}
-              className="w-full bg-[var(--color-surface-sunken)] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+              className="w-full bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] rounded-xl px-3 py-2 text-xs text-[var(--color-text-primary)] focus:outline-none"
             >
               <option value="">Selecione o cliente...</option>
               {(clienteBase || []).map((c: any) => (
@@ -591,7 +591,7 @@ export default function MarketingLandingPages() {
             Depois de conectar, abra <b>Rastreamento</b> na página para copiar o script que o cliente cola no site dele e que passa a contar visitas, cliques e contatos de verdade.
           </p>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border-default)]">
             <Button type="button" variant="outline" onClick={() => setIsConnectModalOpen(false)} className="h-9 text-xs font-bold">
               Cancelar
             </Button>
