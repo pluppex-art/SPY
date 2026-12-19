@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2, TrendingUp, Undo2, Wallet } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Play, Plus, Settings2, Sparkles, Trash2, TrendingUp, Undo2, Wallet } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
@@ -9,7 +9,8 @@ import { StatCard } from "../../../components/ui/stat-card";
 import { HelpTip } from "../../../components/ui/help-tip";
 import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
-import { saasApi, type Plan } from "../../../lib/saasApi";
+import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
+import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
 
 /** Um cliente que paga o SPY. Os valores são em reais; os meses, "AAAA-MM". */
 type Cliente = {
@@ -61,19 +62,21 @@ export function AdminRecebimentosTab() {
   const [edit, setEdit] = useState<Cliente | null>(null);
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([]);
   const [planos, setPlanos] = useState<Plan[]>([]);
-  const [subs, setSubs] = useState<Record<string, string | null>>({});
+  const [subs, setSubs] = useState<Record<string, { plan_id: string | null; status: string }>>({});
+  const [gerir, setGerir] = useState<{ id: string; nome: string } | null>(null);
+  const [regua, setRegua] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!supabase) return;
     const [cfg, t, s, p] = await Promise.all([
       supabase.from("app_settings").select("value").eq("tenant_id", PLUPPEX_TENANT_ID).eq("key", CHAVE).maybeSingle(),
       supabase.from("tenants").select("id, name").is("deleted_at", null).order("name"),
-      supabase.from("tenant_subscriptions").select("tenant_id, plan_id"),
+      supabase.from("tenant_subscriptions").select("tenant_id, plan_id, status"),
       saasApi.plans().catch(() => [] as Plan[]),
     ]);
     setClientes(Array.isArray((cfg.data as any)?.value?.clientes) ? (cfg.data as any).value.clientes : []);
     setEmpresas(((t.data as any[]) || []).filter((x) => x.id !== PLUPPEX_TENANT_ID));
-    setSubs(Object.fromEntries(((s.data as any[]) || []).map((x) => [x.tenant_id, x.plan_id])));
+    setSubs(Object.fromEntries(((s.data as any[]) || []).map((x) => [x.tenant_id, { plan_id: x.plan_id, status: x.status }])));
     setPlanos(p);
     setCarregado(true);
   }, []);
@@ -95,6 +98,7 @@ export function AdminRecebimentosTab() {
     .map((c) => ({ c, valor: valorNoMes(c, mes) }))
     .filter((x) => x.valor > 0 || x.c.primeiroMes === mes)
     .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes]);
+  const foraDaLista = useMemo(() => empresas.filter((e) => !clientes.some((c) => c.tenantId === e.id) && e.id !== "85917b01-b7c6-4ca6-95cb-6afe8393f72f"), [empresas, clientes]);
   const previsto = doMes.reduce((t, x) => t + x.valor, 0);
   const recebido = doMes.filter((x) => x.c.pagos[mes]).reduce((t, x) => t + x.valor, 0);
   const entram = doMes.filter((x) => x.c.primeiroMes === mes);
@@ -124,7 +128,7 @@ export function AdminRecebimentosTab() {
   };
   const escolherEmpresa = (id: string) => {
     const e = empresas.find((x) => x.id === id);
-    const plano = planos.find((p) => p.id === subs[id]);
+    const plano = planos.find((p) => p.id === subs[id]?.plan_id);
     setEdit((c) => c && ({ ...c, tenantId: id || undefined, nome: e?.name ?? c.nome, valorMensal: c.valorMensal || (plano ? plano.price_cents / 100 : 0) }));
   };
   const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
@@ -138,7 +142,10 @@ export function AdminRecebimentosTab() {
           <Button variant="ghost" size="icon" onClick={() => setMes(somaMeses(mes, 1))} aria-label="Próximo mês"><ChevronRight className="w-4 h-4" /></Button>
           {mes !== mesAtual() && <Button variant="ghost" onClick={() => setMes(mesAtual())} className="h-8 px-3 text-xs font-bold">Este mês</Button>}
         </div>
-        <Button onClick={() => setEdit(vazio())} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Adicionar cliente</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" disabled={regua} onClick={async () => { setRegua(true); try { const r = await saasApi.tick(); toast.success(`Régua executada: ${r.changed} assinatura(s) mudaram de situação.`); await carregar(); } catch (e: any) { toast.error(e?.message || "Falha ao rodar a régua."); } finally { setRegua(false); } }} className="h-9 px-3 text-xs font-bold gap-1.5" title="Confere vencimentos e atualiza a situação das assinaturas"><Play className="w-3.5 h-3.5" /> Rodar régua de cobrança</Button>
+          <Button onClick={() => setEdit(vazio())} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Adicionar cliente</Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -157,9 +164,9 @@ export function AdminRecebimentosTab() {
           : doMes.length === 0 ? <p className="p-8 text-sm text-center text-[var(--color-text-muted)]">{clientes.length === 0 ? "Nenhum cliente na lista ainda. Clique em “Adicionar cliente” e informe quando começa a pagar e quanto." : "Ninguém tem cobrança neste mês."}</p>
           : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[720px]">
+              <table className="w-full text-xs min-w-[860px]">
                 <thead className="bg-[var(--color-surface-sunken)] text-[10px] uppercase tracking-wider text-[var(--color-text-faint)]">
-                  <tr><th className="py-2.5 px-4 text-left">Cliente</th><th className="py-2.5 px-3 text-left">Situação</th><th className="py-2.5 px-3 text-right">Valor</th><th className="py-2.5 px-3 text-left">Pagamento</th><th className="py-2.5 px-3 text-right">Ações</th></tr>
+                  <tr><th className="py-2.5 px-4 text-left">Cliente</th><th className="py-2.5 px-3 text-left">Situação</th><th className="py-2.5 px-3 text-left">Assinatura</th><th className="py-2.5 px-3 text-right">Valor</th><th className="py-2.5 px-3 text-left">Pagamento</th><th className="py-2.5 px-3 text-right">Ações</th></tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
                   {doMes.map(({ c, valor }) => {
@@ -168,6 +175,7 @@ export function AdminRecebimentosTab() {
                       <tr key={c.id}>
                         <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
+                        <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
                         <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}</td>
                         <td className="py-3 px-3">{c.pagos[mes] ? <span className="text-emerald-500 font-bold">Pago em {dataBR(c.pagos[mes])}</span> : <span className="text-amber-500 font-bold">A receber</span>}</td>
                         <td className="py-3 px-3">
@@ -180,10 +188,28 @@ export function AdminRecebimentosTab() {
                       </tr>);
                   })}
                 </tbody>
-                <tfoot><tr className="bg-[var(--color-surface-sunken)] font-black text-[var(--color-text-primary)]"><td className="py-3 px-4" colSpan={2}>Total do mês</td><td className="py-3 px-3 text-right tabular-nums">{brl(previsto)}</td><td className="py-3 px-3 text-emerald-500" colSpan={2}>{brl(recebido)} recebido · {brl(previsto - recebido)} a receber</td></tr></tfoot>
+                <tfoot><tr className="bg-[var(--color-surface-sunken)] font-black text-[var(--color-text-primary)]"><td className="py-3 px-4" colSpan={3}>Total do mês</td><td className="py-3 px-3 text-right tabular-nums">{brl(previsto)}</td><td className="py-3 px-3 text-emerald-500" colSpan={2}>{brl(recebido)} recebido · {brl(previsto - recebido)} a receber</td></tr></tfoot>
               </table>
             </div>)}
       </Card>
+
+      {carregado && foraDaLista.length > 0 && (
+        <Card className="p-4 sm:p-5">
+          <h3 className="text-sm font-black text-[var(--color-text-primary)] mb-1">Empresas fora da lista de cobrança ({foraDaLista.length})</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] mb-3">Estão no SPY mas ainda não têm valor combinado aqui. Adicione para entrarem nos meses, ou gerencie só a assinatura.</p>
+          <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
+            {foraDaLista.map((e) => (
+              <li key={e.id} className="py-2 flex flex-wrap items-center gap-3">
+                <span className="font-bold text-xs text-[var(--color-text-primary)] flex-1 min-w-[160px]">{e.name}</span>
+                <AssinaturaDaEmpresa sub={subs[e.id]} plano={planos.find((p) => p.id === subs[e.id]?.plan_id)?.name} onGerir={() => setGerir({ id: e.id, nome: e.name })} />
+                <Button variant="outline" onClick={() => setEdit({ ...vazio(), tenantId: e.id, nome: e.name, valorMensal: (planos.find((p) => p.id === subs[e.id]?.plan_id)?.price_cents ?? 0) / 100 })} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Plus className="w-3.5 h-3.5" /> Adicionar à lista</Button>
+              </li>))}
+          </ul>
+        </Card>)}
+
+      <Modal isOpen={!!gerir} onClose={() => setGerir(null)} title={`Assinatura · ${gerir?.nome ?? ""}`} maxWidth="max-w-4xl">
+        {gerir && <AdminAssinaturasTab soEmpresa={gerir.id} aoMudar={() => void carregar()} />}
+      </Modal>
 
       <Card className="p-4 sm:p-5">
         <h3 className="text-sm font-black text-[var(--color-text-primary)] flex items-center gap-2 mb-3"><TrendingUp className="w-4 h-4 text-[var(--color-primary-blue)]" /> Próximos meses</h3>
@@ -229,6 +255,18 @@ export function AdminRecebimentosTab() {
           </div>)}
       </Modal>
     </div>
+  );
+}
+
+/** Plano e situação da assinatura da empresa, com atalho para gerenciar. */
+function AssinaturaDaEmpresa({ sub, plano, onGerir }: { sub?: { plan_id: string | null; status: string }; plano?: string; onGerir: () => void }) {
+  const tom = sub ? ({ active: "success", trial: "info", past_due: "warning", suspended: "destructive", canceled: "destructive" } as const)[sub.status as "active"] ?? "neutral" : "neutral";
+  return (
+    <button type="button" onClick={onGerir} title="Gerenciar a assinatura (plano, situação, teto de IA, cobrança)" className="flex items-center gap-1.5 text-left cursor-pointer group">
+      <Badge variant={tom}>{sub ? STATUS_LABEL[sub.status] ?? sub.status : "Sem assinatura"}</Badge>
+      {plano && <span className="text-[10px] text-[var(--color-text-muted)] max-w-[110px] truncate">{plano}</span>}
+      <Settings2 className="w-3.5 h-3.5 text-[var(--color-text-faint)] group-hover:text-[var(--color-primary-blue)]" />
+    </button>
   );
 }
 

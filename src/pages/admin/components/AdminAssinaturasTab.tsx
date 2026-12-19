@@ -20,7 +20,8 @@ const toLocalDate = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 /** A data escolhida é gravada ao meio-dia de Brasília: meia-noite UTC cairia na véspera. */
 const meioDia = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toISOString();
 
-export function AdminAssinaturasTab() {
+/** `soEmpresa`: mostra só o quadro de edição dessa empresa (usado dentro de Recebimentos), sem a lista. */
+export function AdminAssinaturasTab({ soEmpresa, aoMudar }: { soEmpresa?: string; aoMudar?: () => void } = {}) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [tenants, setTenants] = useState<TenantRow[]>([]);
   const [subs, setSubs] = useState<Record<string, Subscription>>({});
@@ -47,6 +48,7 @@ export function AdminAssinaturasTab() {
     setBudgets(Object.fromEntries(((b.data as BudgetRow[]) || []).map((x) => [x.tenant_id, x])));
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (soEmpresa) setSelected(soEmpresa); }, [soEmpresa]);
 
   const planById = useMemo(() => Object.fromEntries(plans.map((p) => [p.id, p])), [plans]);
 
@@ -61,7 +63,7 @@ export function AdminAssinaturasTab() {
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
-    try { await fn(); toast.success(ok); invalidateBillingStatus(); await load(); }
+    try { await fn(); toast.success(ok); invalidateBillingStatus(); await load(); aoMudar?.(); }
     catch (e: any) { toast.error(e?.message || "Falha na operação."); }
     finally { setBusy(false); }
   };
@@ -81,7 +83,7 @@ export function AdminAssinaturasTab() {
   return (
     <div className="space-y-6">
       <>
-      <Card className="p-5 space-y-4">
+      {!soEmpresa && <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-black text-sm">Assinaturas por empresa</h3>
           <div className="flex gap-2">
@@ -111,7 +113,7 @@ export function AdminAssinaturasTab() {
           </table></Exibicao>
         </div>
         <p className="text-xs text-[var(--color-text-muted)]">Empresas sem assinatura têm acesso liberado. Clique numa linha para editar.</p>
-      </Card>
+      </Card>}
 
       {selected && (
         <Card className="p-5 space-y-5">
