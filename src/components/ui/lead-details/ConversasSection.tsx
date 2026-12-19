@@ -43,6 +43,25 @@ interface Msg {
 
 const PAGE = 300;
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+/** Final do id da mensagem do WhatsApp ("true_5511…@lid_3EB0ABC" → "3EB0ABC"): o prefixo muda entre WAHA e banco, o final não. */
+const finalDoId = (id: string | null | undefined) => String(id ?? "").split("_").pop() || "";
+const SO_AUDIO = /^\[Áudio\]\s*/i;
+
+/** Áudio sem o arquivo (só a transcrição ficou salva): mostra como no WhatsApp, com botão para abrir/fechar o texto. */
+function AudioSoTexto({ texto, doVendedor }: { texto: string; doVendedor: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const btn = cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer border",
+    doVendedor ? "border-white/40 bg-white/15 hover:bg-white/25 text-white" : "border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)]");
+  return (
+    <div className="space-y-1.5 min-w-[220px]">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold opacity-80"><Mic className="w-3.5 h-3.5" /> Mensagem de voz <span className="font-normal opacity-70">· arquivo indisponível</span></p>
+      <button type="button" className={btn} onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        <FileText className="w-3.5 h-3.5" /> {aberto ? "Ocultar transcrição" : "Transcrever"}
+      </button>
+      {aberto && <p className="text-xs italic whitespace-pre-wrap break-words border-l-2 border-current/40 pl-2 opacity-90">“{texto}”</p>}
+    </div>
+  );
+}
 
 const diaLabel = (iso: string) => {
   const d = new Date(iso);
@@ -93,11 +112,12 @@ function useMidia(leadId: string, m: Msg, auto: boolean) {
 }
 
 /** Imagem, áudio (com transcrição por IA sob demanda), vídeo e documento de uma mensagem do WhatsApp. */
-function MidiaMensagem({ leadId, m, doVendedor }: { leadId: string; m: Msg; doVendedor: boolean }) {
+function MidiaMensagem({ leadId, m, doVendedor, salva }: { leadId: string; m: Msg; doVendedor: boolean; salva?: string }) {
   const { url, estado, carregar, ref } = useMidia(leadId, m, m.mediaType === "image" || m.mediaType === "audio");
   const [texto, setTexto] = useState<string | null>(null);
   const [transcrevendo, setTranscrevendo] = useState(false);
   const [erroT, setErroT] = useState("");
+  const [aberta, setAberta] = useState(false);
   const btn = cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer border",
     doVendedor ? "border-white/40 bg-white/15 hover:bg-white/25 text-white" : "border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)]");
 
@@ -142,7 +162,15 @@ function MidiaMensagem({ leadId, m, doVendedor }: { leadId: string; m: Msg; doVe
             {estado === "carregando" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5" />} {estado === "erro" ? "Áudio indisponível · tentar de novo" : "Ouvir áudio"}
           </button>
         )}
-        {!AI_OUTSIDE_AURORA_ENABLED ? null : texto === null ? (
+        {salva ? (
+          // Transcrição já salva pelo sistema: o botão só abre e fecha o texto (sem custo de IA).
+          <>
+            <button type="button" className={btn} onClick={() => setAberta((v) => !v)} aria-expanded={aberta}>
+              <FileText className="w-3.5 h-3.5" /> {aberta ? "Ocultar transcrição" : "Transcrever"}
+            </button>
+            {aberta && <p className="text-xs italic whitespace-pre-wrap break-words border-l-2 border-current/40 pl-2 opacity-90">“{salva}”</p>}
+          </>
+        ) : !AI_OUTSIDE_AURORA_ENABLED ? null : texto === null ? (
           transcrevendo ? (
             <p className="text-[11px] italic opacity-80 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Transcrevendo áudio…</p>
           ) : (url || erroT) && (
@@ -192,6 +220,8 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   const [avisoWaha, setAvisoWaha] = useState<string>("");
   // Só vira true quando o WhatsApp ao vivo FALHOU de forma passageira (vale tentar de novo); "não configurado" não é assunto do usuário.
   const [falhouAoVivo, setFalhouAoVivo] = useState(false);
+  // Transcrições de áudio salvas pelo sistema, por final do id da mensagem (chave estável entre WAHA e banco).
+  const [transcricoes, setTranscricoes] = useState<Record<string, string>>({});
   // Filtro "com quem o cliente conversou": "todas" ou o nome do agente (vendedor, Júlia/SDR, CS...).
   const [filtro, setFiltro] = useState<string>("todas");
   const [fonte, setFonte] = useState<"waha" | "banco">("banco");
@@ -246,6 +276,16 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
               if (lentas.length > 0) partes.push(`A sessão de ${lentas.join(", ")} demorou a responder, então parte da conversa pode não ter vindo.`);
               if (j.limite_300) partes.push("Mostrando as últimas 300 mensagens de cada conversa; as mais antigas não aparecem aqui.");
               setAvisoWaha(partes.join(" "));
+              const idsAudio: string[] = j.messages.filter((m: any) => m.mediaType === "audio").map((m: any) => finalDoId(m.id)).filter(Boolean).slice(-60);
+              if (idsAudio.length > 0 && lead?.tenant_id) {
+                supabase.from("chat_messages").select("wa_message_id, text").eq("tenant_id", lead.tenant_id)
+                  .or(idsAudio.map((h) => `wa_message_id.ilike.%${h}`).join(",")).like("text", "[Áudio]%").limit(100)
+                  .then(({ data }: any) => {
+                    const mapa: Record<string, string> = {};
+                    (data || []).forEach((r: any) => { const t = String(r.text || "").replace(SO_AUDIO, "").trim(); if (t) mapa[finalDoId(r.wa_message_id)] = t; });
+                    setTranscricoes(mapa);
+                  });
+              }
               setMsgs(j.messages.map((m: any) => ({ id: m.id, contact_id: "", whatsapp_instance_id: null, text: m.text, sender: m.fromMe ? "human" : "contact", created_at: m.created_at, vendedor: m.vendedor, mediaType: m.mediaType, session: m.session, chat: m.chat, contato: m.contato })));
               return;
             }
@@ -545,8 +585,10 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
                     {mostrarRotulo && (
                       <p className="text-[9px] font-black uppercase tracking-wider opacity-70 mb-0.5 break-words">{rotulo}</p>
                     )}
-                    {m.mediaType && lead?.id && <MidiaMensagem leadId={lead.id} m={m} doVendedor={doVendedor} />}
-                    {(m.text || !m.mediaType) && <p className="whitespace-pre-wrap break-words">{m.text || <em className="opacity-60">[mensagem sem texto]</em>}</p>}
+                    {m.mediaType && lead?.id && <MidiaMensagem leadId={lead.id} m={m} doVendedor={doVendedor} salva={m.mediaType === "audio" ? transcricoes[finalDoId(m.id)] : undefined} />}
+                    {!m.mediaType && m.text && SO_AUDIO.test(m.text)
+                      ? <AudioSoTexto texto={m.text.replace(SO_AUDIO, "")} doVendedor={doVendedor} />
+                      : (m.text || !m.mediaType) && <p className="whitespace-pre-wrap break-words">{m.text || <em className="opacity-60">[mensagem sem texto]</em>}</p>}
                     <span className="text-[9px] opacity-60 block mt-1 text-right">{hora(m.created_at)}</span>
                   </div>
                 </div>
