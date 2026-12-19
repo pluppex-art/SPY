@@ -8,7 +8,7 @@ import { StatCard } from "../../../components/ui/stat-card";
 import { HelpTip } from "../../../components/ui/help-tip";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { fmtDate, STATUS_LABEL } from "../../../lib/saasApi";
-import { type Cliente, CHAVE, alocar, brl, curtoMes, mesAtual, pagamentosDoCliente, rotuloMes, somaMeses, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, CHAVE, alocar, brl, curtoMes, mesAtual, pagamentosDoCliente, rotuloMes, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 interface AdminOverviewTabProps {
   globalMrr: number;
@@ -28,6 +28,7 @@ export function AdminOverviewTab({ globalMrr, onNavigateTab, onOpenNewTenant }: 
   const [subs, setSubs] = useState<Sub[]>([]);
   const [pronto, setPronto] = useState(false);
   const auto = usePagamentosAutomaticos();
+  const { ganhos } = useGanhosDoCrm();
 
   useEffect(() => {
     if (!supabase) return;
@@ -48,7 +49,7 @@ export function AdminOverviewTab({ globalMrr, onNavigateTab, onOpenNewTenant }: 
   const proxMes = somaMeses(mes, 1);
   const doMes = useMemo(() => clientes.map((c) => ({ c, valor: valorNoMes(c, mes) })).filter((x) => x.valor > 0), [clientes, mes]);
   const previsto = doMes.reduce((t, x) => t + x.valor, 0);
-  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa))])), [clientes, auto.porEmpresa]);
+  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
   const recebido = doMes.filter((x) => aloc[x.c.id]?.pagos[mes]).reduce((t, x) => t + x.valor, 0);
   const aReceber = doMes.filter((x) => !aloc[x.c.id]?.pagos[mes]).sort((a, b) => b.valor - a.valor);
   const entram = clientes.filter((c) => c.primeiroMes === mes).length;
