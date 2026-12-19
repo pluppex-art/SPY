@@ -15,7 +15,6 @@ import { AdminToolsTab } from "./components/AdminToolsTab";
 import { AdminAgentsTab } from "./components/AdminAgentsTab";
 import { AdminBillingTab } from "./components/AdminBillingTab";
 import { AdminRecebimentosTab } from "./components/AdminRecebimentosTab";
-import { AdminAssinaturasTab } from "./components/AdminAssinaturasTab";
 import { AdminPlanosCatalogoTab } from "./components/AdminPlanosCatalogoTab";
 import { AdminCheckoutTab } from "./components/AdminCheckoutTab";
 import { ModulePlansMatrix } from "./components/ModulePlansMatrix";
@@ -47,7 +46,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
     { id: "produtos", label: "Produtos e acessos" },
   ],
   receita: [
-    { id: "recebimentos", label: "Recebimentos & Assinaturas" },
+    { id: "recebimentos", label: "Recebimentos e assinaturas" },
     { id: "receita", label: "Receita da base" },
   ],
   planos: [
@@ -279,21 +278,7 @@ export default function AdminSaaS() {
 
       {activeTab === "planos" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "planos" && activeSub === "modulos" && <ModulePlansMatrix />}
-      {activeTab === "receita" && activeSub === "recebimentos" && (
-        <div className="space-y-10">
-          <section aria-labelledby="sec-recebimentos">
-            <h2 id="sec-recebimentos" className="text-base font-black text-[var(--color-text-primary)] mb-1">Recebimentos do mês</h2>
-            <p className="text-xs text-[var(--color-text-muted)] mb-4">Quem paga em cada mês, quanto, e o que já caiu.</p>
-            <AdminRecebimentosTab />
-          </section>
-          <section aria-labelledby="sec-assinaturas" className="pt-8 border-t border-[var(--color-border-default)]">
-            <h2 id="sec-assinaturas" className="text-base font-black text-[var(--color-text-primary)] mb-1">Assinaturas das empresas</h2>
-            <p className="text-xs text-[var(--color-text-muted)] mb-4">O plano, a situação (teste, ativa, em atraso, suspensa) e a cobrança de cada empresa.</p>
-            <AdminAssinaturasTab />
-          </section>
-        </div>
-      )}
-      {activeTab === "planos" && activeSub === "checkout" && <AdminCheckoutTab />}
+      {activeTab === "receita" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
       {activeTab === "receita" && activeSub === "receita" && (
         <AdminBillingTab revenueData={revenueData} CustomTooltip={CustomTooltip} />
       )}
