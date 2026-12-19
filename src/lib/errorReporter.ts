@@ -6,7 +6,7 @@ import { acabouDeRecarregar, erroDeArquivoVelho } from "./versaoNova";
  * que o master lê em Admin > Operação > Erros do app). Sem serviço externo.
  * Limites para nunca virar problema: no máximo 8 relatos por aba, o mesmo erro só uma vez e ruído conhecido ignorado.
  */
-const IGNORAR = /ResizeObserver loop|Script error\.?$|insertBefore|removeChild|NetworkError|Load failed|Failed to fetch|AbortError/i;
+const IGNORAR = /ResizeObserver loop|Script error\.?$|insertBefore|removeChild|NetworkError|Load failed|Failed to fetch|AbortError|AudioContext is closed|The AudioContext was not allowed to start/i;
 const vistos = new Set<string>();
 let enviados = 0;
 
