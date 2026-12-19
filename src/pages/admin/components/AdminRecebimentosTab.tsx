@@ -34,6 +34,7 @@ export function AdminRecebimentosTab() {
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([]);
   const [planos, setPlanos] = useState<Plan[]>([]);
   const [subs, setSubs] = useState<Record<string, { plan_id: string | null; status: string }>>({});
+  const [usuarios, setUsuarios] = useState<Record<string, number>>({});
   const [gerir, setGerir] = useState<{ id: string; nome: string } | null>(null);
   const [regua, setRegua] = useState(false);
   const auto = usePagamentosAutomaticos();
@@ -53,6 +54,10 @@ export function AdminRecebimentosTab() {
     setEmpresas(((t.data as any[]) || []).filter((x) => x.id !== PLUPPEX_TENANT_ID));
     setSubs(Object.fromEntries(((s.data as any[]) || []).map((x) => [x.tenant_id, { plan_id: x.plan_id, status: x.status }])));
     setPlanos(p);
+    const u = await supabase.from("users").select("tenant_id, active, deleted_at").limit(5000);
+    const cont: Record<string, number> = {};
+    for (const x of (u.data as any[]) || []) if (x.tenant_id && x.active !== false && !x.deleted_at) cont[x.tenant_id] = (cont[x.tenant_id] ?? 0) + 1;
+    setUsuarios(cont);
     setCarregado(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -156,7 +161,7 @@ export function AdminRecebimentosTab() {
                     const s = situacao(c, mes);
                     return (
                       <tr key={c.id}>
-                        <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
+                        <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.tenantId && (() => { const lim = planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.limits?.users; const n = usuarios[c.tenantId!] ?? 0; return <span className="text-[10px] text-[var(--color-text-muted)] block" title="Usuários ativos da empresa e o limite do plano dela">{n} usuário(s) em uso{lim ? ` de ${lim} do plano` : ""}</span>; })()}{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
                         <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}</td>
