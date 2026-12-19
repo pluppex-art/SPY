@@ -172,12 +172,6 @@ export default function AdminSaaS() {
       subtitle="Tudo da plataforma em cinco grupos: Empresas, Receita, Planos & Checkout e Sistema."
       actions={
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Status Pill */}
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs font-bold text-emerald-500">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-mono text-[11px]">SLA 99.98% Operacional</span>
-          </div>
-
           {/* Alertas */}
           <Button
             type="button"

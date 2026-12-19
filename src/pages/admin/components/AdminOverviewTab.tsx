@@ -1,281 +1,175 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowUpRight, Building2, CalendarClock, CheckCircle2, Plus, Sparkles, Wallet } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../../components/ui/card";
-import { Building2, DollarSign, BarChart3, Activity, Server, Inbox, CheckCircle2, ArrowUpRight } from "lucide-react";
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  Tooltip as RechartsTooltip, ResponsiveContainer
-} from "recharts";
-import { useLocalization } from "../../../contexts/LocalizationContext";
-import { useAuth } from "../../../contexts/AuthContext";
-
+import { Button } from "../../../components/ui/button";
+import { Badge } from "../../../components/ui/badge";
+import { StatCard } from "../../../components/ui/stat-card";
 import { HelpTip } from "../../../components/ui/help-tip";
+import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
+import { fmtDate, STATUS_LABEL } from "../../../lib/saasApi";
+import { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes } from "./AdminRecebimentosTab";
+
 interface AdminOverviewTabProps {
   globalMrr: number;
   revenueData: { name: string; mrr: number }[];
   CustomTooltip: React.ComponentType<any>;
-  onNavigateTab: (tabId: string) => void;
+  onNavigateTab: (tabId: string, sub?: string) => void;
   onOpenNewTenant: () => void;
 }
 
-export function AdminOverviewTab({
-  globalMrr,
-  revenueData,
-  CustomTooltip,
-  onNavigateTab,
-  onOpenNewTenant,
-}: AdminOverviewTabProps) {
-  const { formatCurrency } = useLocalization();
-  const { tenantIdMap } = useAuth();
-  const tenantNames = Object.keys(tenantIdMap);
-  const totalTenants = tenantNames.length;
+type Empresa = { id: string; name: string; created_at: string | null };
+type Sub = { tenant_id: string; status: string; trial_ends_at: string | null; current_period_end: string | null };
 
-  // Achado real 2026-09-27: este número (globalMrr) é a soma de TODOS os
-  // lançamentos financeiros (tipo Receber, status Pago) de TODOS os tenants —
-  // ou seja, o faturamento combinado dos clientes finais de cada empresa que
-  // roda no SPY, não a mensalidade que essas empresas pagam pro SPY (essa
-  // segunda coisa não existe como dado real hoje: não há tabela de assinatura/
-  // plano com valor monetário, só `tenants.plan` como rótulo textual — ver
-  // AdminBillingTab.tsx). "MRR"/"ARR Projetado" (globalMrr * 12) tratavam esse
-  // agregado como se fosse a mensalidade recorrente do próprio SPY, o que não
-  // é: é a soma do HISTÓRICO INTEIRO de faturamento de todos os tenants, não
-  // "a receita deste mês" — multiplicar isso por 12 não é uma projeção anual
-  // de nada. "Média Mensal" abaixo é um fato real (não uma projeção).
-  const mesesComFaturamento = revenueData.filter(m => m.mrr > 0).length;
-  const faturamentoMedioMensal = mesesComFaturamento > 0 ? globalMrr / mesesComFaturamento : 0;
+/** Painel de abertura do master: o dinheiro do mês, o que pede atenção e as empresas mais novas. */
+export function AdminOverviewTab({ globalMrr, onNavigateTab, onOpenNewTenant }: AdminOverviewTabProps) {
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [empresas, setEmpresas] = useState<Empresa[]>([]);
+  const [subs, setSubs] = useState<Sub[]>([]);
+  const [pronto, setPronto] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    void (async () => {
+      const [cfg, t, s] = await Promise.all([
+        supabase.from("app_settings").select("value").eq("tenant_id", PLUPPEX_TENANT_ID).eq("key", CHAVE).maybeSingle(),
+        supabase.from("tenants").select("id, name, created_at").is("deleted_at", null).order("created_at", { ascending: false }),
+        supabase.from("tenant_subscriptions").select("tenant_id, status, trial_ends_at, current_period_end"),
+      ]);
+      setClientes(Array.isArray((cfg.data as any)?.value?.clientes) ? (cfg.data as any).value.clientes : []);
+      setEmpresas(((t.data as Empresa[]) || []).filter((e) => e.id !== PLUPPEX_TENANT_ID));
+      setSubs((s.data as Sub[]) || []);
+      setPronto(true);
+    })();
+  }, []);
+
+  const mes = mesAtual();
+  const proxMes = somaMeses(mes, 1);
+  const doMes = useMemo(() => clientes.map((c) => ({ c, valor: valorNoMes(c, mes) })).filter((x) => x.valor > 0), [clientes, mes]);
+  const previsto = doMes.reduce((t, x) => t + x.valor, 0);
+  const recebido = doMes.filter((x) => x.c.pagos[mes]).reduce((t, x) => t + x.valor, 0);
+  const aReceber = doMes.filter((x) => !x.c.pagos[mes]).sort((a, b) => b.valor - a.valor);
+  const entram = clientes.filter((c) => c.primeiroMes === mes).length;
+  const passamAoCheio = clientes.filter((c) => c.inicioCheio === proxMes && c.primeiroMes < proxMes && valorNoMes(c, proxMes) > 0);
+  const previstoProx = clientes.reduce((t, c) => t + valorNoMes(c, proxMes), 0);
+  const meses = useMemo(() => Array.from({ length: 6 }, (_, i) => { const m = somaMeses(mes, i); return { name: curtoMes(m), total: clientes.reduce((t, c) => t + valorNoMes(c, m), 0), atual: i === 0 }; }), [clientes, mes]);
+
+  const subDe = useMemo(() => Object.fromEntries(subs.map((s) => [s.tenant_id, s])), [subs]);
+  const emAtraso = empresas.filter((e) => ["past_due", "suspended"].includes(subDe[e.id]?.status));
+  const semAssinatura = empresas.filter((e) => !subDe[e.id]);
+  const hoje = new Date();
+  const testeVencendo = empresas.filter((e) => {
+    const s = subDe[e.id];
+    if (s?.status !== "trial" || !s.trial_ends_at) return false;
+    const d = (new Date(s.trial_ends_at).getTime() - hoje.getTime()) / 86400000;
+    return d <= 7;
+  });
+  const ativas = empresas.filter((e) => subDe[e.id]?.status === "active").length;
+  const alertas = emAtraso.length + testeVencendo.length;
+  const maisNovas = empresas.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      {/* KPI Top Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Total Empresas */}
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] hover:border-[var(--color-primary-blue)]/40 hover:shadow-md transition-all group">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              <CheckCircle2 className="w-2.5 h-2.5" /> {totalTenants} Ativas
-            </span>
+    <div className="space-y-5">
+      {/* Resumo: à esquerda a resposta principal (quanto entra neste mês); à direita os números que explicam. */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+        <Card className="p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Recebimentos de {rotuloMes(mes)}</p>
+            <p className="mt-2 text-4xl font-black text-[var(--color-text-primary)] tabular-nums">{brl(previsto)}</p>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{previsto > 0 ? `${Math.round((recebido / previsto) * 100)}% já recebido` : "Cadastre os clientes em Receita para ver o mês."}</p>
+            <div className="mt-3 h-2 rounded-full bg-[var(--color-surface-sunken)] overflow-hidden"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${previsto > 0 ? Math.min(100, (recebido / previsto) * 100) : 0}%` }} /></div>
           </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)] tracking-tight">
-            {totalTenants}
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Instâncias Multi-Tenant
-          </div>
-          <div className="mt-3 pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between text-xs">
-            <span className="text-[var(--color-text-muted)]">Isolamento RLS</span>
-            <button
-              onClick={() => onNavigateTab("tenants")}
-              className="font-bold text-[var(--color-primary-blue)] hover:underline flex items-center gap-0.5 cursor-pointer"
-            >
-              Gerenciar <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
+          <dl className="mt-5 space-y-2 text-sm">
+            <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">Recebido</dt><dd className="font-bold tabular-nums text-emerald-500">{brl(recebido)}</dd></div>
+            <div className="flex items-center justify-between"><dt className="text-[var(--color-text-muted)]">A receber</dt><dd className="font-bold tabular-nums text-amber-500">{brl(previsto - recebido)}</dd></div>
+            <div className="flex items-center justify-between border-t border-[var(--color-border-subtle,var(--color-border-default))] pt-2"><dt className="font-bold text-[var(--color-text-primary)]">Mês que vem</dt><dd className="font-black tabular-nums text-[var(--color-text-primary)]">{brl(previstoProx)}</dd></div>
+          </dl>
+          <Button variant="outline" onClick={() => onNavigateTab("receita")} className="mt-4 h-9 text-xs font-bold gap-1.5">Abrir recebimentos <ArrowUpRight className="w-3.5 h-3.5" /></Button>
         </Card>
-
-        {/* MRR Global */}
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] hover:border-emerald-500/40 hover:shadow-md transition-all group">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-              <DollarSign className="w-5 h-5" />
-            </div>
-            {globalMrr > 0 && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Ativo
-              </span>
-            )}
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)] tracking-tight">
-            {formatCurrency(globalMrr)}
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Faturamento da Base (Todos os Tenants)
-          </div>
-          <div className="mt-3 pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between text-xs">
-            <span className="text-[var(--color-text-muted)]">Média Mensal</span>
-            <span className="font-mono font-bold text-emerald-500">
-              {faturamentoMedioMensal > 0 ? formatCurrency(faturamentoMedioMensal) : "—"}
-            </span>
-          </div>
-        </Card>
-
-        {/* Disponibilidade & Infra */}
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] hover:border-cyan-500/40 hover:shadow-md transition-all group">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-500">
-              <Activity className="w-5 h-5" />
-            </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Ativo
-            </span>
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)] tracking-tight">
-            100%
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Disponibilidade do Cluster
-          </div>
-          <div className="mt-3 pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between text-xs">
-            <span className="text-[var(--color-text-muted)]">Supabase Cloud</span>
-            <button
-              onClick={() => onNavigateTab("health")}
-              className="font-bold text-[var(--color-primary-blue)] hover:underline flex items-center gap-0.5 cursor-pointer"
-            >
-              Diagnóstico <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-        </Card>
+        <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+          <StatCard icon={Building2} color="#3b82f6" label="Empresas" value={empresas.length} sub={`${ativas} com assinatura ativa`} hint="Empresas cadastradas no SPY (sem contar a sua própria)." onClick={() => onNavigateTab("tenants")} />
+          <StatCard icon={Wallet} color="#10b981" label="Pagando agora" value={doMes.length} sub={`de ${clientes.length} na lista de cobrança`} hint="Clientes com cobrança neste mês, segundo a lista de Recebimentos." onClick={() => onNavigateTab("receita")} />
+          <StatCard icon={Sparkles} color="#6366f1" label="Entram neste mês" value={entram} sub={entram ? "começam a pagar em " + curtoMes(mes) : "nenhum novo"} hint="Clientes cujo primeiro mês de cobrança é o mês atual." onClick={() => onNavigateTab("receita")} />
+          <StatCard icon={CalendarClock} color="#f59e0b" label="Passam ao valor cheio" value={passamAoCheio.length} sub={passamAoCheio.length ? `em ${curtoMes(proxMes)} · +${brl(passamAoCheio.reduce((t, c) => t + valorNoMes(c, proxMes) - valorNoMes(c, mes), 0))}` : `em ${curtoMes(proxMes)}`} hint="Clientes que saem do período de teste no mês que vem e passam a pagar o valor cheio." onClick={() => onNavigateTab("receita")} />
+          <StatCard icon={AlertTriangle} color={alertas ? "#ef4444" : "#10b981"} label="Pedem atenção" value={alertas} sub={alertas ? `${emAtraso.length} em atraso · ${testeVencendo.length} teste acabando` : "tudo em dia"} hint="Assinaturas em atraso ou suspensas, e testes que acabam em até 7 dias." onClick={() => onNavigateTab("receita")} />
+          <StatCard icon={CheckCircle2} color="#0ea5e9" label="Sem assinatura" value={semAssinatura.length} sub="acesso liberado, sem cobrança" hint="Empresas sem assinatura cadastrada têm o acesso liberado." onClick={() => onNavigateTab("receita")} />
+        </div>
       </div>
 
-      {/* Main Charts Row */}
-      <div className="grid grid-cols-1 gap-6">
-        {/* Revenue Growth Chart */}
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] flex flex-col shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-            <div>
-              <h3 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[var(--color-primary-blue)]" /> Evolução do Faturamento da Base
-               <HelpTip label="Sobre Evolução do Faturamento da Base">Histórico mensal do faturamento de todas as empresas juntas, somando os lançamentos financeiros já liquidados. Não é a mensalidade paga ao SPY: para isso, veja a aba Faturamento.</HelpTip></h3>
-            </div>
-            {globalMrr > 0 && (
-              <span className="text-[11px] font-black text-[var(--color-primary-blue)] bg-[var(--color-primary-blue)]/10 px-2.5 py-1 rounded-lg border border-[var(--color-primary-blue)]/20">
-                Total: {formatCurrency(globalMrr)}
-              </span>
-            )}
-          </div>
-
-          {revenueData.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[250px] p-8 text-center">
-              <Inbox className="w-10 h-10 text-[var(--color-text-faint)]" />
-              <span className="text-sm font-bold text-[var(--color-text-muted)]">Nenhum faturamento registrado ainda</span>
-              <p className="text-xs text-[var(--color-text-faint)] max-w-sm">
-                Os valores aparecem automaticamente conforme lançamentos do tipo Receber são marcados como Pago.
-              </p>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+        <Card className="p-4 sm:p-6 lg:col-span-3 min-w-0">
+          <h3 className="text-sm font-bold text-[var(--color-text-primary)] mb-1 flex items-center gap-2">Receita prevista, mês a mês<HelpTip label="Como é calculada">Soma do que cada cliente da lista de Recebimentos deve pagar em cada mês: valor de teste no primeiro período e valor cheio depois. O mês atual está destacado.</HelpTip></h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] mb-4">Próximos 6 meses, com os clientes cadastrados hoje.{globalMrr > 0 ? "" : ""}</p>
+          {clientes.length === 0 && pronto ? (
+            <div className="py-12 text-center text-sm text-[var(--color-text-muted)]">Nenhum cliente na lista de cobrança ainda.<div className="mt-3"><Button variant="outline" onClick={() => onNavigateTab("receita")} className="h-8 text-xs font-bold">Cadastrar em Receita</Button></div></div>
           ) : (
-            <div className="flex-1 min-h-[280px] w-full">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorMrrReal" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--color-text-muted)", fontSize: 12, fontWeight: 600 }}
-                    dy={10}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
-                    tickFormatter={(v) => `R$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
-                  />
-                  <CartesianGrid vertical={false} stroke="var(--color-border-default)" strokeDasharray="3 3" />
-                  <RechartsTooltip content={<CustomTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="mrr"
-                    name="Faturamento"
-                    stroke="#3b82f6"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#colorMrrReal)"
-                  />
-                </AreaChart>
+                <BarChart data={meses} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke="var(--color-border-subtle, rgba(128,128,128,.2))" strokeDasharray="3 3" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                  <YAxis axisLine={false} tickLine={false} width={48} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))} />
+                  <RechartsTooltip cursor={{ fill: "rgba(128,128,128,.08)" }} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: 8, fontSize: 12 }} formatter={(v: any) => [brl(Number(v)), "Previsto"]} />
+                  <Bar dataKey="total" radius={[6, 6, 0, 0]} fill="#3b82f6" />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </Card>
 
+        <Card className="p-4 sm:p-5 lg:col-span-2 min-w-0 flex flex-col">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Ainda a receber em {curtoMes(mes)}</h3>
+            <Badge variant={aReceber.length ? "warning" : "success"}>{aReceber.length ? `${aReceber.length} pendente(s)` : "tudo recebido"}</Badge>
+          </div>
+          {aReceber.length === 0 ? (
+            <p className="text-xs text-[var(--color-text-muted)] py-6 text-center">{previsto > 0 ? "Todos os pagamentos do mês já foram marcados." : "Sem cobranças cadastradas neste mês."}</p>
+          ) : (
+            <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))] flex-1">
+              {aReceber.slice(0, 7).map(({ c, valor }) => (
+                <li key={c.id} className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-[var(--color-text-primary)] truncate">{c.nome}</span>
+                  <span className="text-xs font-black tabular-nums text-amber-500 shrink-0">{brl(valor)}</span>
+                </li>))}
+              {aReceber.length > 7 && <li className="pt-2 text-[11px] text-[var(--color-text-muted)]">+{aReceber.length - 7} outros</li>}
+            </ul>)}
+        </Card>
       </div>
 
-      {/* Registered Tenants List */}
-      <Card className="overflow-hidden bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs">
-        <div className="p-4 border-b border-[var(--color-border-default)] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Server className="w-4 h-4 text-[var(--color-primary-blue)]" />
-            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
-              Empresas & Instâncias Cadastradas
-            </h3>
-            <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] px-2 py-0.5 rounded border border-[var(--color-border-default)]">
-              {totalTenants} no total
-            </span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Pedem atenção</h3>
+            <button type="button" onClick={() => onNavigateTab("receita")} className="text-xs font-bold text-[var(--color-primary-blue)] hover:underline cursor-pointer">Ver assinaturas</button>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onOpenNewTenant}
-              className="text-xs font-bold text-white bg-[var(--color-primary-blue)] px-3 py-1.5 rounded-xl hover:opacity-90 transition-all cursor-pointer"
-            >
-              + Novo Tenant
-            </button>
-            <button
-              onClick={() => onNavigateTab("tenants")}
-              className="text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] px-3 py-1.5 rounded-xl transition-all cursor-pointer"
-            >
-              Ver Diretório Completo
-            </button>
-          </div>
-        </div>
+          {alertas === 0 ? <p className="text-xs text-[var(--color-text-muted)] py-4 text-center">Nenhuma assinatura em atraso nem teste acabando.</p> : (
+            <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
+              {[...emAtraso, ...testeVencendo].map((e) => { const s = subDe[e.id]; return (
+                <li key={e.id} className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-[var(--color-text-primary)] truncate">{e.name}</span>
+                  <span className="flex items-center gap-2 shrink-0"><Badge variant={s.status === "trial" ? "info" : s.status === "past_due" ? "warning" : "destructive"}>{STATUS_LABEL[s.status] ?? s.status}</Badge><span className="text-[10px] text-[var(--color-text-muted)]">{fmtDate(s.status === "trial" ? s.trial_ends_at : s.current_period_end)}</span></span>
+                </li>); })}
+            </ul>)}
+        </Card>
 
-        {tenantNames.length === 0 ? (
-          <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-            <Building2 className="w-10 h-10 text-[var(--color-text-faint)]" />
-            <span className="text-sm font-bold text-[var(--color-text-muted)]">Nenhuma empresa cadastrada no momento</span>
-            <button
-              onClick={onOpenNewTenant}
-              className="mt-1 px-4 py-2 bg-[var(--color-primary-blue)] text-white text-xs font-bold rounded-xl"
-            >
-              Cadastrar Primeira Empresa
-            </button>
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Empresas mais novas</h3>
+            <div className="flex items-center gap-2">
+              <Button onClick={onOpenNewTenant} className="h-8 px-3 text-xs font-bold gap-1"><Plus className="w-3.5 h-3.5" /> Novo tenant</Button>
+              <Button variant="outline" onClick={() => onNavigateTab("tenants")} className="h-8 px-3 text-xs font-bold">Ver todas</Button>
+            </div>
           </div>
-        ) : (
-          <div className="divide-y divide-[var(--color-border-subtle)]">
-            {tenantNames.slice(0, 6).map((name) => (
-              <div key={name} className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--color-surface-sunken)]/50 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--color-primary-blue)]/10 border border-[var(--color-primary-blue)]/20 flex items-center justify-center text-[var(--color-primary-blue)] shrink-0 font-bold text-xs">
-                    <Building2 className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-[var(--color-text-primary)] truncate">
-                        {name}
-                      </span>
-                      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded border border-emerald-500/20">
-                        Ativo
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-[var(--color-text-muted)] font-mono">
-                      ID: {tenantIdMap[name] || name.toLowerCase().replace(/\s+/g, '-')} • RLS Isolado
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab("tenants")}
-                    className="px-3 py-1 bg-[var(--color-surface-sunken)] hover:bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-lg text-xs font-bold text-[var(--color-text-primary)] transition-all cursor-pointer"
-                  >
-                    Gerenciar
-                  </button>
-                </div>
-              </div>
-            ))}
-            {tenantNames.length > 6 && (
-              <div className="px-4 py-2.5 text-center text-[11px] font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)]/30">
-                +{tenantNames.length - 6} outras empresas cadastradas no cluster
-              </div>
-            )}
-          </div>
-        )}
-      </Card>
+          {maisNovas.length === 0 ? <p className="text-xs text-[var(--color-text-muted)] py-4 text-center">Nenhuma empresa cadastrada.</p> : (
+            <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
+              {maisNovas.map((e) => { const s = subDe[e.id]; return (
+                <li key={e.id} className="py-2 flex items-center justify-between gap-3">
+                  <span className="min-w-0"><span className="text-xs font-bold text-[var(--color-text-primary)] block truncate">{e.name}</span><span className="text-[10px] text-[var(--color-text-muted)]">cliente desde {e.created_at ? fmtDate(e.created_at) : "—"}</span></span>
+                  <Badge variant={s ? (s.status === "active" ? "success" : s.status === "trial" ? "info" : "warning") : "neutral"}>{s ? STATUS_LABEL[s.status] ?? s.status : "Sem assinatura"}</Badge>
+                </li>); })}
+            </ul>)}
+        </Card>
+      </div>
     </div>
   );
 }
