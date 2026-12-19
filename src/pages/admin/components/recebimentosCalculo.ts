@@ -1,0 +1,118 @@
+import { useEffect, useState } from "react";
+import { supabase } from "../../../lib/supabase";
+
+/** Um pagamento recebido de um cliente. Os valores são em reais; as datas, "AAAA-MM-DD". */
+export type Pagamento = { id: string; data: string; valor: number; origem: string; obs?: string; auto?: boolean };
+
+/** Um cliente que paga o SPY. Os meses são "AAAA-MM". */
+export type Cliente = {
+  id: string;
+  nome: string;
+  tenantId?: string;
+  /** primeiro mês em que paga alguma coisa (ex.: o mês de teste, R$ 300) */
+  primeiroMes: string;
+  valorPrimeiroMes: number;
+  /** mês em que passa a pagar o valor cheio */
+  inicioCheio: string;
+  valorMensal: number;
+  /** último mês cobrado, se o cliente sair */
+  fimMes?: string;
+  /** mês -> dia em que o pagamento foi marcado à mão ("AAAA-MM-DD"); vale além dos pagamentos abaixo */
+  pagos: Record<string, string>;
+  /** pagamentos registrados à mão (os do checkout, Stripe e Pix chegam sozinhos, pelo histórico de cobrança) */
+  pagamentos?: Pagamento[];
+  obs?: string;
+};
+
+export const CHAVE = "integracoes_recebimentos_master"; // "integracoes_*" só admin/master enxerga
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const somaMeses = (m: string, n: number) => { const [a, b] = m.split("-").map(Number); const d = new Date(a, b - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const rotuloMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1]} de ${a}`; };
+export const curtoMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1].slice(0, 3)}/${String(a).slice(2)}`; };
+export const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+/** O que o cliente deve pagar no mês (0 = nada: ainda não começou ou já saiu). */
+export function valorNoMes(c: Cliente, m: string): number {
+  if (m < c.primeiroMes || (c.fimMes && m > c.fimMes)) return 0;
+  return m < c.inicioCheio ? c.valorPrimeiroMes : c.valorMensal;
+}
+
+const ROTULO_ORIGEM: Record<string, string> = { checkout_pix: "Checkout (Pix)", manual: "Marcado à mão", stripe: "Stripe", cartao: "Cartão", asaas: "Asaas" };
+export const rotuloOrigem = (o: string) => ROTULO_ORIGEM[o] ?? o;
+
+/** Pagamentos confirmados no sistema (checkout, Pix, Stripe, marcação do master), por empresa. Vêm do histórico de cobrança. */
+export function usePagamentosAutomaticos(): { porEmpresa: Record<string, Pagamento[]>; pronto: boolean; recarregar: () => void } {
+  const [porEmpresa, setPorEmpresa] = useState<Record<string, Pagamento[]>>({});
+  const [pronto, setPronto] = useState(false);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from("billing_events").select("id, tenant_id, created_at, amount_cents, payload, gateway_ref").eq("type", "payment_confirmed").order("created_at", { ascending: true }).limit(2000)
+      .then(({ data }) => {
+        const m: Record<string, Pagamento[]> = {};
+        for (const e of (data as any[]) || []) {
+          if (!e.tenant_id || !(e.amount_cents > 0)) continue;
+          const ref = String(e.gateway_ref || "");
+          const origem = e.payload?.source ?? (/^PAYMENT/.test(ref) ? "asaas" : /^(in_|pi_|ch_|cartao)/.test(ref) ? "stripe" : "manual");
+          (m[e.tenant_id] ||= []).push({ id: e.id, data: String(e.created_at).slice(0, 10), valor: e.amount_cents / 100, origem, auto: true });
+        }
+        setPorEmpresa(m);
+        setPronto(true);
+      });
+  }, [n]);
+  return { porEmpresa, pronto, recarregar: () => setN((x) => x + 1) };
+}
+
+export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>): Pagamento[] =>
+  [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])].sort((a, b) => a.data.localeCompare(b.data));
+
+export type Alocacao = {
+  /** mês -> como foi pago */
+  pagos: Record<string, { data: string; origem: string; adiantado: boolean }>;
+  recebido: number;
+  /** quanto sobrou pago a mais (adiantado) além dos meses quitados */
+  sobra: number;
+  /** quanto já entrou para o primeiro mês ainda não quitado (pagamento incompleto) */
+  parcial: number;
+  /** último mês quitado, e o primeiro mês que volta a cobrar */
+  pagoAte: string | null;
+  voltaEm: string | null;
+};
+
+/**
+ * Distribui o que o cliente pagou pelos meses, do primeiro em diante: cada mês consome o seu valor (teste ou cheio)
+ * dos pagamentos mais antigos. Assim um pagamento grande (ex.: R$ 11.000) quita vários meses e mostra quando volta a cobrar.
+ * Meses marcados à mão (campo "pagos") contam como quitados sem gastar o dinheiro dos pagamentos.
+ */
+export function alocar(c: Cliente, pagamentos: Pagamento[]): Alocacao {
+  const hoje = mesAtual();
+  const fila = pagamentos.map((p) => ({ ...p, resta: Math.round(p.valor * 100) }));
+  const pagos: Alocacao["pagos"] = {};
+  let i = 0;
+  let pagoAte: string | null = null;
+  let parcial = 0;
+  for (let k = 0; k < 120; k++) {
+    const m = somaMeses(c.primeiroMes, k);
+    if (c.fimMes && m > c.fimMes) break;
+    const v = Math.round(valorNoMes(c, m) * 100);
+    if (v <= 0) continue;
+    if (c.pagos[m]) { pagos[m] = { data: c.pagos[m], origem: "manual", adiantado: m > hoje }; pagoAte = m; continue; }
+    const disponivel = fila.slice(i).reduce((t, p) => t + p.resta, 0);
+    if (disponivel < v - 1) { parcial = disponivel; break; } // não fechou o mês (tolerância de 1 centavo)
+    let precisa = v; let ultima: (typeof fila)[number] | null = null;
+    while (precisa > 0 && i < fila.length) {
+      const usa = Math.min(fila[i].resta, precisa);
+      if (usa > 0) ultima = fila[i];
+      fila[i].resta -= usa; precisa -= usa;
+      if (fila[i].resta <= 0) i++;
+    }
+    pagos[m] = { data: ultima?.data ?? "", origem: ultima?.origem ?? "manual", adiantado: m > hoje };
+    pagoAte = m;
+  }
+  const sobra = fila.slice(i).reduce((t, p) => t + p.resta, 0) / 100;
+  let voltaEm: string | null = null;
+  if (pagoAte) for (let k = 1; k < 120; k++) { const m = somaMeses(pagoAte, k); if (c.fimMes && m > c.fimMes) break; if (valorNoMes(c, m) > 0) { voltaEm = m; break; } }
+  return { pagos, recebido: pagamentos.reduce((t, p) => t + p.valor, 0), sobra, parcial: parcial / 100, pagoAte, voltaEm };
+}
