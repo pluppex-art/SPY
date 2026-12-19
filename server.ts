@@ -6749,17 +6749,22 @@ app.get("/api/leads/:id/conversa-whatsapp", requireUser, whatsappLimiter, async 
     try { ativas = (await provider.listSessionStates?.()) ?? null; } catch { ativas = null; }
     const consultaveis = ativas ? candidatas.filter((c: any) => ativas![sessionNameOf(c.inst)] === "CONNECTED") : candidatas;
     // Teto por sessão: uma sessão lenta não pode atrasar a conversa toda.
-    const comTeto = <T,>(p: Promise<T>, fallback: T, ms = 5000) => Promise.race([p, new Promise<T>((ok) => setTimeout(() => ok(fallback), ms))]);
+    const comTeto = <T,>(p: Promise<T>, fallback: T, ms = 10000) => Promise.race([p, new Promise<T>((ok) => setTimeout(() => ok(fallback), ms))]);
+    const lentas: string[] = [];
+    let atingiuLimite = false;
     const consultar = async (c: any) => {
       const session = sessionNameOf(c.inst);
-      const lotes = await Promise.all(fones.flatMap((f) => foneVariantes(f.digits).map(async (d) =>
-        (await provider.getChatMessages(session, `${d}@c.us`, 300, { includeMedia: true }).catch(() => [])).map((m) => ({ ...m, chat: d, contato: f.nome })))));
+      const lotes = await Promise.all(fones.flatMap((f) => foneVariantes(f.digits).map(async (d) => {
+        const lote = await provider.getChatMessages(session, `${d}@c.us`, 300, { includeMedia: true }).catch(() => []);
+        if (lote.length >= 300) atingiuLimite = true;
+        return lote.map((m) => ({ ...m, chat: d, contato: f.nome }));
+      })));
       return lotes.flat().map((m) => ({ ...m, vendedor: c.vendedor, papel: c.papel, session }));
     };
 
     // Todas as sessões conectadas do tenant (o cliente pode ter falado com o vendedor, a Júlia/SDR, o CS...);
     // a tela filtra por agente. Limitado pra não abrir dezenas de consultas ao gateway por lead.
-    const msgs: any[] = (await Promise.all(consultaveis.slice(0, 14).map((c: any) => comTeto(consultar(c), [] as any[])))).flat();
+    const msgs: any[] = (await Promise.all(consultaveis.slice(0, 14).map((c: any) => comTeto(consultar(c), null as any[] | null).then((r) => { if (r === null) lentas.push(c.vendedor); return r || []; })))).flat();
 
     const vistos = new Set<string>();
     const messages = msgs
@@ -6775,7 +6780,7 @@ app.get("/api/leads/:id/conversa-whatsapp", requireUser, whatsappLimiter, async 
     const agentes = [...new Set(messages.map((m: any) => m.vendedor))].map((nome) => ({
       nome, papel: messages.find((m: any) => m.vendedor === nome)?.papel, total: messages.filter((m: any) => m.vendedor === nome).length,
     }));
-    res.json({ source: "waha", messages, agentes, sessoes: candidatas.map((c: any) => c.vendedor), digits_final: digits.slice(-4), contatos: fones.map((f) => f.nome).filter(Boolean) });
+    res.json({ source: "waha", messages, agentes, sessoes: candidatas.map((c: any) => c.vendedor), digits_final: digits.slice(-4), sessoes_lentas: lentas, limite_300: atingiuLimite, contatos: fones.map((f) => f.nome).filter(Boolean) });
   } catch (err: any) {
     console.error("[leads/conversa-whatsapp]", err?.message);
     res.status(502).json({ error: `Falha ao consultar o WAHA: ${err?.message || "erro desconhecido"}` });

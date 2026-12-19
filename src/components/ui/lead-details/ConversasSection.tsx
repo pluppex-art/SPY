@@ -188,6 +188,8 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   // "waha" = lido ao vivo do WAHA (completo, inclui o que o vendedor manda pelo celular); "banco" = só o que o webhook gravou.
   // Por que o WAHA não devolveu nada (mostrado quando também não há nada salvo no banco).
   const [motivoWaha, setMotivoWaha] = useState<string>("");
+  // Avisos quando o WAHA respondeu, mas a lista pode estar incompleta (sessão lenta, limite de 300 por conversa).
+  const [avisoWaha, setAvisoWaha] = useState<string>("");
   // Filtro "com quem o cliente conversou": "todas" ou o nome do agente (vendedor, Júlia/SDR, CS...).
   const [filtro, setFiltro] = useState<string>("todas");
   const [fonte, setFonte] = useState<"waha" | "banco">("banco");
@@ -207,7 +209,7 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
     setErro(null);
     try {
       // 1) WAHA ao vivo (o webhook não grava o que o vendedor envia pelo celular, então o banco é incompleto).
-      if (!antesDe) setMotivoWaha("");
+      if (!antesDe) { setMotivoWaha(""); setAvisoWaha(""); }
       if (!antesDe && lead?.id) {
         try {
           const r = await apiFetch(`/api/leads/${encodeURIComponent(lead.id)}/conversa-whatsapp`);
@@ -226,6 +228,11 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
             if (j.source === "waha" && Array.isArray(j.messages) && j.messages.length > 0) {
               setFonte("waha");
               setTemMais(false);
+              const lentas: string[] = Array.isArray(j.sessoes_lentas) ? j.sessoes_lentas : [];
+              const partes: string[] = [];
+              if (lentas.length > 0) partes.push(`A sessão de ${lentas.join(", ")} demorou a responder, então parte da conversa pode não ter vindo.`);
+              if (j.limite_300) partes.push("Mostrando as últimas 300 mensagens de cada conversa; as mais antigas não aparecem aqui.");
+              setAvisoWaha(partes.join(" "));
               setMsgs(j.messages.map((m: any) => ({ id: m.id, contact_id: "", whatsapp_instance_id: null, text: m.text, sender: m.fromMe ? "human" : "contact", created_at: m.created_at, vendedor: m.vendedor, mediaType: m.mediaType, session: m.session, chat: m.chat, contato: m.contato })));
               return;
             }
@@ -352,22 +359,35 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   }
 
   let diaAtual = "";
+  let rotuloAnterior = "";
   return (
     <div className={cn("space-y-3 animate-in fade-in duration-200", !embed && "px-5 py-4")}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1">
           <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-primary-blue)]">Conversas · WhatsApp</h4>
-          <p className="text-[11px] text-[var(--color-text-muted)] truncate flex items-center gap-1">
+          <p className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1 min-w-0">
             <Smartphone className="w-3 h-3 shrink-0" />
-            {vendedores.length > 0 ? `Vendedor: ${vendedores.join(", ")}` : "Somente leitura"}
-            <span className={fonte === "waha" ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-amber-600 dark:text-amber-400 font-bold"}>· {fonte === "waha" ? "WAHA ao vivo" : "Histórico salvo (pode estar incompleto)"}</span>
-            {msgs.length > 0 && <span className="text-[var(--color-text-faint)]">· {msgs.length}{temMais ? "+" : ""} mensagens</span>}
+            <span className="truncate">{vendedores.length > 0 ? `Vendedor: ${vendedores.join(", ")}` : "Somente leitura"}</span>
+            {msgs.length > 0 && <span className="text-[var(--color-text-faint)] shrink-0">· {msgs.length}{temMais ? "+" : ""} mensagens</span>}
           </p>
+          <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold",
+            fonte === "waha" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
+            {fonte === "waha" ? "WhatsApp ao vivo" : "Só o histórico salvo"}
+          </span>
         </div>
         <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[11px] font-bold shrink-0" onClick={() => carregar()} disabled={loading}>
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Atualizar
         </Button>
       </div>
+
+      {fonte === "banco" && msgs.length > 0 && (
+        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+          Estas são só as mensagens que o sistema recebeu. O que o vendedor mandou pelo celular pode faltar.{motivoWaha ? ` Motivo: ${motivoWaha}` : ""} Toque em Atualizar para tentar o WhatsApp ao vivo de novo.
+        </p>
+      )}
+      {fonte === "waha" && avisoWaha && (
+        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">{avisoWaha}</p>
+      )}
 
       {temVariasPessoas && (
         <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
@@ -430,6 +450,15 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
             const separador = dia !== diaAtual;
             diaAtual = dia;
             const doVendedor = m.sender !== "contact";
+            // Uma linha só de quem falou (ex.: "Gustavo → Rafael"), repetida apenas quando muda — bolhas seguidas ficam limpas.
+            const nomeVend = nomeDoVendedor(m.whatsapp_instance_id, m.vendedor);
+            const rotulo = [
+              doVendedor ? nomeVend : (filtro === "todas" && agentes.length > 1 ? `via ${nomeVend}` : ""),
+              variasPessoas && m.contato ? `${doVendedor ? "para " : ""}${m.contato}` : "",
+            ].filter(Boolean).join(doVendedor ? " · " : " · ");
+            const grupo = `${doVendedor}|${rotulo}`;
+            const mostrarRotulo = !!rotulo && (separador || grupo !== rotuloAnterior);
+            rotuloAnterior = grupo;
             return (
               <div key={m.id}>
                 {separador && (
@@ -440,17 +469,14 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
                 <div className={cn("flex", doVendedor ? "justify-end" : "justify-start")}>
                   <div
                     className={cn(
-                      "px-3 py-2 rounded-2xl text-xs max-w-[82%] leading-relaxed",
+                      "px-3 py-2 rounded-2xl text-[13px] max-w-[88%] leading-relaxed",
                       doVendedor
                         ? "bg-[var(--color-primary-blue)] text-white rounded-tr-none"
                         : "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] rounded-tl-none shadow-sm",
                     )}
                   >
-                    {variasPessoas && m.contato && (
-                      <p className="text-[9px] font-black uppercase tracking-wider opacity-70 mb-0.5">{doVendedor ? "para " : ""}{m.contato}</p>
-                    )}
-                    {(doVendedor || (filtro === "todas" && agentes.length > 1)) && (
-                      <p className="text-[9px] font-black uppercase tracking-wider opacity-70 mb-0.5">{doVendedor ? "" : "via "}{nomeDoVendedor(m.whatsapp_instance_id, m.vendedor)}</p>
+                    {mostrarRotulo && (
+                      <p className="text-[9px] font-black uppercase tracking-wider opacity-70 mb-0.5 break-words">{rotulo}</p>
                     )}
                     {m.mediaType && lead?.id && <MidiaMensagem leadId={lead.id} m={m} doVendedor={doVendedor} />}
                     {(m.text || !m.mediaType) && <p className="whitespace-pre-wrap break-words">{m.text || <em className="opacity-60">[mensagem sem texto]</em>}</p>}
