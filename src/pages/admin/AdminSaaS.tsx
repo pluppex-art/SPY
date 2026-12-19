@@ -14,6 +14,7 @@ import { AdminProdutosTab, type VisaoDeProdutos } from "./components/AdminProdut
 import { AdminToolsTab } from "./components/AdminToolsTab";
 import { AdminAgentsTab } from "./components/AdminAgentsTab";
 import { AdminBillingTab } from "./components/AdminBillingTab";
+import { AdminRecebimentosTab } from "./components/AdminRecebimentosTab";
 import { AdminAssinaturasTab } from "./components/AdminAssinaturasTab";
 import { AdminPlanosCatalogoTab } from "./components/AdminPlanosCatalogoTab";
 import { AdminCheckoutTab } from "./components/AdminCheckoutTab";
@@ -44,6 +45,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
   plans: [
     { id: "catalogo", label: "Planos & Pacotes" },
     { id: "modulos", label: "Módulos por plano" },
+    { id: "recebimentos", label: "Recebimentos" },
     { id: "assinaturas", label: "Assinaturas" },
     { id: "checkout", label: "Checkout (Pix)" },
     { id: "receita", label: "Receita da base" },
@@ -266,6 +268,7 @@ export default function AdminSaaS() {
 
       {activeTab === "plans" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "plans" && activeSub === "modulos" && <ModulePlansMatrix />}
+      {activeTab === "plans" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
       {activeTab === "plans" && activeSub === "assinaturas" && <AdminAssinaturasTab />}
       {activeTab === "plans" && activeSub === "checkout" && <AdminCheckoutTab />}
       {activeTab === "plans" && activeSub === "receita" && (
