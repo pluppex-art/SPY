@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { useLeadPessoas } from "./useLeadPessoas";
-import { MessageSquareOff, RefreshCw, Loader2, Smartphone, FileText, Mic, Film, FileDown } from "lucide-react";
+import { MessageSquareOff, RefreshCw, Loader2, Smartphone, FileText, Mic, Film, FileDown, Send } from "lucide-react";
 import { Button } from "../button";
 import { EmptyState } from "../empty-state";
 import { supabase } from "../../../lib/supabase";
@@ -202,6 +202,17 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   const [pessoaFiltro, setPessoaFiltro] = useState<string>("todas");
   useEffect(() => { setPessoaFiltro("todas"); }, [lead?.id]);
 
+  // Mini chat: responder o cliente daqui, sem sair do card. Desligado por padrão; a escolha fica guardada neste navegador.
+  const [responderLigado, setResponderLigado] = useState<boolean>(() => { try { return localStorage.getItem("conversas_responder") === "1"; } catch { return false; } });
+  const [rascunho, setRascunho] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
+  const alternarResponder = () => {
+    const novo = !responderLigado;
+    setResponderLigado(novo);
+    try { localStorage.setItem("conversas_responder", novo ? "1" : "0"); } catch { /* sem armazenamento: vale só nesta tela */ }
+  };
+
   const fone = digits(lead?.phone_digits || lead?.phone);
   const chave = fone.length >= 8 ? fone.slice(-8) : "";
 
@@ -352,6 +363,49 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   const porPessoa = pessoaFiltro === "todas" ? msgs : msgs.filter((m) => m.contato === pessoaFiltro);
   const visiveis = filtro === "todas" ? porPessoa : porPessoa.filter((m) => nomeDoVendedor(m.whatsapp_instance_id, m.vendedor) === filtro);
 
+  /** Acha (ou cria) o contato do chat desse telefone: o envio do sistema trabalha em cima dele. */
+  const acharContato = async (): Promise<string | null> => {
+    const tenantId = lead?.tenant_id;
+    if (!supabase || !tenantId || !chave) return null;
+    const { data } = await supabase.from("chat_contacts").select("id, phone").eq("tenant_id", tenantId).ilike("phone", `%${chave.slice(-4)}%`).limit(50);
+    const achado = (data || []).find((c: any) => digits(c.phone).slice(-8) === chave);
+    if (achado) return achado.id as string;
+    const completo = fone.length <= 11 ? `55${fone}` : fone;
+    const r = await apiFetch(`/api/whatsapp/contacts?tenantId=${encodeURIComponent(tenantId)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: lead?.name || "Contato", phone: `+${completo}` }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    return j?.id ?? null;
+  };
+
+  const enviar = async () => {
+    const texto = rascunho.trim();
+    if (!texto || enviando) return;
+    setEnviando(true); setErroEnvio("");
+    try {
+      const contatoId = await acharContato();
+      if (!contatoId) throw new Error("Não foi possível preparar o contato para enviar.");
+      const r = await apiFetch(`/api/whatsapp/messages/send?tenantId=${encodeURIComponent(lead.tenant_id)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId: contatoId, text: texto }),
+      });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j?.error || "Não foi possível enviar a mensagem.");
+      }
+      setRascunho("");
+      setMsgs((prev) => [...prev, { id: `env-${Date.now()}`, contact_id: contatoId, whatsapp_instance_id: null, text: texto, sender: "human", created_at: new Date().toISOString(), vendedor: "Você", contato: lead?.name }]);
+      setTimeout(() => rolarAoFim(fimRef.current, true), 50);
+      setTimeout(() => carregar(), 2500);
+    } catch (e: any) {
+      setErroEnvio(e?.message || "Não foi possível enviar a mensagem.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   if (!chave) {
     return (
       <div className="px-5 py-4">
@@ -363,8 +417,8 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   let diaAtual = "";
   let rotuloAnterior = "";
   return (
-    <div className={cn("space-y-3 animate-in fade-in duration-200", !embed && "px-5 py-4")}>
-      <div className="flex items-start justify-between gap-2">
+    <div className={cn("animate-in fade-in duration-200", embed ? "space-y-3" : "px-5 py-4 h-full flex flex-col gap-3 min-h-0")}>
+      <div className="flex items-start justify-between gap-2 shrink-0">
         <div className="min-w-0 space-y-1">
           <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-primary-blue)]">Conversas · WhatsApp</h4>
           <p className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1 min-w-0">
@@ -377,22 +431,33 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
             {fonte === "waha" ? "WhatsApp ao vivo" : "Só o histórico salvo"}
           </span>
         </div>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[11px] font-bold shrink-0" onClick={() => carregar()} disabled={loading}>
-          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Atualizar
-        </Button>
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[11px] font-bold" onClick={() => carregar()} disabled={loading}>
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Atualizar
+          </Button>
+          {!embed && (
+            <button type="button" role="switch" aria-checked={responderLigado} onClick={alternarResponder}
+              className="inline-flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)] cursor-pointer">
+              Responder por aqui
+              <span className={cn("relative h-5 w-9 rounded-full transition-colors", responderLigado ? "bg-emerald-500" : "bg-[var(--color-border-default)]")}>
+                <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", responderLigado ? "left-[18px]" : "left-0.5")} />
+              </span>
+            </button>
+          )}
+        </div>
       </div>
 
       {fonte === "banco" && msgs.length > 0 && falhouAoVivo && (
-        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+        <p role="status" className="shrink-0 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
           {motivoWaha} Mostrando só as mensagens salvas; o que foi enviado pelo celular pode faltar. Toque em Atualizar para tentar de novo.
         </p>
       )}
       {fonte === "waha" && avisoWaha && (
-        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">{avisoWaha}</p>
+        <p role="status" className="shrink-0 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">{avisoWaha}</p>
       )}
 
       {temVariasPessoas && (
-        <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+        <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] shrink-0">
           Pessoa
           <select
             value={pessoaFiltro}
@@ -409,7 +474,7 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
       )}
 
       {agentes.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 shrink-0">
           {[{ nome: "todas", total: msgs.length }, ...agentes].map((a) => (
             <button
               key={a.nome}
@@ -439,7 +504,7 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
       ) : visiveis.length === 0 ? (
         <EmptyState icon={MessageSquareOff} title="Sem mensagens nesta seleção" description={pessoaFiltro !== "todas" ? `Não há conversa de WhatsApp com ${pessoaFiltro}. Escolha outra pessoa ou "Todas as pessoas".` : "Nenhuma mensagem para este filtro."} className="h-60" />
       ) : (
-        <div className={cn(!embed && "max-h-[60dvh] overflow-y-auto overscroll-contain", "bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] p-3.5 space-y-2")}>
+        <div className={cn(!embed && "flex-1 min-h-[220px] overflow-y-auto overscroll-contain", "bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] p-3.5 space-y-2")}>
           {temMais && (
             <div className="flex justify-center">
               <Button variant="outline" size="sm" className="h-7 text-[10px] font-bold" disabled={loading} onClick={() => carregar(msgs[0]?.created_at)}>
@@ -489,6 +554,27 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
             );
           })}
           <div ref={fimRef} />
+        </div>
+      )}
+
+      {!embed && responderLigado && (
+        <div className="shrink-0 space-y-1.5 border-t border-[var(--color-border-subtle)] pt-3">
+          {erroEnvio && <p role="alert" className="text-[11px] font-semibold text-red-600 dark:text-red-400">{erroEnvio}</p>}
+          <div className="flex items-end gap-2">
+            <textarea
+              value={rascunho}
+              onChange={(e) => { setRascunho(e.target.value); setErroEnvio(""); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}
+              rows={2}
+              placeholder="Escreva a mensagem para o cliente…"
+              aria-label="Mensagem para o cliente"
+              className="flex-1 resize-none rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] px-3 py-2 text-[13px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary-blue)]"
+            />
+            <Button size="sm" className="h-10 gap-1.5 font-bold" onClick={enviar} disabled={enviando || !rascunho.trim()}>
+              {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Enviar
+            </Button>
+          </div>
+          <p className="text-[10px] text-[var(--color-text-faint)]">Enter envia, Shift+Enter pula linha. Sai pelo WhatsApp conectado da empresa.</p>
         </div>
       )}
     </div>

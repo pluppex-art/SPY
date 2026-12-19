@@ -287,7 +287,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
           </div>
 
           {/* ── Tab content ── */}
-          <div className="flex-1 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-[var(--color-border-default)] scrollbar-track-transparent">
+          <div className={`flex-1 min-h-0 scrollbar-thin scrollbar-thumb-[var(--color-border-default)] scrollbar-track-transparent ${currentTab === "conversas" ? "overflow-hidden" : "overflow-y-auto"}`}>
               <div className="h-full">
                 {currentTab === "informacoes" && (
                   <div className="px-5 py-4 space-y-3">
