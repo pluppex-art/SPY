@@ -11,7 +11,7 @@ import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
-import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, somaMeses, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
@@ -37,6 +37,7 @@ export function AdminRecebimentosTab() {
   const [gerir, setGerir] = useState<{ id: string; nome: string } | null>(null);
   const [regua, setRegua] = useState(false);
   const auto = usePagamentosAutomaticos();
+  const { ganhos, lista: ganhosLista } = useGanhosDoCrm();
   const [pagDe, setPagDe] = useState<string | null>(null);
   const [novoPag, setNovoPag] = useState({ valor: "", data: new Date().toISOString().slice(0, 10), origem: "Pix", obs: "" });
 
@@ -74,7 +75,7 @@ export function AdminRecebimentosTab() {
     .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes]);
   const foraDaLista = useMemo(() => empresas.filter((e) => !clientes.some((c) => c.tenantId === e.id) && e.id !== "85917b01-b7c6-4ca6-95cb-6afe8393f72f"), [empresas, clientes]);
   // Como cada cliente está quitado: os pagamentos do checkout/Stripe/Pix chegam sozinhos; os registrados à mão somam.
-  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa))])), [clientes, auto.porEmpresa]);
+  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
   const previsto = doMes.reduce((t, x) => t + x.valor, 0);
   const recebido = doMes.filter((x) => aloc[x.c.id]?.pagos[mes]).reduce((t, x) => t + x.valor, 0);
   const entram = doMes.filter((x) => x.c.primeiroMes === mes);
@@ -167,7 +168,7 @@ export function AdminRecebimentosTab() {
                           {(() => { const a = aloc[c.id]; return a?.pagoAte && a.pagoAte > mes ? <span className="text-[10px] text-[var(--color-primary-blue)] block mt-0.5">Pago até {curtoMes(a.pagoAte)}{a.voltaEm ? ` · volta a cobrar em ${curtoMes(a.voltaEm)}` : ""}</span> : null; })()}</td>
                         <td className="py-3 px-3">
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="outline" onClick={() => { setPagDe(c.id); setNovoPag({ valor: String(valor).replace(".", ","), data: new Date().toISOString().slice(0, 10), origem: "Pix", obs: "" }); }} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Wallet className="w-3.5 h-3.5" /> Pagamentos{pagamentosDoCliente(c, auto.porEmpresa).length ? ` (${pagamentosDoCliente(c, auto.porEmpresa).length})` : ""}</Button>
+                            <Button variant="outline" onClick={() => { setPagDe(c.id); setNovoPag({ valor: String(valor).replace(".", ","), data: new Date().toISOString().slice(0, 10), origem: "Pix", obs: "" }); }} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Wallet className="w-3.5 h-3.5" /> Pagamentos{pagamentosDoCliente(c, auto.porEmpresa, ganhos).length ? ` (${pagamentosDoCliente(c, auto.porEmpresa, ganhos).length})` : ""}</Button>
                             <Button variant="ghost" size="icon" onClick={() => setEdit(c)} aria-label="Editar"><Pencil className="w-3.5 h-3.5" /></Button>
                             <Button variant="ghost" size="icon" onClick={() => void remover(c)} aria-label="Remover" className="hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></Button>
                           </div>
@@ -198,7 +199,7 @@ export function AdminRecebimentosTab() {
         {(() => {
           const c = clientes.find((x) => x.id === pagDe);
           if (!c) return null;
-          const lista = pagamentosDoCliente(c, auto.porEmpresa);
+          const lista = pagamentosDoCliente(c, auto.porEmpresa, ganhos);
           const a = alocar(c, lista);
           return (
             <div className="space-y-4">
@@ -275,6 +276,14 @@ export function AdminRecebimentosTab() {
             <div className="grid grid-cols-2 gap-3">
               <div><label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Último mês cobrado (se sair)</label><input type="month" className={input} value={edit.fimMes ?? ""} onChange={(e) => setEdit({ ...edit, fimMes: e.target.value || undefined })} /></div>
               <div><label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Observação</label><input className={input} value={edit.obs ?? ""} onChange={(e) => setEdit({ ...edit, obs: e.target.value })} placeholder="Ex.: teste da Aurora" /></div>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Venda fechada no CRM (Ganho)</label>
+              <select className={input} value={edit.leadGanhoId ?? ""} onChange={(e) => setEdit({ ...edit, leadGanhoId: e.target.value || undefined })}>
+                <option value="">Sem venda ligada</option>
+                {ganhosLista.map((g) => <option key={g.id} value={g.id}>{(g.empresa || g.nome)} · {brl(g.valor)}{g.data ? ` · ${dataBR(g.data)}` : ""}</option>)}
+              </select>
+              <p className="text-[11px] text-[var(--color-text-muted)] mt-1">O valor vendido entra como recebido na data do fechamento e quita os meses a partir do primeiro. Use para quem pagou de uma vez (ex.: 12 meses direto).</p>
             </div>
             <p className="text-[11px] text-[var(--color-text-muted)]">Sem período de teste? Deixe “Passa ao valor cheio” no mesmo mês de “Começa a pagar” e o primeiro valor é ignorado.</p>
             <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border-default)]">

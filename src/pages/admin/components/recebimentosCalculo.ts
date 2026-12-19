@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../../../lib/supabase";
+import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 
 /** Um pagamento recebido de um cliente. Os valores são em reais; as datas, "AAAA-MM-DD". */
 export type Pagamento = { id: string; data: string; valor: number; origem: string; obs?: string; auto?: boolean };
@@ -21,6 +21,8 @@ export type Cliente = {
   pagos: Record<string, string>;
   /** pagamentos registrados à mão (os do checkout, Stripe e Pix chegam sozinhos, pelo histórico de cobrança) */
   pagamentos?: Pagamento[];
+  /** venda fechada (Ganho) no CRM que deu origem ao pagamento: o valor vendido entra como recebido na data do fechamento */
+  leadGanhoId?: string;
   obs?: string;
 };
 
@@ -39,7 +41,7 @@ export function valorNoMes(c: Cliente, m: string): number {
   return m < c.inicioCheio ? c.valorPrimeiroMes : c.valorMensal;
 }
 
-const ROTULO_ORIGEM: Record<string, string> = { checkout_pix: "Checkout (Pix)", manual: "Marcado à mão", stripe: "Stripe", cartao: "Cartão", asaas: "Asaas" };
+const ROTULO_ORIGEM: Record<string, string> = { ganho: "Venda fechada no CRM (Ganho)", checkout_pix: "Checkout (Pix)", manual: "Marcado à mão", stripe: "Stripe", cartao: "Cartão", asaas: "Asaas" };
 export const rotuloOrigem = (o: string) => ROTULO_ORIGEM[o] ?? o;
 
 /** Pagamentos confirmados no sistema (checkout, Pix, Stripe, marcação do master), por empresa. Vêm do histórico de cobrança. */
@@ -65,8 +67,27 @@ export function usePagamentosAutomaticos(): { porEmpresa: Record<string, Pagamen
   return { porEmpresa, pronto, recarregar: () => setN((x) => x + 1) };
 }
 
-export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>): Pagamento[] =>
-  [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])].sort((a, b) => a.data.localeCompare(b.data));
+/** Vendas fechadas (Ganho) do CRM do SPY: o que cada cliente comprou, com o valor e a data do fechamento. */
+export type Ganho = { id: string; nome: string; empresa: string; valor: number; data: string };
+export function useGanhosDoCrm(): { ganhos: Record<string, Ganho>; lista: Ganho[] } {
+  const [lista, setLista] = useState<Ganho[]>([]);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from("leads").select("id, name, company, value, closed_at").eq("tenant_id", PLUPPEX_TENANT_ID).eq("status", "Fechado").is("deleted_at", null).order("closed_at", { ascending: false }).limit(300)
+      .then(({ data }) => setLista(((data as any[]) || []).map((l) => ({
+        id: l.id, nome: String(l.name || "").trim(), empresa: String(l.company || "").trim(),
+        valor: Number(String(l.value ?? "0").replace(/\./g, "").replace(",", ".")) || Number(l.value) || 0,
+        data: String(l.closed_at || "").slice(0, 10),
+      }))));
+  }, []);
+  return { ganhos: Object.fromEntries(lista.map((g) => [g.id, g])), lista };
+}
+
+export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>, ganhos: Record<string, Ganho> = {}): Pagamento[] => {
+  const g = c.leadGanhoId ? ganhos[c.leadGanhoId] : undefined;
+  const doGanho: Pagamento[] = g && g.valor > 0 ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
+  return [...doGanho, ...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])].sort((a, b) => a.data.localeCompare(b.data));
+};
 
 export type Alocacao = {
   /** mês -> como foi pago */
