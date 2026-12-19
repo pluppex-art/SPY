@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Activity, DollarSign, Bell,
-  Plus, Cpu, ShieldCheck, Building2
+  Plus, Cpu, Layers, Building2
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { PageContainer } from "../../components/PageContainer";
@@ -26,13 +26,17 @@ import { AdminPublicacaoTab } from "./components/AdminPublicacaoTab";
 import { NovoTenantModal } from "./components/NovoTenantModal";
 import { SystemAlertsModal } from "./components/SystemAlertsModal";
 
-// 5 abas principais; o resto vive como sub-aba dentro do grupo a que pertence.
+// 5 abas principais, cada uma com um assunto só; o resto vive como sub-aba dentro do grupo a que pertence.
+//   Empresas = quem são os clientes e o que cada um tem liberado
+//   Receita  = quanto entra: recebimentos do mês, assinaturas e faturamento da base
+//   Planos   = o que se vende: planos, módulos de cada plano e checkout
+//   Sistema  = a plataforma por dentro: ferramentas, agentes, logs, erros, saúde e publicação
 const TABS = [
-  { id: "overview", label: "Visão Geral", icon: Activity },
-  { id: "tenants", label: "Empresas", icon: Building2 },
-  { id: "plans", label: "Planos & Receita", icon: DollarSign },
-  { id: "platform", label: "Plataforma", icon: Cpu },
-  { id: "ops", label: "Operação", icon: ShieldCheck },
+  { id: "overview", label: "Visão Geral", icon: Activity, desc: "" },
+  { id: "tenants", label: "Empresas", icon: Building2, desc: "Os clientes da plataforma: cadastro, usuários, status e o que cada um tem liberado." },
+  { id: "receita", label: "Receita", icon: DollarSign, desc: "O dinheiro que entra: quem paga em cada mês, as assinaturas e o faturamento da base." },
+  { id: "planos", label: "Planos & Checkout", icon: Layers, desc: "O que se vende: planos e pacotes, módulos de cada plano e a página de pagamento." },
+  { id: "sistema", label: "Sistema", icon: Cpu, desc: "A plataforma por dentro: ferramentas, agentes de IA, logs, erros, saúde e publicação." },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
@@ -42,19 +46,19 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
     { id: "empresas", label: "Empresas" },
     { id: "produtos", label: "Produtos e acessos" },
   ],
-  plans: [
-    { id: "catalogo", label: "Planos & Pacotes" },
-    { id: "modulos", label: "Módulos por plano" },
-    { id: "recebimentos", label: "Recebimentos" },
+  receita: [
+    { id: "recebimentos", label: "Recebimentos do mês" },
     { id: "assinaturas", label: "Assinaturas" },
-    { id: "checkout", label: "Checkout (Pix)" },
     { id: "receita", label: "Receita da base" },
   ],
-  platform: [
+  planos: [
+    { id: "catalogo", label: "Planos & Pacotes" },
+    { id: "modulos", label: "Módulos por plano" },
+    { id: "checkout", label: "Checkout (Pix)" },
+  ],
+  sistema: [
     { id: "tools", label: "Ferramentas" },
     { id: "agents", label: "Agentes" },
-  ],
-  ops: [
     { id: "logs", label: "Logs & Auditoria" },
     { id: "erros", label: "Erros do app" },
     { id: "health", label: "Saúde & Diagnóstico" },
@@ -62,39 +66,44 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
   ],
 };
 
-/** Links antigos (?tab=billing, ?tab=modules...) continuam funcionando. */
+/** Links antigos (?tab=billing, ?tab=modules, ?tab=plans&sub=..., ?tab=ops...) continuam funcionando. */
 const LEGACY_TABS: Record<string, { tab: TabId; sub?: string }> = {
   tenants_modules: { tab: "tenants" },
   modules: { tab: "tenants", sub: "produtos" },
   manifest: { tab: "tenants", sub: "produtos" },
-  tools: { tab: "platform", sub: "tools" },
-  agents: { tab: "platform", sub: "agents" },
-  billing: { tab: "plans", sub: "receita" },
-  subscriptions: { tab: "plans", sub: "assinaturas" },
-  logs: { tab: "ops", sub: "logs" },
-  health: { tab: "ops", sub: "health" },
+  tools: { tab: "sistema", sub: "tools" },
+  agents: { tab: "sistema", sub: "agents" },
+  billing: { tab: "receita", sub: "receita" },
+  subscriptions: { tab: "receita", sub: "assinaturas" },
+  logs: { tab: "sistema", sub: "logs" },
+  health: { tab: "sistema", sub: "health" },
 };
+/** A aba antiga "plans" foi dividida: cada sub-aba foi para a aba nova a que pertence. */
+const DA_ABA_PLANS: Record<string, TabId> = { recebimentos: "receita", assinaturas: "receita", receita: "receita", catalogo: "planos", modulos: "planos", checkout: "planos" };
 
 /** Endereços das telas antigas, juntadas em "Produtos e acessos": cada um abre a visão equivalente. */
 const VISAO_ANTIGA: Record<string, VisaoDeProdutos> = { travas: "quadro", manifest: "catalogo" };
 
 function resolveTab(tab: string | null, sub: string | null): { tab: TabId; sub: string } {
   const legacy = tab ? LEGACY_TABS[tab] : undefined;
-  const id: TabId = legacy ? legacy.tab : TABS.some((t) => t.id === tab) ? (tab as TabId) : "overview";
+  let id: TabId;
+  if (legacy) id = legacy.tab;
+  else if (tab === "plans") id = (sub && DA_ABA_PLANS[sub]) || "planos";
+  else if (tab === "platform" || tab === "ops") id = "sistema";
+  else id = TABS.some((t) => t.id === tab) ? (tab as TabId) : "overview";
   if (id === "overview") return { tab: id, sub: "" };
   const subs = SUBTABS[id];
   const pedido = sub ?? legacy?.sub;
   if (pedido === "travas" || pedido === "manifest" || (id === "tenants" && pedido === "modulos")) return { tab: "tenants", sub: "produtos" };
-  const wanted = pedido;
-  return { tab: id, sub: subs.some((x) => x.id === wanted) ? (wanted as string) : subs[0].id };
+  return { tab: id, sub: subs.some((x) => x.id === pedido) ? (pedido as string) : subs[0].id };
 }
 
 export const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     const val = payload[0].value;
     return (
-      <div className="bg-[#0f172a] border border-white/10 p-3 rounded-xl shadow-xl">
-        <p className="text-white text-xs font-bold mb-1">{label}</p>
+      <div className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] p-3 rounded-xl shadow-xl">
+        <p className="text-[var(--color-text-primary)] text-xs font-bold mb-1">{label}</p>
         <p className="text-cyan-400 font-mono text-sm font-black">
           R$ {val.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
         </p>
@@ -161,8 +170,8 @@ export default function AdminSaaS() {
 
   return (
     <PageContainer
-      title="Gestão de Infraestrutura & SaaS"
-      description="O painel geral da plataforma: aqui você acompanha as empresas (instâncias), o faturamento, quais módulos cada empresa tem liberados e a saúde da infraestrutura."
+      title="Painel SaaS & Infra"
+      subtitle="Tudo da plataforma em cinco grupos: Empresas, Receita, Planos & Checkout e Sistema."
       actions={
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Status Pill */}
@@ -222,6 +231,9 @@ export default function AdminSaaS() {
       </div>
 
       {activeTab !== "overview" && (
+        <p className="text-xs text-[var(--color-text-muted)] mb-2">{TABS.find((t) => t.id === activeTab)?.desc}</p>
+      )}
+      {activeTab !== "overview" && (
         <div className="flex items-center gap-1 mb-6 overflow-x-auto scrollbar-none">
           {SUBTABS[activeTab].map((st) => (
             <button
@@ -266,21 +278,21 @@ export default function AdminSaaS() {
         />
       )}
 
-      {activeTab === "plans" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
-      {activeTab === "plans" && activeSub === "modulos" && <ModulePlansMatrix />}
-      {activeTab === "plans" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
-      {activeTab === "plans" && activeSub === "assinaturas" && <AdminAssinaturasTab />}
-      {activeTab === "plans" && activeSub === "checkout" && <AdminCheckoutTab />}
-      {activeTab === "plans" && activeSub === "receita" && (
+      {activeTab === "planos" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
+      {activeTab === "planos" && activeSub === "modulos" && <ModulePlansMatrix />}
+      {activeTab === "receita" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
+      {activeTab === "receita" && activeSub === "assinaturas" && <AdminAssinaturasTab />}
+      {activeTab === "planos" && activeSub === "checkout" && <AdminCheckoutTab />}
+      {activeTab === "receita" && activeSub === "receita" && (
         <AdminBillingTab revenueData={revenueData} CustomTooltip={CustomTooltip} />
       )}
-      {activeTab === "platform" && activeSub === "tools" && <AdminToolsTab />}
-      {activeTab === "platform" && activeSub === "agents" && <AdminAgentsTab />}
+      {activeTab === "sistema" && activeSub === "tools" && <AdminToolsTab />}
+      {activeTab === "sistema" && activeSub === "agents" && <AdminAgentsTab />}
 
-      {activeTab === "ops" && activeSub === "logs" && <AdminLogsTab />}
-      {activeTab === "ops" && activeSub === "erros" && <AdminErrosTab />}
-      {activeTab === "ops" && activeSub === "health" && <AdminHealthTab />}
-      {activeTab === "ops" && activeSub === "publicacao" && <AdminPublicacaoTab />}
+      {activeTab === "sistema" && activeSub === "logs" && <AdminLogsTab />}
+      {activeTab === "sistema" && activeSub === "erros" && <AdminErrosTab />}
+      {activeTab === "sistema" && activeSub === "health" && <AdminHealthTab />}
+      {activeTab === "sistema" && activeSub === "publicacao" && <AdminPublicacaoTab />}
 
       {/* Modals */}
       <NovoTenantModal
