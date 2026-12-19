@@ -640,6 +640,10 @@ export function createSaas(deps: Deps) {
     if (segredo && Buffer.isBuffer(req.rawBody)) {
       try { stripe.webhooks.constructEvent(req.rawBody, String(req.headers["stripe-signature"] || ""), segredo); }
       catch { return res.status(400).json({ error: "Assinatura inválida." }); }
+    } else if (segredo) {
+      // Chave configurada, mas o corpo bruto não chegou (a hospedagem já interpretou o JSON): a assinatura NÃO foi conferida.
+      // Segue só com a releitura do evento no Stripe, e deixa o aviso nos logs para ninguém achar que foi conferida.
+      console.warn("[stripe-webhook] assinatura não conferida: corpo bruto indisponível");
     }
     const id = String(req.body?.id || "");
     if (!/^evt_[A-Za-z0-9_]{1,100}$/.test(id)) return res.status(400).json({ error: "Evento inválido." });

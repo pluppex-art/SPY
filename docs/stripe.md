@@ -43,3 +43,10 @@ Stripe pelo id e nunca usa o que veio no corpo da chamada.
 - Cartão recusado (`invoice.payment_failed`) deixa a empresa em atraso.
 - Cancelar pelo sistema remove a assinatura no Stripe sem bloquear a empresa.
 - Comprar um adicional muda o valor da assinatura.
+
+## Antes de ligar em produção (checklist de segurança)
+- Troque as chaves de teste pelas de produção (`STRIPE_SECRET_KEY` e a chave pública) só no ambiente de produção da Vercel.
+- Crie o endpoint do webhook no Stripe em modo de produção e guarde o `STRIPE_WEBHOOK_SECRET` dele (é outra chave, diferente da do teste).
+- Mesmo sem essa chave o aviso é seguro: o servidor sempre relê o evento no Stripe pelo id. A chave é uma segunda camada. Se o log mostrar "assinatura não conferida: corpo bruto indisponível", a hospedagem não entregou o corpo bruto e só a releitura está valendo.
+- `CHECKOUT_AUTO_FULFILL` deve ficar desligada: com ela, qualquer comprovante enviado vira venda. Hoje não existe em nenhum ambiente.
+- `CHECKOUT_BOT_BLOCK=true` só depois de comprar de verdade, num navegador comum, no ambiente de teste e ver `[checkout-bot] humano` nos logs. Até agora todos os registros do teste foram "robô" (compras feitas por script), então ligar sem esse teste pode barrar clientes.
