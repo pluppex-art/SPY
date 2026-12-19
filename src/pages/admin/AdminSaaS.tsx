@@ -34,7 +34,7 @@ import { SystemAlertsModal } from "./components/SystemAlertsModal";
 const TABS = [
   { id: "overview", label: "Visão Geral", icon: Activity, desc: "" },
   { id: "tenants", label: "Empresas", icon: Building2, desc: "Os clientes da plataforma: cadastro, usuários, status e o que cada um tem liberado." },
-  { id: "receita", label: "Receita", icon: DollarSign, desc: "O dinheiro que entra: quem paga em cada mês, as assinaturas e o faturamento da base." },
+  { id: "receita", label: "Receita", icon: DollarSign, desc: "O dinheiro que entra: quem paga em cada mês, as assinaturas das empresas e o faturamento da base." },
   { id: "planos", label: "Planos & Checkout", icon: Layers, desc: "O que se vende: planos e pacotes, módulos de cada plano e a página de pagamento." },
   { id: "sistema", label: "Sistema", icon: Cpu, desc: "A plataforma por dentro: ferramentas, agentes de IA, logs, erros, saúde e publicação." },
 ] as const;
@@ -47,8 +47,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
     { id: "produtos", label: "Produtos e acessos" },
   ],
   receita: [
-    { id: "recebimentos", label: "Recebimentos do mês" },
-    { id: "assinaturas", label: "Assinaturas" },
+    { id: "recebimentos", label: "Recebimentos & Assinaturas" },
     { id: "receita", label: "Receita da base" },
   ],
   planos: [
@@ -74,7 +73,7 @@ const LEGACY_TABS: Record<string, { tab: TabId; sub?: string }> = {
   tools: { tab: "sistema", sub: "tools" },
   agents: { tab: "sistema", sub: "agents" },
   billing: { tab: "receita", sub: "receita" },
-  subscriptions: { tab: "receita", sub: "assinaturas" },
+  subscriptions: { tab: "receita", sub: "recebimentos" },
   logs: { tab: "sistema", sub: "logs" },
   health: { tab: "sistema", sub: "health" },
 };
@@ -280,8 +279,20 @@ export default function AdminSaaS() {
 
       {activeTab === "planos" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "planos" && activeSub === "modulos" && <ModulePlansMatrix />}
-      {activeTab === "receita" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
-      {activeTab === "receita" && activeSub === "assinaturas" && <AdminAssinaturasTab />}
+      {activeTab === "receita" && activeSub === "recebimentos" && (
+        <div className="space-y-10">
+          <section aria-labelledby="sec-recebimentos">
+            <h2 id="sec-recebimentos" className="text-base font-black text-[var(--color-text-primary)] mb-1">Recebimentos do mês</h2>
+            <p className="text-xs text-[var(--color-text-muted)] mb-4">Quem paga em cada mês, quanto, e o que já caiu.</p>
+            <AdminRecebimentosTab />
+          </section>
+          <section aria-labelledby="sec-assinaturas" className="pt-8 border-t border-[var(--color-border-default)]">
+            <h2 id="sec-assinaturas" className="text-base font-black text-[var(--color-text-primary)] mb-1">Assinaturas das empresas</h2>
+            <p className="text-xs text-[var(--color-text-muted)] mb-4">O plano, a situação (teste, ativa, em atraso, suspensa) e a cobrança de cada empresa.</p>
+            <AdminAssinaturasTab />
+          </section>
+        </div>
+      )}
       {activeTab === "planos" && activeSub === "checkout" && <AdminCheckoutTab />}
       {activeTab === "receita" && activeSub === "receita" && (
         <AdminBillingTab revenueData={revenueData} CustomTooltip={CustomTooltip} />
