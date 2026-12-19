@@ -9,6 +9,8 @@ import { useLocalization } from "../../../contexts/LocalizationContext";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase, PLUPPEX_TENANT_ID } from "../../../lib/supabase";
 import { Button } from "../../../components/ui/button";
+import { StatCard } from "../../../components/ui/stat-card";
+import { saasApi, brl as brlCentavos, type Plan } from "../../../lib/saasApi";
 import { toast } from "sonner";
 
 import { HelpTip } from "../../../components/ui/help-tip";
@@ -33,7 +35,29 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
   // assinatura que não se aplica aqui (não existe coluna de mensalidade por
   // tenant no banco, só `tenants.plan`, um rótulo de texto — ver subscriptions
   // abaixo).
-  const totalMrr = revenueData.reduce((sum, m) => sum + m.mrr, 0);
+  // Empresas que não entram na conta: a sua própria e as parcerias que não pagam o SPY.
+  const FORA_DA_CONTA = useMemo(() => new Set([PLUPPEX_TENANT_ID, "85917b01-b7c6-4ca6-95cb-6afe8393f72f"]), []);
+  const [lancamentos, setLancamentos] = useState<{ tenant_id: string; value: number; date: string | null }[]>([]);
+  const [planosReais, setPlanosReais] = useState<Plan[]>([]);
+  const [assinaturas, setAssinaturas] = useState<{ tenant_id: string; status: string }[]>([]);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from("tenant_subscriptions").select("tenant_id, status").then(({ data }) => setAssinaturas((data as any[]) || []));
+    void saasApi.plans().then((p) => setPlanosReais(p.filter((x) => x.active))).catch(() => {});
+  }, []);
+  const lancDaConta = useMemo(() => lancamentos.filter((l) => !FORA_DA_CONTA.has(l.tenant_id)), [lancamentos, FORA_DA_CONTA]);
+  const revenueLocal = useMemo(() => {
+    const m: Record<string, { ord: string; name: string; mrr: number }> = {};
+    lancDaConta.forEach((l) => {
+      const d = new Date(l.date || ""); if (isNaN(d.getTime())) return;
+      const ord = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      if (!m[ord]) m[ord] = { ord, name: `${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}/${String(d.getFullYear()).slice(2)}`, mrr: 0 };
+      m[ord].mrr += Number(l.value) || 0;
+    });
+    return Object.values(m).sort((a, b) => a.ord.localeCompare(b.ord)).slice(-12);
+  }, [lancDaConta]);
+  void revenueData;
+  const totalMrr = lancDaConta.reduce((t, l) => t + (Number(l.value) || 0), 0);
 
   // `useData().financeEntries` só enxerga o tenant ativo — usar isso aqui
   // fazia todo tenant da lista mostrar o MESMO valor (o do tenant atual),
@@ -45,22 +69,23 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
     if (!supabase) return;
     supabase
       .from("finance_entries")
-      .select("tenant_id, value")
+      .select("tenant_id, value, date")
       .eq("type", "Receber")
       .eq("status", "Pago")
       .then(({ data, error }) => {
         if (error || !data) return;
+        setLancamentos((data as any[]).filter((r) => r.tenant_id));
         const grouped: Record<string, { value: number; count: number }> = {};
         data.forEach((row: any) => {
           const key = row.tenant_id;
-          if (!key) return;
+          if (!key || FORA_DA_CONTA.has(key)) return;
           if (!grouped[key]) grouped[key] = { value: 0, count: 0 };
           grouped[key].value += Number(row.value) || 0;
           grouped[key].count += 1;
         });
         setEntriesByTenant(grouped);
       });
-  }, []);
+  }, [FORA_DA_CONTA]);
 
   // Empresas com faturamento real registrado no período — base honesta pro
   // "Faturamento Médio por Empresa" abaixo (achado real 2026-09-27: a versão
@@ -153,78 +178,15 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
 
   return (
     <div className="space-y-6">
-      {/* Top Financial Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-              <DollarSign className="w-5 h-5" />
-            </div>
-            {totalMrr > 0 && (
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Base Ativa
-              </span>
-            )}
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)]">
-            {formatCurrency(totalMrr)}
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Faturamento da Base (Todos os Tenants)
-          </div>
-        </Card>
-
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500">
-              <Wallet className="w-5 h-5" />
-            </div>
-            {faturamentoMedioPorEmpresa > 0 && (
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
-                Ticket Médio
-              </span>
-            )}
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)]">
-            {faturamentoMedioPorEmpresa > 0 ? formatCurrency(faturamentoMedioPorEmpresa) : "—"}
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Faturamento Médio por Empresa
-          </div>
-        </Card>
-
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-500">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            {tenantsComFaturamento > 0 && (
-              <span className="text-[10px] font-black uppercase tracking-wider text-purple-500 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                No Período
-              </span>
-            )}
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)]">
-            {tenantsComFaturamento}
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Empresas com Faturamento Registrado
-          </div>
-        </Card>
-
-        <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
-              <TrendingDown className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-3xl font-display font-black text-[var(--color-text-primary)]">
-            —
-          </div>
-          <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mt-1">
-            Taxa de Churn
-          </div>
-        </Card>
+      {/* O que é esta tela: o que as empresas faturaram dos PRÓPRIOS clientes, não o que pagam ao SPY (isso está em Recebimentos). */}
+      <p className="text-xs text-[var(--color-text-muted)] rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] px-4 py-3">
+        Aqui está o <b>faturamento das empresas com os clientes delas</b> (lançamentos Receber já pagos). Não é a mensalidade paga ao SPY: essa está em <b>Recebimentos e assinaturas</b>. A sua empresa e o Negócio Fora da Curva (parceria) ficam de fora da conta.
+      </p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard icon={DollarSign} color="#10b981" label="Faturamento das empresas" value={formatCurrency(totalMrr)} sub={`${tenantsComFaturamento} empresa(s) com registro`} hint="Soma dos lançamentos Receber já pagos das empresas clientes, sem a sua empresa e sem o Negócio Fora da Curva." />
+        <StatCard icon={Wallet} color="#3b82f6" label="Média por empresa" value={faturamentoMedioPorEmpresa > 0 ? formatCurrency(faturamentoMedioPorEmpresa) : "—"} sub="faturamento ÷ empresas" hint="Faturamento total dividido pelas empresas que têm lançamento pago." />
+        <StatCard icon={Sparkles} color="#6366f1" label="Com assinatura ativa" value={assinaturas.filter((a) => a.status === "active" && !FORA_DA_CONTA.has(a.tenant_id)).length} sub={`de ${assinaturas.filter((a) => !FORA_DA_CONTA.has(a.tenant_id)).length} assinaturas`} hint="Assinaturas ativas, sem contar a sua empresa e o Negócio Fora da Curva." />
+        <StatCard icon={TrendingDown} color={assinaturas.some((a) => a.status === "canceled") ? "#ef4444" : "#10b981"} label="Canceladas" value={assinaturas.filter((a) => a.status === "canceled" && !FORA_DA_CONTA.has(a.tenant_id)).length} sub="assinaturas canceladas" hint="Quantas assinaturas estão com a situação Cancelada." />
       </div>
 
       {/* Revenue Graph & SaaS Plan Cards */}
@@ -234,8 +196,8 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
-                Faturamento Consolidado por Mês
-               <HelpTip label="Sobre Faturamento Consolidado por Mês">Mostra, mês a mês, quanto as empresas da plataforma receberam dos próprios clientes (lançamentos financeiros já pagos, somados). Atenção: não é a mensalidade que as empresas pagam ao SPY.</HelpTip></h3>
+                Faturamento das empresas por mês
+               <HelpTip label="Sobre Faturamento das empresas por mês">Mostra, mês a mês, quanto as empresas da plataforma receberam dos próprios clientes (lançamentos financeiros já pagos, somados). Atenção: não é a mensalidade que as empresas pagam ao SPY.</HelpTip></h3>
             </div>
             {totalMrr > 0 && (
               <span className="text-xs font-mono font-bold text-emerald-500">
@@ -244,7 +206,7 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
             )}
           </div>
 
-          {revenueData.length === 0 ? (
+          {revenueLocal.length === 0 ? (
             <div className="h-[260px] w-full flex flex-col items-center justify-center gap-3 text-center p-8">
               <DollarSign className="w-8 h-8 text-[var(--color-text-faint)]" />
               <span className="text-sm font-bold text-[var(--color-text-muted)]">Sem dados de faturamento para projeção</span>
@@ -255,7 +217,7 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
           ) : (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={revenueData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                <BarChart data={revenueLocal} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--color-border-default)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 12, fontWeight: 600 }} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 12 }} tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`} />
@@ -271,26 +233,21 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
         <Card className="p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-xs space-y-4">
           <div>
             <h4 className="text-sm font-bold text-[var(--color-text-primary)]">
-              Estrutura de Planos do SaaS
-             <HelpTip label="Sobre Estrutura de Planos do SaaS">A tabela de planos que o SPY vende, cada um com seu preço e o que está incluído. É a referência usada ao criar uma empresa nova e no checkout.</HelpTip></h4>
+              Planos à venda
+             <HelpTip label="Sobre Planos à venda">A tabela de planos que o SPY vende, cada um com seu preço e o que está incluído. É a referência usada ao criar uma empresa nova e no checkout.</HelpTip></h4>
           </div>
 
           <div className="space-y-3">
-            {[
-              { name: "Starter", price: "R$ 497", desc: "Vendas Comercial, Funil e WhatsApp", color: "border-blue-500/30" },
-              { name: "Professional", price: "R$ 997", desc: "SDR IA, Catálogo, BI e Automações", color: "border-emerald-500/30" },
-              { name: "Enterprise", price: "R$ 2.497", desc: "Módulos Verticais, Ilimitado e SLA 24/7", color: "border-purple-500/30" },
-            ].map(p => (
-              <div key={p.name} className={`p-3 rounded-xl bg-[var(--color-surface-sunken)] border ${p.color} flex items-center justify-between`}>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-black text-xs text-[var(--color-text-primary)]">{p.name}</span>
-                  </div>
-                  <span className="text-[10px] text-[var(--color-text-muted)] block mt-0.5">{p.desc}</span>
+            {planosReais.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Nenhum plano ativo cadastrado.</p>}
+            {planosReais.map((p) => (
+              <div key={p.id} className="p-3 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-black text-xs text-[var(--color-text-primary)] block truncate">{p.name}</span>
+                  {p.tagline && <span className="text-[10px] text-[var(--color-text-muted)] block mt-0.5 truncate">{p.tagline}</span>}
                 </div>
-                <div className="text-right">
-                  <span className="font-black text-xs text-[var(--color-text-primary)] block">{p.price}</span>
-                  <span className="text-[9px] text-[var(--color-text-muted)]">/mês</span>
+                <div className="text-right shrink-0">
+                  <span className="font-black text-xs text-[var(--color-text-primary)] block">{brlCentavos(p.price_cents)}</span>
+                  <span className="text-[9px] text-[var(--color-text-muted)]">{p.billing_interval === "yearly" ? "/ano" : "/mês"}</span>
                 </div>
               </div>
             ))}
