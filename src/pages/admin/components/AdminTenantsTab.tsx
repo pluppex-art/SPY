@@ -7,7 +7,7 @@ import { supabase } from "../../../lib/supabase";
 import type { Situacao } from "../../../lib/situacaoEmpresa";
 import { apiFetch } from "../../../lib/apiClient";
 import { useState, useEffect, useMemo } from "react";
-import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, Sparkles, Repeat, LayoutGrid, ListFilter, Filter, X } from "lucide-react";
+import { Search, Server, Plus, Settings, ShieldCheck, RefreshCw, Building2, Pencil, Trash2, Ban, Archive, RotateCcw, KeyRound, Layers, Sparkles, Repeat, LayoutGrid, ListFilter, Filter, X, AlertTriangle, CalendarPlus, Inbox } from "lucide-react";
 import {
   fetchTenantsDetailed,
   updateTenantInfo,
@@ -22,6 +22,7 @@ import { Button } from "../../../components/ui/button";
 import { toast } from "sonner";
 
 import { HelpTip } from "../../../components/ui/help-tip";
+import { StatCard } from "../../../components/ui/stat-card";
 interface TenantItem {
   id: string;
   name: string;
@@ -310,8 +311,31 @@ export function AdminTenantsTab({
     }
   };
 
+  const resumo = (() => {
+    const lista = tenants.filter((t) => t.id !== PLUPPEX_TENANT_ID);
+    const st = (id: string) => assinaturas[id]?.status;
+    const limite = Date.now() - 30 * 86400000;
+    return {
+      total: lista.length,
+      ativas: lista.filter((t) => st(t.id) === "active").length,
+      teste: lista.filter((t) => st(t.id) === "trial").length,
+      atraso: lista.filter((t) => ["past_due", "suspended"].includes(st(t.id) as string)).length,
+      semAssinatura: lista.filter((t) => !assinaturas[t.id]).length,
+      novas: lista.filter((t) => t.created_at && new Date(t.created_at).getTime() >= limite).length,
+    };
+  })();
+
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+        <StatCard icon={Building2} color="#3b82f6" label="Empresas" value={resumo.total} sub="cadastradas" hint="Empresas clientes cadastradas (sem contar a sua própria)." />
+        <StatCard icon={ShieldCheck} color="#10b981" label="Ativas" value={resumo.ativas} sub="assinatura em dia" hint="Empresas com assinatura ativa." />
+        <StatCard icon={Sparkles} color="#6366f1" label="Em teste" value={resumo.teste} sub="período de teste" hint="Empresas que ainda estão no período de teste." />
+        <StatCard icon={AlertTriangle} color={resumo.atraso ? "#ef4444" : "#10b981"} label="Em atraso" value={resumo.atraso} sub={resumo.atraso ? "atrasadas ou suspensas" : "tudo em dia"} hint="Assinaturas em atraso ou suspensas." />
+        <StatCard icon={CalendarPlus} color="#0ea5e9" label="Novas" value={resumo.novas} sub="nos últimos 30 dias" hint="Empresas cadastradas nos últimos 30 dias." />
+        <StatCard icon={Inbox} color="#f59e0b" label="Sem assinatura" value={resumo.semAssinatura} sub="acesso liberado" hint="Empresas sem assinatura cadastrada: o acesso fica liberado." />
+      </div>
+
       {/* Control Bar */}
       <div className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] p-4 rounded-2xl space-y-4 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

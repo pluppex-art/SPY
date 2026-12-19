@@ -13,7 +13,7 @@ import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
 
 /** Um cliente que paga o SPY. Os valores são em reais; os meses, "AAAA-MM". */
-type Cliente = {
+export type Cliente = {
   id: string;
   nome: string;
   tenantId?: string;
@@ -30,17 +30,17 @@ type Cliente = {
   obs?: string;
 };
 
-const CHAVE = "integracoes_recebimentos_master"; // "integracoes_*" só admin/master enxerga
+export const CHAVE = "integracoes_recebimentos_master"; // "integracoes_*" só admin/master enxerga
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-const somaMeses = (m: string, n: number) => { const [a, b] = m.split("-").map(Number); const d = new Date(a, b - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-const rotuloMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1]} de ${a}`; };
-const curtoMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1].slice(0, 3)}/${String(a).slice(2)}`; };
+export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const somaMeses = (m: string, n: number) => { const [a, b] = m.split("-").map(Number); const d = new Date(a, b - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const rotuloMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1]} de ${a}`; };
+export const curtoMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1].slice(0, 3)}/${String(a).slice(2)}`; };
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 /** O que o cliente deve pagar no mês (0 = nada: ainda não começou ou já saiu). */
-function valorNoMes(c: Cliente, m: string): number {
+export function valorNoMes(c: Cliente, m: string): number {
   if (m < c.primeiroMes || (c.fimMes && m > c.fimMes)) return 0;
   return m < c.inicioCheio ? c.valorPrimeiroMes : c.valorMensal;
 }
