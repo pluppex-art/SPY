@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, RefreshCw, Server, Monitor } from "lucide-react";
+import { AlertTriangle, ChevronDown, Copy, RefreshCw, Server, Monitor, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { apiFetch } from "../../../lib/apiClient";
+import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { supabase } from "../../../lib/supabase";
@@ -16,6 +19,16 @@ const PERIODOS = [
   { id: "7d", label: "7 dias", horas: 24 * 7 },
   { id: "30d", label: "30 dias", horas: 24 * 30 },
 ] as const;
+
+const textoDoErro = (g: Grupo) => [
+  `Erro: ${g.mensagem}`,
+  `Origem: ${g.origem === "servidor" ? "Servidor" : "Navegador"}`,
+  `Ocorrências: ${g.total}${g.empresas > 0 ? ` (${g.empresas} empresa(s))` : ""}`,
+  `Primeira vez: ${quando(g.primeiro)} · Última: ${quando(g.ultimo)}`,
+  g.url ? `Página: ${g.url}` : "",
+  g.stack ? `\nDetalhes:\n${g.stack}` : "",
+].filter(Boolean).join("\n");
+const copiar = (texto: string, ok: string) => navigator.clipboard.writeText(texto).then(() => toast.success(ok), () => toast.error("Não consegui copiar. Selecione o texto e copie à mão."));
 
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -42,6 +55,16 @@ export function AdminErrosTab() {
   }, [periodo]);
 
   useEffect(() => { void carregar(); }, [carregar]);
+
+  const limpar = async (alvo: { fingerprints?: string[]; todos?: boolean }, pergunta: string) => {
+    if (!(await confirmDialog({ title: "Limpar erros", description: pergunta }))) return;
+    try {
+      const r = await apiFetch("/api/billing/erros/limpar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alvo) });
+      if (!r.ok) throw new Error();
+      toast.success("Erros limpos.");
+      await carregar();
+    } catch { toast.error("Não foi possível limpar. Tente de novo."); }
+  };
 
   const grupos = useMemo<Grupo[]>(() => {
     const mapa = new Map<string, Grupo & { _emp: Set<string> }>();
@@ -72,6 +95,8 @@ export function AdminErrosTab() {
                 </button>
               ))}
             </div>
+            <Button variant="outline" disabled={grupos.length === 0} onClick={() => void copiar(`Erros do app (${PERIODOS.find((p) => p.id === periodo)?.label}) — ${grupos.length} tipo(s)\n\n` + grupos.map((g, i) => `#${i + 1}\n${textoDoErro(g)}`).join("\n\n---\n\n"), `${grupos.length} erro(s) copiado(s).`)} className="h-10 gap-2 text-xs font-bold"><Copy className="w-3.5 h-3.5" /> Copiar todos</Button>
+            <Button variant="outline" disabled={grupos.length === 0} onClick={() => void limpar({ todos: true }, "Apagar TODOS os erros registrados (de qualquer período)? Eles voltam a aparecer se acontecerem de novo.")} className="h-10 gap-2 text-xs font-bold"><Trash2 className="w-3.5 h-3.5" /> Limpar todos</Button>
             <Button variant="outline" onClick={carregar} disabled={carregando} className="h-10 gap-2 text-xs font-bold">
               <RefreshCw className={cn("w-3.5 h-3.5", carregando && "animate-spin")} /> Atualizar
             </Button>
@@ -105,6 +130,10 @@ export function AdminErrosTab() {
               </span>
               <ChevronDown className={cn("w-4 h-4 mt-2 text-[var(--color-text-muted)] shrink-0 transition-transform", aberto === g.fingerprint && "rotate-180")} />
             </button>
+            <div className="px-4 pb-3 flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => void copiar(textoDoErro(g), "Erro copiado.")} className="h-8 px-3 text-[11px] font-bold gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar erro</Button>
+              <Button variant="ghost" onClick={() => void limpar({ fingerprints: [g.fingerprint] }, "Apagar este erro do registro? Ele volta a aparecer se acontecer de novo.")} className="h-8 px-3 text-[11px] font-bold gap-1.5 hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /> Limpar</Button>
+            </div>
             {aberto === g.fingerprint && (
               <div className="px-4 pb-4">
                 <div className="flex items-center gap-2 text-[11px] text-[var(--color-text-muted)] mb-2"><AlertTriangle className="w-3 h-3" /> Primeira vez no período: {quando(g.primeiro)}</div>

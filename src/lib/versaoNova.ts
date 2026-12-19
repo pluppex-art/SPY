@@ -11,19 +11,29 @@ export function haVersaoNova(publicado: string, daAba: string): boolean {
 // pede o arquivo velho e falha, com um texto diferente em cada navegador. A saída é recarregar uma vez.
 const ARQUIVO_VELHO = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|is not a valid JavaScript MIME type/i;
 const CHAVE = "spy_chunk_reload_at";
-const ESPERA_MS = 10_000;
+const JANELA_MS = 60_000; // tentativas contadas dentro de 1 minuto
+const TENTATIVAS = 2;      // recarrega até 2 vezes antes de considerar problema de verdade
+const ESPERA_MS = 3_000;   // e não recarrega de novo em menos de 3 s (a publicação pode levar uns segundos para chegar em todos os servidores)
 
 export const erroDeArquivoVelho = (mensagem: string) => ARQUIVO_VELHO.test(mensagem);
 
-/** Já recarregamos há pouco? Se o erro voltou, não é versão velha: é problema de verdade. */
-export function acabouDeRecarregar(): boolean {
-  try { return Date.now() - Number(sessionStorage.getItem(CHAVE) || 0) < ESPERA_MS; } catch { return true; }
+function tentativas(): number[] {
+  try {
+    const l = JSON.parse(sessionStorage.getItem(CHAVE) || "[]");
+    return (Array.isArray(l) ? l : [Number(l)]).map(Number).filter((t) => Date.now() - t < JANELA_MS);
+  } catch { return [TENTATIVAS, TENTATIVAS].map(() => Date.now()); }
 }
 
-/** Recarrega a página, no máximo uma vez a cada 10 s. Devolve true se está recarregando. */
+/** Já recarregamos as vezes que dá? Se o erro continua depois disso, não é versão velha: é problema de verdade. */
+export function acabouDeRecarregar(): boolean {
+  return tentativas().length >= TENTATIVAS;
+}
+
+/** Recarrega a página (no máximo 2 vezes por minuto, com 3 s entre elas). Devolve true se está recarregando. */
 export function recarregarParaVersaoNova(): boolean {
-  if (acabouDeRecarregar()) return false;
-  try { sessionStorage.setItem(CHAVE, String(Date.now())); } catch { return false; }
+  const t = tentativas();
+  if (t.length >= TENTATIVAS || (t.length && Date.now() - Math.max(...t) < ESPERA_MS)) return false;
+  try { sessionStorage.setItem(CHAVE, JSON.stringify([...t, Date.now()])); } catch { return false; }
   window.location.reload();
   return true;
 }
