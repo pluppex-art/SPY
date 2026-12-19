@@ -241,6 +241,18 @@ export function createSaas(deps: Deps) {
   });
 
   // Consumo de IA de TODAS as empresas no mês. Exclusivo do master (SPY).
+  // Erros do app: o master limpa os que já resolveu (a tabela só tem leitura por RLS; aqui apaga com a chave de serviço).
+  router.post("/erros/limpar", requireUser, requireMaster, async (req: any, res) => {
+    if (!supabaseService) return res.status(503).json({ error: "Banco indisponível." });
+    const b = req.body ?? {};
+    const prints: string[] = Array.isArray(b.fingerprints) ? b.fingerprints.filter((x: unknown) => typeof x === "string").slice(0, 200) : [];
+    if (!b.todos && prints.length === 0) return res.status(400).json({ error: "Informe quais erros limpar." });
+    const q = supabaseService.from("app_error_log").delete({ count: "exact" });
+    const { error, count } = b.todos ? await q.gte("created_at", "1970-01-01") : await q.in("fingerprint", prints);
+    if (error) return res.status(500).json({ error: "Não foi possível limpar." });
+    res.json({ apagados: count ?? 0 });
+  });
+
   router.get("/consumo-clientes", requireUser, requireMaster, async (req: any, res) => {
     const mes = mesValido(req.query.mes);
     const { de, ate } = limitesDoMes(mes);
