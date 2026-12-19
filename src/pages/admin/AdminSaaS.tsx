@@ -33,7 +33,7 @@ import { SystemAlertsModal } from "./components/SystemAlertsModal";
 const TABS = [
   { id: "overview", label: "Visão Geral", icon: Activity, desc: "" },
   { id: "tenants", label: "Empresas", icon: Building2, desc: "Os clientes da plataforma: cadastro, usuários, status e o que cada um tem liberado." },
-  { id: "receita", label: "Receita", icon: DollarSign, desc: "O dinheiro que entra: quem paga em cada mês, as assinaturas das empresas e o faturamento da base." },
+  { id: "receita", label: "Receita", icon: DollarSign, desc: "O dinheiro que entra: quem paga em cada mês, as assinaturas das empresas e o faturamento delas." },
   { id: "planos", label: "Planos & Checkout", icon: Layers, desc: "O que se vende: planos e pacotes, módulos de cada plano e a página de pagamento." },
   { id: "sistema", label: "Sistema", icon: Cpu, desc: "A plataforma por dentro: ferramentas, agentes de IA, logs, erros, saúde e publicação." },
 ] as const;
@@ -47,7 +47,7 @@ const SUBTABS: Record<Exclude<TabId, "overview">, { id: string; label: string }[
   ],
   receita: [
     { id: "recebimentos", label: "Recebimentos e assinaturas" },
-    { id: "receita", label: "Receita da base" },
+    { id: "receita", label: "Faturamento das empresas" },
   ],
   planos: [
     { id: "catalogo", label: "Planos & Pacotes" },
