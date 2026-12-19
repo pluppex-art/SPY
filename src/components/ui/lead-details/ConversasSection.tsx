@@ -190,6 +190,8 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
   const [motivoWaha, setMotivoWaha] = useState<string>("");
   // Avisos quando o WAHA respondeu, mas a lista pode estar incompleta (sessão lenta, limite de 300 por conversa).
   const [avisoWaha, setAvisoWaha] = useState<string>("");
+  // Só vira true quando o WhatsApp ao vivo FALHOU de forma passageira (vale tentar de novo); "não configurado" não é assunto do usuário.
+  const [falhouAoVivo, setFalhouAoVivo] = useState(false);
   // Filtro "com quem o cliente conversou": "todas" ou o nome do agente (vendedor, Júlia/SDR, CS...).
   const [filtro, setFiltro] = useState<string>("todas");
   const [fonte, setFonte] = useState<"waha" | "banco">("banco");
@@ -209,21 +211,21 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
     setErro(null);
     try {
       // 1) WAHA ao vivo (o webhook não grava o que o vendedor envia pelo celular, então o banco é incompleto).
-      if (!antesDe) { setMotivoWaha(""); setAvisoWaha(""); }
+      if (!antesDe) { setMotivoWaha(""); setAvisoWaha(""); setFalhouAoVivo(false); }
       if (!antesDe && lead?.id) {
         try {
           const r = await apiFetch(`/api/leads/${encodeURIComponent(lead.id)}/conversa-whatsapp`);
           if (!r.ok) {
-            setMotivoWaha(r.status === 502 ? "O WAHA não respondeu (erro no gateway)." : `A consulta ao WAHA falhou (HTTP ${r.status}).`);
+            setFalhouAoVivo(true);
+            setMotivoWaha("Não foi possível consultar o WhatsApp agora.");
           } else {
             const j = await r.json();
             if (j.source === "none") {
               setMotivoWaha(
-                j.reason === "waha_nao_configurado" ? "O servidor não está ligado ao WAHA (falta configurar WAHA_API_URL no deploy)."
-                : j.reason === "sem_sessao_conectada" ? "Nenhuma sessão de WhatsApp conectada neste tenant."
+                j.reason === "sem_sessao_conectada" ? "Nenhum WhatsApp conectado nesta empresa."
                 : j.reason === "sem_telefone" ? "Lead sem telefone válido." : "")
             } else if (j.source === "waha" && (!j.messages || j.messages.length === 0)) {
-              setMotivoWaha(`O WAHA foi consultado (sessões: ${(j.sessoes || []).join(", ") || "—"}) e não há mensagens com o número ...${j.digits_final}.`);
+              setMotivoWaha("");
             }
             if (j.source === "waha" && Array.isArray(j.messages) && j.messages.length > 0) {
               setFonte("waha");
@@ -380,9 +382,9 @@ export function ConversasSection({ lead, embed = false, sinal }: ConversasSectio
         </Button>
       </div>
 
-      {fonte === "banco" && msgs.length > 0 && (
+      {fonte === "banco" && msgs.length > 0 && falhouAoVivo && (
         <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-          Estas são só as mensagens que o sistema recebeu. O que o vendedor mandou pelo celular pode faltar.{motivoWaha ? ` Motivo: ${motivoWaha}` : ""} Toque em Atualizar para tentar o WhatsApp ao vivo de novo.
+          {motivoWaha} Mostrando só as mensagens salvas; o que foi enviado pelo celular pode faltar. Toque em Atualizar para tentar de novo.
         </p>
       )}
       {fonte === "waha" && avisoWaha && (
