@@ -11,39 +11,10 @@ import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
+import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, somaMeses, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
-/** Um cliente que paga o SPY. Os valores são em reais; os meses, "AAAA-MM". */
-export type Cliente = {
-  id: string;
-  nome: string;
-  tenantId?: string;
-  /** primeiro mês em que paga alguma coisa (ex.: o mês de teste, R$ 300) */
-  primeiroMes: string;
-  valorPrimeiroMes: number;
-  /** mês em que passa a pagar o valor cheio */
-  inicioCheio: string;
-  valorMensal: number;
-  /** último mês cobrado, se o cliente sair */
-  fimMes?: string;
-  /** mês -> dia em que o pagamento caiu ("AAAA-MM-DD") */
-  pagos: Record<string, string>;
-  obs?: string;
-};
+export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
-export const CHAVE = "integracoes_recebimentos_master"; // "integracoes_*" só admin/master enxerga
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-export const somaMeses = (m: string, n: number) => { const [a, b] = m.split("-").map(Number); const d = new Date(a, b - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-export const rotuloMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1]} de ${a}`; };
-export const curtoMes = (m: string) => { const [a, b] = m.split("-").map(Number); return `${MESES[b - 1].slice(0, 3)}/${String(a).slice(2)}`; };
-const dataBR = (iso: string) => iso.split("-").reverse().join("/");
-
-/** O que o cliente deve pagar no mês (0 = nada: ainda não começou ou já saiu). */
-export function valorNoMes(c: Cliente, m: string): number {
-  if (m < c.primeiroMes || (c.fimMes && m > c.fimMes)) return 0;
-  return m < c.inicioCheio ? c.valorPrimeiroMes : c.valorMensal;
-}
 function situacao(c: Cliente, m: string): { texto: string; tom: "success" | "info" | "warning" | "neutral" } {
   if (m === c.primeiroMes && c.primeiroMes < c.inicioCheio) return { texto: "Entra neste mês (teste)", tom: "info" };
   if (m === c.primeiroMes) return { texto: "Entra neste mês", tom: "info" };
@@ -65,6 +36,9 @@ export function AdminRecebimentosTab() {
   const [subs, setSubs] = useState<Record<string, { plan_id: string | null; status: string }>>({});
   const [gerir, setGerir] = useState<{ id: string; nome: string } | null>(null);
   const [regua, setRegua] = useState(false);
+  const auto = usePagamentosAutomaticos();
+  const [pagDe, setPagDe] = useState<string | null>(null);
+  const [novoPag, setNovoPag] = useState({ valor: "", data: new Date().toISOString().slice(0, 10), origem: "Pix", obs: "" });
 
   const carregar = useCallback(async () => {
     if (!supabase) return;
@@ -99,8 +73,10 @@ export function AdminRecebimentosTab() {
     .filter((x) => x.valor > 0 || x.c.primeiroMes === mes)
     .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes]);
   const foraDaLista = useMemo(() => empresas.filter((e) => !clientes.some((c) => c.tenantId === e.id) && e.id !== "85917b01-b7c6-4ca6-95cb-6afe8393f72f"), [empresas, clientes]);
+  // Como cada cliente está quitado: os pagamentos do checkout/Stripe/Pix chegam sozinhos; os registrados à mão somam.
+  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa))])), [clientes, auto.porEmpresa]);
   const previsto = doMes.reduce((t, x) => t + x.valor, 0);
-  const recebido = doMes.filter((x) => x.c.pagos[mes]).reduce((t, x) => t + x.valor, 0);
+  const recebido = doMes.filter((x) => aloc[x.c.id]?.pagos[mes]).reduce((t, x) => t + x.valor, 0);
   const entram = doMes.filter((x) => x.c.primeiroMes === mes);
   const passam = doMes.filter((x) => x.c.inicioCheio === mes && x.c.primeiroMes < mes);
   const proximos = useMemo(() => Array.from({ length: 6 }, (_, i) => {
@@ -109,10 +85,17 @@ export function AdminRecebimentosTab() {
     return { m, n: itens.length, total: itens.reduce((t, c) => t + valorNoMes(c, m), 0) };
   }), [clientes, mes]);
 
-  const marcarPago = async (c: Cliente) => {
-    const pagos = { ...c.pagos };
-    if (pagos[mes]) delete pagos[mes]; else pagos[mes] = new Date().toISOString().slice(0, 10);
-    if (await gravar(clientes.map((x) => (x.id === c.id ? { ...c, pagos } : x)))) toast.success(pagos[mes] ? "Marcado como pago." : "Pagamento desfeito.");
+  const num = (v: string) => Math.max(0, Number(v.replace("R$", "").replace(/\./g, "").replace(",", ".")) || 0);
+  const registrarPagamento = async (c: Cliente) => {
+    const valor = num(novoPag.valor);
+    if (valor <= 0) return toast.error("Informe o valor recebido.");
+    if (!novoPag.data) return toast.error("Informe a data.");
+    const p: Pagamento = { id: crypto.randomUUID(), data: novoPag.data, valor, origem: novoPag.origem, obs: novoPag.obs.trim() || undefined };
+    if (await gravar(clientes.map((x) => (x.id === c.id ? { ...x, pagamentos: [...(x.pagamentos ?? []), p] } : x)))) { toast.success("Pagamento registrado."); setNovoPag({ ...novoPag, valor: "", obs: "" }); }
+  };
+  const removerPagamento = async (c: Cliente, id: string) => {
+    if (!(await confirmDialog({ title: "Remover pagamento", description: "Remover este pagamento registrado à mão?" }))) return;
+    await gravar(clientes.map((x) => (x.id === c.id ? { ...x, pagamentos: (x.pagamentos ?? []).filter((p) => p.id !== id) } : x)));
   };
   const remover = async (c: Cliente) => {
     if (!(await confirmDialog({ title: "Remover da lista", description: `Remover "${c.nome}" da lista de recebimentos? Isso não mexe na empresa nem na assinatura dela.` }))) return;
@@ -131,7 +114,6 @@ export function AdminRecebimentosTab() {
     const plano = planos.find((p) => p.id === subs[id]?.plan_id);
     setEdit((c) => c && ({ ...c, tenantId: id || undefined, nome: e?.name ?? c.nome, valorMensal: c.valorMensal || (plano ? plano.price_cents / 100 : 0) }));
   };
-  const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
 
   return (
     <div className="space-y-5">
@@ -177,10 +159,15 @@ export function AdminRecebimentosTab() {
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
                         <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}</td>
-                        <td className="py-3 px-3">{c.pagos[mes] ? <span className="text-emerald-500 font-bold">Pago em {dataBR(c.pagos[mes])}</span> : <span className="text-amber-500 font-bold">A receber</span>}</td>
+                        <td className="py-3 px-3">{(() => { const a = aloc[c.id]; const pg = a?.pagos[mes]; return pg ? (
+                          <><span className="text-emerald-500 font-bold block">{pg.adiantado ? "Pago adiantado" : "Pago"}{pg.data ? ` em ${dataBR(pg.data)}` : ""}</span><span className="text-[10px] text-[var(--color-text-muted)] block">{rotuloOrigem(pg.origem)}</span></>
+                        ) : (
+                          <><span className="text-amber-500 font-bold block">A receber</span>{a && a.parcial > 0 && <span className="text-[10px] text-[var(--color-text-muted)] block">já entrou {brl(a.parcial)}</span>}</>
+                        ); })()}
+                          {(() => { const a = aloc[c.id]; return a?.pagoAte && a.pagoAte > mes ? <span className="text-[10px] text-[var(--color-primary-blue)] block mt-0.5">Pago até {curtoMes(a.pagoAte)}{a.voltaEm ? ` · volta a cobrar em ${curtoMes(a.voltaEm)}` : ""}</span> : null; })()}</td>
                         <td className="py-3 px-3">
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="outline" onClick={() => void marcarPago(c)} className="h-8 px-2.5 text-[11px] font-bold gap-1">{c.pagos[mes] ? <><Undo2 className="w-3.5 h-3.5" /> Desfazer</> : <><CheckCircle2 className="w-3.5 h-3.5" /> Marcar como pago</>}</Button>
+                            <Button variant="outline" onClick={() => { setPagDe(c.id); setNovoPag({ valor: String(valor).replace(".", ","), data: new Date().toISOString().slice(0, 10), origem: "Pix", obs: "" }); }} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Wallet className="w-3.5 h-3.5" /> Pagamentos{pagamentosDoCliente(c, auto.porEmpresa).length ? ` (${pagamentosDoCliente(c, auto.porEmpresa).length})` : ""}</Button>
                             <Button variant="ghost" size="icon" onClick={() => setEdit(c)} aria-label="Editar"><Pencil className="w-3.5 h-3.5" /></Button>
                             <Button variant="ghost" size="icon" onClick={() => void remover(c)} aria-label="Remover" className="hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></Button>
                           </div>
@@ -206,6 +193,48 @@ export function AdminRecebimentosTab() {
               </li>))}
           </ul>
         </Card>)}
+
+      <Modal isOpen={!!pagDe} onClose={() => setPagDe(null)} title={`Pagamentos · ${clientes.find((c) => c.id === pagDe)?.nome ?? ""}`} maxWidth="max-w-2xl">
+        {(() => {
+          const c = clientes.find((x) => x.id === pagDe);
+          if (!c) return null;
+          const lista = pagamentosDoCliente(c, auto.porEmpresa);
+          const a = alocar(c, lista);
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl bg-[var(--color-surface-sunken)] p-3"><span className="text-[10px] uppercase font-black tracking-wider text-[var(--color-text-faint)] block">Total recebido</span><span className="text-base font-black text-emerald-500">{brl(a.recebido)}</span></div>
+                <div className="rounded-xl bg-[var(--color-surface-sunken)] p-3"><span className="text-[10px] uppercase font-black tracking-wider text-[var(--color-text-faint)] block">Pago até</span><span className="text-base font-black text-[var(--color-text-primary)]">{a.pagoAte ? curtoMes(a.pagoAte) : "—"}</span></div>
+                <div className="rounded-xl bg-[var(--color-surface-sunken)] p-3"><span className="text-[10px] uppercase font-black tracking-wider text-[var(--color-text-faint)] block">Volta a cobrar</span><span className="text-base font-black text-[var(--color-text-primary)]">{a.voltaEm ? curtoMes(a.voltaEm) : a.pagoAte ? "—" : curtoMes(c.primeiroMes)}</span></div>
+              </div>
+              {a.sobra > 0 && <p className="text-[11px] text-[var(--color-text-muted)]">Sobraram {brl(a.sobra)} de adiantamento, que ainda não fecham o mês seguinte.</p>}
+              <div>
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-2">Pagamentos recebidos</h4>
+                {lista.length === 0 ? <p className="text-xs text-[var(--color-text-muted)]">Nenhum pagamento ainda. Os do checkout, Stripe e Pix aparecem aqui sozinhos; os outros você registra abaixo.</p> : (
+                  <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
+                    {lista.map((p) => (
+                      <li key={p.id} className="py-2 flex items-center gap-3 text-xs">
+                        <span className="w-20 text-[var(--color-text-muted)] shrink-0">{dataBR(p.data)}</span>
+                        <span className="font-black tabular-nums text-[var(--color-text-primary)] w-28 shrink-0">{brl(p.valor)}</span>
+                        <span className="flex-1 min-w-0 truncate text-[var(--color-text-muted)]">{p.auto ? <Badge variant="success">automático</Badge> : <Badge variant="neutral">à mão</Badge>} <span className="ml-1">{rotuloOrigem(p.origem)}{p.obs ? ` · ${p.obs}` : ""}</span></span>
+                        {!p.auto && <Button variant="ghost" size="icon" onClick={() => void removerPagamento(c, p.id)} aria-label="Remover pagamento" className="hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></Button>}
+                      </li>))}
+                  </ul>)}
+              </div>
+              <div className="rounded-xl border border-[var(--color-border-default)] p-3 space-y-3">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">Registrar um pagamento recebido por fora</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <input className={input} inputMode="decimal" placeholder="Valor (R$)" value={novoPag.valor} onChange={(e) => setNovoPag({ ...novoPag, valor: e.target.value })} />
+                  <input className={input} type="date" value={novoPag.data} onChange={(e) => setNovoPag({ ...novoPag, data: e.target.value })} />
+                  <select className={input} value={novoPag.origem} onChange={(e) => setNovoPag({ ...novoPag, origem: e.target.value })}>{["Pix", "Transferência", "Contrato", "Boleto", "Cartão", "Outro"].map((o) => <option key={o}>{o}</option>)}</select>
+                  <input className={input} placeholder="Observação" value={novoPag.obs} onChange={(e) => setNovoPag({ ...novoPag, obs: e.target.value })} />
+                </div>
+                <p className="text-[11px] text-[var(--color-text-muted)]">Um valor maior que a mensalidade (ex.: R$ 11.000) quita vários meses de uma vez, e a tela mostra até quando está pago e quando volta a cobrar.</p>
+                <div className="flex justify-end"><Button onClick={() => void registrarPagamento(c)} className="h-9 px-4 text-xs font-bold">Registrar pagamento</Button></div>
+              </div>
+            </div>);
+        })()}
+      </Modal>
 
       <Modal isOpen={!!gerir} onClose={() => setGerir(null)} title={`Assinatura · ${gerir?.nome ?? ""}`} maxWidth="max-w-4xl">
         {gerir && <AdminAssinaturasTab soEmpresa={gerir.id} aoMudar={() => void carregar()} />}
