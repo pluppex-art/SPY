@@ -30,6 +30,8 @@ export interface CobrancaRecorrente {
   cancelar(id: string): Promise<void>;
   /** Vale também para a cobrança já gerada e ainda não paga. */
   atualizarValor(id: string, valorCents: number): Promise<void>;
+  /** Página do cliente no Stripe (faturas e cartão). Devolve o endereço; `voltarUrl` é para onde ele volta. */
+  portal?(clienteId: string, voltarUrl: string): Promise<string>;
 }
 
 /** null = recorrência desligada. Exige a chave E o token do webhook: sem o aviso do Asaas o pagamento não seria baixado. */
@@ -67,7 +69,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   const taxaDe = (baseCents: number) => (gw === "stripe" ? taxaDoCartaoCents(baseCents, taxa) : 0);
 
   async function carregar(tenantId: string) {
-    const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
+    const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,gateway_customer_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
     const sub: any = data;
     const plan: any = Array.isArray(sub?.plan) ? sub.plan[0] : sub?.plan;
     return { sub, plan };
@@ -80,7 +82,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
 
   /** O que a tela mostra: se existe, se está ligada, quanto e quando seria a primeira cobrança. */
   async function estado(tenantId: string) {
-    const base = { disponivel: !!recorrente, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, taxaCents: 0, primeiraCobranca: null as string | null };
+    const base = { disponivel: !!recorrente, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, taxaCents: 0, primeiraCobranca: null as string | null, portal: false };
     if (!recorrente) return base;
     const { sub, plan } = await carregar(tenantId);
     if (!sub || !plan) return { ...base, motivo: "Sua empresa ainda não tem uma assinatura cadastrada. Fale com a gente." };
@@ -88,7 +90,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     const taxaCents = taxaDe(mensal);
     const valorCents = mensal + taxaCents;
     const gateway = String(sub.gateway || "manual").toLowerCase();
-    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents, taxaCents };
+    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents, taxaCents, portal: !!(recorrente.portal && sub.gateway_customer_id) };
     const nao = (motivo: string) => ({ ...base, valorCents, taxaCents, motivo });
     if (gateway !== "manual") return nao("Sua cobrança é feita por outro meio. Fale com a gente para trocar.");
     if (cicloValido(sub.ciclo) === "yearly") return nao("A cobrança automática vale para o plano mensal. O seu é anual.");
@@ -192,7 +194,20 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     catch (err: any) { console.error("[recorrencia] valor:", err?.response?.data || err?.message); return { ok: false, valorCents }; }
   }
 
-  return { estado, iniciar, concluirCartao, cancelar, atualizarValor };
+  /** Abre o portal do cliente no Stripe: só para quem já paga no cartão por ele. `voltar` é um caminho do próprio SPY. */
+  async function abrirPortal(tenantId: string, voltar: string): Promise<{ url: string }> {
+    if (!recorrente?.portal) throw new ErroDeRecorrencia("O portal de pagamento não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    if (!cliente) throw new ErroDeRecorrencia("Ainda não há cartão cadastrado para abrir o portal.", 409);
+    try { return { url: await recorrente.portal(cliente, `${deps.publicAppUrl}${voltar}`) }; }
+    catch (err: any) {
+      console.error("[recorrencia] portal:", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível abrir o portal agora. Tente de novo em instantes.", 502);
+    }
+  }
+
+  return { estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal };
 }
 
 /**

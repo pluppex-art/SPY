@@ -325,3 +325,11 @@ test("marca a cobrança com o produto do plano e da implantação do catálogo",
   assert.deepEqual(marcaDoCatalogo({ planoCodigo: "a b/../c" }), {});
   assert.deepEqual(marcaDoCatalogo({}), {});
 });
+
+test("stripe: portal do cliente abre a sessão do cliente e volta para o endereço pedido", async () => {
+  const pedidos: any[] = [];
+  const st: any = { billingPortal: { sessions: { create: async (p: any) => { pedidos.push(p); return { url: "https://billing.stripe.com/p/session/x" }; } } } };
+  const url = await stripeRecorrencia(st).portal!("cus_77", "https://www.spycrm.com.br/app/modulos");
+  assert.equal(url, "https://billing.stripe.com/p/session/x");
+  assert.deepEqual(pedidos, [{ customer: "cus_77", return_url: "https://www.spycrm.com.br/app/modulos" }]);
+});

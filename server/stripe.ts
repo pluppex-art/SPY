@@ -147,6 +147,10 @@ export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): CobrancaRe
       return { id: a.id, customer: typeof a.customer === "string" ? a.customer : a.customer?.id ?? null, checkoutSession: null, externalReference: a.metadata?.tenantId ?? null, deleted: a.status === "canceled" };
     },
     async cancelar(id: string) { await stripe.subscriptions.cancel(id); },
+    async portal(clienteId: string, voltarUrl: string) {
+      const s = await stripe.billingPortal.sessions.create({ customer: clienteId, return_url: voltarUrl });
+      return s.url;
+    },
     async atualizarValor(id: string, valorCents: number) {
       const a = await stripe.subscriptions.retrieve(id);
       const item = a.items.data[0];

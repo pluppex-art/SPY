@@ -906,6 +906,12 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (eu) await recorrencia.iniciar(eu.tenantId, "/app/modulos").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
   });
 
+  // Portal do cliente no Stripe (faturas e troca de cartão), aberto a partir do SPY.
+  router.post("/recorrencia/portal", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.abrirPortal(eu.tenantId, "/app/modulos").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
   router.delete("/recorrencia", pubWrite, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
     if (!eu) return;

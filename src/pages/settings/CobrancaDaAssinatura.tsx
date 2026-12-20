@@ -5,7 +5,7 @@ import { apiFetch } from "../../lib/apiClient";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 import { CartaoStripe, dataBr, ehCartaoAberto, type CartaoAberto } from "../../components/pagamento/CartaoStripe";
 
-type Estado = { disponivel: boolean; ativa: boolean; podeAtivar: boolean; motivo: string | null; valorCents: number; taxaCents?: number; primeiraCobranca: string | null };
+type Estado = { disponivel: boolean; ativa: boolean; podeAtivar: boolean; motivo: string | null; valorCents: number; taxaCents?: number; primeiraCobranca: string | null; portal?: boolean };
 
 async function chamar<T>(method: "GET" | "POST" | "DELETE", caminho = "", corpo?: unknown): Promise<T> {
   const res = await apiFetch(`/api/checkout/recorrencia${caminho}`, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
@@ -46,6 +46,11 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
     catch (e: any) { setErro(e.message); }
     finally { setOcupado(false); }
   };
+  const abrirPortal = async () => {
+    setOcupado(true); setErro("");
+    try { window.location.assign((await chamar<{ url: string }>("POST", "/portal")).url); }
+    catch (e: any) { setErro(e.message); setOcupado(false); }
+  };
   const botao = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60";
   const valor = estado.valorCents > 0 ? `${formatBRLCentavos(estado.valorCents)} por mês${estado.taxaCents ? ` (inclui ${formatBRLCentavos(estado.taxaCents)} de taxa do cartão)` : ""}` : "";
 
@@ -62,9 +67,16 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
         {erro && <p role="alert" className="mt-1 text-xs font-bold text-danger">{erro}</p>}
       </div>
       {estado.ativa ? (
-        <button type="button" disabled={ocupado} onClick={() => void cancelar()} className={`${botao} border border-[var(--color-border-default)] text-[var(--color-text-primary)]`}>
-          {ocupado && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Cancelar cobrança automática
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {estado.portal && (
+            <button type="button" disabled={ocupado} onClick={() => void abrirPortal()} className={`${botao} bg-[var(--color-primary-blue)] !text-white`}>
+              {ocupado && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Gerenciar pagamento
+            </button>
+          )}
+          <button type="button" disabled={ocupado} onClick={() => void cancelar()} className={`${botao} border border-[var(--color-border-default)] text-[var(--color-text-primary)]`}>
+            {ocupado && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Cancelar cobrança automática
+          </button>
+        </div>
       ) : estado.podeAtivar && !cartao && (
         <button type="button" disabled={ocupado} onClick={() => void ligar()} className={`${botao} bg-[var(--color-primary-blue)] !text-white`}>
           {ocupado && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Pagar no cartão todo mês

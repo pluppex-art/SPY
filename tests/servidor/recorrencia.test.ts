@@ -143,3 +143,33 @@ test("quem paga no cartão compra adicional e o valor da assinatura acompanha", 
     assert.deepEqual(a.chamadas.at(-1), ["valor", "sub_1", 108490]);
   } finally { s.fechar(); }
 });
+
+test("portal do cliente: só o administrador, só com cartão ligado e cliente conhecido; volta para o SPY", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  a.portal = async (cliente, voltar) => { a.chamadas.push(["portal", cliente, voltar]); return `https://portal.exemplo/${cliente}`; };
+  const s = await subir(t, a);
+  try {
+    // sem cobrança automática ligada: não há o que abrir
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {})).status, 409);
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, false);
+    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, true);
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {}, { "x-usuario": "col" })).status, 403);
+    const r = await s.chamar("POST", "/checkout/recorrencia/portal", {});
+    assert.deepEqual([r.status, r.corpo.url], [200, "https://portal.exemplo/cus_1"]);
+    assert.match(String(a.chamadas.at(-1)[2]), /\/app\/modulos$/);
+    // falha do provedor não vaza detalhe
+    a.portal = async () => { throw new Error("segredo interno"); };
+    const f = await s.chamar("POST", "/checkout/recorrencia/portal", {});
+    assert.deepEqual([f.status, JSON.stringify(f.corpo).includes("segredo interno")], [502, false]);
+  } finally { s.fechar(); }
+});
+
+test("portal do cliente: sem portal no provedor a rota diz que não está disponível", async () => {
+  const t = cenario(); const s = await subir(t, recorrenteDeMentira());
+  try {
+    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, false);
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {})).status, 503);
+  } finally { s.fechar(); }
+});
