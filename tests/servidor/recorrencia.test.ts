@@ -48,7 +48,7 @@ async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | 
     return { status: r.status, corpo: (await r.json()) as any };
   };
   const aviso = (event: string, extra: any) => chamar("POST", "/billing/webhook/asaas", { event, ...extra }, { "asaas-access-token": "segredo" });
-  return { chamar, aviso, base, fechar: () => server.close() };
+  return { chamar, aviso, base, fechar: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 process.env.ASAAS_WEBHOOK_TOKEN = "segredo";
@@ -285,4 +285,39 @@ test("fatura em PDF: só de cobrança não aprovada da própria empresa; recibo 
   const { gerarReciboPdf } = await import("../../server/reciboDaAssinatura.js");
   const f = gerarReciboPdf({ tipo: "FATURA", numero: "FAT-1", empresa: "X", plano: "5 usuários", valorCents: 98500, pagoEm: "2026-12-05T12:00:00Z", forma: "Cartão de crédito", referencia: "in_9" });
   assert.equal(f.subarray(0, 4).toString(), "%PDF");
+});
+
+test("reembolso no Stripe: registra no histórico, avisa o administrador uma vez por valor e não mexe no acesso", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  Object.assign(t.tenant_subscriptions[0], { gateway: "stripe", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+  const enviados: any[] = [];
+  const db = banco(t);
+  const livre = (_r: any, _s: any, next: any) => next();
+  const charge = (extra: any = {}) => ({ id: "ch_1", customer: "cus_1", amount: 98500, amount_refunded: 98500, ...extra });
+  const eventos: Record<string, any> = { evt_1: { id: "evt_1", type: "charge.refunded", data: { object: charge() } }, evt_2: { id: "evt_2", type: "charge.refunded", data: { object: charge({ customer: "cus_x" }) } } };
+  const stripe: any = { events: { retrieve: async (id: string) => eventos[id] }, webhooks: { constructEvent: () => ({}) } };
+  const saas = createSaas({ requireUser: livre, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: a, stripe, enviarEmail: async (m) => { enviados.push(m); } });
+  const app = express(); app.use(express.json()); app.use("/api/billing", saas.billingRouter);
+  const server = app.listen(0); const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
+  const aviso = (id: string) => fetch(`${base}/billing/webhook/stripe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).then((r) => r.json());
+  const esperar = () => new Promise((r) => setTimeout(r, 50));
+  try {
+    const r1 = await aviso("evt_1"); await esperar();
+        assert.equal(r1.reembolso, true);
+    assert.equal(enviados.length, 1);
+    assert.equal(enviados[0].to, "ana@exemplo.com");
+    assert.match(String(enviados[0].subject), /Reembolso confirmado/);
+    assert.match(String(enviados[0].html), /985,00/);
+    assert.equal((enviados[0].attachments || []).some((x: any) => x.contentType === "application/pdf"), false); // reembolso não leva PDF
+    assert.deepEqual(t.billing_events.map((e: any) => [e.type, e.amount_cents]), [["refund", 98500]]);
+    assert.equal(t.tenant_subscriptions[0].status, "active"); // acesso intacto
+    assert.equal((await aviso("evt_1")).duplicate, true); await esperar();
+    assert.equal(enviados.length, 1);
+    assert.equal((await aviso("evt_2")).ignored, "cliente desconhecido");
+  } finally { server.closeAllConnections?.(); server.close(); }
+  const s = await subir(t, a);
+  try {
+    const lista = await s.chamar("GET", "/checkout/recorrencia/pagamentos");
+    assert.deepEqual(lista.corpo.map((p: any) => [p.situacao, p.valorCents]), [["reembolsado", 98500]]);
+  } finally { s.fechar(); }
 });

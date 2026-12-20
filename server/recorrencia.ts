@@ -245,8 +245,11 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   /** Pagamentos da mensalidade (confirmados ou recusados), do mais novo para o mais antigo. */
   async function pagamentos(tenantId: string) {
     const { data } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref").eq("tenant_id", tenantId)
-      .in("type", ["payment_confirmed", "payment_overdue"]).order("created_at", { ascending: false }).limit(60);
-    return ((data as any[]) || []).map((e) => ({ id: String(e.id), data: String(e.created_at), valorCents: Number(e.amount_cents) || 0, pago: e.type === "payment_confirmed" }));
+      .in("type", ["payment_confirmed", "payment_overdue", "refund"]).order("created_at", { ascending: false }).limit(60);
+    return ((data as any[]) || []).map((e) => ({
+      id: String(e.id), data: String(e.created_at), valorCents: Number(e.amount_cents) || 0, pago: e.type === "payment_confirmed",
+      situacao: e.type === "refund" ? "reembolsado" : e.type === "payment_confirmed" ? "pago" : "recusado",
+    }));
   }
 
   /** Dados do recibo de um pagamento confirmado desta empresa; null se não for dela. */

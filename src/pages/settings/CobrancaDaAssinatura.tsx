@@ -6,7 +6,7 @@ import { formatBRLCentavos } from "../../lib/dinheiro";
 import { CartaoStripe, dataBr, ehCartaoAberto, type CartaoAberto } from "../../components/pagamento/CartaoStripe";
 
 type Estado = { disponivel: boolean; ativa: boolean; podeAtivar: boolean; motivo: string | null; valorCents: number; taxaCents?: number; primeiraCobranca: string | null; portal?: boolean };
-type Pagamento = { id: string; data: string; valorCents: number; pago: boolean };
+type Pagamento = { id: string; data: string; valorCents: number; pago: boolean; situacao?: "pago" | "recusado" | "reembolsado" };
 
 async function chamar<T>(method: "GET" | "POST" | "DELETE", caminho = "", corpo?: unknown): Promise<T> {
   const res = await apiFetch(`/api/checkout/recorrencia${caminho}`, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
@@ -117,10 +117,12 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
           <ul className="mt-1 divide-y divide-[var(--color-border-default)]">
             {pagamentos.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-xs text-[var(--color-text-primary)]">
-                <span>{new Date(p.data).toLocaleDateString("pt-BR")} · {formatBRLCentavos(p.valorCents)} · <span className={p.pago ? "font-bold" : "font-bold text-danger"}>{p.pago ? "Pago" : "Não aprovado"}</span></span>
-                <button type="button" onClick={() => void baixarDocumento(p.id, p.pago ? "recibo" : "fatura")} className="inline-flex items-center gap-1 font-bold underline">
-                  <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> {p.pago ? "Recibo" : "Fatura"}
-                </button>
+                <span>{new Date(p.data).toLocaleDateString("pt-BR")} · {formatBRLCentavos(p.valorCents)} · <span className={p.situacao === "recusado" ? "font-bold text-danger" : "font-bold"}>{p.situacao === "reembolsado" ? "Reembolsado" : p.pago ? "Pago" : "Não aprovado"}</span></span>
+                {p.situacao !== "reembolsado" && (
+                  <button type="button" onClick={() => void baixarDocumento(p.id, p.pago ? "recibo" : "fatura")} className="inline-flex items-center gap-1 font-bold underline">
+                    <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> {p.pago ? "Recibo" : "Fatura"}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

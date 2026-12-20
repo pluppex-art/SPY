@@ -65,5 +65,5 @@ Princípio: o Stripe só cobra. Faturas, recibos, histórico e troca de cartão 
 | Configurações › Marca | Ícone `public/logo-icon.png`, logotipo `public/logo-full.png`, cor da marca e de destaque `#7A2BFF` |
 | Configurações › Faturamento › E-mails do cliente | Desligar "recibos de pagamentos bem-sucedidos" e "faturas/cobranças que falharam" (o SPY já avisa) |
 | Configurações › Faturamento › Portal do cliente | Opcional: só se um dia voltarmos a usá-lo (cancelar/trocar plano ficam desligados) |
-| Desenvolvedores › Webhooks | Endereço `https://www.spycrm.com.br/api/billing/webhook/stripe`, eventos: `payment_intent.succeeded`, `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted` |
+| Desenvolvedores › Webhooks | Endereço `https://www.spycrm.com.br/api/billing/webhook/stripe`, eventos: `payment_intent.succeeded`, `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`, `charge.refunded` (aviso de reembolso ao cliente) |
 | Desenvolvedores › Chaves (Vercel, só Produção, Sensível) | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` |
