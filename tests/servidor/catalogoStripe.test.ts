@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sincronizarPlanoNoStripe, type PlanoDoCatalogo } from "../../server/catalogoStripe.js";
+import { sincronizarAdicionalNoStripe, sincronizarPlanoNoStripe, type PlanoDoCatalogo } from "../../server/catalogoStripe.js";
 
 /** Stripe de mentira, só com o que o catálogo usa: produtos e preços na memória. */
 function stripeDeMentira() {
@@ -93,4 +93,29 @@ test("catálogo: erro do Stripe volta como resultado, sem lançar", async () => 
   stripe.products.retrieve = async () => { throw new Error("rede caiu"); };
   const r = await sincronizarPlanoNoStripe(stripe, plano());
   assert.deepEqual([r.ok, r.erro], [false, "rede caiu"]);
+});
+
+test("adicional: SKU vira produto com id estável, com mensalidade e implantação; tira o prefixo do nome", async () => {
+  const { stripe, produtos, precos } = stripeDeMentira();
+  const r = await sincronizarAdicionalNoStripe(stripe, { sku: "SPY-ADD-USUARIO", name: "SPY | Usuário adicional", description: "Mais um usuário", price_cents: 19700, implementation_cents: 100000, active: true });
+  assert.equal(r.ok, true);
+  assert.equal(produtos.get("spy-add-usuario").name, "SPY · Usuário adicional");
+  assert.deepEqual([ativos(precos, "spy-add-usuario")[0].unit_amount, ativos(precos, "spy-add-usuario")[0].recurring.interval], [19700, "month"]);
+  assert.equal(ativos(precos, "spy-implantacao-add-usuario")[0].unit_amount, 100000);
+});
+
+test("adicional: mudar o preço troca o preço padrão; sem implantação não cria produto de implantação", async () => {
+  const { stripe, produtos, precos } = stripeDeMentira();
+  const item = { sku: "SPY-MOD-FINANCEIRO", name: "Financeiro", price_cents: 9700, implementation_cents: 0, active: true };
+  await sincronizarAdicionalNoStripe(stripe, item);
+  assert.equal(produtos.has("spy-implantacao-mod-financeiro"), false);
+  await sincronizarAdicionalNoStripe(stripe, { ...item, price_cents: 12700 });
+  assert.deepEqual(ativos(precos, "spy-mod-financeiro").map((p) => p.unit_amount), [12700]);
+  assert.equal(produtos.get("spy-mod-financeiro").default_price, ativos(precos, "spy-mod-financeiro")[0].id);
+});
+
+test("adicional: SKU estranho não sincroniza", async () => {
+  const { stripe, produtos } = stripeDeMentira();
+  const r = await sincronizarAdicionalNoStripe(stripe, { sku: "../x y", name: "x", price_cents: 9700 });
+  assert.deepEqual([r.ok, produtos.size], [true, 0]);
 });

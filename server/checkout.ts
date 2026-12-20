@@ -24,7 +24,7 @@ import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.j
 import { MINIMO_ASAAS_CENTS, PAGO_NA_COBRANCA, type CobrancaPix } from "./pixDaCobranca.js";
 import { nomeDoCobrador, pixDoAmbiente, recorrenciaDoAmbiente } from "./cobranca.js";
 import { MINIMO_STRIPE_CENTS, stripeDoServidor, stripeEmTeste } from "./stripe.js";
-import { sincronizarPlanoPorId, sincronizarTodosOsPlanos } from "./catalogoStripe.js";
+import { sincronizarAdicionalNoStripe, sincronizarPlanoPorId, sincronizarTodosOsPlanos } from "./catalogoStripe.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { openaiParaAgente } from "./openaiProjeto.js";
 import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
@@ -1309,7 +1309,22 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const stripe = stripeDoServidor();
     if (!stripe) return res.status(409).json({ error: "O Stripe não está ligado neste ambiente." });
     const r = await sincronizarTodosOsPlanos(db, stripe);
-    res.json({ ok: Object.values(r.planos).every((p) => p.ok), ...r });
+    // Adicionais e módulos do catálogo (um por SKU).
+    const adicionais: Record<string, { ok: boolean; acoes: string[]; erro?: string }> = {};
+    const vistos = new Set<string>();
+    for (const p of await produtosDosAdicionais()) {
+      if (vistos.has(p.sku)) continue;
+      vistos.add(p.sku);
+      adicionais[p.sku] = await sincronizarAdicionalNoStripe(stripe, {
+        sku: String(p.sku), name: String(p.name), description: p.description, price_cents: Math.round(Number(p.price) * 100),
+        implementation_cents: Math.round(Number(p.implementation_fee) * 100), active: p.active === true,
+      });
+    }
+    const todos = [...Object.values(r.planos), ...Object.values(adicionais)];
+    res.json({
+      ok: todos.every((x) => x.ok), planos: r.planos, adicionais,
+      resumo: { sincronizados: todos.filter((x) => x.ok).length, com_erro: todos.filter((x) => !x.ok).length, mudancas: todos.reduce((n, x) => n + x.acoes.length, 0) },
+    });
   });
 
   router.put("/admin/itens/:sku", requireUser, requireMaster, async (req, res) => {
@@ -1327,6 +1342,12 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       const prefixo = String(p.name).match(PREFIXO_DO_PRODUTO)?.[0] ?? "";
       const { error } = await db.from("products").update({ name: `${prefixo}${nome}`, description: textoCurto(b.descricao, 400), price: mensal / 100, implementation_fee: implantacao / 100, updated_at: new Date().toISOString() }).eq("id", p.id);
       if (error) { console.error("[checkout] adicional:", error.message); return res.status(400).json({ error: "Erro ao salvar o adicional." }); }
+    }
+    // O Stripe acompanha o SPY: preço e implantação do adicional. Falha lá não desfaz o salvamento.
+    const st = stripeDoServidor();
+    if (st) {
+      const r = await sincronizarAdicionalNoStripe(st, { sku: String(req.params.sku), name: nome, description: textoCurto(b.descricao, 400), price_cents: mensal, implementation_cents: implantacao, active: produtos[0].active !== false });
+      if (!r.ok) console.warn("[catalogo-stripe] adicional não sincronizou:", r.erro);
     }
     res.json({ ok: true });
   });

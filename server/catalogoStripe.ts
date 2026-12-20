@@ -26,10 +26,10 @@ const naoExiste = (e: any) => e?.statusCode === 404 || e?.code === "resource_mis
 /** Garante produto + preço padrão no valor pedido. Devolve o que foi feito, em frases curtas. */
 async function garantirProduto(
   stripe: Stripe,
-  o: { id: string; nome: string; descricao: string; ativo: boolean; centavos: number; intervalo?: "month" | "year"; codigo: string; tipo: "mensalidade" | "implantacao" },
+  o: { id: string; nome: string; descricao: string; ativo: boolean; centavos: number; intervalo?: "month" | "year"; metadata: Record<string, string> },
 ): Promise<string[]> {
   const acoes: string[] = [];
-  const metadata = { plan_code: o.codigo.toLowerCase(), tipo: o.tipo, origem: "spy" };
+  const metadata = { ...o.metadata, origem: "spy" };
 
   let produto: Stripe.Product | null = null;
   try { produto = await stripe.products.retrieve(o.id); } catch (e) { if (!naoExiste(e)) throw e; }
@@ -86,13 +86,47 @@ export async function sincronizarPlanoNoStripe(stripe: Stripe, plano: PlanoDoCat
     if (mensal >= 50) {
       acoes.push(...await garantirProduto(stripe, {
         id: idMensalidade(codigo), nome: `SPY · Plano ${nome}`, descricao: `Mensalidade do SPY · Inteligência Comercial para ${nome}`,
-        ativo, centavos: mensal, intervalo, codigo, tipo: "mensalidade",
+        ativo, centavos: mensal, intervalo, metadata: { plan_code: codigo.toLowerCase(), tipo: "mensalidade" },
       }));
     }
     if (impl >= 50) {
       acoes.push(...await garantirProduto(stripe, {
         id: idImplantacao(codigo), nome: `SPY · Implantação ${nome}`, descricao: `Implantação do SPY · Inteligência Comercial (pagamento único) para ${nome}`,
-        ativo, centavos: impl, codigo, tipo: "implantacao",
+        ativo, centavos: impl, metadata: { plan_code: codigo.toLowerCase(), tipo: "implantacao" },
+      }));
+    }
+    return { ok: true, acoes };
+  } catch (e: any) {
+    return { ok: false, acoes: [], erro: String(e?.message || e).slice(0, 200) };
+  }
+}
+
+export type AdicionalDoCatalogo = { sku: string; name: string; description?: string | null; price_cents: number; implementation_cents?: number | null; active?: boolean | null };
+const SKU_SEGURO = /^[a-z0-9-]{1,50}$/i;
+export const idAdicional = (sku: string) => sku.toLowerCase();
+export const idImplantacaoDoAdicional = (sku: string) => `spy-implantacao-${sku.toLowerCase().replace(/^spy-/, "")}`;
+
+/** Adicionais e módulos (SKU "SPY-ADD-…" / "SPY-MOD-…"): mesmo espelho dos planos, com mensalidade e implantação. */
+export async function sincronizarAdicionalNoStripe(stripe: Stripe, item: AdicionalDoCatalogo): Promise<ResultadoDaSincronia> {
+  try {
+    const sku = String(item.sku || "");
+    if (!SKU_SEGURO.test(sku)) return { ok: true, acoes: ["SKU fora do padrão: não sincroniza"] };
+    const ativo = item.active !== false;
+    const mensal = Math.round(Number(item.price_cents) || 0);
+    const impl = Math.round(Number(item.implementation_cents) || 0);
+    const nome = String(item.name || sku).replace(/^(S\.P\.Y\.|SPY) \| /, "").trim().slice(0, 80);
+    const descricao = String(item.description || "").trim().slice(0, 400);
+    const acoes: string[] = [];
+    if (mensal >= 50) {
+      acoes.push(...await garantirProduto(stripe, {
+        id: idAdicional(sku), nome: `SPY · ${nome}`, descricao: descricao || `${nome} · mensalidade do SPY`,
+        ativo, centavos: mensal, intervalo: "month", metadata: { sku: sku.toUpperCase(), tipo: "adicional_mensalidade" },
+      }));
+    }
+    if (impl >= 50) {
+      acoes.push(...await garantirProduto(stripe, {
+        id: idImplantacaoDoAdicional(sku), nome: `SPY · Implantação · ${nome}`, descricao: `Implantação de ${nome} (pagamento único)`,
+        ativo, centavos: impl, metadata: { sku: sku.toUpperCase(), tipo: "adicional_implantacao" },
       }));
     }
     return { ok: true, acoes };
