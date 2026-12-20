@@ -50,3 +50,20 @@ Stripe pelo id e nunca usa o que veio no corpo da chamada.
 - Mesmo sem essa chave o aviso é seguro: o servidor sempre relê o evento no Stripe pelo id. A chave é uma segunda camada. Se o log mostrar "assinatura não conferida: corpo bruto indisponível", a hospedagem não entregou o corpo bruto e só a releitura está valendo.
 - `CHECKOUT_AUTO_FULFILL` deve ficar desligada: com ela, qualquer comprovante enviado vira venda. Hoje não existe em nenhum ambiente.
 - `CHECKOUT_BOT_BLOCK=true` só depois de comprar de verdade, num navegador comum, no ambiente de teste e ver `[checkout-bot] humano` nos logs. Até agora todos os registros do teste foram "robô" (compras feitas por script), então ligar sem esse teste pode barrar clientes.
+
+## Arrumação da conta Stripe (teste e ao vivo)
+
+Princípio: o Stripe só cobra. Faturas, recibos, histórico e troca de cartão aparecem dentro do SPY (Meu plano › Cobrança da assinatura). Tudo abaixo é feito uma vez em cada conta (teste e ao vivo).
+
+**Já feito na conta de teste (pelo assistente):** catálogo (4 planos, 4 implantações, 7 adicionais e 13 módulos com suas implantações), portal do cliente (sem uso na tela, deixado pronto), cores da marca `#7A2BFF`, webhook com os 5 eventos.
+
+**Ao vivo:** o botão "Sincronizar com o Stripe" (Planos › Checkout) cria todo o catálogo. O resto é manual:
+
+| Onde no Stripe | O que ajustar |
+|---|---|
+| Configurações › Detalhes da empresa | Nome público "SPY · Inteligência Comercial", site, e-mail e telefone de suporte, descrição na fatura do cartão (ex.: `SPY`) |
+| Configurações › Marca | Ícone `public/logo-icon.png`, logotipo `public/logo-full.png`, cor da marca e de destaque `#7A2BFF` |
+| Configurações › Faturamento › E-mails do cliente | Desligar "recibos de pagamentos bem-sucedidos" e "faturas/cobranças que falharam" (o SPY já avisa) |
+| Configurações › Faturamento › Portal do cliente | Opcional: só se um dia voltarmos a usá-lo (cancelar/trocar plano ficam desligados) |
+| Desenvolvedores › Webhooks | Endereço `https://www.spycrm.com.br/api/billing/webhook/stripe`, eventos: `payment_intent.succeeded`, `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted` |
+| Desenvolvedores › Chaves (Vercel, só Produção, Sensível) | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` |
