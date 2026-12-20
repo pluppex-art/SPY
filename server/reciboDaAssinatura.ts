@@ -51,7 +51,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   y += 4;
   doc.setFillColor(245, 241, 255); doc.roundedRect(14, y, 182, 26, 3, 3, "F");
   doc.setFillColor(...ULTRAVIOLETA); doc.rect(14, y, 2, 26, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...SUAVE); doc.text("VALOR PAGO", 24, y + 10);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...SUAVE); doc.text("VALOR PAGO", 24, y + 16);
   doc.setFontSize(20); doc.setTextColor(...ULTRAVIOLETA); doc.text(formatBRL(d.valorCents / 100), 188, y + 17, { align: "right" });
   y += 40;
 
