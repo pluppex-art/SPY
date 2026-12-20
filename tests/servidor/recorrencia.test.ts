@@ -239,12 +239,15 @@ test("pagamento recusado: avisa o administrador com botão de trocar cartão, um
   const aviso = (event: string, payment: any) => fetch(`${base}/billing/webhook/asaas`, { method: "POST", headers: { "Content-Type": "application/json", "asaas-access-token": "segredo" }, body: JSON.stringify({ event, payment }) }).then((r) => r.status);
   const esperar = () => new Promise((r) => setTimeout(r, 50));
   try {
-    assert.equal(await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985 }), 200);
+    assert.equal(await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985, recusa: { motivo: "Saldo ou limite insuficiente", cartao: "Mastercard •••• 1111", proxima: "2026-12-23T12:00:00Z" } }), 200);
     await esperar();
     assert.equal(enviados.length, 1);
     assert.equal(enviados[0].to, "ana@exemplo.com");
     assert.match(String(enviados[0].html), /Trocar cartão/);
     assert.match(String(enviados[0].html), /985,00/);
+    assert.match(String(enviados[0].html), /Saldo ou limite insuficiente/);
+    assert.match(String(enviados[0].html), /Mastercard •••• 1111/);
+    assert.match(String(enviados[0].html), /FAT-IN1/);
     const pdfs = enviados[0].attachments.filter((x: any) => x.contentType === "application/pdf");
     assert.deepEqual(pdfs.map((x: any) => [x.content.subarray(0, 4).toString(), /^fatura-FAT-.*\.pdf$/.test(x.filename)]), [["%PDF", true]]);
     assert.ok(enviados[0].attachments.some((x: any) => x.cid === "logo-white@spy"), "a logo do SPY precisa continuar no e-mail com o PDF");
@@ -297,7 +300,7 @@ test("reembolso no Stripe: registra no histórico, avisa o administrador uma vez
   const enviados: any[] = [];
   const db = banco(t);
   const livre = (_r: any, _s: any, next: any) => next();
-  const charge = (extra: any = {}) => ({ id: "ch_1", customer: "cus_1", amount: 98500, amount_refunded: 98500, ...extra });
+  const charge = (extra: any = {}) => ({ id: "ch_1", customer: "cus_1", amount: 98500, amount_refunded: 98500, created: 1796000000, payment_method_details: { card: { brand: "visa", last4: "4242" } }, ...extra });
   const eventos: Record<string, any> = { evt_1: { id: "evt_1", type: "charge.refunded", data: { object: charge() } }, evt_2: { id: "evt_2", type: "charge.refunded", data: { object: charge({ customer: "cus_x" }) } } };
   const stripe: any = { events: { retrieve: async (id: string) => eventos[id] }, webhooks: { constructEvent: () => ({}) } };
   const saas = createSaas({ requireUser: livre, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: a, stripe, enviarEmail: async (m) => { enviados.push(m); } });
@@ -312,16 +315,24 @@ test("reembolso no Stripe: registra no histórico, avisa o administrador uma vez
     assert.equal(enviados[0].to, "ana@exemplo.com");
     assert.match(String(enviados[0].subject), /Reembolso confirmado/);
     assert.match(String(enviados[0].html), /985,00/);
-    assert.equal((enviados[0].attachments || []).some((x: any) => x.contentType === "application/pdf"), false); // reembolso não leva PDF
+    const pdf = (enviados[0].attachments || []).filter((x: any) => x.contentType === "application/pdf");
+    assert.deepEqual(pdf.map((x: any) => [x.content.subarray(0, 4).toString(), /^reembolso-REE-CH1\.pdf$/.test(x.filename)]), [["%PDF", true]]); // comprovante em anexo
+    assert.match(String(enviados[0].html), /Visa •••• 4242/);
+    assert.match(String(enviados[0].html), /REE-CH1/);
+    assert.ok(enviados[0].attachments.some((x: any) => x.cid === "logo-white@spy"));
     assert.deepEqual(t.billing_events.map((e: any) => [e.type, e.amount_cents]), [["refund", 98500]]);
     assert.equal(t.tenant_subscriptions[0].status, "active"); // acesso intacto
     assert.equal((await aviso("evt_1")).duplicate, true); await esperar();
     assert.equal(enviados.length, 1);
     assert.equal((await aviso("evt_2")).ignored, "cliente desconhecido");
   } finally { server.closeAllConnections?.(); server.close(); }
+  t.billing_events[0].id = "44444444-4444-4444-8444-444444444444"; // o banco de mentira não gera UUID
   const s = await subir(t, a);
   try {
     const lista = await s.chamar("GET", "/checkout/recorrencia/pagamentos");
     assert.deepEqual(lista.corpo.map((p: any) => [p.situacao, p.valorCents]), [["reembolsado", 98500]]);
+    const comp = await fetch(`${s.base}/checkout/recorrencia/pagamentos/${lista.corpo[0].id}/reembolso.pdf`);
+    assert.deepEqual([comp.status, comp.headers.get("content-type"), Buffer.from(await comp.arrayBuffer()).subarray(0, 4).toString()], [200, "application/pdf", "%PDF"]);
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${lista.corpo[0].id}/recibo.pdf`)).status, 404); // reembolso não é recibo
   } finally { s.fechar(); }
 });

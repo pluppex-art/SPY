@@ -361,3 +361,18 @@ test("stripe: cobrança do cartão no checkout não pede recibo ao Stripe (o rec
   await stripeCartaoDoPedido(st, "pk_test_x").criar({ nome: "Ana", email: "ana@exemplo.com", telefone: "", referencia: "ck:1", documento: "", valorCents: 19700, taxaCents: 0, descricao: "SPY", recorrente: true } as any);
   assert.equal(pedidos[0].receipt_email, undefined);
 });
+
+test("stripe: motivo da recusa em português simples e detalhe lido do pagamento da fatura", async () => {
+  const { motivoDaRecusa, detalheDaRecusa, detalheDoReembolso, rotuloDoCartao } = await import("../../server/stripe.js");
+  assert.equal(motivoDaRecusa("card_declined", "insufficient_funds"), "Saldo ou limite insuficiente");
+  assert.equal(motivoDaRecusa("expired_card"), "Cartão vencido");
+  assert.equal(motivoDaRecusa("card_declined", "do_not_honor"), "O banco não autorizou a cobrança");
+  assert.equal(motivoDaRecusa(), "O banco não autorizou a cobrança");
+  assert.equal(rotuloDoCartao({ brand: "visa", last4: "4242" }), "Visa •••• 4242");
+  assert.equal(rotuloDoCartao(null), "");
+  const st: any = { paymentIntents: { retrieve: async () => ({ last_payment_error: { code: "card_declined", decline_code: "insufficient_funds", payment_method: { card: { brand: "mastercard", last4: "1111" } } } }) } };
+  assert.deepEqual(await detalheDaRecusa(st, { payment_intent: "pi_1", next_payment_attempt: 1797000000 }), { motivo: "Saldo ou limite insuficiente", cartao: "Mastercard •••• 1111", proxima: new Date(1797000000 * 1000).toISOString() });
+  const quebrado: any = { paymentIntents: { retrieve: async () => { throw new Error("fora do ar"); } } };
+  assert.equal(await detalheDaRecusa(quebrado, { payment_intent: "pi_1" }), null); // sem detalhe, o aviso sai só com o essencial
+  assert.deepEqual(detalheDoReembolso({ created: 1796000000, payment_method_details: { card: { brand: "elo", last4: "9999" } } }), { cartao: "Elo •••• 9999", pagoEm: new Date(1796000000 * 1000).toISOString() });
+});

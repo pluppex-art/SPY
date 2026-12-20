@@ -63,11 +63,11 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
     await chamar("POST", "/cartao/concluir", { setupIntentId });
     setCartao(null); setTrocando(false);
   };
-  const baixarDocumento = async (id: string, tipo: "recibo" | "fatura") => {
+  const baixarDocumento = async (id: string, tipo: "recibo" | "fatura" | "reembolso") => {
     setErro("");
     try {
       const res = await apiFetch(`/api/checkout/recorrencia/pagamentos/${id}/${tipo}.pdf`);
-      if (!res.ok) throw new Error(`Não foi possível baixar ${tipo === "recibo" ? "o recibo" : "a fatura"}.`);
+      if (!res.ok) throw new Error(`Não foi possível baixar ${tipo === "recibo" ? "o recibo" : tipo === "fatura" ? "a fatura" : "o comprovante"}.`);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a"); a.href = url; a.download = `${tipo}-spy.pdf`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -118,11 +118,9 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
             {pagamentos.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-xs text-[var(--color-text-primary)]">
                 <span>{new Date(p.data).toLocaleDateString("pt-BR")} · {formatBRLCentavos(p.valorCents)} · <span className={p.situacao === "recusado" ? "font-bold text-danger" : "font-bold"}>{p.situacao === "reembolsado" ? "Reembolsado" : p.pago ? "Pago" : "Não aprovado"}</span></span>
-                {p.situacao !== "reembolsado" && (
-                  <button type="button" onClick={() => void baixarDocumento(p.id, p.pago ? "recibo" : "fatura")} className="inline-flex items-center gap-1 font-bold underline">
-                    <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> {p.pago ? "Recibo" : "Fatura"}
-                  </button>
-                )}
+                <button type="button" onClick={() => void baixarDocumento(p.id, p.situacao === "reembolsado" ? "reembolso" : p.pago ? "recibo" : "fatura")} className="inline-flex items-center gap-1 font-bold underline">
+                  <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> {p.situacao === "reembolsado" ? "Comprovante" : p.pago ? "Recibo" : "Fatura"}
+                </button>
               </li>
             ))}
           </ul>

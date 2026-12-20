@@ -245,3 +245,42 @@ export function avisoDoStripe(evento: Stripe.Event): AvisoDeCobranca | null {
       return null;
   }
 }
+
+const BANDEIRA: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", elo: "Elo", hipercard: "Hipercard", diners: "Diners", discover: "Discover", jcb: "JCB", unionpay: "UnionPay" };
+/** "Visa •••• 4242" a partir dos dados do cartão que o Stripe devolve; vazio se não houver. */
+export function rotuloDoCartao(card: any): string {
+  if (!card?.last4) return "";
+  return `${BANDEIRA[String(card.brand || "").toLowerCase()] || "Cartão"} •••• ${card.last4}`;
+}
+
+/** Motivo da recusa em português simples, a partir do código do Stripe/banco. Nunca expõe texto técnico. */
+export function motivoDaRecusa(codigo?: string | null, declinio?: string | null): string {
+  const c = String(declinio || codigo || "").toLowerCase();
+  if (c === "insufficient_funds") return "Saldo ou limite insuficiente";
+  if (c === "expired_card") return "Cartão vencido";
+  if (c === "incorrect_cvc" || c === "invalid_cvc") return "Código de segurança (CVV) incorreto";
+  if (c === "incorrect_number" || c === "invalid_number") return "Número do cartão inválido";
+  if (c === "lost_card" || c === "stolen_card") return "Cartão bloqueado pelo banco";
+  if (c === "processing_error") return "Erro temporário no processamento";
+  if (c === "authentication_required" || c === "authentication_not_handled") return "O banco pediu uma confirmação extra";
+  return "O banco não autorizou a cobrança";
+}
+
+export interface DetalheDaRecusa { motivo: string; cartao: string; proxima?: string }
+/** Por que a cobrança recusou: lê o pagamento da fatura no Stripe. Nunca lança: sem detalhe, o aviso sai só com o essencial. */
+export async function detalheDaRecusa(stripe: Stripe, fatura: any): Promise<DetalheDaRecusa | null> {
+  try {
+    const pid = typeof fatura?.payment_intent === "string" ? fatura.payment_intent : fatura?.payment_intent?.id;
+    const proxima = fatura?.next_payment_attempt ? new Date(Number(fatura.next_payment_attempt) * 1000).toISOString() : undefined;
+    if (!pid) return proxima ? { motivo: motivoDaRecusa(), cartao: "", proxima } : null;
+    const pi: any = await stripe.paymentIntents.retrieve(pid, { expand: ["last_payment_error.payment_method"] } as any);
+    const e = pi?.last_payment_error;
+    return { motivo: motivoDaRecusa(e?.code, e?.decline_code), cartao: rotuloDoCartao(e?.payment_method?.card), ...(proxima ? { proxima } : {}) };
+  } catch { return null; }
+}
+
+export interface DetalheDoReembolso { cartao: string; pagoEm?: string }
+/** Cartão e data do pagamento original, tirados da cobrança que foi reembolsada. */
+export function detalheDoReembolso(charge: any): DetalheDoReembolso {
+  return { cartao: rotuloDoCartao(charge?.payment_method_details?.card), ...(charge?.created ? { pagoEm: new Date(Number(charge.created) * 1000).toISOString() } : {}) };
+}

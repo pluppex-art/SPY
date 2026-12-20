@@ -929,9 +929,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       const d = await recorrencia.dadosDoRecibo(eu.tenantId, id);
       if (!d) return res.status(404).json({ error: "Recibo não encontrado." });
       res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", `attachment; filename="recibo-${numeroDoRecibo(d.id)}.pdf"`);
+      res.setHeader("Content-Disposition", `attachment; filename="recibo-${numeroDoRecibo(d.referencia)}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.id), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
+      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.referencia), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
     } catch (e) { falhaDaRecorrencia(res, e); }
   });
 
@@ -942,12 +942,28 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const id = String(req.params.id || "");
     if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Cobrança inválida." });
     try {
-      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, false);
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, "payment_overdue");
       if (!d) return res.status(404).json({ error: "Fatura não encontrada." });
       res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", `attachment; filename="fatura-${numeroDoRecibo(d.id, "FAT")}.pdf"`);
+      res.setHeader("Content-Disposition", `attachment; filename="fatura-${numeroDoRecibo(d.referencia, "FAT")}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      res.send(gerarReciboPdf({ tipo: "FATURA", numero: numeroDoRecibo(d.id, "FAT"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
+      res.send(gerarReciboPdf({ tipo: "FATURA", numero: numeroDoRecibo(d.referencia, "FAT"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, cartao: d.cartao, motivo: d.motivo, proximaTentativa: d.proximaTentativa, emitente: d.emitente, cliente: d.cliente }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
+  // Comprovante de reembolso em PDF.
+  router.get("/recorrencia/pagamentos/:id/reembolso.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Reembolso inválido." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, "refund");
+      if (!d) return res.status(404).json({ error: "Comprovante não encontrado." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="reembolso-${numeroDoRecibo(d.referencia, "REE")}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ tipo: "REEMBOLSO", numero: numeroDoRecibo(d.referencia, "REE"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, cartao: d.cartao, pagamentoOriginal: d.pagamentoOriginal, emitente: d.emitente, cliente: d.cliente }));
     } catch (e) { falhaDaRecorrencia(res, e); }
   });
 

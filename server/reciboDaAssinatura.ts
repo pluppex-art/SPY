@@ -6,7 +6,7 @@ import { LOGO_DO_RECIBO } from "./logoDoRecibo.js";
 
 export interface DadosDoRecibo {
   /** RECIBO = pago; FATURA = cobrança que o cartão não aprovou (em aberto). Padrão: RECIBO. */
-  tipo?: "RECIBO" | "FATURA";
+  tipo?: "RECIBO" | "FATURA" | "REEMBOLSO";
   numero: string;
   empresa: string;
   plano: string;
@@ -14,6 +14,12 @@ export interface DadosDoRecibo {
   pagoEm: string; // ISO
   forma: string;
   referencia: string;
+  /** Cartão (ex.: "Visa •••• 4242"), motivo da recusa e próxima tentativa, quando o Stripe informou. */
+  cartao?: string;
+  motivo?: string;
+  proximaTentativa?: string; // ISO
+  /** Reembolso: data do pagamento original. */
+  pagamentoOriginal?: string; // ISO
   /** Quem emite (dados da empresa dona do SPY); vazio = a seção não aparece. */
   emitente?: { nome: string; documento?: string; endereco?: string; contato?: string };
   cliente?: { responsavel?: string; documento?: string; email?: string; telefone?: string };
@@ -63,6 +69,7 @@ function periodoDoMes(iso: string): string {
 
 export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   const fatura = d.tipo === "FATURA";
+  const reembolso = d.tipo === "REEMBOLSO";
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const GRAFITE: [number, number, number] = [15, 11, 26]; // #0F0B1A
   const ULTRAVIOLETA: [number, number, number] = [122, 43, 255]; // #7A2BFF
@@ -73,7 +80,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   doc.setFillColor(...GRAFITE); doc.rect(0, 0, 210, 44, "F");
   try { doc.addImage(LOGO_DO_RECIBO, "PNG", 12, 4, 80, 32); } catch { /* sem logo: segue com o texto */ }
   doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(20);
-  doc.text(fatura ? "FATURA" : "RECIBO", 196, 20, { align: "right" });
+  doc.text(fatura ? "FATURA" : reembolso ? "REEMBOLSO" : "RECIBO", 196, 20, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(200, 190, 255);
   doc.text(`Nº ${d.numero}`, 196, 28, { align: "right" });
   doc.setFillColor(...ULTRAVIOLETA); doc.rect(0, 44, 210, 2, "F");
@@ -82,7 +89,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   let y = 56;
   doc.setFillColor(...LILAS); doc.roundedRect(14, y, 182, 24, 3, 3, "F");
   doc.setFillColor(...ULTRAVIOLETA); doc.rect(14, y, 2, 24, "F");
-  const resumo: [string, string][] = [[fatura ? "VALOR A PAGAR" : "VALOR PAGO", formatBRL(d.valorCents / 100)], [fatura ? "EMITIDA EM" : "PAGO EM", dataBr(d.pagoEm)], ["FORMA", d.forma], ["SITUAÇÃO", fatura ? "Em aberto" : "Pago"]];
+  const resumo: [string, string][] = [[fatura ? "VALOR A PAGAR" : reembolso ? "VALOR REEMBOLSADO" : "VALOR PAGO", formatBRL(d.valorCents / 100)], [fatura ? "EMITIDA EM" : reembolso ? "REEMBOLSADO EM" : "PAGO EM", dataBr(d.pagoEm)], ["FORMA", d.cartao || d.forma], ["SITUAÇÃO", fatura ? "Em aberto" : reembolso ? "Reembolsado" : "Pago"]];
   const colX = [22, 76, 124, 166];
   resumo.forEach(([rot, val], i) => {
     doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...SUAVE); doc.text(rot, colX[i], y + 9);
@@ -110,7 +117,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   autoTable(doc, {
     startY: y, theme: "plain", margin: { left: 14, right: 14 },
     head: [["Descrição", "Período", "Qtd.", "Valor"]],
-    body: [[`Mensalidade do SPY · ${d.plano}`, periodoDoMes(d.pagoEm), "1", formatBRL(d.valorCents / 100)]],
+    body: [[reembolso ? `Reembolso · Mensalidade do SPY · ${d.plano}` : `Mensalidade do SPY · ${d.plano}`, reembolso ? (d.pagamentoOriginal ? `Pago em ${dataBr(d.pagamentoOriginal)}` : "") : periodoDoMes(d.pagoEm), "1", formatBRL(d.valorCents / 100)]],
     headStyles: { fillColor: GRAFITE, textColor: [255, 255, 255], fontSize: 8.5, fontStyle: "bold" },
     didParseCell: (h: any) => { if (h.section === "head" && h.column.index === 3) h.cell.styles.halign = "right"; if (h.section === "head" && h.column.index === 2) h.cell.styles.halign = "center"; },
     styles: { fontSize: 10, textColor: TEXTO, cellPadding: 3.2 },
@@ -127,15 +134,22 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   total("Subtotal", formatBRL(d.valorCents / 100));
   total("Total", formatBRL(d.valorCents / 100));
   doc.setDrawColor(225, 220, 240); doc.line(130, y - 4, 196, y - 4);
-  total(fatura ? "Valor a pagar" : "Valor pago", formatBRL(d.valorCents / 100), true);
+  total(fatura ? "Valor a pagar" : reembolso ? "Valor reembolsado" : "Valor pago", formatBRL(d.valorCents / 100), true);
 
   y += 8;
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...SUAVE);
   if (fatura) {
-    doc.text("O cartão não aprovou esta cobrança. Seu acesso continua ativo por enquanto.", 14, y);
-    doc.text("Para regularizar: entre no SPY, abra Meu plano › Cobrança da assinatura e clique em Trocar cartão.", 14, y + 6);
-    doc.text("Tentamos cobrar de novo nos próximos dias. Se preferir pagar por Pix, fale com a gente.", 14, y + 12);
-    doc.text(`Referência da cobrança: ${d.referencia}`, 14, y + 18);
+    const l = ["O cartão não aprovou esta cobrança. Seu acesso continua ativo por enquanto."];
+    if (d.motivo) l.push(`Motivo informado: ${d.motivo}.${d.cartao ? ` Cartão: ${d.cartao}.` : ""}`);
+    l.push("Para regularizar: entre no SPY, abra Meu plano › Cobrança da assinatura e clique em Trocar cartão.");
+    l.push(d.proximaTentativa ? `Vamos tentar cobrar de novo em ${dataBr(d.proximaTentativa)}. Se preferir pagar por Pix, fale com a gente.` : "Tentamos cobrar de novo nos próximos dias. Se preferir pagar por Pix, fale com a gente.");
+    l.push(`Referência da cobrança: ${d.referencia}`);
+    l.forEach((t, i) => doc.text(t, 14, y + i * 6));
+  } else if (reembolso) {
+    doc.text("Devolvemos o valor acima ao mesmo cartão usado no pagamento.", 14, y);
+    doc.text("Ele costuma aparecer na fatura do cartão em alguns dias úteis, dependendo do banco.", 14, y + 6);
+    doc.text(`Referência do pagamento original: ${d.referencia}`, 14, y + 12);
+    doc.text("Para dúvidas, fale com a gente pelo e-mail ou WhatsApp do SPY.", 14, y + 18);
   } else {
     doc.text("Recebemos o valor acima. Este recibo comprova o pagamento da mensalidade.", 14, y);
     doc.text(`Referência do pagamento: ${d.referencia}`, 14, y + 6);

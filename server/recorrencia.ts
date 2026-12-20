@@ -253,14 +253,14 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   }
 
   /** Dados do recibo de um pagamento confirmado desta empresa; null se não for dela. */
-  async function dadosDoRecibo(tenantId: string, eventoId: string, pago = true) {
+  async function dadosDoRecibo(tenantId: string, eventoId: string, tipo: "payment_confirmed" | "payment_overdue" | "refund" = "payment_confirmed") {
     const { data: e } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref,payload").eq("tenant_id", tenantId).eq("id", eventoId).maybeSingle();
     const ev: any = e;
-    if (!ev || ev.type !== (pago ? "payment_confirmed" : "payment_overdue")) return null;
+    if (!ev || ev.type !== tipo) return null;
     const [ctx, { sub, plan }] = await Promise.all([contextoDoDocumento(db, tenantId), carregar(tenantId)]);
     return {
-      ...ctx, id: String(ev.id), plano: String(plan?.name || "SPY"), valorCents: Number(ev.amount_cents) || 0,
-      pagoEm: String(ev.created_at), forma: sub?.gateway === "stripe" || sub?.gateway === "asaas" ? "Cartão de crédito" : "Pix", referencia: String(ev.payload?.paymentId || ev.gateway_ref || ev.id),
+      ...ctx, id: String(ev.id), cartao: String(ev.payload?.cartao || ev.payload?.recusa?.cartao || ""), motivo: String(ev.payload?.recusa?.motivo || ""), proximaTentativa: ev.payload?.recusa?.proxima ? String(ev.payload.recusa.proxima) : undefined, pagamentoOriginal: ev.payload?.pagamentoOriginal ? String(ev.payload.pagamentoOriginal) : undefined, plano: String(plan?.name || "SPY"), valorCents: Number(ev.amount_cents) || 0,
+      pagoEm: String(ev.created_at), forma: sub?.gateway === "stripe" || sub?.gateway === "asaas" ? "Cartão de crédito" : "Pix", referencia: String(ev.payload?.paymentId || ev.payload?.chargeId || ev.gateway_ref || ev.id),
     };
   }
 
