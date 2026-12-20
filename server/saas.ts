@@ -783,7 +783,8 @@ export function createSaas(deps: Deps) {
         });
         anexos = [{ filename: `${tipo === "recibo" ? "recibo" : "fatura"}-${numeroDoRecibo(referencia || tenantId, tipo === "recibo" ? "SPY" : "FAT")}.pdf`, content: doc, contentType: "application/pdf" }];
       } catch (e: any) { console.error("[saas] pdf do e-mail:", e?.message); }
-      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail, ...(anexos.length ? { attachments: anexos } : {}) });
+      // O PDF entra junto das imagens embutidas do modelo (logo e ícones): trocar a lista deixaria o e-mail sem a logo.
+      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail, attachments: [...(mail.attachments || []), ...anexos] });
     } catch (e: any) { console.error("[saas] recibo por e-mail:", e?.message); }
   }
 
