@@ -19,6 +19,28 @@ export interface OutgoingEmail {
 }
 
 /**
+ * Trava do ambiente de teste (Vercel Preview, ex.: teste.spycrm.com.br). Ele usa o MESMO banco da produção,
+ * então qualquer aviso disparado ali poderia chegar a um cliente de verdade. No Preview o e-mail só sai para
+ * os endereços listados em SPY_TESTE_EMAIL_PERMITIDOS (separados por vírgula); sem a lista, nada sai.
+ * Em produção e no computador de desenvolvimento não muda nada.
+ */
+export function destinoNoAmbienteDeTeste(to: string | string[], env: NodeJS.ProcessEnv = process.env): string[] | null {
+  if (env.VERCEL_ENV !== "preview") return null; // null = sem trava, envia normalmente
+  const permitidos = String(env.SPY_TESTE_EMAIL_PERMITIDOS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const lista = (Array.isArray(to) ? to : String(to).split(",")).map((x) => x.trim()).filter(Boolean);
+  const emails = lista.map((x) => (/<([^>]+)>/.exec(x)?.[1] ?? x).trim().toLowerCase());
+  return lista.filter((_, i) => permitidos.includes(emails[i]));
+}
+
+/** No teste: devolve só os destinatários liberados; lista vazia = bloqueia o envio inteiro. Fora do teste devolve igual. */
+function aplicarTravaDeTeste(to: string | string[]): string | string[] {
+  const ok = destinoNoAmbienteDeTeste(to);
+  if (ok === null) return to;
+  if (ok.length === 0) console.info("[email] BLOQUEADO no ambiente de teste (destinatário fora de SPY_TESTE_EMAIL_PERMITIDOS)");
+  return ok;
+}
+
+/**
  * Envia um e-mail do SPY. Se o tenant cadastrou o próprio SMTP em
  * Configurações → Integrações → SMTP (app_settings.integracoes_smtp), usa ele
  * (o e-mail sai do domínio do cliente). Senão cai no SMTP da plataforma,
@@ -69,6 +91,9 @@ export async function sendTenantEmail(db: any, tenantId: string, mail: OutgoingE
   const { data } = await db.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", "integracoes_smtp").maybeSingle();
   const t = data?.value;
   const tenantReady = !!(t?.smtpServer && t?.smtpUser && t?.smtpPass && String(t?.fromEmail || "").trim());
+  const liberado = aplicarTravaDeTeste(mail.to);
+  if (Array.isArray(liberado) && liberado.length === 0) return { messageId: "bloqueado-no-teste", via: tenantReady ? "tenant" : "platform", response: "bloqueado no ambiente de teste" };
+  mail = { ...mail, to: liberado };
 
   let host: string, port: number, user: string, pass: string, from: string, encryption: string;
   if (tenantReady) {
@@ -108,6 +133,9 @@ export async function sendTenantEmail(db: any, tenantId: string, mail: OutgoingE
  * (campanhas e sequências) usa o SMTP próprio do cliente, via sendTenantEmail.
  */
 export async function sendPlatformEmail(mail: OutgoingEmail): Promise<{ messageId: string }> {
+  const liberado = aplicarTravaDeTeste(mail.to);
+  if (Array.isArray(liberado) && liberado.length === 0) return { messageId: "bloqueado-no-teste" };
+  mail = { ...mail, to: liberado };
   const e = process.env;
   if (!e.SPY_SMTP_HOST || !e.SPY_SMTP_USER || !e.SPY_SMTP_PASS || !e.SPY_SMTP_FROM) {
     throw new Error("SMTP da plataforma não configurado (SPY_SMTP_*).");
