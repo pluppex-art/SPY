@@ -41,7 +41,7 @@ export function CartaoStripe({ aberto, escuro = false, onConfirmado, onCancelar,
       stripe.current = s;
       const e = s.elements({
         clientSecret: aberto.clientSecret,
-        appearance: { theme: escuro ? "night" : "stripe", variables: { colorPrimary: "#7A2BFF", borderRadius: "12px", fontFamily: "inherit" } },
+        appearance: { theme: escuro ? "night" : "stripe", variables: { colorPrimary: "#7A2BFF", borderRadius: "12px", fontFamily: "Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif" } },
       });
       elementos.current = e;
       const p = e.create("payment", { layout: "tabs" });
