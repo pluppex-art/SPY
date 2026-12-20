@@ -21,6 +21,7 @@ import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, vincularAssinatura, type CobrancaRecorrente } from "./recorrencia.js";
 import { recorrenciaDoAmbiente } from "./cobranca.js";
 import { sendPlatformEmail } from "./mailer.js";
+import { contextoDoDocumento, gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
 import { notificationEmail } from "./emailTemplates.js";
 import { formatBRL } from "../src/lib/dinheiro.js";
 import { avisoDoStripe, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
@@ -718,14 +719,14 @@ export function createSaas(deps: Deps) {
       payload: { event: evt, paymentId: pay.id ?? null },
     });
     invalidate(sub.tenant_id);
-    if (to === "active" && Number(pay.value) > 0) void avisarCliente(sub.tenant_id, "recibo", Math.round(Number(pay.value) * 100), sub.plan?.name);
+    if (to === "active" && Number(pay.value) > 0) void avisarCliente(sub.tenant_id, "recibo", Math.round(Number(pay.value) * 100), sub.plan?.name, pay.id ? String(pay.id) : undefined);
     // Uma vez por fatura: o Stripe repete o aviso a cada nova tentativa, mas a mesma fatura cai na checagem de duplicidade lá em cima.
-    if (evt === "PAYMENT_OVERDUE") void avisarCliente(sub.tenant_id, "recusado", pay.value != null ? Math.round(Number(pay.value) * 100) : 0, sub.plan?.name);
+    if (evt === "PAYMENT_OVERDUE") void avisarCliente(sub.tenant_id, "recusado", pay.value != null ? Math.round(Number(pay.value) * 100) : 0, sub.plan?.name, pay.id ? String(pay.id) : undefined);
     res.json({ ok: true });
   }
 
   /** E-mails da cobrança ao administrador da empresa, pelo servidor de e-mail do SPY (o Stripe não manda nada). Falha aqui nunca derruba o aviso. */
-  async function avisarCliente(tenantId: string, tipo: "recibo" | "recusado", valorCents: number, plano?: string) {
+  async function avisarCliente(tenantId: string, tipo: "recibo" | "recusado", valorCents: number, plano?: string, referencia?: string) {
     try {
       const { data: adm } = await supabaseService!.from("users").select("name,email").eq("tenant_id", tenantId).eq("is_tenant_admin", true).eq("active", true).limit(1).maybeSingle();
       const para = String((adm as any)?.email || "");
@@ -737,17 +738,27 @@ export function createSaas(deps: Deps) {
       const mail = tipo === "recibo"
         ? notificationEmail({
           kind: "success", title: "Pagamento confirmado — seu recibo",
-          description: `Recebemos o pagamento da mensalidade do SPY${plano ? ` (${plano})` : ""}. O recibo em PDF está em Meu plano › Cobrança da assinatura.`,
+          description: `Recebemos o pagamento da mensalidade do SPY${plano ? ` (${plano})` : ""}. O recibo em PDF vai anexado a este e-mail e também fica em Meu plano › Cobrança da assinatura.`,
           details: [...valor, { label: "Data", value: hoje }],
           primaryButton: { label: "Ver meus pagamentos", url: `${base}/app/modulos` }, name: nome,
         })
         : notificationEmail({
           kind: "warning", title: "Não conseguimos cobrar sua mensalidade do SPY",
-          description: `O cartão não aprovou o pagamento da mensalidade${plano ? ` (${plano})` : ""}. Seu acesso continua ativo por enquanto. Para evitar bloqueio, troque o cartão ou fale com a gente. Nós tentamos cobrar de novo nos próximos dias.`,
+          description: `O cartão não aprovou o pagamento da mensalidade${plano ? ` (${plano})` : ""}. Seu acesso continua ativo por enquanto. A fatura em PDF vai anexada. Para evitar bloqueio, troque o cartão ou fale com a gente. Nós tentamos cobrar de novo nos próximos dias.`,
           details: [...valor, { label: "Data", value: hoje }],
           primaryButton: { label: "Trocar cartão", url: `${base}/app/modulos` }, name: nome,
         });
-      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail });
+      // PDF em anexo (recibo ou fatura): se não der para gerar, o e-mail sai igual, sem o anexo.
+      let anexos: { filename: string; content: Buffer; contentType: string }[] = [];
+      try {
+        const doc = gerarReciboPdf({
+          tipo: tipo === "recibo" ? "RECIBO" : "FATURA", numero: numeroDoRecibo(referencia || tenantId, tipo === "recibo" ? "SPY" : "FAT"),
+          plano: plano || "SPY", valorCents, pagoEm: new Date().toISOString(), forma: "Cartão de crédito", referencia: referencia || "-",
+          ...(await contextoDoDocumento(supabaseService, tenantId)),
+        });
+        anexos = [{ filename: `${tipo === "recibo" ? "recibo" : "fatura"}-${numeroDoRecibo(referencia || tenantId, tipo === "recibo" ? "SPY" : "FAT")}.pdf`, content: doc, contentType: "application/pdf" }];
+      } catch (e: any) { console.error("[saas] pdf do e-mail:", e?.message); }
+      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail, ...(anexos.length ? { attachments: anexos } : {}) });
     } catch (e: any) { console.error("[saas] recibo por e-mail:", e?.message); }
   }
 

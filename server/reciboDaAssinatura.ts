@@ -27,6 +27,23 @@ const dataBr = (iso: string) => {
 /** Número curto e estável do recibo, tirado do id do pagamento. */
 export const numeroDoRecibo = (id: string, prefixo = "SPY") => `${prefixo}-${String(id).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
 
+/** Quem emite e quem recebe o documento: empresa dona do SPY (Dados da empresa) e o cadastro da compra do cliente. Nunca lança: sem dado, a seção some. */
+export async function contextoDoDocumento(db: any, tenantId: string): Promise<Pick<DadosDoRecibo, "empresa" | "emitente" | "cliente">> {
+  const plataforma = process.env.SPY_FORM_TENANT_ID || process.env.AXIS_FORM_TENANT_ID || "";
+  const [{ data: t }, { data: pedido }, { data: emp }] = await Promise.all([
+    db.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
+    db.from("checkout_orders").select("nome,email,telefone,documento").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    plataforma ? db.from("app_settings").select("value").eq("tenant_id", plataforma).eq("key", "empresa_dados").maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const p: any = pedido ?? {}, em: any = (emp as any)?.value ?? {};
+  const texto = (v: unknown) => String(v ?? "").trim();
+  return {
+    empresa: String((t as any)?.name || "Cliente SPY"),
+    emitente: texto(em.razaoSocial || em.nomeFantasia) ? { nome: texto(em.razaoSocial || em.nomeFantasia), documento: texto(em.cnpj), endereco: texto(em.endereco), contato: [em.emailContato, em.telefoneContato].map(texto).filter(Boolean).join(" · ") } : undefined,
+    cliente: { responsavel: texto(p.nome), documento: texto(p.documento), email: texto(p.email), telefone: texto(p.telefone) },
+  };
+}
+
 const soDigitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 /** CPF 000.000.000-00 / CNPJ 00.000.000/0000-00; qualquer outra coisa volta como veio. */
 export function documentoFormatado(v: unknown): string {

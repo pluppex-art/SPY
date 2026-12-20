@@ -245,6 +245,7 @@ test("pagamento recusado: avisa o administrador com botão de trocar cartão, um
     assert.equal(enviados[0].to, "ana@exemplo.com");
     assert.match(String(enviados[0].html), /Trocar cartão/);
     assert.match(String(enviados[0].html), /985,00/);
+    assert.deepEqual(enviados[0].attachments.map((x: any) => [x.contentType, x.content.subarray(0, 4).toString(), /^fatura-FAT-.*\.pdf$/.test(x.filename)]), [["application/pdf", "%PDF", true]]);
     // o Stripe repete o aviso a cada nova tentativa da mesma fatura: não manda de novo
     await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985 });
     await esperar();
@@ -258,6 +259,7 @@ test("pagamento recusado: avisa o administrador com botão de trocar cartão, um
     await esperar();
     assert.equal(ok, 200);
     assert.match(String(enviados[2].subject), /Pagamento confirmado/);
+    assert.match(String(enviados[2].attachments?.[0]?.filename), /^recibo-SPY-.*\.pdf$/);
   } finally { server.close(); }
 });
 
