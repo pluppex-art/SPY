@@ -4,7 +4,7 @@ import express from "express";
 import Stripe from "stripe";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { avisoDoStripe, marcaDoCatalogo, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
+import { avisoDoStripe, marcaDoCatalogo, stripeCartaoDoPedido, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
 import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
 import { banco } from "./bancoDeMentira.js";
 import { TAXA_CARTAO_PADRAO, taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../../src/lib/taxaCartao.js";
@@ -353,4 +353,11 @@ test("stripe: trocar cartão só vale para cartão confirmado, nascido desta tro
   seti.metadata.origem = "spy-troca-cartao";
   await c.trocarConcluir!("seti_x", alvo);
   assert.deepEqual(feitos.slice(1), [["cliente", "cus_1", { invoice_settings: { default_payment_method: "pm_novo" } }], ["assinatura", "sub_1", { default_payment_method: "pm_novo" }]]);
+});
+
+test("stripe: cobrança do cartão no checkout não pede recibo ao Stripe (o recibo é do SPY)", async () => {
+  const pedidos: any[] = [];
+  const st: any = { customers: { create: async () => ({ id: "cus_1" }) }, paymentIntents: { create: async (p: any) => { pedidos.push(p); return { id: "pi_1" }; } } };
+  await stripeCartaoDoPedido(st, "pk_test_x").criar({ nome: "Ana", email: "ana@exemplo.com", telefone: "", referencia: "ck:1", documento: "", valorCents: 19700, taxaCents: 0, descricao: "SPY", recorrente: true } as any);
+  assert.equal(pedidos[0].receipt_email, undefined);
 });

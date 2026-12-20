@@ -97,7 +97,8 @@ export function stripeCartaoDoPedido(stripe: Stripe, chavePublica: string): Cart
       const pi = await stripe.paymentIntents.create({
         amount: c.valorCents, currency: "brl", customer: cliente.id, allowed_payment_method_types: ["card"],
         ...(c.recorrente ? { setup_future_usage: "off_session" as const } : {}),
-        receipt_email: c.email || undefined, description: (c.taxaCents ? `${c.descricao} · inclui taxa do cartão` : c.descricao).slice(0, 500),
+        // Sem receipt_email de propósito: com ele o Stripe manda o recibo dele mesmo com o envio desligado. O recibo é do SPY.
+        description: (c.taxaCents ? `${c.descricao} · inclui taxa do cartão` : c.descricao).slice(0, 500),
         metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0", ...(c.taxaCents ? { taxa_cartao_cents: String(c.taxaCents) } : {}), ...marcaDoCatalogo(c) },
       });
       return { id: pi.id };
