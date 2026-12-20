@@ -930,7 +930,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="recibo-${numeroDoRecibo(d.id)}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.id), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia }));
+      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.id), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
     } catch (e) { falhaDaRecorrencia(res, e); }
   });
 

@@ -253,8 +253,17 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     const { data: e } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref,payload").eq("tenant_id", tenantId).eq("id", eventoId).maybeSingle();
     const ev: any = e;
     if (!ev || ev.type !== "payment_confirmed") return null;
-    const [{ data: t }, { sub, plan }] = await Promise.all([db.from("tenants").select("name").eq("id", tenantId).maybeSingle(), carregar(tenantId)]);
+    const plataforma = process.env.SPY_FORM_TENANT_ID || process.env.AXIS_FORM_TENANT_ID || "";
+    const [{ data: t }, { sub, plan }, { data: pedido }, { data: emp }] = await Promise.all([
+      db.from("tenants").select("name").eq("id", tenantId).maybeSingle(), carregar(tenantId),
+      db.from("checkout_orders").select("nome,email,telefone,documento").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      plataforma ? db.from("app_settings").select("value").eq("tenant_id", plataforma).eq("key", "empresa_dados").maybeSingle() : Promise.resolve({ data: null } as any),
+    ]);
+    const p: any = pedido ?? {}, em: any = (emp as any)?.value ?? {};
+    const texto = (v: unknown) => String(v ?? "").trim();
     return {
+      emitente: texto(em.razaoSocial || em.nomeFantasia) ? { nome: texto(em.razaoSocial || em.nomeFantasia), documento: texto(em.cnpj), endereco: texto(em.endereco), contato: [em.emailContato, em.telefoneContato].map(texto).filter(Boolean).join(" · ") } : undefined,
+      cliente: { responsavel: texto(p.nome), documento: texto(p.documento), email: texto(p.email), telefone: texto(p.telefone) },
       id: String(ev.id), empresa: String((t as any)?.name || "Cliente SPY"), plano: String(plan?.name || "SPY"), valorCents: Number(ev.amount_cents) || 0,
       pagoEm: String(ev.created_at), forma: sub?.gateway === "stripe" || sub?.gateway === "asaas" ? "Cartão de crédito" : "Pix", referencia: String(ev.payload?.paymentId || ev.gateway_ref || ev.id),
     };

@@ -1,5 +1,6 @@
 // Recibo da mensalidade do SPY, gerado aqui mesmo (jsPDF): o cliente vê tudo pelo SPY, o Stripe só cobra.
 import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { formatBRL } from "../src/lib/dinheiro.js";
 import { LOGO_DO_RECIBO } from "./logoDoRecibo.js";
 
@@ -11,6 +12,9 @@ export interface DadosDoRecibo {
   pagoEm: string; // ISO
   forma: string;
   referencia: string;
+  /** Quem emite (dados da empresa dona do SPY); vazio = a seção não aparece. */
+  emitente?: { nome: string; documento?: string; endereco?: string; contato?: string };
+  cliente?: { responsavel?: string; documento?: string; email?: string; telefone?: string };
 }
 
 const dataBr = (iso: string) => {
@@ -21,12 +25,30 @@ const dataBr = (iso: string) => {
 /** Número curto e estável do recibo, tirado do id do pagamento. */
 export const numeroDoRecibo = (id: string) => `SPY-${String(id).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
 
+const soDigitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+/** CPF 000.000.000-00 / CNPJ 00.000.000/0000-00; qualquer outra coisa volta como veio. */
+export function documentoFormatado(v: unknown): string {
+  const d = soDigitos(v);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+  return String(v ?? "").trim();
+}
+
+/** Mês de referência: do dia do pagamento até o mesmo dia do mês seguinte (a mensalidade é mensal). */
+function periodoDoMes(iso: string): string {
+  const ini = new Date(iso);
+  if (!Number.isFinite(ini.getTime())) return "";
+  const fim = new Date(ini); fim.setUTCMonth(fim.getUTCMonth() + 1); fim.setUTCDate(fim.getUTCDate() - 1);
+  return `${dataBr(ini.toISOString())} a ${dataBr(fim.toISOString())}`;
+}
+
 export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const GRAFITE: [number, number, number] = [15, 11, 26]; // #0F0B1A
   const ULTRAVIOLETA: [number, number, number] = [122, 43, 255]; // #7A2BFF
   const TEXTO: [number, number, number] = [30, 27, 40];
   const SUAVE: [number, number, number] = [110, 105, 125];
+  const LILAS: [number, number, number] = [245, 241, 255];
   // Faixa da marca: logo oficial (Manual 10.0) sobre o Grafite, e o título do documento.
   doc.setFillColor(...GRAFITE); doc.rect(0, 0, 210, 44, "F");
   try { doc.addImage(LOGO_DO_RECIBO, "PNG", 12, 4, 80, 32); } catch { /* sem logo: segue com o texto */ }
@@ -36,30 +58,64 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   doc.text(`Nº ${d.numero}`, 196, 28, { align: "right" });
   doc.setFillColor(...ULTRAVIOLETA); doc.rect(0, 44, 210, 2, "F");
 
-  let y = 66;
-  const linha = (rotulo: string, valor: string) => {
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...SUAVE); doc.text(rotulo.toUpperCase(), 14, y);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(...TEXTO);
-    const linhas = doc.splitTextToSize(valor || "-", 130) as string[];
-    doc.text(linhas, 62, y); y += Math.max(1, linhas.length) * 6 + 5;
+  // Resumo: valor, data, forma e situação lado a lado.
+  let y = 56;
+  doc.setFillColor(...LILAS); doc.roundedRect(14, y, 182, 24, 3, 3, "F");
+  doc.setFillColor(...ULTRAVIOLETA); doc.rect(14, y, 2, 24, "F");
+  const resumo: [string, string][] = [["VALOR PAGO", formatBRL(d.valorCents / 100)], ["PAGO EM", dataBr(d.pagoEm)], ["FORMA", d.forma], ["SITUAÇÃO", "Pago"]];
+  const colX = [22, 84, 128, 170];
+  resumo.forEach(([rot, val], i) => {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...SUAVE); doc.text(rot, colX[i], y + 9);
+    doc.setFontSize(i === 0 ? 14 : 10.5); doc.setTextColor(...(i === 0 ? ULTRAVIOLETA : TEXTO)); doc.text(val, colX[i], y + 17);
+  });
+  y += 36;
+
+  // Emitente e cliente em duas colunas.
+  const bloco = (titulo: string, linhas: (string | undefined)[], x: number) => {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...ULTRAVIOLETA); doc.text(titulo, x, y);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...TEXTO);
+    let yy = y + 6;
+    for (const l of linhas.filter(Boolean) as string[]) {
+      const partes = doc.splitTextToSize(l, 84) as string[];
+      doc.text(partes, x, yy); yy += partes.length * 5;
+    }
+    return yy;
   };
-  linha("Cliente", d.empresa);
-  linha("Descrição", `Mensalidade do SPY · ${d.plano}`);
-  linha("Forma de pagamento", d.forma);
-  linha("Pago em", dataBr(d.pagoEm));
+  const e = d.emitente, c = d.cliente;
+  const fimEmitente = e ? bloco("EMITENTE", [e.nome, e.documento ? `CNPJ ${documentoFormatado(e.documento)}` : "", e.endereco, e.contato], 14) : y;
+  const fimCliente = bloco("CLIENTE", [d.empresa, c?.responsavel, c?.documento ? `${soDigitos(c.documento).length === 11 ? "CPF" : "CNPJ"} ${documentoFormatado(c.documento)}` : "", c?.email, c?.telefone], e ? 108 : 14);
+  y = Math.max(fimEmitente, fimCliente) + 8;
 
-  y += 4;
-  doc.setFillColor(245, 241, 255); doc.roundedRect(14, y, 182, 26, 3, 3, "F");
-  doc.setFillColor(...ULTRAVIOLETA); doc.rect(14, y, 2, 26, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...SUAVE); doc.text("VALOR PAGO", 24, y + 16);
-  doc.setFontSize(20); doc.setTextColor(...ULTRAVIOLETA); doc.text(formatBRL(d.valorCents / 100), 188, y + 17, { align: "right" });
-  y += 40;
+  // Itens: descrição, período, quantidade e valor.
+  autoTable(doc, {
+    startY: y, theme: "plain", margin: { left: 14, right: 14 },
+    head: [["Descrição", "Período", "Qtd.", "Valor"]],
+    body: [[`Mensalidade do SPY · ${d.plano}`, periodoDoMes(d.pagoEm), "1", formatBRL(d.valorCents / 100)]],
+    headStyles: { fillColor: GRAFITE, textColor: [255, 255, 255], fontSize: 8.5, fontStyle: "bold" },
+    didParseCell: (h: any) => { if (h.section === "head" && h.column.index === 3) h.cell.styles.halign = "right"; if (h.section === "head" && h.column.index === 2) h.cell.styles.halign = "center"; },
+    styles: { fontSize: 10, textColor: TEXTO, cellPadding: 3.2 },
+    columnStyles: { 1: { cellWidth: 46 }, 2: { cellWidth: 14, halign: "center" }, 3: { cellWidth: 32, halign: "right" } },
+    alternateRowStyles: { fillColor: LILAS },
+  });
+  y = ((doc as any).lastAutoTable?.finalY ?? y + 20) + 6;
 
+  // Totais, à direita.
+  const total = (rot: string, val: string, forte = false) => {
+    doc.setFont("helvetica", forte ? "bold" : "normal"); doc.setFontSize(forte ? 12 : 10); doc.setTextColor(...(forte ? ULTRAVIOLETA : TEXTO));
+    doc.text(rot, 130, y); doc.text(val, 196, y, { align: "right" }); y += forte ? 9 : 7;
+  };
+  total("Subtotal", formatBRL(d.valorCents / 100));
+  total("Total", formatBRL(d.valorCents / 100));
+  doc.setDrawColor(225, 220, 240); doc.line(130, y - 4, 196, y - 4);
+  total("Valor pago", formatBRL(d.valorCents / 100), true);
+
+  y += 8;
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...SUAVE);
   doc.text("Recebemos o valor acima. Este recibo comprova o pagamento da mensalidade.", 14, y);
   doc.text(`Referência do pagamento: ${d.referencia}`, 14, y + 6);
+  doc.text("Para dúvidas sobre este pagamento, fale com a gente pelo e-mail ou WhatsApp do SPY.", 14, y + 12);
 
   doc.setDrawColor(225, 220, 240); doc.line(14, 280, 196, 280);
-  doc.setFontSize(8.5); doc.text("SPY · Inteligência Comercial  ·  www.spycrm.com.br", 105, 286, { align: "center" });
+  doc.setFontSize(8.5); doc.text("SPY · Inteligência Comercial  ·  www.spycrm.com.br  ·  Documento gerado eletronicamente", 105, 286, { align: "center" });
   return Buffer.from(doc.output("arraybuffer"));
 }
