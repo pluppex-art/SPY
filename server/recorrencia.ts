@@ -19,7 +19,7 @@ export interface CartaoNoSite {
   chavePublica: string;
   abrir(c: { tenantId: string; nome: string; email: string }): Promise<{ clientSecret: string }>;
   /** Confere que o cartão foi confirmado para esta empresa e cria a assinatura (primeira cobrança em `primeiraCobranca`). */
-  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string; referencia?: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
+  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string; referencia?: string; planoCodigo?: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
 }
 export interface CobrancaRecorrente {
   cartaoNoSite?: CartaoNoSite;
@@ -152,7 +152,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
     const { plan } = await carregar(tenantId);
     let feito: { subscriptionId: string; customerId: string | null };
-    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150), referencia }); }
+    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150), referencia, planoCodigo: plan.code ? String(plan.code) : undefined }); }
     catch (err: any) {
       console.error("[recorrencia] ativar cartão:", err?.message);
       throw new ErroDeRecorrencia("Não foi possível confirmar o cartão. Tente de novo ou fale com a gente.", 502);

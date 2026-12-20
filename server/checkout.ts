@@ -627,7 +627,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       // Cartão não tem "Pix direto" de reserva: se o Stripe falhar, o pedido nem nasce e a pessoa pode tentar Pix.
       if (!pixDaCobranca?.cartao || n.totalCents < MINIMO_STRIPE_CENTS) return { ok: false, status: 400, error: "O cartão não está disponível agora. Pague pelo Pix." };
       try {
-        const c = await pixDaCobranca.cartao.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents + taxaDoCartaoCents(n.totalCents, taxaCartao), taxaCents: taxaDoCartaoCents(n.totalCents, taxaCartao), referencia: `ck:${token}`, descricao: `SPY: ${n.plan.name} (${n.empresa})`, recorrente: !!n.recorrente });
+        const c = await pixDaCobranca.cartao.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents + taxaDoCartaoCents(n.totalCents, taxaCartao), taxaCents: taxaDoCartaoCents(n.totalCents, taxaCartao), referencia: `ck:${token}`, planoCodigo: n.plan.code ? String(n.plan.code) : undefined, implantacaoCents: Number(n.setupCents) || 0, descricao: `SPY: ${n.plan.name} (${n.empresa})`, recorrente: !!n.recorrente });
         txid = `${PREFIXO_STRIPE}${c.id}`; pixPayload = "";
       } catch (e: any) {
         console.error("[checkout] cartão:", e?.message);
@@ -635,7 +635,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       }
     } else if (pixDaCobranca && n.totalCents >= (pixDaCobranca.nome === "stripe" ? MINIMO_STRIPE_CENTS : MINIMO_ASAAS_CENTS)) {
       try {
-        const c = await pixDaCobranca.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents, referencia: `ck:${token}`, descricao: `SPY: ${n.plan.name} (${n.empresa})` });
+        const c = await pixDaCobranca.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents, referencia: `ck:${token}`, planoCodigo: n.plan.code ? String(n.plan.code) : undefined, implantacaoCents: Number(n.setupCents) || 0, descricao: `SPY: ${n.plan.name} (${n.empresa})` });
         txid = `${pixDaCobranca.nome === "stripe" ? PREFIXO_STRIPE : PREFIXO_ASAAS}${c.id}`; pixPayload = c.copiaECola;
       } catch (e: any) {
         falhaNoCobrador = String(e?.response?.data?.errors?.[0]?.description || e?.message || "erro").slice(0, 200);

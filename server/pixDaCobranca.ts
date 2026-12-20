@@ -5,7 +5,7 @@ import axios from "axios";
 import { asaasBase } from "./recorrencia.js";
 
 export interface PagamentoCobranca { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean; /** Cartão do checkout: a pessoa pediu a renovação automática. */ recorrente?: boolean }
-export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string }
+export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string; /** Código do plano e valor da implantação, para marcar a cobrança no Stripe. */ planoCodigo?: string; implantacaoCents?: number }
 /** Primeiro pagamento no cartão, dentro da tela do SPY (só o Stripe faz). */
 export interface CartaoDoPedido {
   chavePublica: string;

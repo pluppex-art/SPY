@@ -4,7 +4,7 @@ import express from "express";
 import Stripe from "stripe";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { avisoDoStripe, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
+import { avisoDoStripe, marcaDoCatalogo, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
 import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
 import { banco } from "./bancoDeMentira.js";
 import { TAXA_CARTAO_PADRAO, taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../../src/lib/taxaCartao.js";
@@ -314,4 +314,14 @@ test("cartão no primeiro pagamento leva a taxa no valor e avisa no Stripe", asy
   await stripePix(st, "pk_test_abc").cartao!.criar({ nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 548500 + taxa, taxaCents: taxa, referencia: "ck:tok", descricao: "SPY", recorrente: false });
   const p = st.chamadas.at(-1)[1];
   assert.deepEqual([p.amount, p.metadata.taxa_cartao_cents, p.description], [548500 + taxa, String(taxa), "SPY · inclui taxa do cartão"]);
+});
+
+test("marca a cobrança com o produto do plano e da implantação do catálogo", () => {
+  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "Start", implantacaoCents: 300000 }), {
+    plano: "start", produto_mensalidade: "spy-plano-start", produto_implantacao: "spy-implantacao-start", implantacao_cents: "300000",
+  });
+  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "individual", implantacaoCents: 0 }), { plano: "individual", produto_mensalidade: "spy-plano-individual" });
+  // código estranho ou ausente não vira id de produto
+  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "a b/../c" }), {});
+  assert.deepEqual(marcaDoCatalogo({}), {});
 });

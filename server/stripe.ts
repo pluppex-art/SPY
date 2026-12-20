@@ -18,6 +18,33 @@ export const stripeEmTeste = (env: NodeJS.ProcessEnv = process.env) => /^[sr]k_t
 /** O Pix do Stripe também não aceita abaixo de R$ 0,50. */
 export const MINIMO_STRIPE_CENTS = 50;
 
+/** Códigos de plano só com letras, números e hífen (viram parte do id do produto no Stripe). */
+const codigoSeguro = (x?: string) => (x && /^[a-z0-9-]{1,40}$/i.test(x) ? x.toLowerCase() : "");
+
+/**
+ * Marca a cobrança com o plano e a implantação do catálogo ("spy-plano-<código>" e "spy-implantacao-<código>").
+ * Um pagamento avulso do Stripe não tem itens de produto: o vínculo fica nos metadados, que o painel e os relatórios leem.
+ */
+export function marcaDoCatalogo(c: { planoCodigo?: string; implantacaoCents?: number }): Record<string, string> {
+  const cod = codigoSeguro(c.planoCodigo);
+  if (!cod) return {};
+  return {
+    plano: cod,
+    produto_mensalidade: `spy-plano-${cod}`,
+    ...(c.implantacaoCents && c.implantacaoCents > 0 ? { produto_implantacao: `spy-implantacao-${cod}`, implantacao_cents: String(Math.round(c.implantacaoCents)) } : {}),
+  };
+}
+
+/** Produto da mensalidade no catálogo do Stripe; sem ele (ainda não cadastrado), a assinatura cria o produto próprio como antes. */
+async function produtoDoCatalogo(stripe: Stripe, planoCodigo?: string): Promise<string | null> {
+  const cod = codigoSeguro(planoCodigo);
+  if (!cod) return null;
+  try {
+    const p = await stripe.products.retrieve(`spy-plano-${cod}`);
+    return p.active ? p.id : null;
+  } catch { return null; }
+}
+
 /** Pix: cada cobrança é um PaymentIntent. O QR Code e o "copia e cola" vêm do próprio Stripe. */
 export function stripePix(stripe: Stripe, chavePublica = ""): CobrancaPix {
   return {
@@ -32,7 +59,7 @@ export function stripePix(stripe: Stripe, chavePublica = ""): CobrancaPix {
         payment_method_options: { pix: { expires_after_seconds: 24 * 3600 } },
         confirm: true,
         description: c.descricao.slice(0, 500),
-        metadata: { ref: c.referencia, documento: c.documento },
+        metadata: { ref: c.referencia, documento: c.documento, ...marcaDoCatalogo(c) },
       });
       const codigo = (pi.next_action as any)?.pix_display_qr_code?.data;
       if (!codigo) {
@@ -71,7 +98,7 @@ export function stripeCartaoDoPedido(stripe: Stripe, chavePublica: string): Cart
         amount: c.valorCents, currency: "brl", customer: cliente.id, allowed_payment_method_types: ["card"],
         ...(c.recorrente ? { setup_future_usage: "off_session" as const } : {}),
         receipt_email: c.email || undefined, description: (c.taxaCents ? `${c.descricao} · inclui taxa do cartão` : c.descricao).slice(0, 500),
-        metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0", ...(c.taxaCents ? { taxa_cartao_cents: String(c.taxaCents) } : {}) },
+        metadata: { ref: c.referencia, documento: c.documento, recorrente: c.recorrente ? "1" : "0", ...(c.taxaCents ? { taxa_cartao_cents: String(c.taxaCents) } : {}), ...marcaDoCatalogo(c) },
       });
       return { id: pi.id };
     },
@@ -148,7 +175,7 @@ export function stripeCartaoNoSite(stripe: Stripe, chavePublica: string): Cartao
       if (!si.client_secret) throw new Error("O Stripe não devolveu o formulário do cartão.");
       return { clientSecret: si.client_secret };
     },
-    async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao, referencia }) {
+    async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao, referencia, planoCodigo }) {
       // Cartão do primeiro pagamento do checkout (pi_): vale se foi pago, é deste pedido e a pessoa pediu a renovação automática.
       const si: any = setupIntentId.startsWith("pi_") ? await stripe.paymentIntents.retrieve(setupIntentId) : await stripe.setupIntents.retrieve(setupIntentId);
       // Nunca confia no que a tela diz: o cartão tem de estar confirmado no Stripe e ter nascido para esta empresa.
@@ -159,9 +186,10 @@ export function stripeCartaoNoSite(stripe: Stripe, chavePublica: string): Cartao
       const cliente = id(si.customer), cartao = id(si.payment_method);
       if (!cliente || !cartao) throw new Error("O cartão confirmado veio sem cliente.");
       const primeira = new Date(`${primeiraCobranca}T12:00:00-03:00`).getTime() / 1000;
-      const produto = await stripe.products.create({ name: "Assinatura SPY", description: descricao, metadata: { tenantId } }, { idempotencyKey: `spy-prod-${si.id}` });
+      const doCatalogo = await produtoDoCatalogo(stripe, planoCodigo);
+      const produto = doCatalogo ? { id: doCatalogo } : await stripe.products.create({ name: "Assinatura SPY", description: descricao, metadata: { tenantId } }, { idempotencyKey: `spy-prod-${si.id}` });
       const a = await stripe.subscriptions.create({
-        customer: cliente, default_payment_method: cartao, metadata: { tenantId },
+        customer: cliente, default_payment_method: cartao, metadata: { tenantId, ...marcaDoCatalogo({ planoCodigo }) },
         items: [{ price_data: { currency: "brl", unit_amount: valorCents, recurring: { interval: "month" }, product: produto.id } }],
         trial_end: Math.max(Math.floor(Number.isFinite(primeira) ? primeira : 0), Math.floor(Date.now() / 1000) + 3600),
       }, { idempotencyKey: `spy-sub-${si.id}` });
