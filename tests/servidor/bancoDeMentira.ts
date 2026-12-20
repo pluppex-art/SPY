@@ -3,19 +3,19 @@ export function banco(t: Record<string, any[]>) {
   let seq = 0;
   const consulta = (nome: string) => {
     const filtros: ((r: any) => boolean)[] = [];
-    let patch: any = null, novas: any[] | null = null, up: { r: any; chaves: string[] } | null = null, limite = Infinity, apagar = false;
+    let patch: any = null, novas: any[] | null = null, up: { r: any; chaves: string[] } | null = null, limite = Infinity, apagar = false, ordem: { col: string; asc: boolean } | null = null;
     const linhas = () => (t[nome] ||= []);
     const embutir = (r: any) => (nome === "tenant_subscriptions" ? Object.defineProperty(r, "plan", { configurable: true, enumerable: false, value: (t.subscription_plans || []).find((p) => p.id === r.plan_id) }) : r);
     const rodar = () => {
       if (up) { const a = linhas().find((r) => up!.chaves.every((c) => r[c] === up!.r[c])); if (a) Object.assign(a, up.r); else linhas().push({ ...up.r }); return [up.r]; }
-      if (novas) { const comId = novas.map((r) => ({ id: `${nome}-${++seq}`, ...r })); linhas().push(...comId); return comId; }
+      if (novas) { const comId = novas.map((r) => ({ id: `${nome}-${++seq}`, created_at: new Date(Date.now() + seq).toISOString(), ...r })); linhas().push(...comId); return comId; }
       if (apagar) { const fora = linhas().filter((r) => filtros.every((f) => f(r))); t[nome] = linhas().filter((r) => !fora.includes(r)); return fora; }
-      const achadas = linhas().filter((r) => filtros.every((f) => f(r))).slice(0, limite);
+      const achadas = linhas().filter((r) => filtros.every((f) => f(r))).sort((a, b) => (ordem ? (String(a[ordem.col] ?? "") < String(b[ordem.col] ?? "") ? -1 : String(a[ordem.col] ?? "") > String(b[ordem.col] ?? "") ? 1 : 0) * (ordem.asc ? 1 : -1) : 0)).slice(0, limite);
       if (patch) achadas.forEach((r) => Object.assign(r, patch));
       return achadas.map(embutir);
     };
     const q: any = {
-      select: () => q, order: () => q, or: () => q, gte: () => q, lte: () => q,
+      select: () => q, order: (col: string, o?: { ascending?: boolean }) => { ordem = { col, asc: o?.ascending !== false }; return q; }, or: () => q, gte: () => q, lte: () => q,
       limit: (n: number) => { limite = n; return q; },
       eq: (c: string, v: any) => { filtros.push((r) => r[c] === v); return q; },
       in: (c: string, v: any[]) => { filtros.push((r) => v.includes(r[c])); return q; },

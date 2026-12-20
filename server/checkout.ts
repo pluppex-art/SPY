@@ -33,6 +33,7 @@ import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import QRCode from "qrcode";
 import { contextoDoDocumento, gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
+import { MOTIVOS_DE_CANCELAMENTO, cancelamentoPedido, conferirDados, gravarDados, lerDados } from "./dadosDeCobranca.js";
 import { avisarCartoesVencendo } from "./cartaoVencendo.js";
 import { ErroDeRecorrencia, createRecorrencia, type CobrancaRecorrente } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
@@ -919,7 +920,50 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   /** Portal do cliente: plano, situação, vencimento, forma de pagamento e Pix em aberto. Só o administrador da empresa. */
   router.get("/portal", pub, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
-    if (eu) await recorrencia.portal(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
+    if (eu) await recorrencia.portal(eu.tenantId).then(async (p) => res.json({ ...p, cancelamento: await cancelamentoPedido(db!, eu.tenantId), dados: await lerDados(db!, eu.tenantId) })).catch((e) => falhaDaRecorrencia(res, e));
+  });
+  /** Dados de cobrança: quem aparece nos recibos e faturas. Só o administrador da empresa. */
+  router.get("/portal/dados", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) res.json({ dados: await lerDados(db!, eu.tenantId) });
+  });
+  router.put("/portal/dados", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const r = conferirDados(req.body);
+    if ("erro" in r) return res.status(400).json({ error: r.erro });
+    if (!(await gravarDados(db!, eu.tenantId, r.dados))) return res.status(500).json({ error: "Não foi possível salvar. Tente de novo." });
+    res.json({ ok: true, dados: r.dados });
+  });
+  /** Cancelamento feito pelo cliente: o acesso segue até o fim do período pago e depois não renova. Pode ser desfeito antes disso. */
+  router.get("/portal/cancelamento", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) res.json({ pedido: await cancelamentoPedido(db!, eu.tenantId) });
+  });
+  router.post("/portal/cancelamento", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const motivo = (MOTIVOS_DE_CANCELAMENTO as readonly string[]).includes(String(req.body?.motivo)) ? String(req.body.motivo) : "";
+    if (!motivo) return res.status(400).json({ error: "Escolha o motivo do cancelamento." });
+    const detalhe = String(req.body?.detalhe || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 500);
+    try {
+      if (await cancelamentoPedido(db!, eu.tenantId)) return res.json({ ok: true });
+      const { data: sub } = await db!.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,current_period_end,trial_ends_at").eq("tenant_id", eu.tenantId).maybeSingle();
+      if (!sub || ["canceled", "suspended"].includes((sub as any).status)) return res.status(409).json({ error: "Sua assinatura já não está ativa." });
+      if ((sub as any).gateway === (recorrente?.nome ?? "asaas") && (sub as any).gateway_subscription_id && recorrente) await recorrencia.cancelar(eu.tenantId, req.user.id); // para a cobrança automática
+      const fim = ((sub as any).status === "trial" ? (sub as any).trial_ends_at : (sub as any).current_period_end) ?? null;
+      await db!.from("billing_events").insert({ tenant_id: eu.tenantId, type: "gateway_webhook", gateway_ref: `cancelamento_pedido:${Date.now()}`, payload: { action: "cancelamento_pedido", motivo, detalhe, fim, by: req.user.id } });
+      await avisarEquipe("checkout_atencao", "warning", "Cliente pediu o cancelamento", `${eu.nome} pediu o cancelamento da assinatura (motivo: ${motivo}). O acesso segue até o fim do período pago.${detalhe ? ` Comentário: ${detalhe}` : ""}`, [{ label: "Empresa (id)", value: eu.tenantId }]);
+      res.json({ ok: true });
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+  router.delete("/portal/cancelamento", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    if (!(await cancelamentoPedido(db!, eu.tenantId))) return res.json({ ok: true });
+    await db!.from("billing_events").insert({ tenant_id: eu.tenantId, type: "gateway_webhook", gateway_ref: `cancelamento_desfeito:${Date.now()}`, payload: { action: "cancelamento_desfeito", by: req.user.id } });
+    await avisarEquipe("checkout_atencao", "info", "Cliente desistiu do cancelamento", `${eu.nome} desfez o pedido de cancelamento da assinatura.`, [{ label: "Empresa (id)", value: eu.tenantId }]);
+    res.json({ ok: true });
   });
   /** Fatura em PDF de um Pix em aberto, com QR Code e "copia e cola". */
   router.get("/portal/pix/:id/fatura.pdf", pub, requireUser, async (req: any, res) => {

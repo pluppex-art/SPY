@@ -24,7 +24,7 @@ export interface DadosDoRecibo {
   pix?: { qrPng: string; copiaECola: string; expiraEm?: string };
   /** Quem emite (dados da empresa dona do SPY); vazio = a seção não aparece. */
   emitente?: { nome: string; documento?: string; endereco?: string; contato?: string };
-  cliente?: { responsavel?: string; documento?: string; email?: string; telefone?: string };
+  cliente?: { responsavel?: string; documento?: string; email?: string; telefone?: string; endereco?: string };
 }
 
 const dataBr = (iso: string) => {
@@ -38,17 +38,21 @@ export const numeroDoRecibo = (id: string, prefixo = "SPY") => `${prefixo}-${Str
 /** Quem emite e quem recebe o documento: empresa dona do SPY (Dados da empresa) e o cadastro da compra do cliente. Nunca lança: sem dado, a seção some. */
 export async function contextoDoDocumento(db: any, tenantId: string): Promise<Pick<DadosDoRecibo, "empresa" | "emitente" | "cliente">> {
   const plataforma = process.env.SPY_FORM_TENANT_ID || process.env.AXIS_FORM_TENANT_ID || "";
-  const [{ data: t }, { data: pedido }, { data: emp }] = await Promise.all([
+  const [{ data: t }, { data: pedido }, { data: emp }, { data: cobr }] = await Promise.all([
     db.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
     db.from("checkout_orders").select("nome,email,telefone,documento").eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     plataforma ? db.from("app_settings").select("value").eq("tenant_id", plataforma).eq("key", "empresa_dados").maybeSingle() : Promise.resolve({ data: null }),
+    db.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", "dados_de_cobranca").maybeSingle(),
   ]);
+  const dc: any = (cobr as any)?.value ?? null; // o que o próprio cliente cadastrou no portal vale mais que o cadastro da compra
   const p: any = pedido ?? {}, em: any = (emp as any)?.value ?? {};
   const texto = (v: unknown) => String(v ?? "").trim();
   return {
     empresa: String((t as any)?.name || "Cliente SPY"),
     emitente: texto(em.razaoSocial || em.nomeFantasia) ? { nome: texto(em.razaoSocial || em.nomeFantasia), documento: texto(em.cnpj), endereco: texto(em.endereco), contato: [em.emailContato, em.telefoneContato].map(texto).filter(Boolean).join(" · ") } : undefined,
-    cliente: { responsavel: texto(p.nome), documento: texto(p.documento), email: texto(p.email), telefone: texto(p.telefone) },
+    cliente: dc?.nome
+      ? { responsavel: texto(dc.nome), documento: texto(dc.documento), email: texto(dc.email), telefone: texto(dc.telefone), endereco: [[dc.endereco, dc.numero].map(texto).filter(Boolean).join(", "), texto(dc.complemento), texto(dc.bairro), [dc.cidade, dc.uf].map(texto).filter(Boolean).join("/"), dc.cep ? `CEP ${texto(dc.cep)}` : ""].filter(Boolean).join(" · ") }
+      : { responsavel: texto(p.nome), documento: texto(p.documento), email: texto(p.email), telefone: texto(p.telefone) },
   };
 }
 
@@ -112,7 +116,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   };
   const e = d.emitente, c = d.cliente;
   const fimEmitente = e ? bloco("EMITENTE", [e.nome, e.documento ? `CNPJ ${documentoFormatado(e.documento)}` : "", e.endereco, e.contato], 14) : y;
-  const fimCliente = bloco("CLIENTE", [d.empresa, c?.responsavel, c?.documento ? `${soDigitos(c.documento).length === 11 ? "CPF" : "CNPJ"} ${documentoFormatado(c.documento)}` : "", c?.email, c?.telefone], e ? 108 : 14);
+  const fimCliente = bloco("CLIENTE", [d.empresa, c?.responsavel, c?.documento ? `${soDigitos(c.documento).length === 11 ? "CPF" : "CNPJ"} ${documentoFormatado(c.documento)}` : "", c?.email, c?.telefone, c?.endereco], e ? 108 : 14);
   y = Math.max(fimEmitente, fimCliente) + 8;
 
   // Itens: descrição, período, quantidade e valor.

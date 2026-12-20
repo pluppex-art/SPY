@@ -366,3 +366,37 @@ test("portal do cliente: resumo, Pix em aberto da própria empresa e fatura em P
     assert.equal((await s.chamar("GET", "/checkout/portal/pix/abc/fatura.pdf")).status, 404);
   } finally { s.fechar(); }
 });
+
+test("dados de cobrança: só o administrador, CPF/CNPJ e e-mail conferidos, dados limpos", async () => {
+  const t = cenario();
+  const s = await subir(t, null);
+  try {
+    const bom = { nome: "Empresa Exemplo LTDA", documento: "11.222.333/0001-81", email: "Fin@Exemplo.com", telefone: "(63) 99999-0000", cep: "77000-000", endereco: "Quadra 104 Sul", numero: "10", cidade: "Palmas", uf: "to" };
+    assert.equal((await s.chamar("PUT", "/checkout/portal/dados", bom, { "x-usuario": "col" })).status, 403);
+    assert.equal((await s.chamar("PUT", "/checkout/portal/dados", { ...bom, documento: "11.222.333/0001-82" })).status, 400); // dígito errado
+    assert.equal((await s.chamar("PUT", "/checkout/portal/dados", { ...bom, email: "sem-arroba" })).status, 400);
+    const ok = await s.chamar("PUT", "/checkout/portal/dados", bom);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.corpo.dados.documento, "11222333000181");
+    assert.equal(ok.corpo.dados.email, "fin@exemplo.com");
+    assert.equal(ok.corpo.dados.uf, "TO");
+    assert.equal((await s.chamar("GET", "/checkout/portal")).corpo.dados.nome, "Empresa Exemplo LTDA");
+  } finally { s.fechar(); }
+});
+
+test("cancelamento pelo cliente: só o administrador, motivo obrigatório, acesso segue e dá para desfazer", async () => {
+  const t = cenario();
+  const s = await subir(t, null);
+  try {
+    assert.equal((await s.chamar("POST", "/checkout/portal/cancelamento", { motivo: "bobagem" })).status, 400);
+    assert.equal((await s.chamar("POST", "/checkout/portal/cancelamento", { motivo: "preco" }, { "x-usuario": "col" })).status, 403);
+    assert.equal((await s.chamar("POST", "/checkout/portal/cancelamento", { motivo: "preco", detalhe: "Caro agora" })).status, 200);
+    const p = await s.chamar("GET", "/checkout/portal");
+    assert.equal(p.corpo.cancelamento.motivo, "preco");
+    assert.equal(t.tenant_subscriptions[0].status, "active"); // o acesso não muda: vale até o fim do período
+    assert.equal((await s.chamar("POST", "/checkout/portal/cancelamento", { motivo: "preco" })).status, 200); // repetir não duplica
+    assert.equal(t.billing_events.filter((e) => e.payload?.action === "cancelamento_pedido").length, 1);
+    assert.equal((await s.chamar("DELETE", "/checkout/portal/cancelamento")).status, 200);
+    assert.equal((await s.chamar("GET", "/checkout/portal")).corpo.cancelamento, null);
+  } finally { s.fechar(); }
+});

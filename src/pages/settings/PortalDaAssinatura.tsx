@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, CheckCircle2, Copy, CreditCard, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
+import { AlertTriangle, Building2, CalendarClock, CheckCircle2, Copy, CreditCard, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
 import QRCode from "qrcode";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { apiFetch } from "../../lib/apiClient";
@@ -11,12 +11,16 @@ type Aberto = { id: string; token: string; valorCents: number; copiaECola: strin
 type Portal = {
   temAssinatura: boolean; plano?: string; ciclo?: "monthly" | "yearly"; situacao?: Situacao; venceEm?: string | null; diasParaVencer?: number | null;
   valorCents?: number; taxaCents?: number; itens?: { nome: string; qtd: number; mensalCents: number }[];
+  cancelamento?: { em: string; motivo: string; fim: string | null } | null; dados?: Dados | null;
   forma?: "cartao" | "pix"; cartao?: { rotulo: string; validade: string } | null; podePagarPorPix?: boolean; aberto?: Aberto | null;
 };
+type Dados = { nome: string; documento: string; email: string; telefone: string; cep: string; endereco: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string };
+const DADOS_VAZIOS: Dados = { nome: "", documento: "", email: "", telefone: "", cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", uf: "" };
+const MOTIVOS: [string, string][] = [["preco", "O preço não cabe no orçamento"], ["nao_uso", "Não estou usando"], ["faltou_recurso", "Faltou um recurso que eu preciso"], ["troquei_de_ferramenta", "Troquei de ferramenta"], ["empresa_encerrou", "A empresa encerrou"], ["outro", "Outro motivo"]];
 type Estado = { disponivel: boolean; ativa: boolean; podeAtivar: boolean; motivo: string | null; valorCents: number; taxaCents?: number; primeiraCobranca: string | null };
 type Pagamento = { id: string; data: string; valorCents: number; pago: boolean; situacao?: "pago" | "recusado" | "reembolsado" };
 
-async function chamar<T>(method: "GET" | "POST" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
+async function chamar<T>(method: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
   const res = await apiFetch(`/api/checkout${caminho}`, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json?.error || "Não foi possível concluir. Tente de novo.");
@@ -44,6 +48,11 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
   const [trocando, setTrocando] = useState(false);
   const [qr, setQr] = useState("");
   const [copiado, setCopiado] = useState(false);
+  const [dados, setDados] = useState<Dados>(DADOS_VAZIOS);
+  const [editandoDados, setEditandoDados] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [detalhe, setDetalhe] = useState("");
   const escuro = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 
   const carregar = useCallback(async () => {
@@ -53,6 +62,7 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
       chamar<Pagamento[]>("GET", "/recorrencia/pagamentos").catch(() => [] as Pagamento[]),
     ]);
     setPortal(p); setEstado(e); setPagamentos(h);
+    if (p?.dados) setDados(p.dados);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -113,6 +123,21 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
     if (!(await confirmDialog({ title: "Cancelar a cobrança automática", description: "Você continua usando até o fim do período já pago. Depois disso, a renovação é feita por Pix. Deseja cancelar?", confirmText: "Cancelar cobrança", cancelText: "Voltar", variant: "success" }))) return;
     await rodar("cancelar", async () => { await chamar("DELETE", "/recorrencia"); await carregar(); });
   };
+
+  const salvarDados = () => rodar("dados", async () => {
+    await chamar("PUT", "/portal/dados", dados);
+    setEditandoDados(false); setAviso("Dados de cobrança salvos. Os próximos recibos e faturas já saem com eles."); await carregar();
+  });
+  const pedirCancelamento = () => rodar("cancelar-assinatura", async () => {
+    await chamar("POST", "/portal/cancelamento", { motivo, detalhe });
+    setCancelando(false); setMotivo(""); setDetalhe(""); await carregar();
+  });
+  const desfazerCancelamento = () => rodar("desfazer", async () => { await chamar("DELETE", "/portal/cancelamento"); await carregar(); });
+  const campo = (rotulo: string, chave: keyof Dados, extra = "") => (
+    <label className={`flex flex-col gap-1 text-[11px] font-bold text-[var(--color-text-muted)] ${extra}`}>{rotulo}
+      <input value={dados[chave]} onChange={(e) => setDados({ ...dados, [chave]: e.target.value })} className="rounded-xl border border-[var(--color-border-default)] bg-transparent px-3 py-2 text-xs font-normal text-[var(--color-text-primary)]" />
+    </label>
+  );
 
   const sit = ROTULO[portal.situacao ?? "em_dia"];
   const card = "rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-4";
@@ -227,6 +252,32 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
         )}
       </div>
 
+      {/* Dados de cobrança */}
+      <div className={card}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className={titulo}><Building2 className="w-4 h-4" aria-hidden="true" /> Dados de cobrança</h3>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+              {portal.dados ? `${portal.dados.nome} · ${portal.dados.documento.length === 11 ? "CPF" : "CNPJ"} ${portal.dados.documento} · ${portal.dados.email}` : "Informe o CNPJ ou CPF, o e-mail e o endereço que devem aparecer nos seus recibos e faturas."}
+            </p>
+            {aviso && !editandoDados && <p role="status" className="mt-1 text-xs font-bold text-[var(--color-text-primary)]">{aviso}</p>}
+          </div>
+          {!editandoDados && <button type="button" onClick={() => { setEditandoDados(true); setAviso(""); }} className={secundario}>{portal.dados ? "Editar dados" : "Cadastrar dados"}</button>}
+        </div>
+        {editandoDados && (
+          <form className="mt-3 grid gap-3 sm:grid-cols-6" onSubmit={(e) => { e.preventDefault(); void salvarDados(); }}>
+            {campo("Nome ou razão social", "nome", "sm:col-span-3")}{campo("CPF ou CNPJ", "documento", "sm:col-span-3")}
+            {campo("E-mail de cobrança", "email", "sm:col-span-3")}{campo("Telefone", "telefone", "sm:col-span-3")}
+            {campo("CEP", "cep", "sm:col-span-2")}{campo("Rua / avenida", "endereco", "sm:col-span-3")}{campo("Número", "numero", "sm:col-span-1")}
+            {campo("Complemento", "complemento", "sm:col-span-2")}{campo("Bairro", "bairro", "sm:col-span-2")}{campo("Cidade", "cidade", "sm:col-span-1")}{campo("UF", "uf", "sm:col-span-1")}
+            <div className="flex gap-2 sm:col-span-6">
+              <button type="submit" disabled={!!ocupado} className={primario}>{giro("dados")} Salvar dados</button>
+              <button type="button" onClick={() => { setEditandoDados(false); if (portal.dados) setDados(portal.dados); }} className={secundario}>Cancelar</button>
+            </div>
+          </form>
+        )}
+      </div>
+
       {/* Histórico */}
       <div className={card}>
         <h3 className={titulo}><Receipt className="w-4 h-4" aria-hidden="true" /> Histórico de pagamentos</h3>
@@ -250,6 +301,42 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
               );
             })}
           </ul>
+        )}
+      </div>
+      {/* Cancelar assinatura */}
+      <div className={card}>
+        {portal.cancelamento ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-black text-warning"><AlertTriangle className="w-4 h-4" aria-hidden="true" /> Cancelamento agendado</h3>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">Você continua usando o SPY até {diaCurto(portal.cancelamento.fim)}. Depois disso a assinatura não renova e o acesso é encerrado. Seus dados ficam guardados.</p>
+            </div>
+            <button type="button" disabled={!!ocupado} onClick={() => void desfazerCancelamento()} className={primario}>{giro("desfazer")} Manter minha assinatura</button>
+          </div>
+        ) : cancelando ? (
+          <div className="space-y-3">
+            <h3 className={titulo}>Cancelar a assinatura</h3>
+            <p className="text-xs text-[var(--color-text-muted)]">Você continua usando até o fim do período já pago{portal.venceEm ? ` (${diaCurto(portal.venceEm)})` : ""}. Sem multa e sem fidelidade. Conta pra gente o motivo?</p>
+            <fieldset className="grid gap-1.5 sm:grid-cols-2">
+              <legend className="sr-only">Motivo do cancelamento</legend>
+              {MOTIVOS.map(([v, t]) => (
+                <label key={v} className="flex items-center gap-2 text-xs text-[var(--color-text-primary)]"><input type="radio" name="motivo-cancelamento" checked={motivo === v} onChange={() => setMotivo(v)} /> {t}</label>
+              ))}
+            </fieldset>
+            <textarea value={detalhe} onChange={(e) => setDetalhe(e.target.value)} maxLength={500} rows={2} placeholder="Quer deixar um comentário? (opcional)" className="w-full rounded-xl border border-[var(--color-border-default)] bg-transparent px-3 py-2 text-xs text-[var(--color-text-primary)]" />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!motivo || !!ocupado} onClick={() => void pedirCancelamento()} className={`${botao} bg-danger !text-white`}>{giro("cancelar-assinatura")} Confirmar cancelamento</button>
+              <button type="button" onClick={() => setCancelando(false)} className={secundario}>Voltar</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className={titulo}>Cancelar assinatura</h3>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">Sem multa e sem fidelidade. Você usa até o fim do período já pago.</p>
+            </div>
+            <button type="button" onClick={() => setCancelando(true)} className={secundario}>Quero cancelar</button>
+          </div>
         )}
       </div>
     </section>
