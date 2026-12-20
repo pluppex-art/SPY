@@ -48,7 +48,7 @@ async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | 
     return { status: r.status, corpo: (await r.json()) as any };
   };
   const aviso = (event: string, extra: any) => chamar("POST", "/billing/webhook/asaas", { event, ...extra }, { "asaas-access-token": "segredo" });
-  return { chamar, aviso, fechar: () => server.close() };
+  return { chamar, aviso, base, fechar: () => server.close() };
 }
 
 process.env.ASAAS_WEBHOOK_TOKEN = "segredo";
@@ -259,4 +259,28 @@ test("pagamento recusado: avisa o administrador com botão de trocar cartão, um
     assert.equal(ok, 200);
     assert.match(String(enviados[2].subject), /Pagamento confirmado/);
   } finally { server.close(); }
+});
+
+test("fatura em PDF: só de cobrança não aprovada da própria empresa; recibo continua só do pago", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+  const PAGO = "11111111-1111-4111-8111-111111111111", RECUSADO = "22222222-2222-4222-8222-222222222222", ALHEIO = "33333333-3333-4333-8333-333333333333";
+  t.billing_events.push(
+    { id: PAGO, tenant_id: "cli", type: "payment_confirmed", amount_cents: 98500, created_at: "2026-12-01T12:00:00Z", gateway_ref: "a", payload: {} },
+    { id: RECUSADO, tenant_id: "cli", type: "payment_overdue", amount_cents: 98500, created_at: "2026-12-05T12:00:00Z", gateway_ref: "b", payload: { paymentId: "in_9" } },
+    { id: ALHEIO, tenant_id: "outra", type: "payment_overdue", amount_cents: 100, created_at: "2026-12-05T12:00:00Z", gateway_ref: "c", payload: {} },
+  );
+  const s = await subir(t, a);
+  try {
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${PAGO}/fatura.pdf`)).status, 404);
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ALHEIO}/fatura.pdf`)).status, 404);
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${RECUSADO}/recibo.pdf`)).status, 404);
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${RECUSADO}/fatura.pdf`, undefined, { "x-usuario": "col" })).status, 403);
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos/abc/fatura.pdf")).status, 400);
+    const ok = await fetch(`${s.base}/checkout/recorrencia/pagamentos/${RECUSADO}/fatura.pdf`);
+    assert.deepEqual([ok.status, ok.headers.get("content-type"), Buffer.from(await ok.arrayBuffer()).subarray(0, 4).toString()], [200, "application/pdf", "%PDF"]);
+  } finally { s.fechar(); }
+  const { gerarReciboPdf } = await import("../../server/reciboDaAssinatura.js");
+  const f = gerarReciboPdf({ tipo: "FATURA", numero: "FAT-1", empresa: "X", plano: "5 usuários", valorCents: 98500, pagoEm: "2026-12-05T12:00:00Z", forma: "Cartão de crédito", referencia: "in_9" });
+  assert.equal(f.subarray(0, 4).toString(), "%PDF");
 });

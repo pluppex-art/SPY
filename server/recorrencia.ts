@@ -249,10 +249,10 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
   }
 
   /** Dados do recibo de um pagamento confirmado desta empresa; null se não for dela. */
-  async function dadosDoRecibo(tenantId: string, eventoId: string) {
+  async function dadosDoRecibo(tenantId: string, eventoId: string, pago = true) {
     const { data: e } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref,payload").eq("tenant_id", tenantId).eq("id", eventoId).maybeSingle();
     const ev: any = e;
-    if (!ev || ev.type !== "payment_confirmed") return null;
+    if (!ev || ev.type !== (pago ? "payment_confirmed" : "payment_overdue")) return null;
     const plataforma = process.env.SPY_FORM_TENANT_ID || process.env.AXIS_FORM_TENANT_ID || "";
     const [{ data: t }, { sub, plan }, { data: pedido }, { data: emp }] = await Promise.all([
       db.from("tenants").select("name").eq("id", tenantId).maybeSingle(), carregar(tenantId),

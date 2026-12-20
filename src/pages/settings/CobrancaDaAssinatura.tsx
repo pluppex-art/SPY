@@ -63,13 +63,13 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
     await chamar("POST", "/cartao/concluir", { setupIntentId });
     setCartao(null); setTrocando(false);
   };
-  const baixarRecibo = async (id: string) => {
+  const baixarDocumento = async (id: string, tipo: "recibo" | "fatura") => {
     setErro("");
     try {
-      const res = await apiFetch(`/api/checkout/recorrencia/pagamentos/${id}/recibo.pdf`);
-      if (!res.ok) throw new Error("Não foi possível baixar o recibo.");
+      const res = await apiFetch(`/api/checkout/recorrencia/pagamentos/${id}/${tipo}.pdf`);
+      if (!res.ok) throw new Error(`Não foi possível baixar ${tipo === "recibo" ? "o recibo" : "a fatura"}.`);
       const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a"); a.href = url; a.download = "recibo-spy.pdf"; a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `${tipo}-spy.pdf`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e: any) { setErro(e.message); }
   };
@@ -118,11 +118,9 @@ export function CobrancaDaAssinatura({ voltou }: { voltou?: boolean }) {
             {pagamentos.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-xs text-[var(--color-text-primary)]">
                 <span>{new Date(p.data).toLocaleDateString("pt-BR")} · {formatBRLCentavos(p.valorCents)} · <span className={p.pago ? "font-bold" : "font-bold text-danger"}>{p.pago ? "Pago" : "Não aprovado"}</span></span>
-                {p.pago && (
-                  <button type="button" onClick={() => void baixarRecibo(p.id)} className="inline-flex items-center gap-1 font-bold underline">
-                    <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> Recibo
-                  </button>
-                )}
+                <button type="button" onClick={() => void baixarDocumento(p.id, p.pago ? "recibo" : "fatura")} className="inline-flex items-center gap-1 font-bold underline">
+                  <FileDown className="w-3.5 h-3.5" aria-hidden="true" /> {p.pago ? "Recibo" : "Fatura"}
+                </button>
               </li>
             ))}
           </ul>

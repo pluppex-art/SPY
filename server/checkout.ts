@@ -934,6 +934,22 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     } catch (e) { falhaDaRecorrencia(res, e); }
   });
 
+  // Fatura em PDF de uma cobrança que o cartão não aprovou (em aberto).
+  router.get("/recorrencia/pagamentos/:id/fatura.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Cobrança inválida." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, false);
+      if (!d) return res.status(404).json({ error: "Fatura não encontrada." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="fatura-${numeroDoRecibo(d.id, "FAT")}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ tipo: "FATURA", numero: numeroDoRecibo(d.id, "FAT"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
   router.post("/recorrencia/cartao", pubWrite, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
     if (eu) await recorrencia.abrirTrocaDeCartao(eu.tenantId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
