@@ -32,6 +32,7 @@ import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
+import { avisarCartoesVencendo } from "./cartaoVencendo.js";
 import { ErroDeRecorrencia, createRecorrencia, type CobrancaRecorrente } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
 import { DESCONTO_ANUAL, ITENS_SPY, cicloValido, escolherItens, itensGravados, jaAtivo, modulosDosItens, precoDoCiclo, proporcional, reprecificar, somaItens, unirItens, type Ciclo, type ItemPedido, type ItemVenda } from "../src/lib/catalogoSpy.js";
@@ -1222,7 +1223,12 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   router.all("/cron/renewal-notices", cronAuth, async (req, res) => {
     if (req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "Método não permitido." });
     if (!db) return res.status(503).json({ error: "Indisponível." });
-    try { res.json({ ok: true, ...(await enviarAvisosVencimento()) }); }
+    try {
+      const stripe = stripeDoServidor();
+      // Cartão perto de vencer (só quem paga no cartão pelo Stripe); um problema aqui não atrapalha os avisos de vencimento.
+      const cartoes = stripe ? await avisarCartoesVencendo({ db: db!, stripe, enviar: sendPlatformEmail, appUrl: publicAppUrl }).catch((e: any) => { console.error("[checkout] cartão vencendo:", e?.message); return null; }) : null;
+      res.json({ ok: true, ...(await enviarAvisosVencimento()), cartoes });
+    }
     catch (e: any) { console.error("[checkout] renewal-notices:", e?.message); res.status(500).json({ error: "Erro ao enviar os avisos de vencimento." }); }
   });
 
