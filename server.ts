@@ -3003,6 +3003,8 @@ app.post("/api/v1/finance-entries", requireApiKey, async (req, res) => {
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
   const todayStr = new Date().toISOString().split("T")[0];
   const entryType = type === "Pagar" ? "Pagar" : "Receber";
+  // Integração que manda o campo vazio ou null (ex.: n8n) não recebe o padrão do JavaScript: sem isto o banco recusa o lançamento.
+  const entryStatus = has(status) ? String(status).trim() : "Pago";
 
   // Valor zero só faz sentido pra RETRATAR um lançamento que já existe (ex.: reserva paga que foi
   // cancelada/reembolsada depois). Se nunca houve lançamento, não cria uma linha de R$ 0 (ruído no financeiro).
@@ -3021,7 +3023,7 @@ app.post("/api/v1/finance-entries", requireApiKey, async (req, res) => {
     .eq("tenant_id", tenantId).eq("id", id).limit(1).maybeSingle();
 
   // Pagamento confirmado de lançamento novo não se edita (M2): valor 0 gera estorno; mudar valor/status/tipo é conflito claro (409), não erro 500.
-  const decisao = decidirEscritaExterna(atual as any, { value: Number(rawValue) || 0, status: String(status), type: entryType });
+  const decisao = decidirEscritaExterna(atual as any, { value: Number(rawValue) || 0, status: entryStatus, type: entryType });
   if (decisao.acao === "conflito") {
     logApiKeyUsage(req, 409);
     return res.status(409).json({ error: decisao.motivo, code: "pagamento_confirmado" });
@@ -3037,7 +3039,7 @@ app.post("/api/v1/finance-entries", requireApiKey, async (req, res) => {
   const payload: Record<string, any> = {
     id, tenant_id: tenantId, description, value: rawValue,
     date: date || todayStr,
-    category, type, status,
+    category, type: entryType, status: entryStatus,
   };
   const optional = async () => {
     // Categoria real (finance_categories): acha por tenant + nome + tipo; não cria categoria nova.
