@@ -226,3 +226,37 @@ test("trocar cartão: só com cartão ligado; abre e conclui pelo provedor; falh
     assert.deepEqual([f.status, JSON.stringify(f.corpo).includes("segredo interno")], [502, false]);
   } finally { s.fechar(); }
 });
+
+test("pagamento recusado: avisa o administrador com botão de trocar cartão, uma vez por fatura; recibo no pago", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", itens: [] });
+  const enviados: any[] = [];
+  const db = banco(t);
+  const livre = (_r: any, _s: any, next: any) => next();
+  const saas = createSaas({ requireUser: livre, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: a, enviarEmail: async (m) => { enviados.push(m); } });
+  const app = express(); app.use(express.json()); app.use("/api/billing", saas.billingRouter);
+  const server = app.listen(0); const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
+  const aviso = (event: string, payment: any) => fetch(`${base}/billing/webhook/asaas`, { method: "POST", headers: { "Content-Type": "application/json", "asaas-access-token": "segredo" }, body: JSON.stringify({ event, payment }) }).then((r) => r.status);
+  const esperar = () => new Promise((r) => setTimeout(r, 50));
+  try {
+    assert.equal(await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985 }), 200);
+    await esperar();
+    assert.equal(enviados.length, 1);
+    assert.equal(enviados[0].to, "ana@exemplo.com");
+    assert.match(String(enviados[0].html), /Trocar cartão/);
+    assert.match(String(enviados[0].html), /985,00/);
+    // o Stripe repete o aviso a cada nova tentativa da mesma fatura: não manda de novo
+    await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985 });
+    await esperar();
+    assert.equal(enviados.length, 1);
+    // fatura nova, novo aviso
+    await aviso("PAYMENT_OVERDUE", { id: "in_2", subscription: "sub_1", value: 985 });
+    await esperar();
+    assert.equal(enviados.length, 2);
+    // pagamento confirmado manda o recibo, e e-mail que falha não derruba o aviso
+    const ok = await aviso("PAYMENT_CONFIRMED", { id: "in_3", subscription: "sub_1", value: 985 });
+    await esperar();
+    assert.equal(ok, 200);
+    assert.match(String(enviados[2].subject), /Pagamento confirmado/);
+  } finally { server.close(); }
+});

@@ -52,6 +52,8 @@ type Deps = {
   cartaoConcluido?: (tenantId: string, setupIntentId: string) => Promise<void>;
   /** Pix avulso do checkout pago no Asaas; true = o aviso era de um pedido do checkout. */
   pagamentoDoCheckout?: (pagamento: any) => Promise<boolean>;
+  /** Envio de e-mail ao cliente (recibo e aviso de pagamento recusado); sem informar, usa o servidor de e-mail do SPY. Existe para os testes. */
+  enviarEmail?: (mail: { to: string; subject: string; html?: string; text?: string; attachments?: any[] }) => Promise<unknown>;
 };
 
 const BLOCKED_STATUSES = new Set(["suspended", "canceled"]);
@@ -716,24 +718,36 @@ export function createSaas(deps: Deps) {
       payload: { event: evt, paymentId: pay.id ?? null },
     });
     invalidate(sub.tenant_id);
-    if (to === "active" && Number(pay.value) > 0) void enviarReciboPorEmail(sub.tenant_id, Math.round(Number(pay.value) * 100), sub.plan?.name);
+    if (to === "active" && Number(pay.value) > 0) void avisarCliente(sub.tenant_id, "recibo", Math.round(Number(pay.value) * 100), sub.plan?.name);
+    // Uma vez por fatura: o Stripe repete o aviso a cada nova tentativa, mas a mesma fatura cai na checagem de duplicidade lá em cima.
+    if (evt === "PAYMENT_OVERDUE") void avisarCliente(sub.tenant_id, "recusado", pay.value != null ? Math.round(Number(pay.value) * 100) : 0, sub.plan?.name);
     res.json({ ok: true });
   }
 
-  /** Recibo por e-mail ao administrador da empresa, pelo servidor de e-mail do SPY (o Stripe não manda nada). Falha aqui nunca derruba o aviso. */
-  async function enviarReciboPorEmail(tenantId: string, valorCents: number, plano?: string) {
+  /** E-mails da cobrança ao administrador da empresa, pelo servidor de e-mail do SPY (o Stripe não manda nada). Falha aqui nunca derruba o aviso. */
+  async function avisarCliente(tenantId: string, tipo: "recibo" | "recusado", valorCents: number, plano?: string) {
     try {
       const { data: adm } = await supabaseService!.from("users").select("name,email").eq("tenant_id", tenantId).eq("is_tenant_admin", true).eq("active", true).limit(1).maybeSingle();
       const para = String((adm as any)?.email || "");
       if (!para) return;
       const base = (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, "");
-      const mail = notificationEmail({
-        kind: "success", copyKey: "checkout_renovacao", title: "Pagamento confirmado — seu recibo",
-        description: `Recebemos o pagamento da mensalidade do SPY${plano ? ` (${plano})` : ""}. O recibo em PDF está em Meu plano › Cobrança da assinatura.`,
-        details: [{ label: "Valor", value: formatBRL(valorCents / 100) }, { label: "Data", value: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date()) }],
-        primaryButton: { label: "Ver meus pagamentos", url: `${base}/app/modulos` }, name: String((adm as any)?.name || ""),
-      });
-      await sendPlatformEmail({ to: para, ...mail });
+      const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date());
+      const nome = String((adm as any)?.name || "");
+      const valor = valorCents > 0 ? [{ label: "Valor", value: formatBRL(valorCents / 100) }] : [];
+      const mail = tipo === "recibo"
+        ? notificationEmail({
+          kind: "success", title: "Pagamento confirmado — seu recibo",
+          description: `Recebemos o pagamento da mensalidade do SPY${plano ? ` (${plano})` : ""}. O recibo em PDF está em Meu plano › Cobrança da assinatura.`,
+          details: [...valor, { label: "Data", value: hoje }],
+          primaryButton: { label: "Ver meus pagamentos", url: `${base}/app/modulos` }, name: nome,
+        })
+        : notificationEmail({
+          kind: "warning", title: "Não conseguimos cobrar sua mensalidade do SPY",
+          description: `O cartão não aprovou o pagamento da mensalidade${plano ? ` (${plano})` : ""}. Seu acesso continua ativo por enquanto. Para evitar bloqueio, troque o cartão ou fale com a gente. Nós tentamos cobrar de novo nos próximos dias.`,
+          details: [...valor, { label: "Data", value: hoje }],
+          primaryButton: { label: "Trocar cartão", url: `${base}/app/modulos` }, name: nome,
+        });
+      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail });
     } catch (e: any) { console.error("[saas] recibo por e-mail:", e?.message); }
   }
 
