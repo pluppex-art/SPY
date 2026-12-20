@@ -4,10 +4,9 @@ import express from "express";
 import Stripe from "stripe";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { avisoDoStripe, marcaDoCatalogo, stripeCartaoDoPedido, stripeCartaoNoSite, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
+import { avisoDoStripe, stripePix, stripeRecorrencia, stripeDoServidor, stripeEmTeste } from "../../server/stripe.js";
 import { pixDoAmbiente, recorrenciaDoAmbiente } from "../../server/cobranca.js";
 import { banco } from "./bancoDeMentira.js";
-import { TAXA_CARTAO_PADRAO, taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../../src/lib/taxaCartao.js";
 
 const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
 const evento = (type: string, object: any) => ({ id: `evt_${type.replace(/\W/g, "_")}`, type, data: { object } }) as any;
@@ -62,7 +61,7 @@ test("Pix: cria no Stripe em reais, devolve o copia e cola e reconhece o pagamen
   assert.deepEqual([c.id, c.copiaECola], ["pi_1", "000201-copia-e-cola"]);
   const p = st.chamadas[0][1];
   assert.deepEqual([p.amount, p.currency, p.allowed_payment_method_types, p.confirm, p.metadata.ref], [98500, "brl", ["pix"], true, "ck:tok"]);
-  assert.deepEqual(await pix.consultar("pi_1"), { id: "pi_1", status: "RECEIVED", value: 10, externalReference: "ck:tok", deleted: false, recorrente: false });
+  assert.deepEqual(await pix.consultar("pi_1"), { id: "pi_1", status: "RECEIVED", value: 10, externalReference: "ck:tok", deleted: false });
   await pix.cancelar("pi_1"); await pix.testar();
   assert.deepEqual(st.chamadas.at(-1), ["pi-cancel", "pi_1"]);
 });
@@ -130,8 +129,8 @@ async function subir(t: Record<string, any[]>, st: any, pagamentoDoCheckout?: (p
   app.use(express.json({ verify: (r: any, _res, buf) => { r.rawBody = buf; } }));
   const recorrencia = stripeRecorrencia(st, chavePublica);
   let roteador: any;
-  app.use("/api/checkout", (roteador = createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", recorrente: recorrencia, cobrancaPix: stripePix(st) })));
-  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: recorrencia, stripe: st, pagamentoDoCheckout, cartaoConcluido: (t2: string, si: string) => roteador.cartaoConcluido(t2, si) });
+  app.use("/api/checkout", (roteador = createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas: recorrencia, asaasPix: stripePix(st) })));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas: recorrencia, stripe: st, pagamentoDoCheckout, cartaoConcluido: (t2: string, si: string) => roteador.cartaoConcluido(t2, si) });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
@@ -207,7 +206,7 @@ test("cartão dentro da tela: abre o formulário, confere o cartão no Stripe e 
   const sub = t.tenant_subscriptions[0];
   try {
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
-    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica, r.corpo.valorCents, typeof r.corpo.primeiraCobranca], [200, "seti_novo123_secret_x", "pk_test_abc", 98500 + taxaDoCartaoCents(98500, TAXA_CARTAO_PADRAO), "string"]);
+    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica, r.corpo.valorCents, typeof r.corpo.primeiraCobranca], [200, "seti_novo123_secret_x", "pk_test_abc", 98500, "string"]);
     assert.equal(r.corpo.url, undefined);
     const aberto = st.chamadas.find((c: any) => c[0] === "seti")[1];
     assert.deepEqual([aberto.usage, aberto.allowed_payment_method_types, aberto.metadata], ["off_session", ["card"], { tenantId: "cli", origem: "spy-recorrencia" }]);
@@ -225,7 +224,7 @@ test("cartão dentro da tela: abre o formulário, confere o cartão no Stripe e 
     assert.equal((await s.chamar("POST", "/checkout/recorrencia/concluir", { setupIntentId: "seti_novo123" })).status, 200);
     assert.deepEqual([sub.gateway, sub.gateway_subscription_id, sub.gateway_customer_id], ["stripe", "sub_site", "cus_9"]);
     const a = st.chamadas.find((c: any) => c[0] === "assinar");
-    assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[1].items[0].price_data.product, a[1].metadata.tenantId, a[2].idempotencyKey], ["cus_9", "pm_1", 102635, "prod_9", "cli", "spy-sub-seti_novo123"]);
+    assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[1].items[0].price_data.product, a[1].metadata.tenantId, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "prod_9", "cli", "spy-sub-seti_novo123"]);
     assert.ok(a[1].trial_end > Math.floor(Date.now() / 1000) + 19 * 86400); // primeira cobrança só no fim do período já pago
 
     // O aviso do Stripe chega depois da tela: não cria outra assinatura.
@@ -254,125 +253,4 @@ test("sem chave pública, o cartão segue na página do Stripe (como antes)", as
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
     assert.deepEqual([r.status, r.corpo.url, r.corpo.clientSecret], [200, "https://checkout.stripe.com/c/pay/cs_1", undefined]);
   } finally { s.fechar(); }
-});
-
-test("cartão no primeiro pagamento: cria a cobrança só de cartão, guarda o cartão se a pessoa quiser renovar e só entrega o segredo enquanto espera o cartão", async () => {
-  const st = stripeDeMentira();
-  assert.equal(stripePix(st).cartao, undefined); // sem chave pública, nada de cartão na tela
-  const cartao = stripePix(st, "pk_test_abc").cartao!;
-  const base = { nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 98500, referencia: "ck:tok", descricao: "SPY" };
-  assert.deepEqual(await cartao.criar({ ...base, recorrente: true }), { id: "pi_1" });
-  const com = st.chamadas.at(-1)[1];
-  assert.deepEqual([com.amount, com.allowed_payment_method_types, com.customer, com.setup_future_usage, com.metadata], [98500, ["card"], "cus_9", "off_session", { ref: "ck:tok", documento: "123", recorrente: "1" }]);
-  await cartao.criar({ ...base, recorrente: false });
-  const sem = st.chamadas.at(-1)[1];
-  assert.deepEqual([sem.setup_future_usage, sem.metadata.recorrente], [undefined, "0"]);
-
-  st.paymentIntents.retrieve = async (id: string) => ({ id, status: "requires_payment_method", client_secret: "pi_1_secret_x" });
-  assert.equal(await cartao.segredo("pi_1"), "pi_1_secret_x");
-  st.paymentIntents.retrieve = async (id: string) => ({ id, status: "succeeded", client_secret: "pi_1_secret_x" });
-  assert.equal(await cartao.segredo("pi_1"), null);
-});
-
-test("renovação automática depois do primeiro pagamento no cartão: só vale cobrança paga, deste pedido e com renovação pedida", async () => {
-  const st = stripeDeMentira(); const site = stripeCartaoNoSite(st, "pk_test_abc");
-  const dados = { tenantId: "cli", valorCents: 98500, primeiraCobranca: "2027-01-15", descricao: "Mensalidade" };
-  const pago = (meta: any, status = "succeeded") => { st.paymentIntents.retrieve = async (id: string) => ({ id, status, customer: "cus_9", payment_method: "pm_1", metadata: meta }); };
-  pago({ ref: "ck:tok", recorrente: "1" }, "requires_payment_method");
-  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // não pago
-  pago({ ref: "ck:outro", recorrente: "1" });
-  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // de outro pedido
-  pago({ ref: "ck:tok", recorrente: "0" });
-  await assert.rejects(site.ativar("pi_1", { ...dados, referencia: "ck:tok" })); // não pediu renovação
-  await assert.rejects(site.ativar("pi_1", dados)); // sem referência do pedido
-  assert.equal(st.chamadas.some((c: any) => c[0] === "assinar"), false);
-  pago({ ref: "ck:tok", recorrente: "1" });
-  assert.deepEqual(await site.ativar("pi_1", { ...dados, referencia: "ck:tok" }), { subscriptionId: "sub_site", customerId: "cus_9" });
-  const a = st.chamadas.find((c: any) => c[0] === "assinar");
-  assert.deepEqual([a[1].customer, a[1].default_payment_method, a[1].items[0].price_data.unit_amount, a[2].idempotencyKey], ["cus_9", "pm_1", 98500, "spy-sub-pi_1"]);
-});
-
-test("taxa do cartão: o que sobra depois da taxa do Stripe é o valor cheio; Pix e valor zero não pagam taxa", () => {
-  assert.deepEqual(TAXA_CARTAO_PADRAO, { percentual: 3.99, fixaCents: 39 });
-  // conferido contra o Stripe de teste: R$ 3.197,00 pagos no cartão cobraram R$ 127,95 de taxa; o líquido não pode ficar abaixo do valor cheio
-  for (const base of [19700, 98500, 548500, 319700, 100]) {
-    const total = base + taxaDoCartaoCents(base, TAXA_CARTAO_PADRAO);
-    const liquido = total - Math.round(total * 0.0399 + 39);
-    assert.ok(liquido >= base - 1 && liquido <= base + 2, `base ${base}: líquido ${liquido}`);
-  }
-  assert.equal(taxaDoCartaoCents(98500, TAXA_CARTAO_PADRAO), 4135);
-  assert.equal(taxaDoCartaoCents(0, TAXA_CARTAO_PADRAO), 0);
-  assert.equal(taxaDoCartaoCents(98500, { percentual: 0, fixaCents: 39 }), 0); // percentual 0 desliga o repasse
-  assert.deepEqual(taxaCartaoDoAmbiente({}), TAXA_CARTAO_PADRAO);
-  assert.deepEqual(taxaCartaoDoAmbiente({ TAXA_CARTAO_PERCENTUAL: "4,5", TAXA_CARTAO_FIXA_CENTS: "50" }), { percentual: 4.5, fixaCents: 50 });
-  assert.deepEqual(taxaCartaoDoAmbiente({ TAXA_CARTAO_PERCENTUAL: "abc", TAXA_CARTAO_FIXA_CENTS: "-1" }), TAXA_CARTAO_PADRAO);
-});
-
-test("cartão no primeiro pagamento leva a taxa no valor e avisa no Stripe", async () => {
-  const st = stripeDeMentira();
-  const taxa = taxaDoCartaoCents(548500, TAXA_CARTAO_PADRAO);
-  await stripePix(st, "pk_test_abc").cartao!.criar({ nome: "Ana", documento: "123", email: "a@b.com", telefone: "6399", valorCents: 548500 + taxa, taxaCents: taxa, referencia: "ck:tok", descricao: "SPY", recorrente: false });
-  const p = st.chamadas.at(-1)[1];
-  assert.deepEqual([p.amount, p.metadata.taxa_cartao_cents, p.description], [548500 + taxa, String(taxa), "SPY · inclui taxa do cartão"]);
-});
-
-test("marca a cobrança com o produto do plano e da implantação do catálogo", () => {
-  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "Start", implantacaoCents: 300000 }), {
-    plano: "start", produto_mensalidade: "spy-plano-start", produto_implantacao: "spy-implantacao-start", implantacao_cents: "300000",
-  });
-  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "individual", implantacaoCents: 0 }), { plano: "individual", produto_mensalidade: "spy-plano-individual" });
-  // código estranho ou ausente não vira id de produto
-  assert.deepEqual(marcaDoCatalogo({ planoCodigo: "a b/../c" }), {});
-  assert.deepEqual(marcaDoCatalogo({}), {});
-});
-
-test("stripe: portal do cliente abre a sessão do cliente e volta para o endereço pedido", async () => {
-  const pedidos: any[] = [];
-  const st: any = { billingPortal: { sessions: { create: async (p: any) => { pedidos.push(p); return { url: "https://billing.stripe.com/p/session/x" }; } } } };
-  const url = await stripeRecorrencia(st).portal!("cus_77", "https://www.spycrm.com.br/app/modulos");
-  assert.equal(url, "https://billing.stripe.com/p/session/x");
-  assert.deepEqual(pedidos, [{ customer: "cus_77", return_url: "https://www.spycrm.com.br/app/modulos" }]);
-});
-
-test("stripe: trocar cartão só vale para cartão confirmado, nascido desta troca e do cliente da empresa", async () => {
-  const feitos: any[] = [];
-  const seti: any = { status: "succeeded", metadata: { origem: "spy-troca-cartao", tenantId: "cli" }, customer: "cus_1", payment_method: "pm_novo" };
-  const st: any = {
-    setupIntents: { create: async (p: any) => { feitos.push(["seti", p]); return { client_secret: "seti_1_secret" }; }, retrieve: async () => seti },
-    customers: { update: async (id: string, p: any) => { feitos.push(["cliente", id, p]); } },
-    subscriptions: { update: async (id: string, p: any) => { feitos.push(["assinatura", id, p]); } },
-  };
-  const c = stripeCartaoNoSite(st, "pk_test_x");
-  assert.equal((await c.trocarAbrir!({ tenantId: "cli", clienteId: "cus_1" })).clientSecret, "seti_1_secret");
-  assert.equal(feitos[0][1].customer, "cus_1");
-  const alvo = { tenantId: "cli", clienteId: "cus_1", assinaturaId: "sub_1" };
-  await assert.rejects(c.trocarConcluir!("seti_x", { ...alvo, tenantId: "outra" }));
-  await assert.rejects(c.trocarConcluir!("seti_x", { ...alvo, clienteId: "cus_2" }));
-  seti.metadata.origem = "spy-recorrencia";
-  await assert.rejects(c.trocarConcluir!("seti_x", alvo));
-  seti.metadata.origem = "spy-troca-cartao";
-  await c.trocarConcluir!("seti_x", alvo);
-  assert.deepEqual(feitos.slice(1), [["cliente", "cus_1", { invoice_settings: { default_payment_method: "pm_novo" } }], ["assinatura", "sub_1", { default_payment_method: "pm_novo" }]]);
-});
-
-test("stripe: cobrança do cartão no checkout não pede recibo ao Stripe (o recibo é do SPY)", async () => {
-  const pedidos: any[] = [];
-  const st: any = { customers: { create: async () => ({ id: "cus_1" }) }, paymentIntents: { create: async (p: any) => { pedidos.push(p); return { id: "pi_1" }; } } };
-  await stripeCartaoDoPedido(st, "pk_test_x").criar({ nome: "Ana", email: "ana@exemplo.com", telefone: "", referencia: "ck:1", documento: "", valorCents: 19700, taxaCents: 0, descricao: "SPY", recorrente: true } as any);
-  assert.equal(pedidos[0].receipt_email, undefined);
-});
-
-test("stripe: motivo da recusa em português simples e detalhe lido do pagamento da fatura", async () => {
-  const { motivoDaRecusa, detalheDaRecusa, detalheDoReembolso, rotuloDoCartao } = await import("../../server/stripe.js");
-  assert.equal(motivoDaRecusa("card_declined", "insufficient_funds"), "Saldo ou limite insuficiente");
-  assert.equal(motivoDaRecusa("expired_card"), "Cartão vencido");
-  assert.equal(motivoDaRecusa("card_declined", "do_not_honor"), "O banco não autorizou a cobrança");
-  assert.equal(motivoDaRecusa(), "O banco não autorizou a cobrança");
-  assert.equal(rotuloDoCartao({ brand: "visa", last4: "4242" }), "Visa •••• 4242");
-  assert.equal(rotuloDoCartao(null), "");
-  const st: any = { paymentIntents: { retrieve: async () => ({ last_payment_error: { code: "card_declined", decline_code: "insufficient_funds", payment_method: { card: { brand: "mastercard", last4: "1111" } } } }) } };
-  assert.deepEqual(await detalheDaRecusa(st, { payment_intent: "pi_1", next_payment_attempt: 1797000000 }), { motivo: "Saldo ou limite insuficiente", cartao: "Mastercard •••• 1111", proxima: new Date(1797000000 * 1000).toISOString() });
-  const quebrado: any = { paymentIntents: { retrieve: async () => { throw new Error("fora do ar"); } } };
-  assert.equal(await detalheDaRecusa(quebrado, { payment_intent: "pi_1" }), null); // sem detalhe, o aviso sai só com o essencial
-  assert.deepEqual(detalheDoReembolso({ created: 1796000000, payment_method_details: { card: { brand: "elo", last4: "9999" } } }), { cartao: "Elo •••• 9999", pagoEm: new Date(1796000000 * 1000).toISOString() });
 });

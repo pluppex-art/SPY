@@ -4,21 +4,13 @@
 import axios from "axios";
 import { asaasBase } from "./recorrencia.js";
 
-export interface PagamentoCobranca { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean; /** Cartão do checkout: a pessoa pediu a renovação automática. */ recorrente?: boolean }
-export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string; /** Código do plano e valor da implantação, para marcar a cobrança no Stripe. */ planoCodigo?: string; implantacaoCents?: number }
-/** Primeiro pagamento no cartão, dentro da tela do SPY (só o Stripe faz). */
-export interface CartaoDoPedido {
-  chavePublica: string;
-  criar(c: NovaCobrancaPix & { recorrente: boolean; taxaCents?: number }): Promise<{ id: string }>;
-  /** Segredo do formulário de uma cobrança que ainda espera o cartão; null se ela já não aceita pagamento. */
-  segredo(id: string): Promise<string | null>;
-}
-export interface CobrancaPix {
-  cartao?: CartaoDoPedido;
+export interface PagamentoAsaas { id: string; status: string; value: number; externalReference?: string | null; deleted?: boolean }
+export interface NovaCobrancaPix { nome: string; documento: string; email: string; telefone: string; valorCents: number; referencia: string; descricao: string }
+export interface AsaasPix {
   /** Quem cobra; sem informar, é o Asaas. */
   nome?: "asaas" | "stripe";
   criar(c: NovaCobrancaPix): Promise<{ id: string; copiaECola: string }>;
-  consultar(id: string): Promise<PagamentoCobranca>;
+  consultar(id: string): Promise<PagamentoAsaas>;
   cancelar(id: string): Promise<void>;
   /** Falha se a chave não for aceita. */
   testar(): Promise<void>;
@@ -26,11 +18,11 @@ export interface CobrancaPix {
 
 /** O Asaas não cria cobrança abaixo deste valor. */
 export const MINIMO_ASAAS_CENTS = 500;
-export const PAGO_NA_COBRANCA = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]);
+export const PAGO_NO_ASAAS = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]);
 
 const amanhaEmSaoPaulo = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 86_400_000));
 
-export function asaasPixDoAmbiente(env: NodeJS.ProcessEnv = process.env): CobrancaPix | null {
+export function asaasPixDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasPix | null {
   if (!env.ASAAS_API_KEY || !env.ASAAS_WEBHOOK_TOKEN) return null;
   const http = axios.create({ baseURL: asaasBase(env), timeout: 15_000, headers: { access_token: env.ASAAS_API_KEY, "Content-Type": "application/json", "User-Agent": "spy-crm" } });
   const caminho = (id: string) => `/payments/${encodeURIComponent(id)}`;
@@ -53,7 +45,7 @@ export function asaasPixDoAmbiente(env: NodeJS.ProcessEnv = process.env): Cobran
       if (!qr.data?.payload) { await http.delete(caminho(id)).catch(() => {}); throw new Error("O Asaas não devolveu o código Pix."); }
       return { id, copiaECola: String(qr.data.payload) };
     },
-    async consultar(id) { return (await http.get(caminho(id))).data as PagamentoCobranca; },
+    async consultar(id) { return (await http.get(caminho(id))).data as PagamentoAsaas; },
     async cancelar(id) { await http.delete(caminho(id)); },
     async testar() { await http.get("/payments", { params: { limit: 1 } }); },
   };

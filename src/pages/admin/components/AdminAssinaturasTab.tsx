@@ -32,7 +32,7 @@ export function AdminAssinaturasTab({ soEmpresa, aoMudar }: { soEmpresa?: string
   // formulário de assinatura do tenant selecionado
   const [subForm, setSubForm] = useState({ planId: "", status: "trial", trialEnd: "", periodEnd: "", graceDays: "7", notes: "" });
   const [budgetForm, setBudgetForm] = useState({ limit: "", warnPct: "80", hardStop: true });
-  const [cobrancaForm, setCobrancaForm] = useState({ name: "", cpfCnpj: "", email: "", billingType: "UNDEFINED" });
+  const [asaasForm, setAsaasForm] = useState({ name: "", cpfCnpj: "", email: "", billingType: "UNDEFINED" });
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -58,7 +58,7 @@ export function AdminAssinaturasTab({ soEmpresa, aoMudar }: { soEmpresa?: string
     const s = subs[selected]; const b = budgets[selected];
     setSubForm({ planId: s?.plan_id ?? "", status: s?.status ?? "trial", trialEnd: toLocalDate(s?.trial_ends_at), periodEnd: toLocalDate(s?.current_period_end), graceDays: String(s?.grace_days ?? 7), notes: s?.notes ?? "" });
     setBudgetForm({ limit: b?.monthly_token_limit ? String(b.monthly_token_limit) : "", warnPct: String(b?.warn_pct ?? 80), hardStop: b?.hard_stop ?? true });
-    setCobrancaForm((f) => ({ ...f, name: tenants.find((t) => t.id === selected)?.name ?? "" }));
+    setAsaasForm((f) => ({ ...f, name: tenants.find((t) => t.id === selected)?.name ?? "" }));
   }, [selected, subs, budgets, tenants]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -154,13 +154,13 @@ export function AdminAssinaturasTab({ soEmpresa, aoMudar }: { soEmpresa?: string
               <p className="text-sm">Cobrança recorrente ligada (<code className="text-xs">{selectedSub.gateway_subscription_id}</code>). Pagamentos confirmam a assinatura pelo webhook.</p>
             ) : (
               <div className="grid gap-2 md:grid-cols-5">
-                <input className={inputCls} placeholder="Nome do cliente" value={cobrancaForm.name} onChange={(e) => setCobrancaForm({ ...cobrancaForm, name: e.target.value })} />
-                <input className={inputCls} placeholder="CPF/CNPJ" value={cobrancaForm.cpfCnpj} onChange={(e) => setCobrancaForm({ ...cobrancaForm, cpfCnpj: e.target.value })} />
-                <input className={inputCls} placeholder="E-mail" value={cobrancaForm.email} onChange={(e) => setCobrancaForm({ ...cobrancaForm, email: e.target.value })} />
-                <select className={inputCls} value={cobrancaForm.billingType} onChange={(e) => setCobrancaForm({ ...cobrancaForm, billingType: e.target.value })}>
+                <input className={inputCls} placeholder="Nome do cliente" value={asaasForm.name} onChange={(e) => setAsaasForm({ ...asaasForm, name: e.target.value })} />
+                <input className={inputCls} placeholder="CPF/CNPJ" value={asaasForm.cpfCnpj} onChange={(e) => setAsaasForm({ ...asaasForm, cpfCnpj: e.target.value })} />
+                <input className={inputCls} placeholder="E-mail" value={asaasForm.email} onChange={(e) => setAsaasForm({ ...asaasForm, email: e.target.value })} />
+                <select className={inputCls} value={asaasForm.billingType} onChange={(e) => setAsaasForm({ ...asaasForm, billingType: e.target.value })}>
                   <option value="UNDEFINED">Cliente escolhe</option><option value="PIX">Pix</option><option value="BOLETO">Boleto</option><option value="CREDIT_CARD">Cartão</option>
                 </select>
-                <Button variant="outline" disabled={busy || !selectedSub?.plan_id || !cobrancaForm.name || !cobrancaForm.cpfCnpj} onClick={() => run(() => saasApi.createAsaas(selected, cobrancaForm), "Cobrança criada no Asaas.")}>Gerar no Asaas</Button>
+                <Button variant="outline" disabled={busy || !selectedSub?.plan_id || !asaasForm.name || !asaasForm.cpfCnpj} onClick={() => run(() => saasApi.createAsaas(selected, asaasForm), "Cobrança criada no Asaas.")}>Gerar no Asaas</Button>
               </div>
             )}
             <p className="text-xs text-[var(--color-text-muted)]">Pelo Stripe, o próprio cliente liga o cartão em Liberar módulos › Cobrança da assinatura. Este quadro é do Asaas (ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN). Sem cobrança automática, use "Marcar como pago" (modo manual).</p>

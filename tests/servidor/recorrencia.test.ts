@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { asaasBase, asaasDoAmbiente, type CobrancaRecorrente } from "../../server/recorrencia.js";
+import { asaasBase, asaasDoAmbiente, type AsaasApi } from "../../server/recorrencia.js";
 import { banco } from "./bancoDeMentira.js";
 
 const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
@@ -20,9 +20,9 @@ function cenario() {
   } as Record<string, any[]>;
 }
 
-function recorrenteDeMentira() {
+function asaasDeMentira() {
   const chamadas: any[] = [];
-  const api: CobrancaRecorrente & { chamadas: any[]; falhar: boolean } = {
+  const api: AsaasApi & { chamadas: any[]; falhar: boolean } = {
     chamadas, falhar: false,
     async criarCheckout(c) { chamadas.push(["checkout", c]); return { id: `chk_${chamadas.length}`, link: "https://asaas.com/checkoutSession/show?id=x" }; },
     async assinatura(id) { return { id, customer: "cus_1", checkoutSession: id === "sub_alheia" ? "outro" : "chk_1" }; },
@@ -32,14 +32,14 @@ function recorrenteDeMentira() {
   return api;
 }
 
-async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | null) {
+async function subir(t: Record<string, any[]>, asaas: AsaasApi | null) {
   const db = banco(t);
   const requireUser = (req: any, _res: any, next: any) => { req.user = { id: String(req.headers["x-usuario"] || "adm") }; next(); };
   const livre = (_r: any, _s: any, next: any) => next();
   const app = express();
   app.use(express.json());
-  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", recorrente }));
-  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente });
+  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", asaas }));
+  const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, asaas });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
@@ -48,7 +48,7 @@ async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | 
     return { status: r.status, corpo: (await r.json()) as any };
   };
   const aviso = (event: string, extra: any) => chamar("POST", "/billing/webhook/asaas", { event, ...extra }, { "asaas-access-token": "segredo" });
-  return { chamar, aviso, base, fechar: () => { server.closeAllConnections?.(); server.close(); } };
+  return { chamar, aviso, fechar: () => server.close() };
 }
 
 process.env.ASAAS_WEBHOOK_TOKEN = "segredo";
@@ -67,7 +67,7 @@ test("sem chave e token a recorrência não existe", async () => {
 });
 
 test("ligar: só o administrador; valor atual do catálogo; primeira cobrança no fim do período pago", async () => {
-  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
   try {
     assert.equal((await s.chamar("POST", "/checkout/recorrencia", {}, { "x-usuario": "col" })).status, 403);
     const r = await s.chamar("POST", "/checkout/recorrencia", {});
@@ -83,7 +83,7 @@ test("ligar: só o administrador; valor atual do catálogo; primeira cobrança n
 });
 
 test("link do pedido: só depois do pagamento confirmado e concluído", async () => {
-  const t = cenario(); const s = await subir(t, recorrenteDeMentira());
+  const t = cenario(); const s = await subir(t, asaasDeMentira());
   try {
     assert.equal((await s.chamar("POST", "/checkout/order/tok/recorrencia", {})).status, 409);
     Object.assign(t.checkout_orders[0], { status: "paid", fulfilled_at: new Date().toISOString() });
@@ -92,7 +92,7 @@ test("link do pedido: só depois do pagamento confirmado e concluído", async ()
 });
 
 test("avisos do Asaas: liga a empresa, anda um mês por pagamento e cancelar não bloqueia quem pagou", async () => {
-  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
   const sub = t.tenant_subscriptions[0];
   try {
     await s.chamar("POST", "/checkout/recorrencia", {});
@@ -115,7 +115,7 @@ test("avisos do Asaas: liga a empresa, anda um mês por pagamento e cancelar nã
 });
 
 test("segunda assinatura é cancelada; cancelar pelo sistema desliga e volta atrás se o Asaas falhar", async () => {
-  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
   const sub = t.tenant_subscriptions[0];
   try {
     await s.chamar("POST", "/checkout/recorrencia", {});
@@ -134,205 +134,12 @@ test("segunda assinatura é cancelada; cancelar pelo sistema desliga e volta atr
 });
 
 test("quem paga no cartão compra adicional e o valor da assinatura acompanha", async () => {
-  const t = cenario(); const a = recorrenteDeMentira(); const s = await subir(t, a);
+  const t = cenario(); const a = asaasDeMentira(); const s = await subir(t, a);
   Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", itens: [] });
   Object.assign(t.checkout_orders[0], { kind: "addon", total_cents: 20000, itens: [{ sku: "SPY-ADD-RADAR", nome: "Radar", qtd: 1, mensalCents: 9990, implCents: 15000 }] });
   try {
     assert.equal((await s.chamar("POST", "/checkout/addon-quote", { itens: [] })).status, 200);
     assert.equal((await s.chamar("POST", "/checkout/admin/orders/o1/confirm", {})).status, 200);
     assert.deepEqual(a.chamadas.at(-1), ["valor", "sub_1", 108490]);
-  } finally { s.fechar(); }
-});
-
-test("portal do cliente: só o administrador, só com cartão ligado e cliente conhecido; volta para o SPY", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  a.portal = async (cliente, voltar) => { a.chamadas.push(["portal", cliente, voltar]); return `https://portal.exemplo/${cliente}`; };
-  const s = await subir(t, a);
-  try {
-    // sem cobrança automática ligada: não há o que abrir
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {})).status, 409);
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, false);
-    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, true);
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {}, { "x-usuario": "col" })).status, 403);
-    const r = await s.chamar("POST", "/checkout/recorrencia/portal", {});
-    assert.deepEqual([r.status, r.corpo.url], [200, "https://portal.exemplo/cus_1"]);
-    assert.match(String(a.chamadas.at(-1)[2]), /\/app\/modulos$/);
-    // falha do provedor não vaza detalhe
-    a.portal = async () => { throw new Error("segredo interno"); };
-    const f = await s.chamar("POST", "/checkout/recorrencia/portal", {});
-    assert.deepEqual([f.status, JSON.stringify(f.corpo).includes("segredo interno")], [502, false]);
-  } finally { s.fechar(); }
-});
-
-test("portal do cliente: sem portal no provedor a rota diz que não está disponível", async () => {
-  const t = cenario(); const s = await subir(t, recorrenteDeMentira());
-  try {
-    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia")).corpo.portal, false);
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {})).status, 503);
-  } finally { s.fechar(); }
-});
-
-test("pagamentos e recibo: só os da própria empresa, só os confirmados, PDF de verdade", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-  const ID1 = "11111111-1111-4111-8111-111111111111", ID2 = "22222222-2222-4222-8222-222222222222", ID3 = "33333333-3333-4333-8333-333333333333";
-  t.billing_events.push(
-    { id: ID1, tenant_id: "cli", type: "payment_confirmed", amount_cents: 98500, created_at: "2026-12-01T12:00:00Z", gateway_ref: "x", payload: { paymentId: "in_abc12345" } },
-    { id: ID2, tenant_id: "cli", type: "payment_overdue", amount_cents: 98500, created_at: "2026-11-01T12:00:00Z", gateway_ref: "y", payload: {} },
-    { id: ID3, tenant_id: "outra", type: "payment_confirmed", amount_cents: 100, created_at: "2026-12-02T12:00:00Z", gateway_ref: "z", payload: {} },
-  );
-  const s = await subir(t, a);
-  try {
-    const lista = await s.chamar("GET", "/checkout/recorrencia/pagamentos");
-    assert.deepEqual(lista.corpo.map((p: any) => [p.id, p.pago, p.valorCents]), [[ID1, true, 98500], [ID2, false, 98500]]);
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos", undefined, { "x-usuario": "col" })).status, 403);
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ID3}/recibo.pdf`)).status, 404); // de outra empresa
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ID2}/recibo.pdf`)).status, 404); // não aprovado
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos/abc/recibo.pdf")).status, 400);
-  } finally { s.fechar(); }
-});
-
-test("recibo: PDF começa com %PDF e traz o número a partir do pagamento", async () => {
-  const { gerarReciboPdf, numeroDoRecibo } = await import("../../server/reciboDaAssinatura.js");
-  assert.equal(numeroDoRecibo("in_abc12345"), "SPY-ABC12345");
-  const pdf = gerarReciboPdf({ numero: "SPY-ABC12345", empresa: "Cliente", plano: "5 usuários", valorCents: 98500, pagoEm: "2026-12-01T12:00:00Z", forma: "Cartão de crédito", referencia: "in_abc12345" });
-  assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
-});
-
-test("trocar cartão: só com cartão ligado; abre e conclui pelo provedor; falha não vaza detalhe", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  const cartao: any = {
-    chavePublica: "pk_test_x", chamadas: [] as any[], abrir: async () => ({ clientSecret: "x" }), ativar: async () => ({ subscriptionId: "s", customerId: "c" }),
-    trocarAbrir: async (c: any) => { cartao.chamadas.push(["abrir", c]); return { clientSecret: "seti_1_secret_x" }; },
-    trocarConcluir: async (id: string, c: any) => { cartao.chamadas.push(["concluir", id, c]); },
-  };
-  a.cartaoNoSite = cartao;
-  const s = await subir(t, a);
-  try {
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao", {})).status, 409); // sem cartão ligado
-    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao", {}, { "x-usuario": "col" })).status, 403);
-    const r = await s.chamar("POST", "/checkout/recorrencia/cartao", {});
-    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica], [200, "seti_1_secret_x", "pk_test_x"]);
-    assert.deepEqual(cartao.chamadas[0], ["abrir", { tenantId: "cli", clienteId: "cus_1" }]);
-    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "invalido" })).status, 400);
-    const ok = await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "seti_abc123456" });
-    assert.equal(ok.status, 200);
-    assert.deepEqual(cartao.chamadas[1], ["concluir", "seti_abc123456", { tenantId: "cli", clienteId: "cus_1", assinaturaId: "sub_1" }]);
-    cartao.trocarConcluir = async () => { throw new Error("segredo interno"); };
-    const f = await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "seti_abc123456" });
-    assert.deepEqual([f.status, JSON.stringify(f.corpo).includes("segredo interno")], [502, false]);
-  } finally { s.fechar(); }
-});
-
-test("pagamento recusado: avisa o administrador com botão de trocar cartão, uma vez por fatura; recibo no pago", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", itens: [] });
-  const enviados: any[] = [];
-  const db = banco(t);
-  const livre = (_r: any, _s: any, next: any) => next();
-  const saas = createSaas({ requireUser: livre, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: a, enviarEmail: async (m) => { enviados.push(m); } });
-  const app = express(); app.use(express.json()); app.use("/api/billing", saas.billingRouter);
-  const server = app.listen(0); const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
-  const aviso = (event: string, payment: any) => fetch(`${base}/billing/webhook/asaas`, { method: "POST", headers: { "Content-Type": "application/json", "asaas-access-token": "segredo" }, body: JSON.stringify({ event, payment }) }).then((r) => r.status);
-  const esperar = () => new Promise((r) => setTimeout(r, 50));
-  try {
-    assert.equal(await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985, recusa: { motivo: "Saldo ou limite insuficiente", cartao: "Mastercard •••• 1111", proxima: "2026-12-23T12:00:00Z" } }), 200);
-    await esperar();
-    assert.equal(enviados.length, 1);
-    assert.equal(enviados[0].to, "ana@exemplo.com");
-    assert.match(String(enviados[0].html), /Trocar cartão/);
-    assert.match(String(enviados[0].html), /985,00/);
-    assert.match(String(enviados[0].html), /Saldo ou limite insuficiente/);
-    assert.match(String(enviados[0].html), /Mastercard •••• 1111/);
-    assert.match(String(enviados[0].html), /FAT-IN1/);
-    const pdfs = enviados[0].attachments.filter((x: any) => x.contentType === "application/pdf");
-    assert.deepEqual(pdfs.map((x: any) => [x.content.subarray(0, 4).toString(), /^fatura-FAT-.*\.pdf$/.test(x.filename)]), [["%PDF", true]]);
-    assert.ok(enviados[0].attachments.some((x: any) => x.cid === "logo-white@spy"), "a logo do SPY precisa continuar no e-mail com o PDF");
-    assert.match(String(enviados[0].html), /cid:logo-white@spy/);
-    // o Stripe repete o aviso a cada nova tentativa da mesma fatura: não manda de novo
-    await aviso("PAYMENT_OVERDUE", { id: "in_1", subscription: "sub_1", value: 985 });
-    await esperar();
-    assert.equal(enviados.length, 1);
-    // fatura nova, novo aviso
-    await aviso("PAYMENT_OVERDUE", { id: "in_2", subscription: "sub_1", value: 985 });
-    await esperar();
-    assert.equal(enviados.length, 2);
-    // pagamento confirmado manda o recibo, e e-mail que falha não derruba o aviso
-    const ok = await aviso("PAYMENT_CONFIRMED", { id: "in_3", subscription: "sub_1", value: 985 });
-    await esperar();
-    assert.equal(ok, 200);
-    assert.match(String(enviados[2].subject), /Pagamento confirmado/);
-    assert.ok(enviados[2].attachments.some((x: any) => /^recibo-SPY-.*\.pdf$/.test(x.filename)));
-    assert.ok(enviados[2].attachments.some((x: any) => x.cid === "logo-white@spy"));
-  } finally { server.close(); }
-});
-
-test("fatura em PDF: só de cobrança não aprovada da própria empresa; recibo continua só do pago", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-  const PAGO = "11111111-1111-4111-8111-111111111111", RECUSADO = "22222222-2222-4222-8222-222222222222", ALHEIO = "33333333-3333-4333-8333-333333333333";
-  t.billing_events.push(
-    { id: PAGO, tenant_id: "cli", type: "payment_confirmed", amount_cents: 98500, created_at: "2026-12-01T12:00:00Z", gateway_ref: "a", payload: {} },
-    { id: RECUSADO, tenant_id: "cli", type: "payment_overdue", amount_cents: 98500, created_at: "2026-12-05T12:00:00Z", gateway_ref: "b", payload: { paymentId: "in_9" } },
-    { id: ALHEIO, tenant_id: "outra", type: "payment_overdue", amount_cents: 100, created_at: "2026-12-05T12:00:00Z", gateway_ref: "c", payload: {} },
-  );
-  const s = await subir(t, a);
-  try {
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${PAGO}/fatura.pdf`)).status, 404);
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ALHEIO}/fatura.pdf`)).status, 404);
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${RECUSADO}/recibo.pdf`)).status, 404);
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${RECUSADO}/fatura.pdf`, undefined, { "x-usuario": "col" })).status, 403);
-    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos/abc/fatura.pdf")).status, 400);
-    const ok = await fetch(`${s.base}/checkout/recorrencia/pagamentos/${RECUSADO}/fatura.pdf`);
-    assert.deepEqual([ok.status, ok.headers.get("content-type"), Buffer.from(await ok.arrayBuffer()).subarray(0, 4).toString()], [200, "application/pdf", "%PDF"]);
-  } finally { s.fechar(); }
-  const { gerarReciboPdf } = await import("../../server/reciboDaAssinatura.js");
-  const f = gerarReciboPdf({ tipo: "FATURA", numero: "FAT-1", empresa: "X", plano: "5 usuários", valorCents: 98500, pagoEm: "2026-12-05T12:00:00Z", forma: "Cartão de crédito", referencia: "in_9" });
-  assert.equal(f.subarray(0, 4).toString(), "%PDF");
-});
-
-test("reembolso no Stripe: registra no histórico, avisa o administrador uma vez por valor e não mexe no acesso", async () => {
-  const t = cenario(); const a = recorrenteDeMentira();
-  Object.assign(t.tenant_subscriptions[0], { gateway: "stripe", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
-  const enviados: any[] = [];
-  const db = banco(t);
-  const livre = (_r: any, _s: any, next: any) => next();
-  const charge = (extra: any = {}) => ({ id: "ch_1", customer: "cus_1", amount: 98500, amount_refunded: 98500, created: 1796000000, payment_method_details: { card: { brand: "visa", last4: "4242" } }, ...extra });
-  const eventos: Record<string, any> = { evt_1: { id: "evt_1", type: "charge.refunded", data: { object: charge() } }, evt_2: { id: "evt_2", type: "charge.refunded", data: { object: charge({ customer: "cus_x" }) } } };
-  const stripe: any = { events: { retrieve: async (id: string) => eventos[id] }, webhooks: { constructEvent: () => ({}) } };
-  const saas = createSaas({ requireUser: livre, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente: a, stripe, enviarEmail: async (m) => { enviados.push(m); } });
-  const app = express(); app.use(express.json()); app.use("/api/billing", saas.billingRouter);
-  const server = app.listen(0); const base = `http://127.0.0.1:${(server.address() as any).port}/api`;
-  const aviso = (id: string) => fetch(`${base}/billing/webhook/stripe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).then((r) => r.json());
-  const esperar = () => new Promise((r) => setTimeout(r, 50));
-  try {
-    const r1 = await aviso("evt_1"); await esperar();
-        assert.equal(r1.reembolso, true);
-    assert.equal(enviados.length, 1);
-    assert.equal(enviados[0].to, "ana@exemplo.com");
-    assert.match(String(enviados[0].subject), /Reembolso confirmado/);
-    assert.match(String(enviados[0].html), /985,00/);
-    const pdf = (enviados[0].attachments || []).filter((x: any) => x.contentType === "application/pdf");
-    assert.deepEqual(pdf.map((x: any) => [x.content.subarray(0, 4).toString(), /^reembolso-REE-CH1\.pdf$/.test(x.filename)]), [["%PDF", true]]); // comprovante em anexo
-    assert.match(String(enviados[0].html), /Visa •••• 4242/);
-    assert.match(String(enviados[0].html), /REE-CH1/);
-    assert.ok(enviados[0].attachments.some((x: any) => x.cid === "logo-white@spy"));
-    assert.deepEqual(t.billing_events.map((e: any) => [e.type, e.amount_cents]), [["refund", 98500]]);
-    assert.equal(t.tenant_subscriptions[0].status, "active"); // acesso intacto
-    assert.equal((await aviso("evt_1")).duplicate, true); await esperar();
-    assert.equal(enviados.length, 1);
-    assert.equal((await aviso("evt_2")).ignored, "cliente desconhecido");
-  } finally { server.closeAllConnections?.(); server.close(); }
-  t.billing_events[0].id = "44444444-4444-4444-8444-444444444444"; // o banco de mentira não gera UUID
-  const s = await subir(t, a);
-  try {
-    const lista = await s.chamar("GET", "/checkout/recorrencia/pagamentos");
-    assert.deepEqual(lista.corpo.map((p: any) => [p.situacao, p.valorCents]), [["reembolsado", 98500]]);
-    const comp = await fetch(`${s.base}/checkout/recorrencia/pagamentos/${lista.corpo[0].id}/reembolso.pdf`);
-    assert.deepEqual([comp.status, comp.headers.get("content-type"), Buffer.from(await comp.arrayBuffer()).subarray(0, 4).toString()], [200, "application/pdf", "%PDF"]);
-    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${lista.corpo[0].id}/recibo.pdf`)).status, 404); // reembolso não é recibo
   } finally { s.fechar(); }
 });

@@ -1,14 +1,14 @@
 // Quem cobra o SPY: o Stripe, se a chave dele estiver no servidor; senão o Asaas (legado, só com chave e token); senão ninguém.
-import { asaasPixDoAmbiente, type CobrancaPix } from "./pixDaCobranca.js";
-import { asaasDoAmbiente, type CobrancaRecorrente } from "./recorrencia.js";
+import { asaasPixDoAmbiente, type AsaasPix } from "./asaasPix.js";
+import { asaasDoAmbiente, type AsaasApi } from "./recorrencia.js";
 import { stripeDoServidor, stripePix, stripeRecorrencia } from "./stripe.js";
 
-export function pixDoAmbiente(env: NodeJS.ProcessEnv = process.env): CobrancaPix | null {
+export function pixDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasPix | null {
   const s = stripeDoServidor(env);
-  return s ? stripePix(s, env.STRIPE_PUBLISHABLE_KEY?.trim() || "") : asaasPixDoAmbiente(env);
+  return s ? stripePix(s) : asaasPixDoAmbiente(env);
 }
 
-export function recorrenciaDoAmbiente(env: NodeJS.ProcessEnv = process.env): CobrancaRecorrente | null {
+export function recorrenciaDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasApi | null {
   const s = stripeDoServidor(env);
   return s ? stripeRecorrencia(s, env.STRIPE_PUBLISHABLE_KEY?.trim() || "") : asaasDoAmbiente(env);
 }
