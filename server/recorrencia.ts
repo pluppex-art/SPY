@@ -19,6 +19,10 @@ export interface CartaoNoSite {
   chavePublica: string;
   abrir(c: { tenantId: string; nome: string; email: string }): Promise<{ clientSecret: string }>;
   /** Confere que o cartão foi confirmado para esta empresa e cria a assinatura (primeira cobrança em `primeiraCobranca`). */
+  /** Novo cartão para quem já paga: abre o formulário ligado ao cliente da assinatura. */
+  trocarAbrir?(c: { tenantId: string; clienteId: string }): Promise<{ clientSecret: string }>;
+  /** Confere que o cartão novo é deste cliente e passa a cobrar nele. */
+  trocarConcluir?(setupIntentId: string, c: { tenantId: string; clienteId: string; assinaturaId: string }): Promise<void>;
   ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string; referencia?: string; planoCodigo?: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
 }
 export interface CobrancaRecorrente {
@@ -207,7 +211,56 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     }
   }
 
-  return { estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal };
+  /** Abre o formulário do cartão novo (quem já paga no cartão). */
+  async function abrirTrocaDeCartao(tenantId: string): Promise<{ clientSecret: string; chavePublica: string }> {
+    const cartao = recorrente?.cartaoNoSite;
+    if (!cartao?.trocarAbrir) throw new ErroDeRecorrencia("A troca de cartão não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    if (!cliente || !sub?.gateway_subscription_id) throw new ErroDeRecorrencia("Ainda não há cobrança automática no cartão.", 409);
+    try { return { ...(await cartao.trocarAbrir({ tenantId, clienteId: cliente })), chavePublica: cartao.chavePublica }; }
+    catch (err: any) {
+      console.error("[recorrencia] trocar cartão (abrir):", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível abrir o cadastro do cartão. Tente de novo em instantes.", 502);
+    }
+  }
+
+  async function concluirTrocaDeCartao(tenantId: string, setupIntentId: string): Promise<{ ok: true }> {
+    const cartao = recorrente?.cartaoNoSite;
+    if (!cartao?.trocarConcluir) throw new ErroDeRecorrencia("A troca de cartão não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    const assinaturaId = String(sub?.gateway_subscription_id || "");
+    if (!cliente || !assinaturaId) throw new ErroDeRecorrencia("Ainda não há cobrança automática no cartão.", 409);
+    try { await cartao.trocarConcluir(setupIntentId, { tenantId, clienteId: cliente, assinaturaId }); }
+    catch (err: any) {
+      console.error("[recorrencia] trocar cartão (concluir):", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível confirmar o cartão novo. Tente de novo ou fale com a gente.", 502);
+    }
+    await db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `troca:${setupIntentId}`, payload: { action: "cartao_trocado" } });
+    return { ok: true };
+  }
+
+  /** Pagamentos da mensalidade (confirmados ou recusados), do mais novo para o mais antigo. */
+  async function pagamentos(tenantId: string) {
+    const { data } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref").eq("tenant_id", tenantId)
+      .in("type", ["payment_confirmed", "payment_overdue"]).order("created_at", { ascending: false }).limit(60);
+    return ((data as any[]) || []).map((e) => ({ id: String(e.id), data: String(e.created_at), valorCents: Number(e.amount_cents) || 0, pago: e.type === "payment_confirmed" }));
+  }
+
+  /** Dados do recibo de um pagamento confirmado desta empresa; null se não for dela. */
+  async function dadosDoRecibo(tenantId: string, eventoId: string) {
+    const { data: e } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref,payload").eq("tenant_id", tenantId).eq("id", eventoId).maybeSingle();
+    const ev: any = e;
+    if (!ev || ev.type !== "payment_confirmed") return null;
+    const [{ data: t }, { sub, plan }] = await Promise.all([db.from("tenants").select("name").eq("id", tenantId).maybeSingle(), carregar(tenantId)]);
+    return {
+      id: String(ev.id), empresa: String((t as any)?.name || "Cliente SPY"), plano: String(plan?.name || "SPY"), valorCents: Number(ev.amount_cents) || 0,
+      pagoEm: String(ev.created_at), forma: sub?.gateway === "stripe" || sub?.gateway === "asaas" ? "Cartão de crédito" : "Pix", referencia: String(ev.payload?.paymentId || ev.gateway_ref || ev.id),
+    };
+  }
+
+  return { estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
 }
 
 /**

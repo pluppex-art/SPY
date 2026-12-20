@@ -165,6 +165,7 @@ export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): CobrancaRe
 
 /** Identifica, nos avisos do Stripe, o cartão cadastrado dentro do SPY. */
 export const ORIGEM_CARTAO = "spy-recorrencia";
+export const ORIGEM_TROCA = "spy-troca-cartao";
 
 /**
  * Cartão dentro da tela do SPY: o formulário é do Stripe (Payment Element) e o cartão vai direto para ele.
@@ -178,6 +179,21 @@ export function stripeCartaoNoSite(stripe: Stripe, chavePublica: string): Cartao
       const si = await stripe.setupIntents.create({ customer: cliente.id, usage: "off_session", allowed_payment_method_types: ["card"], metadata: { tenantId, origem: ORIGEM_CARTAO } });
       if (!si.client_secret) throw new Error("O Stripe não devolveu o formulário do cartão.");
       return { clientSecret: si.client_secret };
+    },
+    async trocarAbrir({ tenantId, clienteId }) {
+      const si = await stripe.setupIntents.create({ customer: clienteId, usage: "off_session", allowed_payment_method_types: ["card"], metadata: { tenantId, origem: ORIGEM_TROCA } });
+      if (!si.client_secret) throw new Error("O Stripe não devolveu o formulário do cartão.");
+      return { clientSecret: si.client_secret };
+    },
+    async trocarConcluir(setupIntentId, { tenantId, clienteId, assinaturaId }) {
+      const si = await stripe.setupIntents.retrieve(setupIntentId);
+      const id = (x: any) => (typeof x === "string" ? x : x?.id) as string | undefined;
+      // Nunca confia na tela: o cartão tem de estar confirmado, ter nascido para esta troca e ser do cliente desta empresa.
+      if (si.status !== "succeeded" || si.metadata?.origem !== ORIGEM_TROCA || si.metadata?.tenantId !== tenantId || id(si.customer) !== clienteId) throw new Error("Cartão não confirmado para esta empresa.");
+      const cartao = id(si.payment_method);
+      if (!cartao) throw new Error("O cartão confirmado veio sem forma de pagamento.");
+      await stripe.customers.update(clienteId, { invoice_settings: { default_payment_method: cartao } });
+      await stripe.subscriptions.update(assinaturaId, { default_payment_method: cartao });
     },
     async ativar(setupIntentId, { tenantId, valorCents, primeiraCobranca, descricao, referencia, planoCodigo }) {
       // Cartão do primeiro pagamento do checkout (pi_): vale se foi pago, é deste pedido e a pessoa pediu a renovação automática.

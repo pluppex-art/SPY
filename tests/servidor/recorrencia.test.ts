@@ -173,3 +173,56 @@ test("portal do cliente: sem portal no provedor a rota diz que não está dispon
     assert.equal((await s.chamar("POST", "/checkout/recorrencia/portal", {})).status, 503);
   } finally { s.fechar(); }
 });
+
+test("pagamentos e recibo: só os da própria empresa, só os confirmados, PDF de verdade", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+  const ID1 = "11111111-1111-4111-8111-111111111111", ID2 = "22222222-2222-4222-8222-222222222222", ID3 = "33333333-3333-4333-8333-333333333333";
+  t.billing_events.push(
+    { id: ID1, tenant_id: "cli", type: "payment_confirmed", amount_cents: 98500, created_at: "2026-12-01T12:00:00Z", gateway_ref: "x", payload: { paymentId: "in_abc12345" } },
+    { id: ID2, tenant_id: "cli", type: "payment_overdue", amount_cents: 98500, created_at: "2026-11-01T12:00:00Z", gateway_ref: "y", payload: {} },
+    { id: ID3, tenant_id: "outra", type: "payment_confirmed", amount_cents: 100, created_at: "2026-12-02T12:00:00Z", gateway_ref: "z", payload: {} },
+  );
+  const s = await subir(t, a);
+  try {
+    const lista = await s.chamar("GET", "/checkout/recorrencia/pagamentos");
+    assert.deepEqual(lista.corpo.map((p: any) => [p.id, p.pago, p.valorCents]), [[ID1, true, 98500], [ID2, false, 98500]]);
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos", undefined, { "x-usuario": "col" })).status, 403);
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ID3}/recibo.pdf`)).status, 404); // de outra empresa
+    assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${ID2}/recibo.pdf`)).status, 404); // não aprovado
+    assert.equal((await s.chamar("GET", "/checkout/recorrencia/pagamentos/abc/recibo.pdf")).status, 400);
+  } finally { s.fechar(); }
+});
+
+test("recibo: PDF começa com %PDF e traz o número a partir do pagamento", async () => {
+  const { gerarReciboPdf, numeroDoRecibo } = await import("../../server/reciboDaAssinatura.js");
+  assert.equal(numeroDoRecibo("in_abc12345"), "SPY-ABC12345");
+  const pdf = gerarReciboPdf({ numero: "SPY-ABC12345", empresa: "Cliente", plano: "5 usuários", valorCents: 98500, pagoEm: "2026-12-01T12:00:00Z", forma: "Cartão de crédito", referencia: "in_abc12345" });
+  assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+});
+
+test("trocar cartão: só com cartão ligado; abre e conclui pelo provedor; falha não vaza detalhe", async () => {
+  const t = cenario(); const a = recorrenteDeMentira();
+  const cartao: any = {
+    chavePublica: "pk_test_x", chamadas: [] as any[], abrir: async () => ({ clientSecret: "x" }), ativar: async () => ({ subscriptionId: "s", customerId: "c" }),
+    trocarAbrir: async (c: any) => { cartao.chamadas.push(["abrir", c]); return { clientSecret: "seti_1_secret_x" }; },
+    trocarConcluir: async (id: string, c: any) => { cartao.chamadas.push(["concluir", id, c]); },
+  };
+  a.cartaoNoSite = cartao;
+  const s = await subir(t, a);
+  try {
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao", {})).status, 409); // sem cartão ligado
+    Object.assign(t.tenant_subscriptions[0], { gateway: "asaas", gateway_subscription_id: "sub_1", gateway_customer_id: "cus_1", itens: [] });
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao", {}, { "x-usuario": "col" })).status, 403);
+    const r = await s.chamar("POST", "/checkout/recorrencia/cartao", {});
+    assert.deepEqual([r.status, r.corpo.clientSecret, r.corpo.chavePublica], [200, "seti_1_secret_x", "pk_test_x"]);
+    assert.deepEqual(cartao.chamadas[0], ["abrir", { tenantId: "cli", clienteId: "cus_1" }]);
+    assert.equal((await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "invalido" })).status, 400);
+    const ok = await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "seti_abc123456" });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(cartao.chamadas[1], ["concluir", "seti_abc123456", { tenantId: "cli", clienteId: "cus_1", assinaturaId: "sub_1" }]);
+    cartao.trocarConcluir = async () => { throw new Error("segredo interno"); };
+    const f = await s.chamar("POST", "/checkout/recorrencia/cartao/concluir", { setupIntentId: "seti_abc123456" });
+    assert.deepEqual([f.status, JSON.stringify(f.corpo).includes("segredo interno")], [502, false]);
+  } finally { s.fechar(); }
+});

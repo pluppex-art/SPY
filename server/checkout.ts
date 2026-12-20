@@ -31,6 +31,7 @@ import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
 import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
+import { gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
 import { ErroDeRecorrencia, createRecorrencia, type CobrancaRecorrente } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
 import { DESCONTO_ANUAL, ITENS_SPY, cicloValido, escolherItens, itensGravados, jaAtivo, modulosDosItens, precoDoCiclo, proporcional, reprecificar, somaItens, unirItens, type Ciclo, type ItemPedido, type ItemVenda } from "../src/lib/catalogoSpy.js";
@@ -910,6 +911,39 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   router.post("/recorrencia/portal", pubWrite, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
     if (eu) await recorrencia.abrirPortal(eu.tenantId, "/app/modulos").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  // Tudo da cobrança aparece no SPY: histórico, recibo em PDF e troca de cartão. O Stripe só cobra.
+  router.get("/recorrencia/pagamentos", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.pagamentos(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  router.get("/recorrencia/pagamentos/:id/recibo.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Pagamento inválido." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id);
+      if (!d) return res.status(404).json({ error: "Recibo não encontrado." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="recibo-${numeroDoRecibo(d.id)}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.id), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
+  router.post("/recorrencia/cartao", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.abrirTrocaDeCartao(eu.tenantId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  router.post("/recorrencia/cartao/concluir", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    if (!SETUP_INTENT.test(String(req.body?.setupIntentId || ""))) return res.status(400).json({ error: "Cartão inválido." });
+    await recorrencia.concluirTrocaDeCartao(eu.tenantId, req.body.setupIntentId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
   });
 
   router.delete("/recorrencia", pubWrite, requireUser, async (req: any, res) => {

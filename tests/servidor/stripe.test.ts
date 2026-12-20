@@ -333,3 +333,24 @@ test("stripe: portal do cliente abre a sessão do cliente e volta para o endere�
   assert.equal(url, "https://billing.stripe.com/p/session/x");
   assert.deepEqual(pedidos, [{ customer: "cus_77", return_url: "https://www.spycrm.com.br/app/modulos" }]);
 });
+
+test("stripe: trocar cartão só vale para cartão confirmado, nascido desta troca e do cliente da empresa", async () => {
+  const feitos: any[] = [];
+  const seti: any = { status: "succeeded", metadata: { origem: "spy-troca-cartao", tenantId: "cli" }, customer: "cus_1", payment_method: "pm_novo" };
+  const st: any = {
+    setupIntents: { create: async (p: any) => { feitos.push(["seti", p]); return { client_secret: "seti_1_secret" }; }, retrieve: async () => seti },
+    customers: { update: async (id: string, p: any) => { feitos.push(["cliente", id, p]); } },
+    subscriptions: { update: async (id: string, p: any) => { feitos.push(["assinatura", id, p]); } },
+  };
+  const c = stripeCartaoNoSite(st, "pk_test_x");
+  assert.equal((await c.trocarAbrir!({ tenantId: "cli", clienteId: "cus_1" })).clientSecret, "seti_1_secret");
+  assert.equal(feitos[0][1].customer, "cus_1");
+  const alvo = { tenantId: "cli", clienteId: "cus_1", assinaturaId: "sub_1" };
+  await assert.rejects(c.trocarConcluir!("seti_x", { ...alvo, tenantId: "outra" }));
+  await assert.rejects(c.trocarConcluir!("seti_x", { ...alvo, clienteId: "cus_2" }));
+  seti.metadata.origem = "spy-recorrencia";
+  await assert.rejects(c.trocarConcluir!("seti_x", alvo));
+  seti.metadata.origem = "spy-troca-cartao";
+  await c.trocarConcluir!("seti_x", alvo);
+  assert.deepEqual(feitos.slice(1), [["cliente", "cus_1", { invoice_settings: { default_payment_method: "pm_novo" } }], ["assinatura", "sub_1", { default_payment_method: "pm_novo" }]]);
+});
