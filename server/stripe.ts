@@ -159,6 +159,9 @@ export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): CobrancaRe
       const mm = String(pm.card.exp_month || "").padStart(2, "0");
       return { rotulo: rotuloDoCartao(pm.card), validade: mm && pm.card.exp_year ? `${mm}/${pm.card.exp_year}` : "" };
     },
+    async ajusteNaProximaFatura(clienteId: string, centavos: number, descricao: string) {
+      await stripe.invoiceItems.create({ customer: clienteId, amount: centavos, currency: "brl", description: descricao.slice(0, 250) });
+    },
     async atualizarValor(id: string, valorCents: number) {
       const a = await stripe.subscriptions.retrieve(id);
       const item = a.items.data[0];

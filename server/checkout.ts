@@ -44,7 +44,7 @@ type Deps = {
   requireUser: (req: any, res: Response, next: NextFunction) => any;
   requireMaster: (req: any, res: Response, next: NextFunction) => any;
   supabaseService: SupabaseClient | null;
-  provisionPlan: (tenantId: string, planId: string, by?: string) => Promise<{ planCode: string; status: string }>;
+  provisionPlan: (tenantId: string, planId: string, by?: string, opcoes?: { manterSituacao?: boolean }) => Promise<{ planCode: string; status: string }>;
   publicAppUrl: string;
   /** Cria os agentes do n8n quando uma renovação/troca de plano liga um módulo novo. */
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
@@ -125,7 +125,14 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const cobrador = nomeDoCobrador(pixDaCobranca ?? recorrente);
   /** Taxa do cartão repassada ao cliente (o Pix não paga taxa). */
   const taxaCartao = taxaCartaoDoAmbiente();
-  const recorrencia = createRecorrencia({ db: db!, recorrente, publicAppUrl, catalogo: () => catalogo() });
+  /** Troca de plano de quem já é cliente: só o plano e os módulos mudam; vencimento e cobrança ficam. Módulo novo de agente liga o agente. */
+  const aplicarPlano = async (tenantId: string, planId: string, by?: string) => {
+    const lerModulos = async () => (await db!.from("tenants").select("modules").eq("id", tenantId).maybeSingle()).data?.modules;
+    const antes = acionarModulosNovos ? await lerModulos() : null;
+    await provisionPlan(tenantId, planId, by, { manterSituacao: true });
+    if (acionarModulosNovos && modulosDeAgenteNovos(antes, await lerModulos()).length) await acionarModulosNovos(tenantId).catch((e: any) => console.error("[checkout] agentes da troca de plano:", e?.message));
+  };
+  const recorrencia = createRecorrencia({ db: db!, recorrente, publicAppUrl, catalogo: () => catalogo(), aplicarPlano });
   /** Aviso do Stripe de que o cartão foi confirmado dentro do SPY. Pedido que já não vale (409) não é erro: o Stripe não precisa reenviar. */
   const cartaoConcluido = async (tenantId: string, setupIntentId: string) => {
     try { await recorrencia.concluirCartao(tenantId, setupIntentId); }
@@ -415,6 +422,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
           }).eq("tenant_id", tenantId);
           if (sErr) throw new FulfillError("Erro ao ativar a assinatura.");
           await db!.from("billing_events").insert({ tenant_id: tenantId, type: "payment_confirmed", to_status: "active", amount_cents: o.total_cents, payload: { by, source: "checkout_pix", order: o.id } });
+          if (reuse) await recorrencia.ajusteDoPlanoPago(tenantId).catch(() => {}); // a diferença do plano foi paga junto da renovação
         }
       }
 
@@ -794,7 +802,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!plan) return res.status(400).json({ error: "Sua empresa ainda não tem um plano para renovar. Fale com a gente pelo WhatsApp." });
     const ciclo = cicloValido((sub as any)?.ciclo);
     const itens = reprecificar(itensGravados((sub as any)?.itens), await catalogo());
-    const total = precoDoCiclo(Math.max(0, Number(plan.price_cents) || 0), ciclo) + somaItens(itens, ciclo).recorrente;
+    const ajusteDoPlano = await recorrencia.ajusteDoPlano(me.tenant_id); // diferença de uma subida de plano, cobrada junto da renovação
+    const total = precoDoCiclo(Math.max(0, Number(plan.price_cents) || 0), ciclo) + somaItens(itens, ciclo).recorrente + ajusteDoPlano;
     if (total < 100) return res.status(400).json({ error: "O plano da sua empresa não é cobrado por Pix. Fale com a gente pelo WhatsApp." });
     const dados: any = emp?.value || {};
     const r = await abrirPedido({
@@ -964,6 +973,29 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     await db!.from("billing_events").insert({ tenant_id: eu.tenantId, type: "gateway_webhook", gateway_ref: `cancelamento_desfeito:${Date.now()}`, payload: { action: "cancelamento_desfeito", by: req.user.id } });
     await avisarEquipe("checkout_atencao", "info", "Cliente desistiu do cancelamento", `${eu.nome} desfez o pedido de cancelamento da assinatura.`, [{ label: "Empresa (id)", value: eu.tenantId }]);
     res.json({ ok: true });
+  });
+  /** Troca de plano pelo cliente: lista com o que muda em cada opção, troca (sobe já, desce no fim do período) e desfaz a descida agendada. */
+  router.get("/portal/planos", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.planos(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+  router.post("/portal/plano", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const codigo = String(req.body?.codigo || "").toLowerCase().slice(0, 60);
+    if (!/^[a-z0-9_-]{1,60}$/.test(codigo)) return res.status(400).json({ error: "Escolha um plano." });
+    try {
+      if (await cancelamentoPedido(db!, eu.tenantId)) return res.status(409).json({ error: "Você pediu o cancelamento da assinatura. Mantenha a assinatura antes de trocar de plano." });
+      const r = await recorrencia.trocarPlano(eu.tenantId, codigo, req.user.id);
+      await avisarEquipe("checkout_atencao", "info", r.quando === "agora" ? "Cliente subiu de plano" : "Cliente agendou uma descida de plano",
+        `${eu.nome} ${r.quando === "agora" ? `passou para o plano ${r.nome}${r.ajusteCents ? ` (ajuste de ${brl(r.ajusteCents)} na próxima cobrança)` : ""}` : `agendou a descida para o plano ${r.nome}, que vale no fim do período pago`}.`, [{ label: "Empresa (id)", value: eu.tenantId }]);
+      res.json({ ok: true, ...r });
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+  router.delete("/portal/plano/agendado", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    await recorrencia.desfazerTrocaAgendada(eu.tenantId, req.user.id).then(() => res.json({ ok: true })).catch((e) => falhaDaRecorrencia(res, e));
   });
   /** Fatura em PDF de um Pix em aberto, com QR Code e "copia e cola". */
   router.get("/portal/pix/:id/fatura.pdf", pub, requireUser, async (req: any, res) => {
@@ -1310,7 +1342,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       const stripe = stripeDoServidor();
       // Cartão perto de vencer (só quem paga no cartão pelo Stripe); um problema aqui não atrapalha os avisos de vencimento.
       const cartoes = stripe ? await avisarCartoesVencendo({ db: db!, stripe, enviar: sendPlatformEmail, appUrl: publicAppUrl }).catch((e: any) => { console.error("[checkout] cartão vencendo:", e?.message); return null; }) : null;
-      res.json({ ok: true, ...(await enviarAvisosVencimento()), cartoes });
+      const trocas = await recorrencia.aplicarTrocasAgendadas().catch((e: any) => { console.error("[checkout] trocas agendadas:", e?.message); return null; });
+      res.json({ ok: true, ...(await enviarAvisosVencimento()), cartoes, trocas });
     }
     catch (e: any) { console.error("[checkout] renewal-notices:", e?.message); res.status(500).json({ error: "Erro ao enviar os avisos de vencimento." }); }
   });

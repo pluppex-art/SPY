@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { createCheckoutRouter } from "../../server/checkout.js";
 import { createSaas } from "../../server/saas.js";
-import { asaasBase, asaasDoAmbiente, type CobrancaRecorrente } from "../../server/recorrencia.js";
+import { asaasBase, asaasDoAmbiente, createRecorrencia, type CobrancaRecorrente } from "../../server/recorrencia.js";
 import { banco } from "./bancoDeMentira.js";
 
 const FIM = new Date(Date.now() + 20 * 86_400_000).toISOString();
@@ -38,7 +38,7 @@ async function subir(t: Record<string, any[]>, recorrente: CobrancaRecorrente | 
   const livre = (_r: any, _s: any, next: any) => next();
   const app = express();
   app.use(express.json());
-  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async () => ({ planCode: "x", status: "active" }), publicAppUrl: "https://exemplo.com", recorrente }));
+  app.use("/api/checkout", createCheckoutRouter({ requireUser, requireMaster: livre, supabaseService: db, provisionPlan: async (...a: any[]) => { (globalThis as any).__planos?.push(a); return { planCode: "x", status: "active" }; }, publicAppUrl: "https://exemplo.com", recorrente }));
   const saas = createSaas({ requireUser, requireMaster: livre, supabase: db, supabaseService: db, supabaseUrl: "http://x", supabaseKey: "x", createUserClient: () => db, recorrente });
   app.use("/api/billing", saas.billingRouter);
   const server = app.listen(0);
@@ -399,4 +399,65 @@ test("cancelamento pelo cliente: só o administrador, motivo obrigatório, acess
     assert.equal((await s.chamar("DELETE", "/checkout/portal/cancelamento")).status, 200);
     assert.equal((await s.chamar("GET", "/checkout/portal")).corpo.cancelamento, null);
   } finally { s.fechar(); }
+});
+
+function comPlanos(t: Record<string, any[]>) {
+  t.subscription_plans = [
+    { id: "p1", code: "individual", name: "1 usuário", price_cents: 19700, billing_interval: "monthly", active: true, show_on_site: true, sort_order: 1, limits: { users: 1 } },
+    { id: "p5", code: "autopilot", name: "5 usuários", price_cents: 98500, billing_interval: "monthly", active: true, show_on_site: true, sort_order: 3, limits: { users: 5 }, product_id: "prod5" },
+    { id: "p10", code: "autonomous", name: "10 usuários", price_cents: 197000, billing_interval: "monthly", active: true, show_on_site: true, sort_order: 4, limits: { users: 10 } },
+  ];
+  t.tenant_subscriptions[0].itens = [];
+  return t;
+}
+
+test("troca de plano: subir vale já e a diferença proporcional fica para a próxima cobrança; descer só com vagas e no fim do período", async () => {
+  const t = comPlanos(cenario());
+  (globalThis as any).__planos = [];
+  const s = await subir(t, null);
+  try {
+    assert.equal((await s.chamar("GET", "/checkout/portal/planos", undefined, { "x-usuario": "col" })).status, 403);
+    const v = (await s.chamar("GET", "/checkout/portal/planos")).corpo;
+    assert.equal(v.podeTrocar, true);
+    const por = Object.fromEntries(v.lista.map((p: any) => [p.code, p]));
+    assert.equal(por.autopilot.direcao, "atual");
+    assert.equal(por.autonomous.direcao, "subir");
+    assert.ok(por.autonomous.ajusteCents > 64000 && por.autonomous.ajusteCents < 66500, `ajuste ${por.autonomous.ajusteCents}`); // ~20 de 30 dias da diferença de R$ 985
+    assert.equal(por.individual.direcao, "descer");
+    assert.match(por.individual.impedimento, /2 usuários ativos/); // 2 usuários e o plano de 1 só permite 1
+
+    assert.equal((await s.chamar("POST", "/checkout/portal/plano", { codigo: "autopilot" })).status, 409); // já é o plano
+    assert.equal((await s.chamar("POST", "/checkout/portal/plano", { codigo: "individual" })).status, 409); // sem vaga
+    assert.equal((await s.chamar("POST", "/checkout/portal/plano", { codigo: "x y" })).status, 400);
+    const r = await s.chamar("POST", "/checkout/portal/plano", { codigo: "autonomous" });
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.quando, "agora");
+    assert.deepEqual((globalThis as any).__planos.map((a: any[]) => [a[1], a[3]]), [["p10", { manterSituacao: true }]]);
+    const depois = (await s.chamar("GET", "/checkout/portal/planos")).corpo;
+    assert.ok(depois.ajuste.cents > 64000); // ficou para a próxima cobrança
+  } finally { s.fechar(); delete (globalThis as any).__planos; }
+});
+
+test("descer de plano: fica agendado, pode ser desfeito e a rotina diária aplica quando o período está acabando", async () => {
+  const t = comPlanos(cenario());
+  t.users.find((u) => u.id === "col")!.active = false; // sobra 1 usuário ativo
+  const s = await subir(t, null);
+  try {
+    const r = await s.chamar("POST", "/checkout/portal/plano", { codigo: "individual" });
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.quando, "depois");
+    assert.equal(t.tenant_subscriptions[0].plan_id, "p5"); // nada muda agora
+    assert.equal((await s.chamar("GET", "/checkout/portal/planos")).corpo.agendada.codigo, "individual");
+    assert.equal((await s.chamar("DELETE", "/checkout/portal/plano/agendado")).status, 200);
+    assert.equal((await s.chamar("GET", "/checkout/portal/planos")).corpo.agendada, null);
+    assert.equal((await s.chamar("POST", "/checkout/portal/plano", { codigo: "individual" })).status, 200);
+  } finally { s.fechar(); }
+  const chamadas: any[] = [];
+  const rec = createRecorrencia({ db: banco(t) as any, recorrente: null, publicAppUrl: "https://exemplo.com", catalogo: async () => [], aplicarPlano: async (...a) => { chamadas.push(a); } });
+  assert.equal(await rec.aplicarTrocasAgendadas(), 0); // faltam 20 dias: ainda não
+  t.tenant_subscriptions[0].current_period_end = new Date(Date.now() + 6 * 3600_000).toISOString();
+  assert.equal(await rec.aplicarTrocasAgendadas(), 1);
+  assert.deepEqual(chamadas.map((a) => [a[0], a[1]]), [["cli", "p1"]]);
+  assert.equal(t.app_settings.filter((l) => l.key === "troca_de_plano_agendada").length, 0);
+  assert.equal(await rec.aplicarTrocasAgendadas(), 0); // não aplica duas vezes
 });

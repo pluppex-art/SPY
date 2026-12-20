@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Building2, CalendarClock, CheckCircle2, Copy, CreditCard, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Building2, CalendarClock, CheckCircle2, Copy, CreditCard, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
 import QRCode from "qrcode";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { apiFetch } from "../../lib/apiClient";
@@ -17,6 +17,8 @@ type Portal = {
 type Dados = { nome: string; documento: string; email: string; telefone: string; cep: string; endereco: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string };
 const DADOS_VAZIOS: Dados = { nome: "", documento: "", email: "", telefone: "", cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", uf: "" };
 const MOTIVOS: [string, string][] = [["preco", "O preço não cabe no orçamento"], ["nao_uso", "Não estou usando"], ["faltou_recurso", "Faltou um recurso que eu preciso"], ["troquei_de_ferramenta", "Troquei de ferramenta"], ["empresa_encerrou", "A empresa encerrou"], ["outro", "Outro motivo"]];
+type OpcaoDePlano = { code: string; nome: string; usuarios: number | null; mensalCents: number; direcao: "atual" | "subir" | "descer"; ajusteCents: number; aviso: string; impedimento: string | null };
+type Planos = { podeTrocar: boolean; motivo?: string | null; atual?: string; lista?: OpcaoDePlano[]; agendada?: { nome: string; fim: string | null } | null; ajuste?: { cents: number; para: string } | null };
 type Estado = { disponivel: boolean; ativa: boolean; podeAtivar: boolean; motivo: string | null; valorCents: number; taxaCents?: number; primeiraCobranca: string | null };
 type Pagamento = { id: string; data: string; valorCents: number; pago: boolean; situacao?: "pago" | "recusado" | "reembolsado" };
 
@@ -48,6 +50,8 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
   const [trocando, setTrocando] = useState(false);
   const [qr, setQr] = useState("");
   const [copiado, setCopiado] = useState(false);
+  const [planos, setPlanos] = useState<Planos | null>(null);
+  const [escolhendoPlano, setEscolhendoPlano] = useState(false);
   const [dados, setDados] = useState<Dados>(DADOS_VAZIOS);
   const [editandoDados, setEditandoDados] = useState(false);
   const [cancelando, setCancelando] = useState(false);
@@ -63,6 +67,7 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
     ]);
     setPortal(p); setEstado(e); setPagamentos(h);
     if (p?.dados) setDados(p.dados);
+    setPlanos(await chamar<Planos>("GET", "/portal/planos").catch(() => null));
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -138,6 +143,13 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
       <input value={dados[chave]} onChange={(e) => setDados({ ...dados, [chave]: e.target.value })} className="rounded-xl border border-[var(--color-border-default)] bg-transparent px-3 py-2 text-xs font-normal text-[var(--color-text-primary)]" />
     </label>
   );
+
+  const trocarPlano = async (o: OpcaoDePlano) => {
+    const ok = await confirmDialog({ title: o.direcao === "subir" ? `Subir para ${o.nome}` : `Descer para ${o.nome}`, description: `${o.nome}: ${formatBRLCentavos(o.mensalCents)} por mês. ${o.aviso}`, confirmText: o.direcao === "subir" ? "Subir de plano" : "Agendar descida", cancelText: "Voltar", variant: "success" });
+    if (!ok) return;
+    await rodar("plano", async () => { await chamar("POST", "/portal/plano", { codigo: o.code }); setEscolhendoPlano(false); await carregar(); });
+  };
+  const desfazerDescida = () => rodar("plano-desfazer", async () => { await chamar("DELETE", "/portal/plano/agendado"); await carregar(); });
 
   const sit = ROTULO[portal.situacao ?? "em_dia"];
   const card = "rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-4";
@@ -251,6 +263,42 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
             {...(trocando ? { rotuloBotao: "Salvar novo cartão" } : {})} classeBotao={primario} classeBotaoSecundario={secundario} classeErro="mt-1 text-xs font-bold text-danger" />
         )}
       </div>
+
+      {/* Plano */}
+      {planos?.lista && (
+        <div className={card}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className={titulo}><ArrowUp className="w-4 h-4" aria-hidden="true" /> Meu plano</h3>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                {planos.agendada ? `Descida para ${planos.agendada.nome} agendada${planos.agendada.fim ? ` para ${diaCurto(planos.agendada.fim)}` : ""}. Até lá você continua no plano atual.`
+                  : planos.ajuste?.cents ? `Você subiu para ${planos.ajuste.para}. A diferença de ${formatBRLCentavos(planos.ajuste.cents)} entra na sua próxima cobrança.`
+                  : planos.podeTrocar ? "Precisa de mais (ou menos) usuários? Suba na hora ou desça no fim do período." : planos.motivo}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {planos.agendada && <button type="button" disabled={!!ocupado} onClick={() => void desfazerDescida()} className={secundario}>{giro("plano-desfazer")} Manter o plano atual</button>}
+              {planos.podeTrocar && !escolhendoPlano && <button type="button" onClick={() => setEscolhendoPlano(true)} className={primario}>Mudar de plano</button>}
+            </div>
+          </div>
+          {escolhendoPlano && (
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {planos.lista.map((o) => (
+                <li key={o.code} className={`flex flex-col gap-1.5 rounded-xl border p-3 ${o.direcao === "atual" ? "border-[var(--color-primary-blue)]" : "border-[var(--color-border-default)]"}`}>
+                  <p className="text-sm font-black text-[var(--color-text-primary)]">{o.nome}</p>
+                  <p className="text-xs text-[var(--color-text-primary)]"><strong>{formatBRLCentavos(o.mensalCents)}</strong> por mês</p>
+                  {o.direcao === "atual" ? <span className="text-[11px] font-bold text-[var(--color-primary-blue)]">Seu plano atual</span> : o.impedimento ? <p className="text-[11px] text-danger">{o.impedimento}</p> : (
+                    <button type="button" disabled={!!ocupado} onClick={() => void trocarPlano(o)} className={o.direcao === "subir" ? primario : secundario}>
+                      {giro("plano")} {o.direcao === "subir" ? <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />} {o.direcao === "subir" ? "Subir" : "Descer"}
+                    </button>
+                  )}
+                </li>
+              ))}
+              <li className="sm:col-span-2 xl:col-span-4"><button type="button" onClick={() => setEscolhendoPlano(false)} className="text-xs underline text-[var(--color-text-muted)]">Fechar</button></li>
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Dados de cobrança */}
       <div className={card}>

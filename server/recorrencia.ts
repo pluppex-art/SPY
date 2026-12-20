@@ -9,7 +9,7 @@ import { contextoDoDocumento } from "./reciboDaAssinatura.js";
 import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
 import axios from "axios";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cicloValido, itensGravados, precoDoCiclo, reprecificar, somaItens, type ItemVenda } from "../src/lib/catalogoSpy.js";
+import { cicloValido, itensGravados, precoDoCiclo, proporcional, reprecificar, somaItens, type ItemVenda } from "../src/lib/catalogoSpy.js";
 
 const sandbox = (env: NodeJS.ProcessEnv) => env.ASAAS_ENV === "sandbox";
 export const asaasBase = (env: NodeJS.ProcessEnv = process.env) => (sandbox(env) ? "https://api-sandbox.asaas.com/v3" : "https://api.asaas.com/v3");
@@ -39,6 +39,8 @@ export interface CobrancaRecorrente {
   portal?(clienteId: string, voltarUrl: string): Promise<string>;
   /** Cartão que está valendo para a cobrança (bandeira, final e validade). null = não achou. */
   cartaoAtual?(clienteId: string): Promise<{ rotulo: string; validade: string } | null>;
+  /** Soma um valor avulso (ex.: diferença de uma troca de plano) à próxima fatura do cliente. */
+  ajusteNaProximaFatura?(clienteId: string, centavos: number, descricao: string): Promise<void>;
 }
 
 /** null = recorrência desligada. Exige a chave E o token do webhook: sem o aviso do Asaas o pagamento não seria baixado. */
@@ -67,7 +69,7 @@ export class ErroDeRecorrencia extends Error { constructor(msg: string, public s
 
 const diaEmSaoPaulo = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
-export function createRecorrencia(deps: { db: SupabaseClient; recorrente: CobrancaRecorrente | null; publicAppUrl: string; catalogo: () => Promise<ItemVenda[]> }) {
+export function createRecorrencia(deps: { db: SupabaseClient; recorrente: CobrancaRecorrente | null; publicAppUrl: string; catalogo: () => Promise<ItemVenda[]>; /** Aplica o plano na empresa sem mexer no vencimento nem na cobrança. */ aplicarPlano?: (tenantId: string, planId: string, by?: string) => Promise<unknown> }) {
   const { db, recorrente } = deps;
   const gw = recorrente?.nome ?? "asaas";
   const quem = gw === "stripe" ? "O Stripe" : "O Asaas";
@@ -306,7 +308,132 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     };
   }
 
-  return { portal, estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
+  // ── Troca de plano pelo próprio cliente ─────────────────────────────────────────────
+  const CHAVE_AJUSTE = "ajuste_de_plano";
+  const CHAVE_AGENDADA = "troca_de_plano_agendada";
+  const diaBr = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)) : "");
+  const lerAjuste = async (tenantId: string, chave: string) => {
+    const { data } = await db.from("app_settings").select("value").eq("tenant_id", tenantId).eq("key", chave).maybeSingle();
+    const v: any = (data as any)?.value;
+    return v && typeof v === "object" && Object.keys(v).length ? v : null;
+  };
+  const apagarChave = (tenantId: string, chave: string) => db.from("app_settings").delete().eq("tenant_id", tenantId).eq("key", chave);
+
+  async function usuariosAtivos(tenantId: string): Promise<number> {
+    const { data } = await db.from("users").select("id,active").eq("tenant_id", tenantId);
+    return ((data as any[]) || []).filter((u) => u.active !== false).length;
+  }
+
+  /** Planos que o cliente pode escolher, com o que muda em cada um (valor, quando vale, bloqueios). */
+  async function planos(tenantId: string) {
+    const { sub, plan } = await carregar(tenantId);
+    if (!sub || !plan) return { podeTrocar: false as const, motivo: "Sua empresa ainda não tem uma assinatura cadastrada. Fale com a gente." };
+    const ciclo = cicloValido(sub.ciclo);
+    const fim: string | null = (sub.status === "trial" ? sub.trial_ends_at : sub.current_period_end) ?? null;
+    let bloqueio: string | null = null;
+    if (["suspended", "canceled"].includes(sub.status)) bloqueio = "Sua assinatura está suspensa ou cancelada. Renove primeiro.";
+    else if (sub.status === "past_due") bloqueio = "Há um pagamento em atraso. Regularize antes de trocar de plano.";
+    const { data } = await db.from("subscription_plans").select("id,code,name,price_cents,limits,tagline,sort_order").eq("active", true).eq("show_on_site", true).order("sort_order").order("price_cents");
+    const itens = reprecificar(itensGravados(sub.itens), await deps.catalogo());
+    const extras = somaItens(itens, ciclo).recorrente;
+    const usuarios = await usuariosAtivos(tenantId);
+    const automatica = String(sub.gateway || "manual").toLowerCase() === gw && !!sub.gateway_subscription_id && !!recorrente;
+    const atualCiclo = precoDoCiclo(Math.max(0, Number(plan.price_cents) || 0), ciclo);
+    const emTeste = sub.status === "trial";
+    const lista = ((data as any[]) || []).map((p) => {
+      const novoCiclo = precoDoCiclo(Math.max(0, Number(p.price_cents) || 0), ciclo);
+      const limite = Number(p.limits?.users) > 0 ? Number(p.limits.users) : null;
+      const atual = p.id === plan.id;
+      const direcao = atual ? "atual" : novoCiclo > atualCiclo ? "subir" : "descer";
+      let ajusteCents = 0, aviso = "", impedimento: string | null = null;
+      if (direcao === "subir") {
+        ajusteCents = emTeste ? 0 : proporcional(novoCiclo - atualCiclo, fim, ciclo);
+        if (ajusteCents > 0 && automatica && ciclo === "monthly") ajusteCents += taxaDe(ajusteCents);
+        aviso = emTeste ? "Vale agora. Você ainda está no teste, então nada é cobrado a mais."
+          : ajusteCents > 0 ? `Vale agora. A diferença deste período (${(ajusteCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}) entra na sua próxima cobrança.` : "Vale agora, sem custo a mais neste período.";
+      } else if (direcao === "descer") {
+        aviso = `Vale a partir de ${diaBr(fim) || "o fim do período pago"}, quando termina o que você já pagou. Sem reembolso do período atual.`;
+        if (limite !== null && usuarios > limite) impedimento = `Você tem ${usuarios} usuários ativos e este plano permite ${limite}. Desative usuários antes de descer.`;
+      }
+      return { code: String(p.code), nome: String(p.name), usuarios: limite, mensalCents: novoCiclo + extras, planoCents: novoCiclo, direcao, ajusteCents, aviso, impedimento };
+    });
+    return {
+      podeTrocar: !bloqueio as boolean, motivo: bloqueio, atual: String(plan.code), ciclo, venceEm: fim, usuariosAtivos: usuarios, lista,
+      agendada: await lerAjuste(tenantId, CHAVE_AGENDADA), ajuste: await lerAjuste(tenantId, CHAVE_AJUSTE),
+    };
+  }
+
+  async function trocarPlano(tenantId: string, codigo: string, by: string) {
+    if (!deps.aplicarPlano) throw new ErroDeRecorrencia("A troca de plano não está disponível.", 503);
+    const v: any = await planos(tenantId);
+    if (!v.podeTrocar) throw new ErroDeRecorrencia(v.motivo || "Não é possível trocar de plano agora.");
+    const alvo = (v.lista as any[]).find((p) => p.code === codigo);
+    if (!alvo) throw new ErroDeRecorrencia("Plano não encontrado.", 404);
+    if (alvo.direcao === "atual") throw new ErroDeRecorrencia("Este já é o seu plano.");
+    if (alvo.impedimento) throw new ErroDeRecorrencia(alvo.impedimento);
+    const { data: linha } = await db.from("subscription_plans").select("id,name").eq("code", codigo).maybeSingle();
+    const planoId = String((linha as any)?.id || "");
+    if (!planoId) throw new ErroDeRecorrencia("Plano não encontrado.", 404);
+    const { sub, plan } = await carregar(tenantId);
+    const registrar = (action: string, extra: Record<string, unknown>) => db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `${action}:${Date.now()}`, payload: { action, by, de: plan?.code, para: codigo, ...extra } });
+
+    if (alvo.direcao === "descer") {
+      await db.from("app_settings").upsert({ tenant_id: tenantId, key: CHAVE_AGENDADA, value: { codigo, planoId, nome: alvo.nome, fim: v.venceEm, em: new Date().toISOString() } }, { onConflict: "tenant_id,key" });
+      await registrar("troca_de_plano_agendada", { fim: v.venceEm });
+      return { quando: "depois" as const, nome: alvo.nome, fim: v.venceEm as string | null, ajusteCents: 0 };
+    }
+    // Subir: vale já. Se havia uma descida marcada, ela deixa de valer.
+    await deps.aplicarPlano(tenantId, planoId, by);
+    await apagarChave(tenantId, CHAVE_AGENDADA);
+    const automatica = String(sub?.gateway || "manual").toLowerCase() === gw && !!sub?.gateway_subscription_id && !!recorrente;
+    let ajusteFeito = false;
+    if (automatica) {
+      await atualizarValor(tenantId); // as próximas cobranças já saem no valor do plano novo
+      if (alvo.ajusteCents > 0 && recorrente?.ajusteNaProximaFatura && sub.gateway_customer_id) {
+        try { await recorrente.ajusteNaProximaFatura(String(sub.gateway_customer_id), alvo.ajusteCents, `Ajuste de plano: ${plan?.name} para ${alvo.nome}`); ajusteFeito = true; }
+        catch (err: any) { console.error("[recorrencia] ajuste de plano:", err?.message); }
+      }
+    }
+    if (alvo.ajusteCents > 0 && !ajusteFeito) {
+      const antes = await lerAjuste(tenantId, CHAVE_AJUSTE);
+      await db.from("app_settings").upsert({ tenant_id: tenantId, key: CHAVE_AJUSTE, value: { cents: (Number(antes?.cents) || 0) + alvo.ajusteCents, para: alvo.nome, em: new Date().toISOString() } }, { onConflict: "tenant_id,key" });
+    }
+    await registrar("plano_alterado", { ajusteCents: alvo.ajusteCents });
+    return { quando: "agora" as const, nome: alvo.nome, fim: null, ajusteCents: alvo.ajusteCents };
+  }
+
+  async function desfazerTrocaAgendada(tenantId: string, by: string) {
+    if (!(await lerAjuste(tenantId, CHAVE_AGENDADA))) return;
+    await apagarChave(tenantId, CHAVE_AGENDADA);
+    await db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `troca_de_plano_desfeita:${Date.now()}`, payload: { action: "troca_de_plano_desfeita", by } });
+  }
+
+  /** Rotina diária: põe em vigor as descidas de plano cujo período pago está acabando (1 dia antes, para a renovação já sair no valor novo). */
+  async function aplicarTrocasAgendadas(): Promise<number> {
+    if (!deps.aplicarPlano) return 0;
+    const { data } = await db.from("app_settings").select("tenant_id,value").eq("key", CHAVE_AGENDADA);
+    let feitas = 0;
+    for (const l of ((data as any[]) || [])) {
+      const v = l.value || {};
+      const { sub } = await carregar(String(l.tenant_id));
+      const fim = new Date(sub?.current_period_end || v.fim || 0).getTime();
+      if (!sub || !v.planoId || !(fim > 0) || fim - Date.now() > 86_400_000) continue;
+      try {
+        await deps.aplicarPlano(String(l.tenant_id), String(v.planoId), undefined);
+        await apagarChave(String(l.tenant_id), CHAVE_AGENDADA);
+        await atualizarValor(String(l.tenant_id)); // no cartão automático, a renovação já sai no valor novo
+        await db.from("billing_events").insert({ tenant_id: l.tenant_id, type: "gateway_webhook", gateway_ref: `troca_de_plano_aplicada:${Date.now()}`, payload: { action: "troca_de_plano_aplicada", para: v.codigo } });
+        feitas++;
+      } catch (e: any) { console.error("[recorrencia] troca agendada:", e?.message); }
+    }
+    return feitas;
+  }
+
+  /** Valor avulso a somar à próxima cobrança por Pix (diferença de um plano que subiu). */
+  async function ajusteDoPlano(tenantId: string): Promise<number> { return Math.max(0, Number((await lerAjuste(tenantId, CHAVE_AJUSTE))?.cents) || 0); }
+  async function ajusteDoPlanoPago(tenantId: string) { await apagarChave(tenantId, CHAVE_AJUSTE); }
+
+  return { planos, trocarPlano, desfazerTrocaAgendada, aplicarTrocasAgendadas, ajusteDoPlano, ajusteDoPlanoPago, portal, estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
 }
 
 /**
