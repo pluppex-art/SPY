@@ -15,7 +15,7 @@ export interface OutgoingEmail {
   html?: string;
   text?: string;
   /** Imagens embutidas (CID) — ex.: a logo do SPY nos e-mails com layout. */
-  attachments?: { filename: string; content: Buffer; cid: string; contentType: string; contentDisposition: "inline" }[];
+  attachments?: ({ filename: string; content: Buffer; cid: string; contentType: string; contentDisposition: "inline" } | { filename: string; content: Buffer; contentType: string; contentDisposition?: "attachment" })[];
 }
 
 /**

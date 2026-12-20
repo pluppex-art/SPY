@@ -5,6 +5,8 @@
 //  - Sem ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN no servidor, nada disso aparece.
 // Como configurar: docs/asaas-recorrencia.md.
 
+import { contextoDoDocumento } from "./reciboDaAssinatura.js";
+import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
 import axios from "axios";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cicloValido, itensGravados, precoDoCiclo, reprecificar, somaItens, type ItemVenda } from "../src/lib/catalogoSpy.js";
@@ -12,27 +14,33 @@ import { cicloValido, itensGravados, precoDoCiclo, reprecificar, somaItens, type
 const sandbox = (env: NodeJS.ProcessEnv) => env.ASAAS_ENV === "sandbox";
 export const asaasBase = (env: NodeJS.ProcessEnv = process.env) => (sandbox(env) ? "https://api-sandbox.asaas.com/v3" : "https://api.asaas.com/v3");
 
-export interface AssinaturaAsaas { id: string; customer?: string | null; checkoutSession?: string | null; externalReference?: string | null; deleted?: boolean }
+export interface AssinaturaCobranca { id: string; customer?: string | null; checkoutSession?: string | null; externalReference?: string | null; deleted?: boolean }
 /** Cartão digitado dentro da tela do SPY (Stripe): o cartão vai direto ao Stripe, o SPY só recebe a confirmação. */
 export interface CartaoNoSite {
   chavePublica: string;
   abrir(c: { tenantId: string; nome: string; email: string }): Promise<{ clientSecret: string }>;
   /** Confere que o cartão foi confirmado para esta empresa e cria a assinatura (primeira cobrança em `primeiraCobranca`). */
-  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
+  /** Novo cartão para quem já paga: abre o formulário ligado ao cliente da assinatura. */
+  trocarAbrir?(c: { tenantId: string; clienteId: string }): Promise<{ clientSecret: string }>;
+  /** Confere que o cartão novo é deste cliente e passa a cobrar nele. */
+  trocarConcluir?(setupIntentId: string, c: { tenantId: string; clienteId: string; assinaturaId: string }): Promise<void>;
+  ativar(setupIntentId: string, c: { tenantId: string; valorCents: number; primeiraCobranca: string; descricao: string; referencia?: string; planoCodigo?: string }): Promise<{ subscriptionId: string; customerId: string | null }>;
 }
-export interface AsaasApi {
+export interface CobrancaRecorrente {
   cartaoNoSite?: CartaoNoSite;
   /** Quem cobra (vai em tenant_subscriptions.gateway); sem informar, é o Asaas. */
   nome?: "asaas" | "stripe";
   criarCheckout(corpo: Record<string, unknown>): Promise<{ id: string; link: string }>;
-  assinatura(id: string): Promise<AssinaturaAsaas>;
+  assinatura(id: string): Promise<AssinaturaCobranca>;
   cancelar(id: string): Promise<void>;
   /** Vale também para a cobrança já gerada e ainda não paga. */
   atualizarValor(id: string, valorCents: number): Promise<void>;
+  /** Página do cliente no Stripe (faturas e cartão). Devolve o endereço; `voltarUrl` é para onde ele volta. */
+  portal?(clienteId: string, voltarUrl: string): Promise<string>;
 }
 
 /** null = recorrência desligada. Exige a chave E o token do webhook: sem o aviso do Asaas o pagamento não seria baixado. */
-export function asaasDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasApi | null {
+export function asaasDoAmbiente(env: NodeJS.ProcessEnv = process.env): CobrancaRecorrente | null {
   if (!env.ASAAS_API_KEY || !env.ASAAS_WEBHOOK_TOKEN) return null;
   const http = axios.create({ baseURL: asaasBase(env), timeout: 20_000, headers: { access_token: env.ASAAS_API_KEY, "Content-Type": "application/json", "User-Agent": "spy-crm" } });
   const caminho = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;
@@ -43,7 +51,7 @@ export function asaasDoAmbiente(env: NodeJS.ProcessEnv = process.env): AsaasApi 
       if (!data?.id) throw new Error("Asaas não devolveu o checkout.");
       return { id: String(data.id), link: String(link) };
     },
-    async assinatura(id) { return (await http.get(caminho(id))).data as AssinaturaAsaas; },
+    async assinatura(id) { return (await http.get(caminho(id))).data as AssinaturaCobranca; },
     async cancelar(id) { await http.delete(caminho(id)); },
     async atualizarValor(id, valorCents) { await http.put(caminho(id), { value: valorCents / 100, updatePendingPayments: true }); },
   };
@@ -57,13 +65,16 @@ export class ErroDeRecorrencia extends Error { constructor(msg: string, public s
 
 const diaEmSaoPaulo = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
-export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | null; publicAppUrl: string; catalogo: () => Promise<ItemVenda[]> }) {
-  const { db, asaas } = deps;
-  const gw = asaas?.nome ?? "asaas";
+export function createRecorrencia(deps: { db: SupabaseClient; recorrente: CobrancaRecorrente | null; publicAppUrl: string; catalogo: () => Promise<ItemVenda[]> }) {
+  const { db, recorrente } = deps;
+  const gw = recorrente?.nome ?? "asaas";
   const quem = gw === "stripe" ? "O Stripe" : "O Asaas";
+  // A mensalidade no cartão (Stripe) leva a taxa do cartão repassada ao cliente; o valor do plano segue sem ela.
+  const taxa = taxaCartaoDoAmbiente();
+  const taxaDe = (baseCents: number) => (gw === "stripe" ? taxaDoCartaoCents(baseCents, taxa) : 0);
 
   async function carregar(tenantId: string) {
-    const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
+    const { data } = await db.from("tenant_subscriptions").select("status,gateway,gateway_subscription_id,gateway_customer_id,ciclo,itens,current_period_end,trial_ends_at,plan:subscription_plans(*)").eq("tenant_id", tenantId).maybeSingle();
     const sub: any = data;
     const plan: any = Array.isArray(sub?.plan) ? sub.plan[0] : sub?.plan;
     return { sub, plan };
@@ -76,20 +87,22 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
 
   /** O que a tela mostra: se existe, se está ligada, quanto e quando seria a primeira cobrança. */
   async function estado(tenantId: string) {
-    const base = { disponivel: !!asaas, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, primeiraCobranca: null as string | null };
-    if (!asaas) return base;
+    const base = { disponivel: !!recorrente, ativa: false, podeAtivar: false, motivo: null as string | null, valorCents: 0, taxaCents: 0, primeiraCobranca: null as string | null, portal: false };
+    if (!recorrente) return base;
     const { sub, plan } = await carregar(tenantId);
     if (!sub || !plan) return { ...base, motivo: "Sua empresa ainda não tem uma assinatura cadastrada. Fale com a gente." };
-    const valorCents = await mensalidade(sub, plan);
+    const mensal = await mensalidade(sub, plan);
+    const taxaCents = taxaDe(mensal);
+    const valorCents = mensal + taxaCents;
     const gateway = String(sub.gateway || "manual").toLowerCase();
-    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents };
-    const nao = (motivo: string) => ({ ...base, valorCents, motivo });
+    if (gateway === gw && sub.gateway_subscription_id) return { ...base, ativa: true, valorCents, taxaCents, portal: !!(recorrente.portal && sub.gateway_customer_id) };
+    const nao = (motivo: string) => ({ ...base, valorCents, taxaCents, motivo });
     if (gateway !== "manual") return nao("Sua cobrança é feita por outro meio. Fale com a gente para trocar.");
     if (cicloValido(sub.ciclo) === "yearly") return nao("A cobrança automática vale para o plano mensal. O seu é anual.");
     if (!["active", "trial", "past_due"].includes(sub.status)) return nao("Sua assinatura está suspensa ou cancelada. Renove primeiro.");
-    if (valorCents < 100) return nao("Seu plano não tem mensalidade a cobrar.");
+    if (mensal < 100) return nao("Seu plano não tem mensalidade a cobrar.");
     const fim = new Date((sub.status === "trial" ? sub.trial_ends_at : sub.current_period_end) || 0).getTime();
-    return { ...base, podeAtivar: true, valorCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
+    return { ...base, podeAtivar: true, valorCents, taxaCents, primeiraCobranca: diaEmSaoPaulo(new Date(Math.max(Date.now(), fim || 0))) };
   }
 
   /** Quem paga a empresa (administrador), para o cadastro do cartão. */
@@ -104,14 +117,14 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   /** Abre a página do cartão (Asaas/Stripe hospedado) ou, no Stripe com chave pública, o formulário dentro do SPY. `voltar` é um caminho do próprio SPY. */
   async function iniciar(tenantId: string, voltar: string): Promise<{ url: string } | CartaoAberto> {
     const e = await estado(tenantId);
-    if (!asaas) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
+    if (!recorrente) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
     if (e.ativa) throw new ErroDeRecorrencia("A cobrança automática já está ligada.");
     if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
     const { plan } = await carregar(tenantId);
-    if (asaas.cartaoNoSite) {
+    if (recorrente.cartaoNoSite) {
       try {
-        const { clientSecret } = await asaas.cartaoNoSite.abrir({ tenantId, ...(await pagador(tenantId)) });
-        return { clientSecret, chavePublica: asaas.cartaoNoSite.chavePublica, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca! };
+        const { clientSecret } = await recorrente.cartaoNoSite.abrir({ tenantId, ...(await pagador(tenantId)) });
+        return { clientSecret, chavePublica: recorrente.cartaoNoSite.chavePublica, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca! };
       } catch (err: any) {
         console.error("[recorrencia] cartão no site:", err?.message);
         throw new ErroDeRecorrencia("Não foi possível abrir o cadastro do cartão. Tente de novo ou fale com a gente.", 502);
@@ -120,7 +133,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     const url = `${deps.publicAppUrl}${voltar}`;
     let criado: { id: string; link: string };
     try {
-      criado = await asaas.criarCheckout({
+      criado = await recorrente.criarCheckout({
         billingTypes: ["CREDIT_CARD"], chargeTypes: ["RECURRENT"], minutesToExpire: 60, externalReference: tenantId,
         callback: { successUrl: `${url}${voltar.includes("?") ? "&" : "?"}cartao=ok`, cancelUrl: url, expiredUrl: url },
         items: [{ name: "Assinatura SPY", description: `Mensalidade do plano de ${plan.name}`.slice(0, 150), quantity: 1, value: e.valorCents / 100, imageBase64: LOGO }],
@@ -138,15 +151,15 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   }
 
   /** O cartão foi confirmado no formulário: cria a assinatura e liga à empresa. Pode vir duas vezes (tela e aviso): a segunda não faz nada. */
-  async function concluirCartao(tenantId: string, setupIntentId: string): Promise<{ ok: true }> {
-    const cartao = asaas?.cartaoNoSite;
+  async function concluirCartao(tenantId: string, setupIntentId: string, referencia?: string): Promise<{ ok: true }> {
+    const cartao = recorrente?.cartaoNoSite;
     if (!cartao) throw new ErroDeRecorrencia("A cobrança automática ainda não está disponível.", 503);
     const e = await estado(tenantId);
     if (e.ativa) return { ok: true };
     if (!e.podeAtivar) throw new ErroDeRecorrencia(e.motivo || "Não foi possível ligar a cobrança automática.");
     const { plan } = await carregar(tenantId);
     let feito: { subscriptionId: string; customerId: string | null };
-    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150) }); }
+    try { feito = await cartao.ativar(setupIntentId, { tenantId, valorCents: e.valorCents, primeiraCobranca: e.primeiraCobranca!, descricao: `Mensalidade do plano de ${plan.name}`.slice(0, 150), referencia, planoCodigo: plan.code ? String(plan.code) : undefined }); }
     catch (err: any) {
       console.error("[recorrencia] ativar cartão:", err?.message);
       throw new ErroDeRecorrencia("Não foi possível confirmar o cartão. Tente de novo ou fale com a gente.", 502);
@@ -158,7 +171,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   }
 
   async function cancelar(tenantId: string, por: string) {
-    if (!asaas) throw new ErroDeRecorrencia("A cobrança automática não está disponível. Fale com a gente.", 503);
+    if (!recorrente) throw new ErroDeRecorrencia("A cobrança automática não está disponível. Fale com a gente.", 503);
     const { sub } = await carregar(tenantId);
     const id = sub?.gateway === gw ? String(sub.gateway_subscription_id || "") : "";
     if (!id) throw new ErroDeRecorrencia("Não há cobrança automática ligada.");
@@ -166,7 +179,7 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
     const trocar = (gateway: string, gid: string | null) => db.from("tenant_subscriptions").update({ gateway, gateway_subscription_id: gid, updated_at: new Date().toISOString() }).eq("tenant_id", tenantId);
     const { error } = await trocar("manual", null);
     if (error) throw new ErroDeRecorrencia("Não foi possível cancelar. Tente de novo.", 500);
-    try { await asaas.cancelar(id); }
+    try { await recorrente.cancelar(id); }
     catch (err: any) {
       console.error("[recorrencia] cancelar:", err?.response?.data || err?.message);
       await trocar(gw, id);
@@ -179,21 +192,87 @@ export function createRecorrencia(deps: { db: SupabaseClient; asaas: AsaasApi | 
   async function atualizarValor(tenantId: string): Promise<{ ok: boolean; valorCents: number } | null> {
     const { sub, plan } = await carregar(tenantId);
     if (!sub || !plan || sub.gateway !== gw || !sub.gateway_subscription_id) return null;
-    const valorCents = await mensalidade(sub, plan);
-    if (!asaas) return { ok: false, valorCents };
-    try { await asaas.atualizarValor(String(sub.gateway_subscription_id), valorCents); return { ok: true, valorCents }; }
+    const mensal = await mensalidade(sub, plan);
+    const valorCents = mensal + taxaDe(mensal);
+    if (!recorrente) return { ok: false, valorCents };
+    try { await recorrente.atualizarValor(String(sub.gateway_subscription_id), valorCents); return { ok: true, valorCents }; }
     catch (err: any) { console.error("[recorrencia] valor:", err?.response?.data || err?.message); return { ok: false, valorCents }; }
   }
 
-  return { estado, iniciar, concluirCartao, cancelar, atualizarValor };
+  /** Abre o portal do cliente no Stripe: só para quem já paga no cartão por ele. `voltar` é um caminho do próprio SPY. */
+  async function abrirPortal(tenantId: string, voltar: string): Promise<{ url: string }> {
+    if (!recorrente?.portal) throw new ErroDeRecorrencia("O portal de pagamento não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    if (!cliente) throw new ErroDeRecorrencia("Ainda não há cartão cadastrado para abrir o portal.", 409);
+    try { return { url: await recorrente.portal(cliente, `${deps.publicAppUrl}${voltar}`) }; }
+    catch (err: any) {
+      console.error("[recorrencia] portal:", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível abrir o portal agora. Tente de novo em instantes.", 502);
+    }
+  }
+
+  /** Abre o formulário do cartão novo (quem já paga no cartão). */
+  async function abrirTrocaDeCartao(tenantId: string): Promise<{ clientSecret: string; chavePublica: string }> {
+    const cartao = recorrente?.cartaoNoSite;
+    if (!cartao?.trocarAbrir) throw new ErroDeRecorrencia("A troca de cartão não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    if (!cliente || !sub?.gateway_subscription_id) throw new ErroDeRecorrencia("Ainda não há cobrança automática no cartão.", 409);
+    try { return { ...(await cartao.trocarAbrir({ tenantId, clienteId: cliente })), chavePublica: cartao.chavePublica }; }
+    catch (err: any) {
+      console.error("[recorrencia] trocar cartão (abrir):", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível abrir o cadastro do cartão. Tente de novo em instantes.", 502);
+    }
+  }
+
+  async function concluirTrocaDeCartao(tenantId: string, setupIntentId: string): Promise<{ ok: true }> {
+    const cartao = recorrente?.cartaoNoSite;
+    if (!cartao?.trocarConcluir) throw new ErroDeRecorrencia("A troca de cartão não está disponível.", 503);
+    const { sub } = await carregar(tenantId);
+    const cliente = sub?.gateway === gw ? String(sub.gateway_customer_id || "") : "";
+    const assinaturaId = String(sub?.gateway_subscription_id || "");
+    if (!cliente || !assinaturaId) throw new ErroDeRecorrencia("Ainda não há cobrança automática no cartão.", 409);
+    try { await cartao.trocarConcluir(setupIntentId, { tenantId, clienteId: cliente, assinaturaId }); }
+    catch (err: any) {
+      console.error("[recorrencia] trocar cartão (concluir):", err?.message);
+      throw new ErroDeRecorrencia("Não foi possível confirmar o cartão novo. Tente de novo ou fale com a gente.", 502);
+    }
+    await db.from("billing_events").insert({ tenant_id: tenantId, type: "gateway_webhook", gateway_ref: `troca:${setupIntentId}`, payload: { action: "cartao_trocado" } });
+    return { ok: true };
+  }
+
+  /** Pagamentos da mensalidade (confirmados ou recusados), do mais novo para o mais antigo. */
+  async function pagamentos(tenantId: string) {
+    const { data } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref").eq("tenant_id", tenantId)
+      .in("type", ["payment_confirmed", "payment_overdue", "refund"]).order("created_at", { ascending: false }).limit(60);
+    return ((data as any[]) || []).map((e) => ({
+      id: String(e.id), data: String(e.created_at), valorCents: Number(e.amount_cents) || 0, pago: e.type === "payment_confirmed",
+      situacao: e.type === "refund" ? "reembolsado" : e.type === "payment_confirmed" ? "pago" : "recusado",
+    }));
+  }
+
+  /** Dados do recibo de um pagamento confirmado desta empresa; null se não for dela. */
+  async function dadosDoRecibo(tenantId: string, eventoId: string, tipo: "payment_confirmed" | "payment_overdue" | "refund" = "payment_confirmed") {
+    const { data: e } = await db.from("billing_events").select("id,type,amount_cents,created_at,gateway_ref,payload").eq("tenant_id", tenantId).eq("id", eventoId).maybeSingle();
+    const ev: any = e;
+    if (!ev || ev.type !== tipo) return null;
+    const [ctx, { sub, plan }] = await Promise.all([contextoDoDocumento(db, tenantId), carregar(tenantId)]);
+    return {
+      ...ctx, id: String(ev.id), cartao: String(ev.payload?.cartao || ev.payload?.recusa?.cartao || ""), motivo: String(ev.payload?.recusa?.motivo || ""), proximaTentativa: ev.payload?.recusa?.proxima ? String(ev.payload.recusa.proxima) : undefined, pagamentoOriginal: ev.payload?.pagamentoOriginal ? String(ev.payload.pagamentoOriginal) : undefined, plano: String(plan?.name || "SPY"), valorCents: Number(ev.amount_cents) || 0,
+      pagoEm: String(ev.created_at), forma: sub?.gateway === "stripe" || sub?.gateway === "asaas" ? "Cartão de crédito" : "Pix", referencia: String(ev.payload?.paymentId || ev.payload?.chargeId || ev.gateway_ref || ev.id),
+    };
+  }
+
+  return { estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
 }
 
 /**
  * Aviso do Asaas sobre uma assinatura que o SPY ainda não conhece: se ela nasceu de um checkout nosso, liga à empresa.
  * Uma segunda assinatura para quem já tem uma é cancelada, para não cobrar em dobro. Erro de rede sobe (o Asaas reenvia).
  */
-export async function vincularAssinaturaAsaas(db: SupabaseClient, asaas: AsaasApi, subId: string): Promise<boolean> {
-  const a = await asaas.assinatura(subId);
+export async function vincularAssinatura(db: SupabaseClient, recorrente: CobrancaRecorrente, subId: string): Promise<boolean> {
+  const a = await recorrente.assinatura(subId);
   if (!a || a.deleted) return false;
   const { data: abertos } = await db.from("app_settings").select("tenant_id,value").eq("key", CHAVE);
   const dono: any = (abertos || []).find((r: any) => !!a.checkoutSession && r.value?.checkouts?.includes(a.checkoutSession))
@@ -202,10 +281,10 @@ export async function vincularAssinaturaAsaas(db: SupabaseClient, asaas: AsaasAp
   const { data } = await db.from("tenant_subscriptions").select("gateway,gateway_subscription_id").eq("tenant_id", dono.tenant_id).maybeSingle();
   const sub: any = data;
   if (!sub) return false;
-  const nome = asaas.nome ?? "asaas";
+  const nome = recorrente.nome ?? "asaas";
   if (sub.gateway === nome && sub.gateway_subscription_id && sub.gateway_subscription_id !== subId) {
     console.error(`[recorrencia] segunda assinatura ${subId} para a empresa ${dono.tenant_id}: cancelando`);
-    await asaas.cancelar(subId);
+    await recorrente.cancelar(subId);
     return false;
   }
   const { error } = await db.from("tenant_subscriptions").update({ gateway: nome, gateway_subscription_id: subId, gateway_customer_id: a.customer ?? null, updated_at: new Date().toISOString() }).eq("tenant_id", dono.tenant_id);

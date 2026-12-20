@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, UploadCloud } from "lucide-react";
 import { Card } from "../../../../components/ui/card";
 import { Button } from "../../../../components/ui/button";
 import { Badge } from "../../../../components/ui/badge";
@@ -16,6 +16,24 @@ export function SituacaoDaCobranca() {
     try { setS(await call<Situacao>("GET", "/api/checkout/admin/cobranca")); } catch (e: any) { setErro(e.message); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
+
+  // Deixa o catálogo do Stripe (planos, implantações e adicionais) igual ao que está no SPY.
+  const [sincronizando, setSincronizando] = useState(false);
+  const [sincronia, setSincronia] = useState<{ ok: boolean; texto: string } | null>(null);
+  const sincronizar = async () => {
+    setSincronizando(true); setSincronia(null);
+    try {
+      const r = await call<{ ok: boolean; resumo: { sincronizados: number; com_erro: number; mudancas: number } }>("POST", "/api/checkout/admin/stripe/sincronizar-catalogo", {});
+      const { sincronizados, com_erro, mudancas } = r.resumo;
+      setSincronia({
+        ok: r.ok,
+        texto: com_erro
+          ? `${sincronizados} conferidos, ${com_erro} com erro. Veja o log do servidor e tente de novo.`
+          : mudancas ? `Pronto: ${sincronizados} itens conferidos e ${mudancas} ajustes feitos no Stripe.` : `Pronto: ${sincronizados} itens conferidos, o Stripe já estava igual ao SPY.`,
+      });
+    } catch (e: any) { setSincronia({ ok: false, texto: e.message || "Não foi possível sincronizar." }); }
+    finally { setSincronizando(false); }
+  };
 
   const [rotulo, cor] = !s ? ["Conferindo…", "neutral" as const] : !s.ligado ? ["Não conectado", "neutral" as const]
     : s.aceita === false ? ["Chave recusada", "neutral" as const] : s.teste ? ["Ambiente de testes", "neutral" as const] : ["Conectado", "success" as const];
@@ -56,6 +74,17 @@ export function SituacaoDaCobranca() {
             </ul>
           )}
         </>
+      )}
+      {s?.provedor === "Stripe" && s.ligado && s.aceita && (
+        <div className="space-y-1.5 border-t border-[var(--color-border)] pt-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-xs text-[var(--color-text-muted)] max-w-md">Quando você muda o preço de um plano ou adicional, o Stripe é atualizado sozinho. Use o botão para conferir tudo de uma vez.</p>
+            <Button size="sm" variant="outline" disabled={sincronizando} onClick={() => void sincronizar()}>
+              <UploadCloud className="w-3.5 h-3.5 mr-1" /> {sincronizando ? "Sincronizando…" : "Sincronizar com o Stripe"}
+            </Button>
+          </div>
+          {sincronia && <p role="status" className={`text-xs font-semibold ${sincronia.ok ? "text-emerald-500" : "text-rose-500"}`}>{sincronia.texto}</p>}
+        </div>
       )}
       <p className="text-[11px] text-[var(--color-text-muted)]">A chave fica só no servidor. A que for salva em Integrações não vale para o checkout.</p>
     </Card>

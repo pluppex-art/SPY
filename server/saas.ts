@@ -18,9 +18,14 @@ import axios from "axios";
 import rateLimit from "express-rate-limit";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
-import { asaasBase, vincularAssinaturaAsaas, type AsaasApi } from "./recorrencia.js";
+import { asaasBase, vincularAssinatura, type CobrancaRecorrente } from "./recorrencia.js";
 import { recorrenciaDoAmbiente } from "./cobranca.js";
-import { avisoDoStripe, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
+import { sendPlatformEmail } from "./mailer.js";
+import { contextoDoDocumento, gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
+import { notificationEmail } from "./emailTemplates.js";
+import { formatBRL } from "../src/lib/dinheiro.js";
+import { avisoDoStripe, detalheDaRecusa, detalheDoReembolso, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
+import { sincronizarPlanoPorId } from "./catalogoStripe.js";
 import type Stripe from "stripe";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
 import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa, type LinhaDeUso, type LinhaDeUsoComEmpresa } from "./consumoIa.js";
@@ -41,13 +46,15 @@ type Deps = {
   /** Cria os agentes do n8n quando o plano liga um módulo novo; ver server/agentesImplementacao.ts. */
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
   /** Cobrança recorrente; sem informar, usa as variáveis do servidor (ver server/recorrencia.ts). */
-  asaas?: AsaasApi | null;
+  recorrente?: CobrancaRecorrente | null;
   /** Cliente do Stripe; sem informar, usa STRIPE_SECRET_KEY. */
   stripe?: Stripe | null;
   /** Cartão confirmado dentro do SPY (aviso do Stripe): cria a assinatura se a tela não chegou a fazer. */
   cartaoConcluido?: (tenantId: string, setupIntentId: string) => Promise<void>;
   /** Pix avulso do checkout pago no Asaas; true = o aviso era de um pedido do checkout. */
   pagamentoDoCheckout?: (pagamento: any) => Promise<boolean>;
+  /** Envio de e-mail ao cliente (recibo e aviso de pagamento recusado); sem informar, usa o servidor de e-mail do SPY. Existe para os testes. */
+  enviarEmail?: (mail: { to: string; subject: string; html?: string; text?: string; attachments?: any[] }) => Promise<unknown>;
 };
 
 const BLOCKED_STATUSES = new Set(["suspended", "canceled"]);
@@ -329,6 +336,8 @@ export function createSaas(deps: Deps) {
       ? await req.supabase.from("subscription_plans").update(row).eq("id", b.id).select().single()
       : await req.supabase.from("subscription_plans").insert(row).select().single();
     if (error) return res.status(400).json({ error: error.code === "23505" ? "Já existe um plano com esse código." : "Erro ao salvar o plano." });
+    // O Stripe acompanha o SPY: preço, nome e implantação do plano. Falha lá não desfaz o salvamento (o master vê o aviso no log).
+    if (supabaseService && data?.id) await sincronizarPlanoPorId(supabaseService, deps.stripe !== undefined ? deps.stripe : stripeDoServidor(), data.id).catch(() => {});
     res.json(data);
   });
 
@@ -657,14 +666,35 @@ export function createSaas(deps: Deps) {
         await deps.cartaoConcluido(String(si.metadata.tenantId), String(si.id));
         return res.json({ ok: true, cartao: true });
       }
+      if (evento.type === "charge.refunded") return await aplicarReembolso(res, evento.data.object as any);
       const aviso = avisoDoStripe(evento);
       if (!aviso) return res.json({ ok: true, ignored: evento.type });
+      // Por que o cartão recusou (motivo, cartão, próxima tentativa): vai no e-mail, na fatura e no histórico.
+      if (evento.type === "invoice.payment_failed") { const r = await detalheDaRecusa(stripe, evento.data.object); if (r) aviso.pay.recusa = r; }
       return await aplicarAviso(res, aviso.evt, aviso.pay, aviso.subId);
     } catch (err: any) {
       console.error("[stripe-webhook]", err?.message);
       res.status(500).json({ error: "Erro ao processar o webhook." });
     }
   });
+
+  /** Reembolso feito no Stripe: registra no histórico da empresa e avisa o administrador por e-mail. Não mexe no acesso. */
+  async function aplicarReembolso(res: Response, charge: any) {
+    const cliente = typeof charge?.customer === "string" ? charge.customer : charge?.customer?.id;
+    const devolvido = Math.round(Number(charge?.amount_refunded) || 0);
+    if (!cliente || !charge?.id || devolvido <= 0) return res.json({ ok: true, ignored: "reembolso sem cliente" });
+    const { data: sub } = await supabaseService!.from("tenant_subscriptions").select("tenant_id,plan:subscription_plans(name)").eq("gateway_customer_id", cliente).maybeSingle();
+    if (!sub) return res.json({ ok: true, ignored: "cliente desconhecido" });
+    // Uma vez por valor devolvido: o mesmo reembolso reenviado não avisa de novo, e um reembolso novo (valor maior) avisa.
+    const ref = `refund:${charge.id}:${devolvido}`;
+    const { data: dup } = await supabaseService!.from("billing_events").select("id").eq("tenant_id", (sub as any).tenant_id).eq("gateway_ref", ref).maybeSingle();
+    if (dup) return res.json({ ok: true, duplicate: true });
+    const det = detalheDoReembolso(charge);
+    await supabaseService!.from("billing_events").insert({ tenant_id: (sub as any).tenant_id, type: "refund", amount_cents: devolvido, gateway_ref: ref, payload: { event: "charge.refunded", chargeId: charge.id, ...(det.cartao ? { cartao: det.cartao } : {}), ...(det.pagoEm ? { pagamentoOriginal: det.pagoEm } : {}) } });
+    const plano = Array.isArray((sub as any).plan) ? (sub as any).plan[0]?.name : (sub as any).plan?.name;
+    void avisarCliente((sub as any).tenant_id, "reembolso", devolvido, plano, String(charge.id), { cartao: det.cartao, pagoEm: det.pagoEm });
+    res.json({ ok: true, reembolso: true });
+  }
 
   /**
    * Aplica um aviso de cobrança (já no vocabulário do Asaas: PAYMENT_RECEIVED, PAYMENT_OVERDUE, SUBSCRIPTION_DELETED…).
@@ -676,8 +706,8 @@ export function createSaas(deps: Deps) {
     const procurar = () => supabaseService!.from("tenant_subscriptions").select("*, plan:subscription_plans(*)").eq("gateway_subscription_id", subId).maybeSingle();
     let { data: sub } = await procurar();
     // Assinatura nascida no checkout do cartão: o primeiro aviso é que a liga à empresa.
-    const asaas = deps.asaas !== undefined ? deps.asaas : recorrenciaDoAmbiente();
-    if (!sub && asaas && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinaturaAsaas(supabaseService, asaas, subId))) ({ data: sub } = await procurar());
+    const recorrente = deps.recorrente !== undefined ? deps.recorrente : recorrenciaDoAmbiente();
+    if (!sub && recorrente && !/DELETED|INACTIVATED/.test(evt) && (await vincularAssinatura(supabaseService, recorrente, subId))) ({ data: sub } = await procurar());
     if (!sub) return res.json({ ok: true, ignored: "assinatura desconhecida" });
     const ref = `${evt}:${pay.id || subId}`;
     const { data: dup } = await supabaseService.from("billing_events").select("id").eq("tenant_id", sub.tenant_id).eq("gateway_ref", ref).maybeSingle();
@@ -707,10 +737,61 @@ export function createSaas(deps: Deps) {
     await supabaseService.from("billing_events").insert({
       tenant_id: sub.tenant_id, type: to === "active" ? "payment_confirmed" : evt === "PAYMENT_OVERDUE" ? "payment_overdue" : "gateway_webhook",
       from_status: sub.status, to_status: to, amount_cents: pay.value != null ? Math.round(Number(pay.value) * 100) : null, gateway_ref: ref,
-      payload: { event: evt, paymentId: pay.id ?? null },
+      payload: { event: evt, paymentId: pay.id ?? null, ...(pay.recusa ? { recusa: pay.recusa } : {}) },
     });
     invalidate(sub.tenant_id);
+    if (to === "active" && Number(pay.value) > 0) void avisarCliente(sub.tenant_id, "recibo", Math.round(Number(pay.value) * 100), sub.plan?.name, pay.id ? String(pay.id) : undefined);
+    // Uma vez por fatura: o Stripe repete o aviso a cada nova tentativa, mas a mesma fatura cai na checagem de duplicidade lá em cima.
+    if (evt === "PAYMENT_OVERDUE") void avisarCliente(sub.tenant_id, "recusado", pay.value != null ? Math.round(Number(pay.value) * 100) : 0, sub.plan?.name, pay.id ? String(pay.id) : undefined, { motivo: pay.recusa?.motivo, cartao: pay.recusa?.cartao, proxima: pay.recusa?.proxima });
     res.json({ ok: true });
+  }
+
+  /** E-mails da cobrança ao administrador da empresa, pelo servidor de e-mail do SPY (o Stripe não manda nada). Falha aqui nunca derruba o aviso. */
+  async function avisarCliente(tenantId: string, tipo: "recibo" | "recusado" | "reembolso", valorCents: number, plano?: string, referencia?: string, extra: { motivo?: string; cartao?: string; proxima?: string; pagoEm?: string } = {}) {
+    try {
+      const { data: adm } = await supabaseService!.from("users").select("name,email").eq("tenant_id", tenantId).eq("is_tenant_admin", true).eq("active", true).limit(1).maybeSingle();
+      const para = String((adm as any)?.email || "");
+      if (!para) return;
+      const base = (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, "");
+      const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date());
+      const nome = String((adm as any)?.name || "");
+      const dia = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+      const valor = valorCents > 0 ? [{ label: "Valor", value: formatBRL(valorCents / 100) }] : [];
+      const mail = tipo === "reembolso"
+        ? notificationEmail({
+          kind: "info", title: "Reembolso confirmado",
+          description: `Devolvemos o valor abaixo${plano ? ` da mensalidade do SPY (${plano})` : ""}. Ele volta para o mesmo cartão e costuma aparecer na sua fatura em alguns dias úteis, dependendo do banco. O comprovante em PDF vai anexado.`,
+          details: [...valor, ...(extra.cartao ? [{ label: "Cartão", value: extra.cartao }] : []), ...(extra.pagoEm ? [{ label: "Pagamento original", value: dia(extra.pagoEm) }] : []), { label: "Reembolsado em", value: hoje }, { label: "Comprovante", value: numeroDoRecibo(referencia || tenantId, "REE") }],
+          primaryButton: { label: "Ver meus pagamentos", url: `${base}/app/modulos` }, name: nome,
+        })
+        : tipo === "recibo"
+        ? notificationEmail({
+          kind: "success", title: "Pagamento confirmado — seu recibo",
+          description: `Recebemos o pagamento da mensalidade do SPY${plano ? ` (${plano})` : ""}. O recibo em PDF vai anexado a este e-mail e também fica em Meu plano › Cobrança da assinatura.`,
+          details: [...valor, { label: "Data", value: hoje }, { label: "Recibo", value: numeroDoRecibo(referencia || tenantId, "SPY") }],
+          primaryButton: { label: "Ver meus pagamentos", url: `${base}/app/modulos` }, name: nome,
+        })
+        : notificationEmail({
+          kind: "warning", title: "Não conseguimos cobrar sua mensalidade do SPY",
+          description: `O cartão não aprovou o pagamento da mensalidade${plano ? ` (${plano})` : ""}. Seu acesso continua ativo por enquanto. A fatura em PDF vai anexada. Para evitar bloqueio, troque o cartão ou fale com a gente. Nós tentamos cobrar de novo nos próximos dias.`,
+          details: [...valor, ...(extra.cartao ? [{ label: "Cartão", value: extra.cartao }] : []), ...(extra.motivo ? [{ label: "Motivo", value: extra.motivo }] : []), { label: "Data", value: hoje }, ...(extra.proxima ? [{ label: "Nova tentativa", value: dia(extra.proxima) }] : []), { label: "Fatura", value: numeroDoRecibo(referencia || tenantId, "FAT") }],
+          primaryButton: { label: "Trocar cartão", url: `${base}/app/modulos` }, name: nome,
+        });
+      // PDF em anexo (recibo ou fatura): se não der para gerar, o e-mail sai igual, sem o anexo.
+      let anexos: { filename: string; content: Buffer; contentType: string }[] = [];
+      try {
+        const [pdfTipo, pref, nomeArq] = tipo === "recibo" ? ["RECIBO", "SPY", "recibo"] as const : tipo === "recusado" ? ["FATURA", "FAT", "fatura"] as const : ["REEMBOLSO", "REE", "reembolso"] as const;
+        const numero = numeroDoRecibo(referencia || tenantId, pref);
+        const doc = gerarReciboPdf({
+          tipo: pdfTipo, numero, plano: plano || "SPY", valorCents, pagoEm: new Date().toISOString(), forma: "Cartão de crédito", referencia: referencia || "-",
+          cartao: extra.cartao, motivo: extra.motivo, proximaTentativa: extra.proxima, pagamentoOriginal: extra.pagoEm,
+          ...(await contextoDoDocumento(supabaseService, tenantId)),
+        });
+        anexos = [{ filename: `${nomeArq}-${numero}.pdf`, content: doc, contentType: "application/pdf" }];
+      } catch (e: any) { console.error("[saas] pdf do e-mail:", e?.message); }
+      // O PDF entra junto das imagens embutidas do modelo (logo e ícones): trocar a lista deixaria o e-mail sem a logo.
+      await (deps.enviarEmail ?? sendPlatformEmail)({ to: para, ...mail, attachments: [...(mail.attachments || []), ...anexos] });
+    } catch (e: any) { console.error("[saas] recibo por e-mail:", e?.message); }
   }
 
   // ── LGPD ────────────────────────────────────────────────────────────────────

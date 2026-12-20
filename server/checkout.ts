@@ -20,16 +20,20 @@ import { verificarRobo } from "./botCheckout.js";
 import { sendPlatformEmail } from "./mailer.js";
 import { ensureAdminColaborador } from "./tenantAdminColaborador.js";
 import { aplicarImplantacao } from "./implantacaoDoPlano.js";
-import { MINIMO_ASAAS_CENTS, PAGO_NO_ASAAS, type AsaasPix } from "./asaasPix.js";
+import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
+import { MINIMO_ASAAS_CENTS, PAGO_NA_COBRANCA, type CobrancaPix } from "./pixDaCobranca.js";
 import { nomeDoCobrador, pixDoAmbiente, recorrenciaDoAmbiente } from "./cobranca.js";
-import { MINIMO_STRIPE_CENTS, stripeEmTeste } from "./stripe.js";
+import { MINIMO_STRIPE_CENTS, stripeDoServidor, stripeEmTeste } from "./stripe.js";
+import { sincronizarAdicionalNoStripe, sincronizarPlanoPorId, sincronizarTodosOsPlanos } from "./catalogoStripe.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { openaiParaAgente } from "./openaiProjeto.js";
 import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
 import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
-import { ErroDeRecorrencia, createRecorrencia, type AsaasApi } from "./recorrencia.js";
+import { gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
+import { avisarCartoesVencendo } from "./cartaoVencendo.js";
+import { ErroDeRecorrencia, createRecorrencia, type CobrancaRecorrente } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
 import { DESCONTO_ANUAL, ITENS_SPY, cicloValido, escolherItens, itensGravados, jaAtivo, modulosDosItens, precoDoCiclo, proporcional, reprecificar, somaItens, unirItens, type Ciclo, type ItemPedido, type ItemVenda } from "../src/lib/catalogoSpy.js";
 import { MODULOS_PADRAO_EMPRESA } from "../src/lib/modulosPadrao.js";
@@ -43,9 +47,9 @@ type Deps = {
   /** Cria os agentes do n8n quando uma renovação/troca de plano liga um módulo novo. */
   acionarAgentes?: (tenantId: string) => Promise<unknown>;
   /** Cobrança recorrente no cartão; sem informar, usa as variáveis do servidor. */
-  asaas?: AsaasApi | null;
+  recorrente?: CobrancaRecorrente | null;
   /** Pix do checkout pelo Asaas; sem informar, usa as variáveis do servidor. */
-  asaasPix?: AsaasPix | null;
+  cobrancaPix?: CobrancaPix | null;
 };
 
 /** O número da cobrança (Asaas ou Stripe) fica no txid do pedido, com o prefixo de quem cobrou. */
@@ -111,13 +115,15 @@ const usuarioInativo = (u: any) => !!u && (u.active === false || !!u.deleted_at)
 /** Varios destinatarios no mesmo campo (separados por virgula, ponto e virgula ou espaco). */
 const destinatarios = (raw: unknown): string[] => [...new Set(String(raw || "").split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter((e) => EMAIL_RE.test(e)))].slice(0, 6);
 
-export function createCheckoutRouter({ requireUser, requireMaster, supabaseService: db, provisionPlan, publicAppUrl, acionarAgentes: acionarModulosNovos, asaas: asaasInformado, asaasPix: pixInformado }: Deps) {
+export function createCheckoutRouter({ requireUser, requireMaster, supabaseService: db, provisionPlan, publicAppUrl, acionarAgentes: acionarModulosNovos, recorrente: recorrenteInformado, cobrancaPix: pixInformado }: Deps) {
   const router = Router();
-  const pixAsaas = pixInformado !== undefined ? pixInformado : pixDoAmbiente();
-  const asaas = asaasInformado !== undefined ? asaasInformado : recorrenciaDoAmbiente();
+  const pixDaCobranca = pixInformado !== undefined ? pixInformado : pixDoAmbiente();
+  const recorrente = recorrenteInformado !== undefined ? recorrenteInformado : recorrenciaDoAmbiente();
   /** Quem cobra, para os textos: Stripe ou Asaas. */
-  const cobrador = nomeDoCobrador(pixAsaas ?? asaas);
-  const recorrencia = createRecorrencia({ db: db!, asaas, publicAppUrl, catalogo: () => catalogo() });
+  const cobrador = nomeDoCobrador(pixDaCobranca ?? recorrente);
+  /** Taxa do cartão repassada ao cliente (o Pix não paga taxa). */
+  const taxaCartao = taxaCartaoDoAmbiente();
+  const recorrencia = createRecorrencia({ db: db!, recorrente, publicAppUrl, catalogo: () => catalogo() });
   /** Aviso do Stripe de que o cartão foi confirmado dentro do SPY. Pedido que já não vale (409) não é erro: o Stripe não precisa reenviar. */
   const cartaoConcluido = async (tenantId: string, setupIntentId: string) => {
     try { await recorrencia.concluirCartao(tenantId, setupIntentId); }
@@ -437,7 +443,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
             if (!url) return false;
             mail = notificationEmail({
               kind: "success", copyKey: "checkout_acesso", title: "Pagamento confirmado — seu acesso ao SPY",
-              description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}). Defina sua senha para entrar.${asaas && !daHeroSpark(o) && cicloValido(o.ciclo) === "monthly" ? " Para pagar as próximas mensalidades no cartão, de forma automática, entre e abra Liberar módulos." : ""}`,
+              description: `Recebemos o pagamento de ${brl(o.total_cents)} (plano ${o.plan_name}). Defina sua senha para entrar.${recorrente && !daHeroSpark(o) && cicloValido(o.ciclo) === "monthly" ? " Para pagar as próximas mensalidades no cartão, de forma automática, entre e abra Liberar módulos." : ""}`,
               details: [{ label: "Empresa", value: o.empresa }, { label: "Plano", value: o.plan_name }, { label: "Valor", value: brl(o.total_cents) }, { label: "Validade do link", value: "limitada (cerca de 1 hora). Se expirar, use “Esqueci a senha” em " + publicAppUrl.replace(/^https?:\/\//, "") + "/login" }],
               primaryButton: { label: "Definir minha senha e entrar", url }, name: o.nome,
             });
@@ -565,13 +571,15 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     kind: "new" | "renewal" | "addon"; tenantId: string | null; plan: any; planId: string | null; ciclo: Ciclo; itens: ItemPedido[]; nome: string; telefone: string; email: string; documento: string; empresa: string;
     priceCents: number; setupCents: number; discountCents: number; totalCents: number; promo: any | null; ip: string | null;
     consent?: { version: string }; antes?: () => Promise<string | null>;
+    /** Primeiro pagamento no cartão (Stripe), dentro da tela; `recorrente` guarda o cartão para a mensalidade. */
+    metodo?: "pix" | "cartao"; recorrente?: boolean;
   };
-  type Aberto = { token: string; totalCents: number; pixPayload: string; status: string; expiresAt: string; automatico: boolean };
-  const dtoPedido = (p: any): Aberto => ({ token: p.token, totalCents: p.total_cents, pixPayload: p.pix_payload, status: p.status, expiresAt: p.expires_at, automatico: !!cobrancaDoPedido(p) });
+  type Aberto = { token: string; totalCents: number; pixPayload: string; status: string; expiresAt: string; automatico: boolean; cartao: boolean; taxaCents: number };
+  const dtoPedido = (p: any): Aberto => ({ token: p.token, totalCents: p.total_cents + (p.pix_payload ? 0 : taxaDoCartaoCents(p.total_cents, taxaCartao)), taxaCents: p.pix_payload ? 0 : taxaDoCartaoCents(p.total_cents, taxaCartao), pixPayload: p.pix_payload, status: p.status, expiresAt: p.expires_at, automatico: !!cobrancaDoPedido(p), cartao: !p.pix_payload });
   /** Apaga a cobrança no Asaas de um pedido que não vale mais, para não ser paga por engano. */
   const apagarCobranca = async (o: any) => {
     const id = cobrancaDoPedido(o);
-    if (id && pixAsaas) await pixAsaas.cancelar(id).catch((e: any) => console.error("[checkout] asaas cancelar:", e?.response?.data || e?.message));
+    if (id && pixDaCobranca) await pixDaCobranca.cancelar(id).catch((e: any) => console.error("[checkout] asaas cancelar:", e?.response?.data || e?.message));
   };
 
   async function abrirPedido(n: NovoPedido, cfg: NonNullable<Awaited<ReturnType<typeof config>>>): Promise<{ ok: true; pedido: Aberto; novo: boolean } | { ok: false; status: number; error: string }> {
@@ -592,7 +600,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (aberto) {
       if (aberto.documento !== n.documento) return neutro; // nunca cancela/substitui o pedido de outro solicitante
       const assinatura = (l: unknown) => itensGravados(l).map((i) => `${i.sku}x${i.qtd}`).sort().join(",");
-      if (aberto.plan_code === n.plan.code && aberto.total_cents === n.totalCents && (aberto.ciclo ?? "monthly") === n.ciclo && assinatura(aberto.itens) === assinatura(n.itens)) return { ok: true, pedido: dtoPedido(aberto), novo: false };
+      const cartaoAberto = !aberto.pix_payload;
+      if (n.metodo !== "cartao" && !cartaoAberto && aberto.plan_code === n.plan.code && aberto.total_cents === n.totalCents && (aberto.ciclo ?? "monthly") === n.ciclo && assinatura(aberto.itens) === assinatura(n.itens)) return { ok: true, pedido: dtoPedido(aberto), novo: false };
       await db!.from("checkout_orders").update({ status: "canceled" }).eq("id", aberto.id).eq("status", "pending"); // mesmo solicitante mudou de plano/valor
       await apagarCobranca(aberto);
     }
@@ -616,13 +625,23 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     let txid = `SPY${token.slice(0, 20).toUpperCase()}`;
     let pixPayload = pixBrCode({ key: cfg.pix_key, name: cfg.receiver_name, city: cfg.receiver_city, amountCents: n.totalCents, txid });
     // Com o Asaas ligado o Pix é dele. Se ele falhar, a venda não para: segue o Pix direto, com comprovante.
-    let falhaNoAsaas = "";
-    if (pixAsaas && n.totalCents >= (pixAsaas.nome === "stripe" ? MINIMO_STRIPE_CENTS : MINIMO_ASAAS_CENTS)) {
+    let falhaNoCobrador = "";
+    if (n.metodo === "cartao") {
+      // Cartão não tem "Pix direto" de reserva: se o Stripe falhar, o pedido nem nasce e a pessoa pode tentar Pix.
+      if (!pixDaCobranca?.cartao || n.totalCents < MINIMO_STRIPE_CENTS) return { ok: false, status: 400, error: "O cartão não está disponível agora. Pague pelo Pix." };
       try {
-        const c = await pixAsaas.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents, referencia: `ck:${token}`, descricao: `SPY: ${n.plan.name} (${n.empresa})` });
-        txid = `${pixAsaas.nome === "stripe" ? PREFIXO_STRIPE : PREFIXO_ASAAS}${c.id}`; pixPayload = c.copiaECola;
+        const c = await pixDaCobranca.cartao.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents + taxaDoCartaoCents(n.totalCents, taxaCartao), taxaCents: taxaDoCartaoCents(n.totalCents, taxaCartao), referencia: `ck:${token}`, planoCodigo: n.plan.code ? String(n.plan.code) : undefined, implantacaoCents: Number(n.setupCents) || 0, descricao: `SPY: ${n.plan.name} (${n.empresa})`, recorrente: !!n.recorrente });
+        txid = `${PREFIXO_STRIPE}${c.id}`; pixPayload = "";
       } catch (e: any) {
-        falhaNoAsaas = String(e?.response?.data?.errors?.[0]?.description || e?.message || "erro").slice(0, 200);
+        console.error("[checkout] cartão:", e?.message);
+        return { ok: false, status: 502, error: "Não foi possível abrir o pagamento no cartão agora. Tente de novo ou pague pelo Pix." };
+      }
+    } else if (pixDaCobranca && n.totalCents >= (pixDaCobranca.nome === "stripe" ? MINIMO_STRIPE_CENTS : MINIMO_ASAAS_CENTS)) {
+      try {
+        const c = await pixDaCobranca.criar({ nome: n.nome, documento: n.documento, email: n.email, telefone: n.telefone, valorCents: n.totalCents, referencia: `ck:${token}`, planoCodigo: n.plan.code ? String(n.plan.code) : undefined, implantacaoCents: Number(n.setupCents) || 0, descricao: `SPY: ${n.plan.name} (${n.empresa})` });
+        txid = `${pixDaCobranca.nome === "stripe" ? PREFIXO_STRIPE : PREFIXO_ASAAS}${c.id}`; pixPayload = c.copiaECola;
+      } catch (e: any) {
+        falhaNoCobrador = String(e?.response?.data?.errors?.[0]?.description || e?.message || "erro").slice(0, 200);
         console.error("[checkout] asaas:", e?.response?.data || e?.message);
       }
     }
@@ -642,8 +661,8 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       console.error("[checkout] order:", error.message);
       return { ok: false, status: 500, error: "Não foi possível gerar o Pix. Tente novamente." };
     }
-    if (falhaNoAsaas) await avisarEquipe("checkout_atencao", "warning", `Checkout: o ${cobrador} não gerou o Pix (${n.empresa})`,
-      `O pedido de ${n.nome} (${n.empresa}), de ${brl(n.totalCents)}, saiu com o Pix direto e precisa de conferência manual. Motivo informado: ${falhaNoAsaas}.`, [{ label: "Cliente", value: n.nome }, { label: "Empresa", value: n.empresa }], n.telefone);
+    if (falhaNoCobrador) await avisarEquipe("checkout_atencao", "warning", `Checkout: o ${cobrador} não gerou o Pix (${n.empresa})`,
+      `O pedido de ${n.nome} (${n.empresa}), de ${brl(n.totalCents)}, saiu com o Pix direto e precisa de conferência manual. Motivo informado: ${falhaNoCobrador}.`, [{ label: "Cliente", value: n.nome }, { label: "Empresa", value: n.empresa }], n.telefone);
     return { ok: true, pedido: dtoPedido({ token, total_cents: n.totalCents, pix_payload: pixPayload, status: "pending", expires_at: expiresAt, txid }), novo: true };
   }
 
@@ -678,13 +697,13 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       .eq("active", true).eq("show_on_site", true).order("sort_order").order("price_cents");
     const enabled = !!(cfg?.active && cfg.pix_key);
     if (cfg?.single_plan_code) {
-      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas, pixAutomatico: !!pixAsaas, pagina: lerPagina(cfg.pagina) }); } catch { /* cai na lista */ }
+      try { return res.json({ enabled, single: quoteJson(await finalQuote(cfg.single_plan_code)), plans: [], itens: [], descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, taxaCartao, pagina: lerPagina(cfg.pagina) }); } catch { /* cai na lista */ }
     }
     const plans = [];
     for (const p of data || []) {
       try { plans.push({ ...quoteJson(await quoteFor((p as any).code)), badge: (p as any).badge ?? null, highlight: !!(p as any).highlight }); } catch { /* plano sem cotação */ }
     }
-    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!asaas, pixAutomatico: !!pixAsaas, pagina: lerPagina(cfg?.pagina) });
+    res.json({ enabled, single: null, plans, itens: await catalogo(), descontoAnual: DESCONTO_ANUAL, recorrente: !!recorrente, pixAutomatico: !!pixDaCobranca, cartaoNoPedido: !!pixDaCobranca?.cartao, taxaCartao, pagina: lerPagina(cfg?.pagina) });
   });
 
   router.post("/quote", pub, async (req, res) => {
@@ -731,6 +750,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       kind, tenantId: existente?.tenant_id ?? null, plan: q.plan, planId: q.plan.id, nome, telefone, email, documento, empresa,
       priceCents: q.priceCents + (q.itensCents ?? 0), setupCents: q.setupCents, discountCents: q.discountCents, totalCents: q.totalCents, promo: q.promo, ip: clientIp(req), ciclo: q.ciclo ?? "monthly", itens: q.itens ?? [],
       consent: { version: String(b.politicaVersao || process.env.CHECKOUT_POLICY_VERSION || "2026-11").slice(0, 40) },
+      metodo: b.metodo === "cartao" ? "cartao" : "pix", recorrente: b.recorrente === true && (q.ciclo ?? "monthly") === "monthly",
       // Lead no CRM de quem vende, ja na hora do cadastro (quem desistiu do Pix tambem vira lead para follow-up).
       antes: async () => {
         if (!sellerTenant) return null;
@@ -796,7 +816,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     ]);
     const s: any = sub;
     const gw = String(s?.gateway || "").toLowerCase();
-    if (gw && gw !== "manual" && !(gw === (asaas?.nome ?? "asaas") && asaas)) return falha(409, "Sua assinatura é cobrada automaticamente. Para incluir adicionais, fale com a gente pelo WhatsApp.");
+    if (gw && gw !== "manual" && !(gw === (recorrente?.nome ?? "asaas") && recorrente)) return falha(409, "Sua assinatura é cobrada automaticamente. Para incluir adicionais, fale com a gente pelo WhatsApp.");
     if (s && (["suspended", "canceled"].includes(s.status) || (s.current_period_end && new Date(s.current_period_end).getTime() < Date.now()))) {
       return falha(409, "Sua assinatura está vencida ou suspensa. Renove primeiro e depois inclua os adicionais.");
     }
@@ -848,7 +868,20 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!data) return res.status(404).json({ error: "Pedido não encontrado." });
     // Só 'pending' expira sozinho; 'awaiting_confirmation' espera a conferência da equipe.
     const expirado = data.status === "pending" && new Date(data.expires_at).getTime() < Date.now();
-    res.json({ status: expirado ? "expired" : data.status, totalCents: data.total_cents, planName: data.plan_name, pixPayload: data.pix_payload, nome: data.nome, email: data.email, kind: data.kind, emailEnviado: data.acesso_email_ok ?? null, empresa: data.empresa, ciclo: data.ciclo ?? "monthly", itens: itensGravados(data.itens), automatico: !!cobrancaDoPedido(data) });
+    res.json({ status: expirado ? "expired" : data.status, totalCents: data.total_cents + (data.pix_payload ? 0 : taxaDoCartaoCents(data.total_cents, taxaCartao)), taxaCents: data.pix_payload ? 0 : taxaDoCartaoCents(data.total_cents, taxaCartao), planName: data.plan_name, pixPayload: data.pix_payload, cartao: !data.pix_payload, nome: data.nome, email: data.email, kind: data.kind, emailEnviado: data.acesso_email_ok ?? null, empresa: data.empresa, ciclo: data.ciclo ?? "monthly", itens: itensGravados(data.itens), automatico: !!cobrancaDoPedido(data) });
+  });
+
+  /** Formulário do cartão do primeiro pagamento: devolve o segredo da cobrança que ainda espera o cartão. */
+  router.post("/order/:token/cartao", pubWrite, verificarRobo, async (req, res) => {
+    if (!db) return res.status(503).json({ error: "Indisponível." });
+    const { data: o } = await db.from("checkout_orders").select("status,total_cents,pix_payload,txid,expires_at").eq("token", String(req.params.token).slice(0, 80)).maybeSingle();
+    if (!o || o.pix_payload || o.status !== "pending" || !pixDaCobranca?.cartao) return res.status(409).json({ error: "Este pedido não está aberto para pagamento no cartão." });
+    if (new Date(o.expires_at).getTime() < Date.now()) return res.status(410).json({ error: "Este pedido expirou. Volte e refaça a compra." });
+    try {
+      const segredo = await pixDaCobranca.cartao.segredo(cobrancaDoPedido(o));
+      if (!segredo) return res.status(409).json({ error: "Este pagamento não aceita mais o cartão. Refaça a compra." });
+      res.json({ clientSecret: segredo, chavePublica: pixDaCobranca.cartao.chavePublica, valorCents: o.total_cents + taxaDoCartaoCents(o.total_cents, taxaCartao) });
+    } catch (e: any) { console.error("[checkout] cartão segredo:", e?.message); res.status(502).json({ error: "Não foi possível abrir o formulário do cartão. Tente de novo." }); }
   });
 
   // ── Cobrança recorrente no cartão (Stripe ou Asaas) ─────────────────────────────────
@@ -873,6 +906,77 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   router.post("/recorrencia", pubWrite, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
     if (eu) await recorrencia.iniciar(eu.tenantId, "/app/modulos").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  // Portal do cliente no Stripe (faturas e troca de cartão), aberto a partir do SPY.
+  router.post("/recorrencia/portal", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.abrirPortal(eu.tenantId, "/app/modulos").then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  // Tudo da cobrança aparece no SPY: histórico, recibo em PDF e troca de cartão. O Stripe só cobra.
+  router.get("/recorrencia/pagamentos", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.pagamentos(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  router.get("/recorrencia/pagamentos/:id/recibo.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Pagamento inválido." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id);
+      if (!d) return res.status(404).json({ error: "Recibo não encontrado." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="recibo-${numeroDoRecibo(d.referencia)}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ numero: numeroDoRecibo(d.referencia), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, emitente: d.emitente, cliente: d.cliente }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
+  // Fatura em PDF de uma cobrança que o cartão não aprovou (em aberto).
+  router.get("/recorrencia/pagamentos/:id/fatura.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Cobrança inválida." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, "payment_overdue");
+      if (!d) return res.status(404).json({ error: "Fatura não encontrada." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="fatura-${numeroDoRecibo(d.referencia, "FAT")}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ tipo: "FATURA", numero: numeroDoRecibo(d.referencia, "FAT"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, cartao: d.cartao, motivo: d.motivo, proximaTentativa: d.proximaTentativa, emitente: d.emitente, cliente: d.cliente }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
+  // Comprovante de reembolso em PDF.
+  router.get("/recorrencia/pagamentos/:id/reembolso.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Reembolso inválido." });
+    try {
+      const d = await recorrencia.dadosDoRecibo(eu.tenantId, id, "refund");
+      if (!d) return res.status(404).json({ error: "Comprovante não encontrado." });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="reembolso-${numeroDoRecibo(d.referencia, "REE")}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(gerarReciboPdf({ tipo: "REEMBOLSO", numero: numeroDoRecibo(d.referencia, "REE"), empresa: d.empresa, plano: d.plano, valorCents: d.valorCents, pagoEm: d.pagoEm, forma: d.forma, referencia: d.referencia, cartao: d.cartao, pagamentoOriginal: d.pagamentoOriginal, emitente: d.emitente, cliente: d.cliente }));
+    } catch (e) { falhaDaRecorrencia(res, e); }
+  });
+
+  router.post("/recorrencia/cartao", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.abrirTrocaDeCartao(eu.tenantId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+
+  router.post("/recorrencia/cartao/concluir", pubWrite, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    if (!SETUP_INTENT.test(String(req.body?.setupIntentId || ""))) return res.status(400).json({ error: "Cartão inválido." });
+    await recorrencia.concluirTrocaDeCartao(eu.tenantId, req.body.setupIntentId).then((r) => res.json(r)).catch((e) => falhaDaRecorrencia(res, e));
   });
 
   router.delete("/recorrencia", pubWrite, requireUser, async (req: any, res) => {
@@ -977,10 +1081,10 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
    */
   async function liberarSePago(o: any): Promise<{ pago: boolean; status: string; erro?: string }> {
     const id = cobrancaDoPedido(o);
-    if (!id || !pixAsaas) return { pago: false, status: o.status };
+    if (!id || !pixDaCobranca) return { pago: false, status: o.status };
     if (o.status === "paid") return { pago: true, status: "paid" };
-    const p = await pixAsaas.consultar(id);
-    if (p.deleted || !PAGO_NO_ASAAS.has(String(p.status))) return { pago: false, status: o.status };
+    const p = await pixDaCobranca.consultar(id);
+    if (p.deleted || !PAGO_NA_COBRANCA.has(String(p.status))) return { pago: false, status: o.status };
     const quem = [{ label: "Cliente", value: o.nome }, { label: "Empresa", value: o.empresa }, { label: "Plano / valor", value: `${resumoDoPedido(o)} · ${brl(o.total_cents)}` }, { label: `Cobrança no ${cobrador}`, value: id }];
     const chamar = async (titulo: string, texto: string) => avisarEquipe("checkout_atencao", "warning", titulo, texto, quem, o.telefone);
     if (p.externalReference !== `ck:${o.token}` || Math.round(Number(p.value) * 100) < o.total_cents) {
@@ -994,14 +1098,26 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     const out: { body?: any } = {};
     const cap: any = { status: () => cap, json: (b: any) => { out.body = b; return cap; } };
     await fulfill(o, null, cap);
-    if (out.body?.ok === true) return { pago: true, status: "paid" };
+    if (out.body?.ok === true) {
+      // Cartão com renovação automática: o cartão do primeiro pagamento vira a assinatura (cobra no fim do período pago).
+      if (p.recorrente && !o.pix_payload) {
+        try {
+          const { data: novo } = await db!.from("checkout_orders").select("tenant_id").eq("id", o.id).maybeSingle();
+          if (novo?.tenant_id) await recorrencia.concluirCartao(novo.tenant_id, id, `ck:${o.token}`);
+        } catch (e: any) {
+          console.error("[checkout] renovação automática:", e?.message);
+          await chamar(`Checkout: cartão pago, mas a renovação automática não ligou (${o.empresa})`, `${o.nome} pagou ${brl(o.total_cents)} no cartão e pediu a renovação automática, mas ela não foi ligada (${String(e?.message || "erro")}). Peça para cadastrar o cartão no sistema, em Liberar módulos.`);
+        }
+      }
+      return { pago: true, status: "paid" };
+    }
     await db!.from("checkout_orders").update({ status: "awaiting_confirmation", informed_paid_at: new Date().toISOString() }).eq("id", o.id).in("status", ["pending", "expired"]);
     await chamar(`Pago no ${cobrador}, liberar manualmente: ${o.empresa}`, `O ${cobrador} confirmou ${brl(o.total_cents)} de ${o.nome}, mas a liberação falhou (${String(out.body?.error || "erro")}). Confirme em Planos › Checkout › Pedidos.`);
     return { pago: true, status: "awaiting_confirmation" };
   }
 
   /** Aviso do Asaas sobre um Pix do checkout (a rota do webhook fica em saas.ts). false = não é um pedido daqui. */
-  async function receberDoAsaas(pagamento: any): Promise<boolean> {
+  async function receberDaCobranca(pagamento: any): Promise<boolean> {
     const ref = String(pagamento?.externalReference || "");
     if (!db || !ref.startsWith("ck:")) return false;
     const { data: o } = await db.from("checkout_orders").select("*").eq("token", ref.slice(3).slice(0, 80)).maybeSingle();
@@ -1123,7 +1239,12 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   router.all("/cron/renewal-notices", cronAuth, async (req, res) => {
     if (req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "Método não permitido." });
     if (!db) return res.status(503).json({ error: "Indisponível." });
-    try { res.json({ ok: true, ...(await enviarAvisosVencimento()) }); }
+    try {
+      const stripe = stripeDoServidor();
+      // Cartão perto de vencer (só quem paga no cartão pelo Stripe); um problema aqui não atrapalha os avisos de vencimento.
+      const cartoes = stripe ? await avisarCartoesVencendo({ db: db!, stripe, enviar: sendPlatformEmail, appUrl: publicAppUrl }).catch((e: any) => { console.error("[checkout] cartão vencendo:", e?.message); return null; }) : null;
+      res.json({ ok: true, ...(await enviarAvisosVencimento()), cartoes });
+    }
     catch (e: any) { console.error("[checkout] renewal-notices:", e?.message); res.status(500).json({ error: "Erro ao enviar os avisos de vencimento." }); }
   });
 
@@ -1152,7 +1273,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     res.json({
       config: cfg, promos: promos.data || [], planos: planos.data || [],
       orders: (orders.data || []).map(({ txid, token, consent_version, ...o }: any) => ({
-        ...o, asaas: !!cobrancaDoPedido({ txid }), cobrador, herospark: daHeroSpark({ txid }),
+        ...o, automatica: !!cobrancaDoPedido({ txid }), cobrador, herospark: daHeroSpark({ txid }),
         // O código do pedido dá direito a criar o acesso: só sai nos links que a própria equipe gerou e ainda estão abertos.
         ...(consent_version === LINK_CADASTRO ? { linkDeCadastro: o.status === "awaiting_confirmation" ? `${publicAppUrl}/primeiro-acesso?pedido=${token}` : "" } : {}),
       })),
@@ -1255,7 +1376,33 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       sort_order: Math.min(9999, Math.max(0, Math.round(Number(b.sortOrder) || 0))), updated_at: new Date().toISOString(),
     }).eq("id", plano.id);
     if (error) { console.error("[checkout] plano:", error.message); return res.status(400).json({ error: "Erro ao salvar o plano." }); }
+    // O Stripe acompanha o SPY: preço, nome e implantação do plano. Falha lá não desfaz o salvamento.
+    await sincronizarPlanoPorId(db, stripeDoServidor(), plano.id).catch(() => {});
     res.json({ ok: true });
+  });
+
+  // Deixa o Stripe igual aos planos da vitrine (botão do master; serve também para a primeira carga e para corrigir diferenças).
+  router.post("/admin/stripe/sincronizar-catalogo", requireUser, requireMaster, async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const stripe = stripeDoServidor();
+    if (!stripe) return res.status(409).json({ error: "O Stripe não está ligado neste ambiente." });
+    const r = await sincronizarTodosOsPlanos(db, stripe);
+    // Adicionais e módulos do catálogo (um por SKU).
+    const adicionais: Record<string, { ok: boolean; acoes: string[]; erro?: string }> = {};
+    const vistos = new Set<string>();
+    for (const p of await produtosDosAdicionais()) {
+      if (vistos.has(p.sku)) continue;
+      vistos.add(p.sku);
+      adicionais[p.sku] = await sincronizarAdicionalNoStripe(stripe, {
+        sku: String(p.sku), name: String(p.name), description: p.description, price_cents: Math.round(Number(p.price) * 100),
+        implementation_cents: Math.round(Number(p.implementation_fee) * 100), active: p.active === true,
+      });
+    }
+    const todos = [...Object.values(r.planos), ...Object.values(adicionais)];
+    res.json({
+      ok: todos.every((x) => x.ok), planos: r.planos, adicionais,
+      resumo: { sincronizados: todos.filter((x) => x.ok).length, com_erro: todos.filter((x) => !x.ok).length, mudancas: todos.reduce((n, x) => n + x.acoes.length, 0) },
+    });
   });
 
   router.put("/admin/itens/:sku", requireUser, requireMaster, async (req, res) => {
@@ -1273,6 +1420,12 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       const prefixo = String(p.name).match(PREFIXO_DO_PRODUTO)?.[0] ?? "";
       const { error } = await db.from("products").update({ name: `${prefixo}${nome}`, description: textoCurto(b.descricao, 400), price: mensal / 100, implementation_fee: implantacao / 100, updated_at: new Date().toISOString() }).eq("id", p.id);
       if (error) { console.error("[checkout] adicional:", error.message); return res.status(400).json({ error: "Erro ao salvar o adicional." }); }
+    }
+    // O Stripe acompanha o SPY: preço e implantação do adicional. Falha lá não desfaz o salvamento.
+    const st = stripeDoServidor();
+    if (st) {
+      const r = await sincronizarAdicionalNoStripe(st, { sku: String(req.params.sku), name: nome, description: textoCurto(b.descricao, 400), price_cents: mensal, implementation_cents: implantacao, active: produtos[0].active !== false });
+      if (!r.ok) console.warn("[catalogo-stripe] adicional não sincronizou:", r.erro);
     }
     res.json({ ok: true });
   });
@@ -1322,9 +1475,9 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!db) return res.status(503).json({ error: "Service role não configurada." });
     const { data: o } = await db.from("checkout_orders").select("id,status,txid").eq("id", req.params.id).maybeSingle();
     const cobranca = cobrancaDoPedido(o);
-    if (o && cobranca && pixAsaas && o.status !== "paid") {
-      const p = await pixAsaas.consultar(cobranca).catch(() => null);
-      if (p && PAGO_NO_ASAAS.has(String(p.status))) return res.status(409).json({ error: `Este pedido já foi pago no ${cobrador}. Use “Verificar no ${cobrador}” para liberar, ou devolva o valor lá antes de cancelar.` });
+    if (o && cobranca && pixDaCobranca && o.status !== "paid") {
+      const p = await pixDaCobranca.consultar(cobranca).catch(() => null);
+      if (p && PAGO_NA_COBRANCA.has(String(p.status))) return res.status(409).json({ error: `Este pedido já foi pago no ${cobrador}. Use “Verificar no ${cobrador}” para liberar, ou devolva o valor lá antes de cancelar.` });
     }
     const { error } = await db.from("checkout_orders").update({ status: "canceled" }).eq("id", req.params.id).neq("status", "paid");
     if (error) return res.status(400).json({ error: "Erro ao cancelar." });
@@ -1336,7 +1489,7 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!db) return res.status(503).json({ error: "Service role não configurada." });
     const { data: o } = await db.from("checkout_orders").select("*").eq("id", req.params.id).maybeSingle();
     if (!o) return res.status(404).json({ error: "Pedido não encontrado." });
-    if (!cobrancaDoPedido(o) || !pixAsaas) return res.status(409).json({ error: `Este pedido não foi cobrado pelo ${cobrador}, ou o ${cobrador} não está ligado no servidor.` });
+    if (!cobrancaDoPedido(o) || !pixDaCobranca) return res.status(409).json({ error: `Este pedido não foi cobrado pelo ${cobrador}, ou o ${cobrador} não está ligado no servidor.` });
     try {
       const r = await liberarSePago(o);
       if (!r.pago) return res.status(409).json({ error: r.erro || `O ${cobrador} ainda não registrou o pagamento.` });
@@ -1348,10 +1501,10 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   router.get("/admin/cobranca", requireUser, requireMaster, async (_req, res) => {
     const stripe = !!process.env.STRIPE_SECRET_KEY?.trim() || !process.env.ASAAS_API_KEY;
     const base = stripe
-      ? { provedor: "Stripe", chave: !!process.env.STRIPE_SECRET_KEY?.trim(), segredo: !!process.env.STRIPE_WEBHOOK_SECRET?.trim(), teste: stripeEmTeste(), webhook: `${publicAppUrl}/api/billing/webhook/stripe`, ligado: !!pixAsaas }
-      : { provedor: "Asaas", chave: !!process.env.ASAAS_API_KEY, segredo: !!process.env.ASAAS_WEBHOOK_TOKEN, teste: process.env.ASAAS_ENV === "sandbox", webhook: `${publicAppUrl}/api/billing/webhook/asaas`, ligado: !!pixAsaas };
-    if (!pixAsaas) return res.json({ ...base, aceita: null });
-    try { await pixAsaas.testar(); res.json({ ...base, aceita: true }); }
+      ? { provedor: "Stripe", chave: !!process.env.STRIPE_SECRET_KEY?.trim(), segredo: !!process.env.STRIPE_WEBHOOK_SECRET?.trim(), teste: stripeEmTeste(), webhook: `${publicAppUrl}/api/billing/webhook/stripe`, ligado: !!pixDaCobranca }
+      : { provedor: "Asaas", chave: !!process.env.ASAAS_API_KEY, segredo: !!process.env.ASAAS_WEBHOOK_TOKEN, teste: process.env.ASAAS_ENV === "sandbox", webhook: `${publicAppUrl}/api/billing/webhook/asaas`, ligado: !!pixDaCobranca };
+    if (!pixDaCobranca) return res.json({ ...base, aceita: null });
+    try { await pixDaCobranca.testar(); res.json({ ...base, aceita: true }); }
     catch (e: any) { console.error("[checkout] teste da cobrança:", e?.response?.status || e?.statusCode || e?.message); res.json({ ...base, aceita: false }); }
   });
 
@@ -1372,5 +1525,5 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   const chamarEquipe = (titulo: string, texto: string, detalhes: { label: string; value: string }[], telefone?: string) =>
     avisarEquipe("checkout_atencao", "warning", titulo, texto, detalhes, telefone);
 
-  return Object.assign(router, { cartaoConcluido, receberDoAsaas, venderPorFora, chamarEquipe, baseDoEvento });
+  return Object.assign(router, { cartaoConcluido, receberDaCobranca, venderPorFora, chamarEquipe, baseDoEvento });
 }

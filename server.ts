@@ -678,7 +678,7 @@ registerPublicacaoRoutes(app, { requireUser, requireMaster, limiter: rateLimit({
 const acionarAgentes = (tenantId: string) => acionarAgentesDoCliente({ db: supabaseService, tenantRaiz: "27ef95ee-84dd-499e-9f25-cd9baecb5fe4" }, tenantId);
 const saas = createSaas({
   // O Pix do checkout usa os mesmos webhooks da cobrança (Stripe ou Asaas); o checkout é criado logo abaixo.
-  pagamentoDoCheckout: (pagamento) => checkoutRouter.receberDoAsaas(pagamento),
+  pagamentoDoCheckout: (pagamento) => checkoutRouter.receberDaCobranca(pagamento),
   cartaoConcluido: (tenantId, setupIntentId) => checkoutRouter.cartaoConcluido(tenantId, setupIntentId),
   acionarAgentes,
   situacao: (tenantId: string) => situacaoEmpresa.daEmpresa(tenantId),
