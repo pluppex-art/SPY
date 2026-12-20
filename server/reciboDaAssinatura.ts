@@ -20,6 +20,8 @@ export interface DadosDoRecibo {
   proximaTentativa?: string; // ISO
   /** Reembolso: data do pagamento original. */
   pagamentoOriginal?: string; // ISO
+  /** Fatura em aberto para pagar por Pix: QR Code (PNG em data URI) e o "copia e cola". */
+  pix?: { qrPng: string; copiaECola: string; expiraEm?: string };
   /** Quem emite (dados da empresa dona do SPY); vazio = a seção não aparece. */
   emitente?: { nome: string; documento?: string; endereco?: string; contato?: string };
   cliente?: { responsavel?: string; documento?: string; email?: string; telefone?: string };
@@ -89,7 +91,7 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
   let y = 56;
   doc.setFillColor(...LILAS); doc.roundedRect(14, y, 182, 24, 3, 3, "F");
   doc.setFillColor(...ULTRAVIOLETA); doc.rect(14, y, 2, 24, "F");
-  const resumo: [string, string][] = [[fatura ? "VALOR A PAGAR" : reembolso ? "VALOR REEMBOLSADO" : "VALOR PAGO", formatBRL(d.valorCents / 100)], [fatura ? "EMITIDA EM" : reembolso ? "REEMBOLSADO EM" : "PAGO EM", dataBr(d.pagoEm)], ["FORMA", d.cartao || d.forma], ["SITUAÇÃO", fatura ? "Em aberto" : reembolso ? "Reembolsado" : "Pago"]];
+  const resumo: [string, string][] = [[fatura ? "VALOR A PAGAR" : reembolso ? "VALOR REEMBOLSADO" : "VALOR PAGO", formatBRL(d.valorCents / 100)], [fatura ? "EMITIDA EM" : reembolso ? "REEMBOLSADO EM" : "PAGO EM", dataBr(d.pagoEm)], ["FORMA", d.pix ? "Pix" : d.cartao || d.forma], ["SITUAÇÃO", fatura ? "Em aberto" : reembolso ? "Reembolsado" : "Pago"]];
   const colX = [22, 76, 124, 166];
   resumo.forEach(([rot, val], i) => {
     doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...SUAVE); doc.text(rot, colX[i], y + 9);
@@ -138,7 +140,19 @@ export function gerarReciboPdf(d: DadosDoRecibo): Buffer {
 
   y += 8;
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...SUAVE);
-  if (fatura) {
+  if (fatura && d.pix) {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...ULTRAVIOLETA); doc.text("Pague por Pix", 14, y);
+    try { doc.addImage(d.pix.qrPng, "PNG", 14, y + 4, 44, 44); } catch { /* sem QR: o copia e cola abaixo continua valendo */ }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...TEXTO);
+    const passos = ["1. Abra o app do seu banco e escolha Pix.", "2. Aponte a câmera para o QR Code ao lado,", "    ou use a opção Pix Copia e Cola.", "3. Confira o valor e confirme. O acesso é liberado sozinho."];
+    passos.forEach((t, i) => doc.text(t, 66, y + 12 + i * 6));
+    if (d.pix.expiraEm) { doc.setTextColor(...SUAVE); doc.text(`Este Pix vale até ${dataBr(d.pix.expiraEm)}.`, 66, y + 12 + passos.length * 6 + 2); }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...ULTRAVIOLETA); doc.text("PIX COPIA E COLA", 14, y + 56);
+    doc.setFont("courier", "normal"); doc.setFontSize(7.5); doc.setTextColor(...TEXTO);
+    doc.text(doc.splitTextToSize(d.pix.copiaECola, 182) as string[], 14, y + 61);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...SUAVE);
+    doc.text(`Referência da cobrança: ${d.referencia}`, 14, y + 61 + (doc.splitTextToSize(d.pix.copiaECola, 182) as string[]).length * 3.4 + 6);
+  } else if (fatura) {
     const l = ["O cartão não aprovou esta cobrança. Seu acesso continua ativo por enquanto."];
     if (d.motivo) l.push(`Motivo informado: ${d.motivo}.${d.cartao ? ` Cartão: ${d.cartao}.` : ""}`);
     l.push("Para regularizar: entre no SPY, abra Meu plano › Cobrança da assinatura e clique em Trocar cartão.");

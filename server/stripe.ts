@@ -152,6 +152,13 @@ export function stripeRecorrencia(stripe: Stripe, chavePublica = ""): CobrancaRe
       const s = await stripe.billingPortal.sessions.create({ customer: clienteId, return_url: voltarUrl });
       return s.url;
     },
+    async cartaoAtual(clienteId: string) {
+      const c: any = await stripe.customers.retrieve(clienteId, { expand: ["invoice_settings.default_payment_method"] });
+      const pm = c?.invoice_settings?.default_payment_method;
+      if (!pm || typeof pm === "string" || !pm.card) return null;
+      const mm = String(pm.card.exp_month || "").padStart(2, "0");
+      return { rotulo: rotuloDoCartao(pm.card), validade: mm && pm.card.exp_year ? `${mm}/${pm.card.exp_year}` : "" };
+    },
     async atualizarValor(id: string, valorCents: number) {
       const a = await stripe.subscriptions.retrieve(id);
       const item = a.items.data[0];

@@ -336,3 +336,33 @@ test("reembolso no Stripe: registra no histórico, avisa o administrador uma vez
     assert.equal((await s.chamar("GET", `/checkout/recorrencia/pagamentos/${lista.corpo[0].id}/recibo.pdf`)).status, 404); // reembolso não é recibo
   } finally { s.fechar(); }
 });
+
+test("portal do cliente: resumo, Pix em aberto da própria empresa e fatura em PDF com QR Code", async () => {
+  const t = cenario();
+  const OP = "44444444-4444-4444-8444-444444444444", OUTRA = "55555555-5555-4555-8555-555555555555";
+  const futuro = new Date(Date.now() + 3600_000).toISOString();
+  t.checkout_orders.push(
+    { id: OP, token: "tk1", status: "pending", kind: "renewal", tenant_id: "cli", total_cents: 98600, pix_payload: "00020126580014br.gov.bcb.pix0136pix@exemplo.com5204000053039865406986.005802BR5905SPY6006PALMAS62070503***6304ABCD", expires_at: futuro, created_at: new Date().toISOString(), txid: "STRIPE:pi_1" },
+    { id: OUTRA, token: "tk2", status: "pending", kind: "renewal", tenant_id: "outra", total_cents: 5000, pix_payload: "pixalheio", expires_at: futuro, created_at: new Date().toISOString(), txid: "x" },
+  );
+  const s = await subir(t, null); // sem Stripe: quem paga por Pix também tem portal
+  try {
+    const r = await s.chamar("GET", "/checkout/portal");
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.temAssinatura, true);
+    assert.equal(r.corpo.plano, "5 usuários");
+    assert.equal(r.corpo.forma, "pix");
+    assert.equal(r.corpo.podePagarPorPix, true);
+    assert.equal(r.corpo.aberto.id, OP);
+    assert.equal(r.corpo.aberto.automatico, true);
+    assert.equal(r.corpo.aberto.valorCents, 98600);
+    assert.equal((await s.chamar("GET", "/checkout/portal", undefined, { "x-usuario": "col" })).status, 403);
+    const pdf = await fetch(`${s.base}/checkout/portal/pix/${OP}/fatura.pdf`);
+    assert.equal(pdf.status, 200);
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+    assert.ok(bytes.length > 5000);
+    assert.equal((await s.chamar("GET", `/checkout/portal/pix/${OUTRA}/fatura.pdf`)).status, 404); // de outra empresa
+    assert.equal((await s.chamar("GET", "/checkout/portal/pix/abc/fatura.pdf")).status, 404);
+  } finally { s.fechar(); }
+});

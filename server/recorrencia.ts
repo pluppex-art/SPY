@@ -37,6 +37,8 @@ export interface CobrancaRecorrente {
   atualizarValor(id: string, valorCents: number): Promise<void>;
   /** Página do cliente no Stripe (faturas e cartão). Devolve o endereço; `voltarUrl` é para onde ele volta. */
   portal?(clienteId: string, voltarUrl: string): Promise<string>;
+  /** Cartão que está valendo para a cobrança (bandeira, final e validade). null = não achou. */
+  cartaoAtual?(clienteId: string): Promise<{ rotulo: string; validade: string } | null>;
 }
 
 /** null = recorrência desligada. Exige a chave E o token do webhook: sem o aviso do Asaas o pagamento não seria baixado. */
@@ -264,7 +266,47 @@ export function createRecorrencia(deps: { db: SupabaseClient; recorrente: Cobran
     };
   }
 
-  return { estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
+  /**
+   * Portal do cliente: tudo da assinatura numa chamada só (plano, situação, vencimento, forma de pagamento, cartão e Pix em aberto).
+   * Não depende do Stripe estar ligado: quem paga por Pix também vê o plano e a cobrança em aberto.
+   */
+  async function portal(tenantId: string) {
+    const { sub, plan } = await carregar(tenantId);
+    if (!sub || !plan) return { temAssinatura: false as const };
+    const lista = await deps.catalogo();
+    const itensBrutos = reprecificar(itensGravados(sub.itens), lista);
+    const ciclo = cicloValido(sub.ciclo);
+    const base = precoDoCiclo(Math.max(0, Number(plan.price_cents) || 0), ciclo) + somaItens(itensBrutos, ciclo).recorrente;
+    const gateway = String(sub.gateway || "manual").toLowerCase();
+    const automatica = gateway === gw && !!sub.gateway_subscription_id && !!recorrente;
+    const taxaCents = automatica && ciclo === "monthly" ? taxaDe(base) : 0;
+    const fimIso: string | null = (sub.status === "trial" ? sub.trial_ends_at : sub.current_period_end) ?? null;
+    const dias = fimIso ? Math.ceil((new Date(fimIso).getTime() - Date.now()) / 86_400_000) : null;
+    const situacao = ["suspended", "canceled"].includes(sub.status) ? "suspensa"
+      : sub.status === "past_due" || (dias !== null && dias < 0) ? "atrasada"
+      : dias !== null && dias <= 7 ? "vencendo" : sub.status === "trial" ? "teste" : "em_dia";
+    let cartao: { rotulo: string; validade: string } | null = null;
+    if (automatica && recorrente?.cartaoAtual && sub.gateway_customer_id) cartao = await recorrente.cartaoAtual(String(sub.gateway_customer_id)).catch(() => null);
+    const agora = new Date().toISOString();
+    const { data: p } = await db.from("checkout_orders").select("id,token,status,total_cents,pix_payload,expires_at,created_at,txid")
+      .eq("tenant_id", tenantId).eq("kind", "renewal").in("status", ["pending", "awaiting_confirmation"])
+      .order("created_at", { ascending: false }).limit(10);
+    const o: any = ((p as any[]) || []).find((x) => !!x.pix_payload);
+    const aberto = o && (o.status === "awaiting_confirmation" || String(o.expires_at) > agora)
+      ? { id: String(o.id), token: String(o.token), valorCents: Number(o.total_cents) || 0, copiaECola: String(o.pix_payload), expiraEm: String(o.expires_at), emConferencia: o.status === "awaiting_confirmation", automatico: /^(ASAAS|STRIPE):/.test(String(o.txid || "")) } : null;
+    return {
+      temAssinatura: true as const,
+      plano: String(plan.name || "SPY"), ciclo, situacao, venceEm: fimIso, diasParaVencer: dias,
+      valorCents: base + taxaCents, taxaCents,
+      itens: itensBrutos.map((i) => ({ nome: String(i.nome || i.sku), qtd: Number(i.qtd) || 1, mensalCents: Number(i.mensalCents) || 0 })),
+      forma: automatica ? ("cartao" as const) : ("pix" as const), cartao,
+      /** Pix só pode ser gerado por quem não está no cartão automático (o cartão cobra sozinho). */
+      podePagarPorPix: !automatica && base >= 100,
+      aberto,
+    };
+  }
+
+  return { portal, estado, iniciar, concluirCartao, cancelar, atualizarValor, abrirPortal, abrirTrocaDeCartao, concluirTrocaDeCartao, pagamentos, dadosDoRecibo };
 }
 
 /**

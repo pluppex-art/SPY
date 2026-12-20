@@ -31,7 +31,8 @@ import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
 import { notificationEmail, type NotificationKind } from "./emailTemplates.js";
 import { whatsappUrl, formatPhoneBR } from "./emailNotify.js";
 import { modulosDeAgenteNovos } from "../src/lib/modulosDeAgente.js";
-import { gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
+import QRCode from "qrcode";
+import { contextoDoDocumento, gerarReciboPdf, numeroDoRecibo } from "./reciboDaAssinatura.js";
 import { avisarCartoesVencendo } from "./cartaoVencendo.js";
 import { ErroDeRecorrencia, createRecorrencia, type CobrancaRecorrente } from "./recorrencia.js";
 import { diferencasDaPagina, juntarPagina, lerPagina } from "../src/lib/paginaDoCheckout.js";
@@ -915,6 +916,28 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
   });
 
   // Tudo da cobrança aparece no SPY: histórico, recibo em PDF e troca de cartão. O Stripe só cobra.
+  /** Portal do cliente: plano, situação, vencimento, forma de pagamento e Pix em aberto. Só o administrador da empresa. */
+  router.get("/portal", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (eu) await recorrencia.portal(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
+  });
+  /** Fatura em PDF de um Pix em aberto, com QR Code e "copia e cola". */
+  router.get("/portal/pix/:id/fatura.pdf", pub, requireUser, async (req: any, res) => {
+    const eu = await empresaDoAdmin(req, res);
+    if (!eu) return;
+    const id = String(req.params.id);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).json({ error: "Cobrança não encontrada." });
+    try {
+      const p: any = await recorrencia.portal(eu.tenantId);
+      if (!p.aberto || p.aberto.id !== id) return res.status(404).json({ error: "Essa cobrança não está mais em aberto." });
+      const ctx = await contextoDoDocumento(db!, eu.tenantId);
+      const qrPng = await QRCode.toDataURL(p.aberto.copiaECola, { margin: 1, width: 360, errorCorrectionLevel: "M" });
+      const pdf = gerarReciboPdf({ ...ctx, tipo: "FATURA", numero: numeroDoRecibo(id, "FAT"), plano: p.plano, valorCents: p.aberto.valorCents, pagoEm: new Date().toISOString(), forma: "Pix", referencia: p.aberto.id, pix: { qrPng, copiaECola: p.aberto.copiaECola, expiraEm: p.aberto.expiraEm } });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="fatura-spy-pix.pdf"`);
+      res.send(pdf);
+    } catch (e: any) { console.error("[checkout] fatura pix:", e?.message); res.status(500).json({ error: "Não foi possível gerar a fatura agora." }); }
+  });
   router.get("/recorrencia/pagamentos", pub, requireUser, async (req: any, res) => {
     const eu = await empresaDoAdmin(req, res);
     if (eu) await recorrencia.pagamentos(eu.tenantId).then((p) => res.json(p)).catch((e) => falhaDaRecorrencia(res, e));
