@@ -23,7 +23,8 @@ import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { taxaCartaoDoAmbiente, taxaDoCartaoCents } from "../src/lib/taxaCartao.js";
 import { MINIMO_ASAAS_CENTS, PAGO_NA_COBRANCA, type CobrancaPix } from "./pixDaCobranca.js";
 import { nomeDoCobrador, pixDoAmbiente, recorrenciaDoAmbiente } from "./cobranca.js";
-import { MINIMO_STRIPE_CENTS, stripeEmTeste } from "./stripe.js";
+import { MINIMO_STRIPE_CENTS, stripeDoServidor, stripeEmTeste } from "./stripe.js";
+import { sincronizarPlanoPorId, sincronizarTodosOsPlanos } from "./catalogoStripe.js";
 import { agentesDoTenant } from "./agentesDoCliente.js";
 import { openaiParaAgente } from "./openaiProjeto.js";
 import { upsertLead, atualizarLeadPorId } from "./leadUpsert.js";
@@ -1297,7 +1298,18 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
       sort_order: Math.min(9999, Math.max(0, Math.round(Number(b.sortOrder) || 0))), updated_at: new Date().toISOString(),
     }).eq("id", plano.id);
     if (error) { console.error("[checkout] plano:", error.message); return res.status(400).json({ error: "Erro ao salvar o plano." }); }
+    // O Stripe acompanha o SPY: preço, nome e implantação do plano. Falha lá não desfaz o salvamento.
+    await sincronizarPlanoPorId(db, stripeDoServidor(), plano.id).catch(() => {});
     res.json({ ok: true });
+  });
+
+  // Deixa o Stripe igual aos planos da vitrine (botão do master; serve também para a primeira carga e para corrigir diferenças).
+  router.post("/admin/stripe/sincronizar-catalogo", requireUser, requireMaster, async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "Service role não configurada." });
+    const stripe = stripeDoServidor();
+    if (!stripe) return res.status(409).json({ error: "O Stripe não está ligado neste ambiente." });
+    const r = await sincronizarTodosOsPlanos(db, stripe);
+    res.json({ ok: Object.values(r.planos).every((p) => p.ok), ...r });
   });
 
   router.put("/admin/itens/:sku", requireUser, requireMaster, async (req, res) => {

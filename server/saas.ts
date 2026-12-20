@@ -21,6 +21,7 @@ import { aplicarImplantacao } from "./implantacaoDoPlano.js";
 import { asaasBase, vincularAssinatura, type CobrancaRecorrente } from "./recorrencia.js";
 import { recorrenciaDoAmbiente } from "./cobranca.js";
 import { avisoDoStripe, ORIGEM_CARTAO, stripeDoServidor } from "./stripe.js";
+import { sincronizarPlanoPorId } from "./catalogoStripe.js";
 import type Stripe from "stripe";
 import { cicloValido, itensGravados, precoDoCiclo, somaItens } from "../src/lib/catalogoSpy.js";
 import { limitesDoMes, mesValido, resumirConsumo, resumirPorEmpresa, type LinhaDeUso, type LinhaDeUsoComEmpresa } from "./consumoIa.js";
@@ -329,6 +330,8 @@ export function createSaas(deps: Deps) {
       ? await req.supabase.from("subscription_plans").update(row).eq("id", b.id).select().single()
       : await req.supabase.from("subscription_plans").insert(row).select().single();
     if (error) return res.status(400).json({ error: error.code === "23505" ? "Já existe um plano com esse código." : "Erro ao salvar o plano." });
+    // O Stripe acompanha o SPY: preço, nome e implantação do plano. Falha lá não desfaz o salvamento (o master vê o aviso no log).
+    if (supabaseService && data?.id) await sincronizarPlanoPorId(supabaseService, deps.stripe !== undefined ? deps.stripe : stripeDoServidor(), data.id).catch(() => {});
     res.json(data);
   });
 
