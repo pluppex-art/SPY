@@ -23,6 +23,8 @@ export type Cliente = {
   pagamentos?: Pagamento[];
   /** venda fechada (Ganho) no CRM que deu origem ao pagamento: o valor vendido entra como recebido na data do fechamento */
   leadGanhoId?: string;
+  /** parceiro: não paga mensalidade (aparece na lista com o status "Parceiro", sem cobrança) */
+  parceiro?: boolean;
   obs?: string;
 };
 
