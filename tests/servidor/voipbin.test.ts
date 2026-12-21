@@ -95,3 +95,15 @@ test("sem lead com esse telefone: não cria nada; chamada em andamento: ignora",
   assert.equal(await registrarChamadaEncerrada(db, "T1", andamento), "ignorada");
   assert.equal(gravados.length, 0);
 });
+
+import { avaliarTesteDeConexao } from "../../server/voipbin.js";
+
+test("teste de conexão: cada falha diz o que conferir", () => {
+  const ok = { result: [{ number: "+551130000000" }, { number: "+551140000000" }] };
+  assert.equal(avaliarTesteDeConexao(200, ok, "+551130000000").ok, true);
+  assert.equal(avaliarTesteDeConexao(200, ok, "+559999999999").etapa, "numero");
+  assert.equal(avaliarTesteDeConexao(401, null, "+551130000000").etapa, "chave");
+  assert.equal(avaliarTesteDeConexao(403, null, "+551130000000").etapa, "chave");
+  assert.equal(avaliarTesteDeConexao(502, null, "+551130000000").etapa, "servidor");
+  assert.equal(avaliarTesteDeConexao(200, { qualquer: "coisa" }, "+551130000000").etapa, "servidor");
+});

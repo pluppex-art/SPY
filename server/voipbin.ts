@@ -134,6 +134,18 @@ export function corpoDaLigacao(cfg: Pick<VoipbinConfig, "sourceNumber" | "flowId
   };
 }
 
+export interface ResultadoDoTeste { ok: boolean; etapa: "servidor" | "chave" | "numero" | "tudo"; mensagem: string }
+
+/** Lê a resposta de GET /numbers (só leitura) e diz, em português, o que está certo ou errado. */
+export function avaliarTesteDeConexao(status: number, corpo: any, numeroDaEmpresa: string): ResultadoDoTeste {
+  if (status === 401 || status === 403) return { ok: false, etapa: "chave", mensagem: "O servidor respondeu, mas recusou a chave de acesso. Confira a chave." };
+  if (status < 200 || status >= 300) return { ok: false, etapa: "servidor", mensagem: `O servidor respondeu com erro (${status}). Confira o endereço.` };
+  const numeros: string[] = Array.isArray(corpo?.result) ? corpo.result.map((n: any) => String(n?.number ?? "")) : [];
+  if (!Array.isArray(corpo?.result)) return { ok: false, etapa: "servidor", mensagem: "O endereço respondeu, mas não parece ser a API do VoIPBin." };
+  if (!numeros.includes(numeroDaEmpresa)) return { ok: false, etapa: "numero", mensagem: "Conectou e a chave vale, mas o número da empresa não está nesta conta do VoIPBin." };
+  return { ok: true, etapa: "tudo", mensagem: "Tudo certo: o servidor respondeu, a chave vale e o número da empresa existe." };
+}
+
 const safeEqual = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -215,6 +227,22 @@ export function registerVoipbinRoutes(app: Express, { requireUser, resolveReques
     const { error } = await sb.from("app_settings").upsert({ tenant_id: tenantId, key: VOIPBIN_SETTING_KEY, value }, { onConflict: "tenant_id,key" });
     if (error) return res.status(500).json({ error: "Não foi possível salvar a configuração." });
     res.json(aoNavegador(value, baseDoApp(req), tenantId));
+  });
+
+  app.post("/api/integrations/voipbin/testar", requireUser, limiter, async (req: any, res) => {
+    const tenantId = await soAdmin(req, res);
+    if (!tenantId) return;
+    const cfg = await lerConfig(sb, tenantId);
+    const base = urlDoServidorSegura(cfg.baseUrl || "");
+    if (!base || !cfg.accessKey || !cfg.sourceNumber) return res.status(409).json({ ok: false, etapa: "servidor", mensagem: "Salve o endereço, a chave e o número da empresa antes de testar." });
+    try {
+      // Só leitura: lista os números da conta. Não liga nem altera nada no VoIPBin.
+      const r = await doFetch(`${base}/numbers?accesskey=${encodeURIComponent(cfg.accessKey)}&page_size=100`, { signal: AbortSignal.timeout(15_000) });
+      const j: any = await r.json().catch(() => null);
+      res.json(avaliarTesteDeConexao(r.status, j, cfg.sourceNumber));
+    } catch {
+      res.json({ ok: false, etapa: "servidor", mensagem: "Não consegui falar com o servidor. Confira o endereço e se ele está no ar." } satisfies ResultadoDoTeste);
+    }
   });
 
   app.post("/api/integrations/voipbin/ligar", requireUser, limiter, async (req: any, res) => {

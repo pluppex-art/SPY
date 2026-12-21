@@ -52,6 +52,15 @@ export function ConfigIntegracoesTelefonia() {
     } catch (e: any) { toast.error(e.message); } finally { setOcupado(false); }
   };
 
+  const testar = async () => {
+    setOcupado(true);
+    try {
+      const res = await apiFetch(`/api/integrations/voipbin/testar${qs}`, { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      (json?.ok ? toast.success : toast.error)(json?.mensagem || "Não consegui testar agora.");
+    } catch { toast.error("Não consegui testar agora."); } finally { setOcupado(false); }
+  };
+
   const copiar = async () => {
     try { await navigator.clipboard.writeText(tela?.webhookUrl || ""); toast.success("Endereço copiado."); } catch { toast.error("Não consegui copiar. Selecione o texto e copie."); }
   };
@@ -87,7 +96,12 @@ export function ConfigIntegracoesTelefonia() {
             </FormField>
           </div>
         )}
-        {tela && <Button size="sm" disabled={ocupado} onClick={() => void salvar()}>{ocupado ? "Salvando…" : "Salvar"}</Button>}
+        {tela && (
+          <div className="flex gap-2 flex-wrap">
+            <Button size="sm" disabled={ocupado} onClick={() => void salvar()}>{ocupado ? "Aguarde…" : "Salvar"}</Button>
+            <Button size="sm" variant="outline" disabled={ocupado || !tela.configurado} onClick={() => void testar()}>Testar conexão</Button>
+          </div>
+        )}
       </Card>
 
       {tela?.webhookUrl && (
