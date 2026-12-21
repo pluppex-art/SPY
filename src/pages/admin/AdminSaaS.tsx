@@ -272,6 +272,7 @@ export default function AdminSaaS() {
 
       {activeTab === "planos" && activeSub === "catalogo" && <AdminPlanosCatalogoTab />}
       {activeTab === "planos" && activeSub === "modulos" && <ModulePlansMatrix />}
+      {activeTab === "planos" && activeSub === "checkout" && <AdminCheckoutTab />}
       {activeTab === "receita" && activeSub === "recebimentos" && <AdminRecebimentosTab />}
       {activeTab === "receita" && activeSub === "receita" && (
         <AdminBillingTab revenueData={revenueData} CustomTooltip={CustomTooltip} />
