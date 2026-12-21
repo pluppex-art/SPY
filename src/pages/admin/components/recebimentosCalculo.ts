@@ -123,7 +123,7 @@ export function alocar(c: Cliente, pagamentos: Pagamento[]): Alocacao {
     if (v <= 0) continue;
     if (c.pagos[m]) { pagos[m] = { data: c.pagos[m], origem: "manual", adiantado: m > hoje }; pagoAte = m; continue; }
     const disponivel = fila.slice(i).reduce((t, p) => t + p.resta, 0);
-    if (disponivel < v - 1) { parcial = disponivel; break; } // não fechou o mês (tolerância de 1 centavo)
+    if (disponivel < v - 5) { parcial = disponivel; break; } // não fechou o mês (tolerância de 5 centavos: valores como 3.988 ÷ 6 não fecham em centavos exatos)
     let precisa = v; let ultima: (typeof fila)[number] | null = null;
     while (precisa > 0 && i < fila.length) {
       const usa = Math.min(fila[i].resta, precisa);
@@ -138,4 +138,21 @@ export function alocar(c: Cliente, pagamentos: Pagamento[]): Alocacao {
   let voltaEm: string | null = null;
   if (pagoAte) for (let k = 1; k < 120; k++) { const m = somaMeses(pagoAte, k); if (c.fimMes && m > c.fimMes) break; if (valorNoMes(c, m) > 0) { voltaEm = m; break; } }
   return { pagos, recebido: pagamentos.reduce((t, p) => t + p.valor, 0), sobra, parcial: parcial / 100, pagoAte, voltaEm };
+}
+
+/**
+ * O que entra de dinheiro de um cliente em um mês. Quem pagou vários meses de uma vez (ex.: 12 meses adiantados) conta o dinheiro
+ * UMA vez, no mês em que pagou: os meses seguintes, já quitados, não somam de novo ("jaPagoEm"), e o mês do pagamento soma
+ * os meses que ele adiantou ("adiantado").
+ */
+export function movimentoDoMes(c: Cliente, a: Alocacao, m: string): { previsto: number; recebido: number; adiantado: number; jaPagoEm: string | null } {
+  const cheio = valorNoMes(c, m);
+  const pg = a.pagos[m];
+  const mesDoPag = pg?.data ? pg.data.slice(0, 7) : "";
+  const jaPagoAntes = !!pg && !!mesDoPag && mesDoPag < m;
+  const proprio = jaPagoAntes ? 0 : cheio;
+  let adiantado = 0;
+  for (const [k, v] of Object.entries(a.pagos)) if (k > m && v.data && v.data.slice(0, 7) === m) adiantado += valorNoMes(c, k);
+  adiantado = Math.round(adiantado * 100) / 100;
+  return { previsto: proprio + adiantado, recebido: (pg && !jaPagoAntes ? proprio : 0) + adiantado, adiantado, jaPagoEm: jaPagoAntes ? mesDoPag : null };
 }
