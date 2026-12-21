@@ -1,4 +1,7 @@
 -- NÃO APLICADA. Preparada em 21/12 para revisão; só aplicar com autorização do dono.
+-- Medido em 21/12 numa transação desfeita (vendedor restrito da empresa maior): mesmos registros visíveis
+-- (466 tarefas, 1.333 atividades, 182 reuniões, 141 leads; diferença 0 nos dois sentidos); a parte dos leads
+-- caiu de 34 ms / 4.269 blocos para 6,8 ms / 836 blocos. O custo deixa de crescer com o total da plataforma.
 --
 -- Problema (medido em 21/12): para o vendedor "restrito aos próprios dados", as regras de tarefas, atividades e
 -- reuniões fazem `lead_id IN (SELECT l.id FROM leads l)`. Essa sub-consulta passa pela regra da própria tabela
@@ -20,24 +23,26 @@ security definer
 set search_path to 'public'
 as $$
   -- Mesma condição da regra de leads: (master OU empresa acessível) E (não restrito OU é dele pelo id/nome).
-  -- Duas ramas para o banco poder usar o índice de tenant_id na dos usuários comuns.
+  -- As funções de permissão vão dentro de (select ...) para o banco avaliar UMA vez, não a cada linha
+  -- (sem isso a primeira versão ficou 4x mais lenta no teste de 21/12). Duas ramas: a dos usuários comuns usa o
+  -- índice de tenant_id; a de master só roda se for master.
   select l.id
   from public.leads l
-  where l.tenant_id = any (public.empresas_acessiveis())
+  where l.tenant_id = any ((select public.empresas_acessiveis())::uuid[])
     and (
-      not public.usuario_restrito_aos_proprios_dados()
-      or l.seller_id = auth.uid()
-      or l.seller = any (public.vendedor_nomes_do_usuario())
+      (select not public.usuario_restrito_aos_proprios_dados())
+      or l.seller_id = (select auth.uid())
+      or l.seller = any ((select public.vendedor_nomes_do_usuario())::text[])
     )
   union all
   select l.id
   from public.leads l
-  where public.usuario_e_master()
-    and not (l.tenant_id = any (public.empresas_acessiveis()))
+  where (select public.usuario_e_master())
+    and not (l.tenant_id = any ((select public.empresas_acessiveis())::uuid[]))
     and (
-      not public.usuario_restrito_aos_proprios_dados()
-      or l.seller_id = auth.uid()
-      or l.seller = any (public.vendedor_nomes_do_usuario())
+      (select not public.usuario_restrito_aos_proprios_dados())
+      or l.seller_id = (select auth.uid())
+      or l.seller = any ((select public.vendedor_nomes_do_usuario())::text[])
     )
 $$;
 
