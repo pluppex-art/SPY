@@ -12,7 +12,7 @@ import { Modal } from "../../../../components/ui/modal";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../../components/ui/tabs";
 import { Alert } from "../../../../components/ui/alert";
 import { EmptyState } from "../../../../components/ui/empty-state";
-import { BadgeCheck, Zap, Settings, MessageSquare, Search, Activity, CheckCircle2, Globe, CreditCard, Wallet, Send, ShieldCheck, Play, Server, Facebook, Plus, Layers, Database, Truck, ShoppingCart, CalendarDays, Bot, Plug, Link2, ChevronDown } from "lucide-react";
+import { BadgeCheck, Zap, Settings, MessageSquare, Search, Activity, CheckCircle2, Globe, CreditCard, Wallet, Send, ShieldCheck, Play, Server, Facebook, Plus, Layers, Database, Truck, ShoppingCart, CalendarDays, Bot, Plug, Link2, ChevronDown, Phone } from "lucide-react";
 import { PassoAPasso } from "../../../../components/integracoes/PassoAPasso";
 import { DESCRICAO_SIMPLES, GUIA_DO_CARTAO, INTEGRACOES, situacaoDe } from "../../../../lib/centralDeIntegracoes";
 import { useData } from "../../../../contexts/DataContext";
@@ -1077,6 +1077,21 @@ export function ConfigIntegracoesApps({ scope }: { scope?: IntegrationsScope } =
         highlightInfo: globalWebhooks.length > 0 ? "Disparo manual via teste" : "Nenhum endpoint cadastrado",
         onConfigure: () => navigate("/app/configuracoes/integracoes/webhooks"),
         onToggle: () => navigate("/app/configuracoes/integracoes/webhooks"),
+      },
+      {
+        id: "telefonia",
+        name: "Telefonia (ligar para o lead)",
+        category: "mensageria" as IntegrationCategory,
+        icon: Phone,
+        iconBg: "bg-sky-500/10 text-sky-400 border-sky-500/20",
+        description: "Ligue para o lead com um clique pelo telefone da empresa. A ligação encerrada aparece sozinha no histórico do lead. Exige um servidor de telefonia VoIPBin.",
+        connected: Boolean(appSettings?.integracoes_voipbin?.baseUrl && appSettings?.integracoes_voipbin?.accessKey && appSettings?.integracoes_voipbin?.flowId),
+        statusText: appSettings?.integracoes_voipbin?.baseUrl && appSettings?.integracoes_voipbin?.accessKey ? "Conectada" : "Não configurada",
+        statusVariant: (appSettings?.integracoes_voipbin?.baseUrl && appSettings?.integracoes_voipbin?.accessKey ? "success" : "neutral") as any,
+        badgeText: "VoIPBin",
+        highlightInfo: appSettings?.integracoes_voipbin?.sourceNumber || "Ligações pelo telefone da empresa",
+        onConfigure: () => navigate("/app/configuracoes/integracoes/telefonia"),
+        onToggle: () => navigate("/app/configuracoes/integracoes/telefonia"),
       },
       {
         id: "herospark",
