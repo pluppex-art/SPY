@@ -8,7 +8,7 @@ import { StatCard } from "../../../components/ui/stat-card";
 import { HelpTip } from "../../../components/ui/help-tip";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { fmtDate, STATUS_LABEL } from "../../../lib/saasApi";
-import { type Cliente, CHAVE, alocar, brl, curtoMes, mesAtual, pagamentosDoCliente, rotuloMes, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, CHAVE, alocar, brl, curtoMes, mesAtual, movimentoDoMes, pagamentosDoCliente, rotuloMes, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 interface AdminOverviewTabProps {
   globalMrr: number;
@@ -47,15 +47,16 @@ export function AdminOverviewTab({ globalMrr, onNavigateTab, onOpenNewTenant }: 
 
   const mes = mesAtual();
   const proxMes = somaMeses(mes, 1);
-  const doMes = useMemo(() => clientes.map((c) => ({ c, valor: valorNoMes(c, mes) })).filter((x) => x.valor > 0), [clientes, mes]);
-  const previsto = doMes.reduce((t, x) => t + x.valor, 0);
   const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
-  const recebido = doMes.filter((x) => aloc[x.c.id]?.pagos[mes]).reduce((t, x) => t + x.valor, 0);
-  const aReceber = doMes.filter((x) => !aloc[x.c.id]?.pagos[mes]).sort((a, b) => b.valor - a.valor);
+  const movDe = (c: Cliente, m: string) => movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), m);
+  const doMes = useMemo(() => clientes.map((c) => ({ c, valor: movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), mes).previsto })).filter((x) => x.valor > 0), [clientes, mes, aloc]);
+  const previsto = doMes.reduce((t, x) => t + x.valor, 0);
+  const recebido = clientes.reduce((t, c) => t + movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), mes).recebido, 0);
+  const aReceber = doMes.filter((x) => { const mv = movDe(x.c, mes); return mv.previsto > mv.recebido; }).sort((a, b) => b.valor - a.valor);
   const entram = clientes.filter((c) => c.primeiroMes === mes).length;
   const passamAoCheio = clientes.filter((c) => c.inicioCheio === proxMes && c.primeiroMes < proxMes && valorNoMes(c, proxMes) > 0);
-  const previstoProx = clientes.reduce((t, c) => t + valorNoMes(c, proxMes), 0);
-  const meses = useMemo(() => Array.from({ length: 6 }, (_, i) => { const m = somaMeses(mes, i); return { name: curtoMes(m), total: clientes.reduce((t, c) => t + valorNoMes(c, m), 0), atual: i === 0 }; }), [clientes, mes]);
+  const previstoProx = clientes.reduce((t, c) => t + movDe(c, proxMes).previsto, 0);
+  const meses = useMemo(() => Array.from({ length: 6 }, (_, i) => { const m = somaMeses(mes, i); return { name: curtoMes(m), total: clientes.reduce((t, c) => t + movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), m).previsto, 0), atual: i === 0 }; }), [clientes, mes, aloc]);
 
   const subDe = useMemo(() => Object.fromEntries(subs.map((s) => [s.tenant_id, s])), [subs]);
   const emAtraso = empresas.filter((e) => ["past_due", "suspended"].includes(subDe[e.id]?.status));

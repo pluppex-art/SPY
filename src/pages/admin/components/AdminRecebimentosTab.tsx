@@ -11,7 +11,7 @@ import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
-import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, movimentoDoMes, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
@@ -75,22 +75,22 @@ export function AdminRecebimentosTab() {
     return true;
   };
 
+  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
   const doMes = useMemo(() => clientes
-    .map((c) => ({ c, valor: valorNoMes(c, mes) }))
-    .filter((x) => x.valor > 0 || x.c.primeiroMes === mes || x.c.parceiro)
-    .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes]);
+    .filter((c) => valorNoMes(c, mes) > 0 || c.primeiroMes === mes || c.parceiro)
+    .map((c) => { const mov = movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), mes); return { c, mov, valor: mov.previsto }; })
+    .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes, aloc]);
   const foraDaLista = useMemo(() => empresas.filter((e) => !clientes.some((c) => c.tenantId === e.id) && e.id !== "85917b01-b7c6-4ca6-95cb-6afe8393f72f"), [empresas, clientes]);
   // Como cada cliente está quitado: os pagamentos do checkout/Stripe/Pix chegam sozinhos; os registrados à mão somam.
-  const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
   const previsto = doMes.reduce((t, x) => t + x.valor, 0);
-  const recebido = doMes.filter((x) => aloc[x.c.id]?.pagos[mes]).reduce((t, x) => t + x.valor, 0);
+  const recebido = doMes.reduce((t, x) => t + x.mov.recebido, 0);
   const entram = doMes.filter((x) => x.c.primeiroMes === mes);
   const passam = doMes.filter((x) => x.c.inicioCheio === mes && x.c.primeiroMes < mes);
   const proximos = useMemo(() => Array.from({ length: 6 }, (_, i) => {
     const m = somaMeses(mes, i + 1);
-    const itens = clientes.filter((c) => valorNoMes(c, m) > 0);
-    return { m, n: itens.length, total: itens.reduce((t, c) => t + valorNoMes(c, m), 0) };
-  }), [clientes, mes]);
+    const itens = clientes.map((c) => movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), m)).filter((x) => x.previsto > 0);
+    return { m, n: itens.length, total: itens.reduce((t, x) => t + x.previsto, 0) };
+  }), [clientes, mes, aloc]);
 
   const num = (v: string) => Math.max(0, Number(v.replace("R$", "").replace(/\./g, "").replace(",", ".")) || 0);
   const registrarPagamento = async (c: Cliente) => {
@@ -140,7 +140,7 @@ export function AdminRecebimentosTab() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={Wallet} color="#3b82f6" label="Previsto no mês" value={brl(previsto)} sub={`${doMes.filter((x) => x.valor > 0).length} cliente(s) pagando`} hint="Soma do que cada cliente deve pagar neste mês: o valor de teste para quem ainda está no primeiro período e o valor cheio para os demais." />
         <StatCard icon={CheckCircle2} color="#10b981" label="Recebido" value={brl(recebido)} sub={previsto > 0 ? `${Math.round((recebido / previsto) * 100)}% do previsto` : "—"} hint="Soma dos clientes marcados como pagos neste mês." />
-        <StatCard icon={CalendarClock} color="#f59e0b" label="A receber" value={brl(previsto - recebido)} sub={`${doMes.filter((x) => x.valor > 0 && !x.c.pagos[mes]).length} ainda não pagaram`} hint="O que ainda falta cair neste mês." />
+        <StatCard icon={CalendarClock} color="#f59e0b" label="A receber" value={brl(previsto - recebido)} sub={`${doMes.filter((x) => x.mov.previsto > x.mov.recebido).length} ainda não pagaram`} hint="O que ainda falta cair neste mês." />
         <StatCard icon={Sparkles} color="#6366f1" label="Entram / passam ao cheio" value={`${entram.length} / ${passam.length}`} sub={passam.length ? `+${brl(passam.reduce((t, x) => t + x.valor - x.c.valorPrimeiroMes, 0))} de aumento` : "neste mês"} hint="Clientes que começam a pagar neste mês, e clientes que saem do período de teste e passam a pagar o valor cheio." />
       </div>
 
@@ -158,14 +158,14 @@ export function AdminRecebimentosTab() {
                   <tr><th className="py-2.5 px-4 text-left">Cliente</th><th className="py-2.5 px-3 text-left">Situação</th><th className="py-2.5 px-3 text-left">Assinatura</th><th className="py-2.5 px-3 text-right">Valor</th><th className="py-2.5 px-3 text-left">Pagamento</th><th className="py-2.5 px-3 text-right">Ações</th></tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
-                  {doMes.map(({ c, valor }) => {
+                  {doMes.map(({ c, valor, mov }) => {
                     const s = situacao(c, mes);
                     return (
                       <tr key={c.id}>
                         <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.tenantId && (() => { const lim = planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.limits?.users; const n = usuarios[c.tenantId!] ?? 0; return <span className="text-[10px] text-[var(--color-text-muted)] block" title="Usuários ativos da empresa e o limite do plano dela">{n} usuário(s) em uso{lim ? ` de ${lim} do plano` : ""}</span>; })()}{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
-                        <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}</td>
+                        <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}{mov.adiantado > 0 && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">inclui {brl(mov.adiantado)} de meses adiantados</span>}{mov.jaPagoEm && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">já pago em {curtoMes(mov.jaPagoEm)}</span>}</td>
                         <td className="py-3 px-3">{(() => { const a = aloc[c.id]; const pg = a?.pagos[mes]; return c.parceiro ? (
                           <span className="text-[var(--color-text-muted)] font-bold block">Parceiro · sem cobrança</span>
                         ) : pg ? (
