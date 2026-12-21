@@ -32,3 +32,14 @@ A VPS atual não é adequada para o VoIPBin:
 2. Telefonia só depois, em servidor próprio, com vários IPs públicos, e com operadora contratada.
 3. Antes de decidir: confirmar com o provedor se vende IPs adicionais; escolher operadora (SIP Trunk) e conferir custo por minuto; definir como a Aurora local (Ollama) entraria na ligação, pois não está resolvido.
 4. Aviso de gravação/transcrição às pessoas na ligação e regras de retenção (LGPD), igual às reuniões.
+
+## Código do SPY já pronto na homologação (21/12/2026)
+Nada disso liga sozinho: sem servidor VoIPBin conectado, o botão apenas avisa "telefonia não conectada".
+
+- `server/voipbin.ts` — conversa com a API do VoIPBin (contrato lido do OpenAPI público deles).
+  - `GET/POST /api/integrations/voipbin/config` (só admin da empresa): endereço do servidor (só https público), chave de acesso (nunca volta ao navegador), número da empresa (+55...) e fluxo.
+  - `POST /api/integrations/voipbin/ligar`: liga para o telefone do lead, respeitando quem pode ver cada lead.
+  - `POST /api/public/voipbin-webhook/:tenantId/:token`: recebe o fim da chamada e anota "Ligação" no histórico do lead (id fixo, reenvio não duplica; não cria lead novo).
+- Botão "Ligação VoIP" do lead: antes só gravava uma ligação falsa no histórico; agora liga de verdade, ou avisa que a telefonia não está conectada.
+- Sem mudança de banco: usa `app_settings` (chave `integracoes_voipbin`, só admin lê) e `lead_activities` (tipo "Ligação").
+- Pontos da API do VoIPBin que a documentação não confirma e precisam de teste num servidor real: cabeçalho de autenticação (hoje vai `accesskey` na URL, como no exemplo oficial), assinatura do webhook (não há; por isso o token fica na URL), gravação e transcrição das chamadas (não implementadas).

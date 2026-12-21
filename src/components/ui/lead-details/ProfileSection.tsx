@@ -10,6 +10,7 @@ import { useLocalization } from "../../../contexts/LocalizationContext";
 import { parseCurrencyBR, whatsappDigits } from "../../../lib/utils";
 import { getMRR } from "../../../lib/revenueMetrics";
 import { toast } from "sonner";
+import { apiFetch } from "../../../lib/apiClient";
 import { AI_OUTSIDE_AURORA_ENABLED } from "../../../lib/featureFlags";
 import { ProfileDataForm } from "./ProfileDataForm";
 import { LeadContatosCard } from "./LeadContatosCard";
@@ -188,9 +189,16 @@ export function ProfileSection({
       label: "Ligação VoIP",
       icon: Phone,
       color: "text-[var(--color-primary-blue)]",
-      action: () => {
-        addActivityCtx(lead.id, "Ligação", "Ligação VoIP", "Discagem virtual executada pelo sistema SPY.", seller || "Sistema");
-        toast.success("Ligação VoIP registrada no histórico!");
+      action: async () => {
+        // Liga de verdade pelo servidor de telefonia da empresa; a anotação no histórico vem sozinha quando a ligação termina.
+        try {
+          const r = await apiFetch("/api/integrations/voipbin/ligar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leadId: lead.id }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) toast.success("Ligação iniciada. Ela aparece no histórico quando terminar.");
+          else toast.error(j?.codigo === "telefonia_nao_conectada" ? "A telefonia ainda não está conectada nesta empresa." : (j?.error || "Não foi possível ligar."));
+        } catch {
+          toast.error("Não foi possível ligar agora.");
+        }
       },
     },
     {

@@ -80,6 +80,7 @@ import { registerDevAmbientesRoutes } from "./server/devAmbientes.js";
 import { registerFaturaPdfRoutes } from "./server/faturaPdf.js";
 import { registerKommoRoutes } from "./server/kommoSync.js";
 import { registerKommoWebhookRoutes } from "./server/kommoWebhook.js";
+import { registerVoipbinRoutes } from "./server/voipbin.js";
 import { buildEmpresaDados, tenantReadiness } from "./src/lib/implementationTenant.js";
 import { linhasDeFunis, montarFunil } from "./src/lib/modelosDeFunil.js";
 import { isValidCnpj } from "./src/lib/brLookup.js";
@@ -3678,6 +3679,8 @@ registerKommoRoutes(app, { requireUser, resolveRequestedTenantId, limiter: kommo
 // Webhook público da Kommo: uma rajada de eventos é normal (mudanças em massa), então o teto é bem maior.
 const kommoWebhookLimiter = rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false });
 registerKommoWebhookRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: kommoWebhookLimiter });
+// Telefonia (VoIPBin): ligar para o lead e anotar a ligação encerrada no histórico. Só funciona com servidor conectado.
+registerVoipbinRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: kommoLimiter });
 
 app.get("/api/varejo/maxdata/entries", requireUser, async (req: any, res) => {
   const tenantId = await resolveRequestedTenantId(req, res);
