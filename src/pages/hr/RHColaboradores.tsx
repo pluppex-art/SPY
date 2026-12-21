@@ -9,6 +9,7 @@ import { useRHColaboradores } from "./hooks/useRHColaboradores";
 import { SquadsTabContent } from "./components/Squads/SquadsTabContent";
 import { GruposInternos } from "./GruposInternos";
 import { NovoMembroModal } from "../../components/ui/modals/hr/NovoMembroModal";
+import { CredenciaisAcessoModal, type CredenciaisAcesso } from "../../components/ui/modals/hr/CredenciaisAcessoModal";
 import { EditarColabModal } from "../../components/ui/modals/hr/EditarColabModal";
 import { apiFetch } from "../../lib/apiClient";
 import { supabase, createUserWithProfile, setUserPartnerTenantAccess, requestPasswordReset } from "../../lib/supabase";
@@ -54,6 +55,7 @@ export default function RHColaboradores() {
   const squadsVis = squadsVisiveis(user, cargos || [], colaboradores as any[], squads as any[]);
   const colaboradoresVis = (colaboradores as any[]).filter((c) => idsVisiveis.has(c.id));
   const [isMembroModalOpen, setIsMembroModalOpen] = useState(false);
+  const [credenciais, setCredenciais] = useState<CredenciaisAcesso | null>(null);
   const [vagas, setVagas] = useState<{ usados: number; limite: number | null; semCartao: { id: string; name: string; email: string }[] } | null>(null);
   const carregarVagas = async () => {
     const r = await apiFetch(`/api/team/seats${activeTenantId ? `?tenantId=${encodeURIComponent(activeTenantId)}` : ""}`).catch(() => null);
@@ -287,13 +289,12 @@ export default function RHColaboradores() {
     if (userId) await handleCriarSessaoAgenteSecreto({ nome: data.nome, id: novoColabId });
     if (userId && data.modoAcesso === "convite") {
       const sent = await requestPasswordReset(data.email);
-      if (sent.success) toast.info(`Convite enviado para ${data.email}`, { description: "O colaborador define a própria senha pelo link recebido por e-mail." });
-      else toast.error(`Colaborador criado, mas o convite não foi enviado: ${sent.error}`);
+      if (sent.success) {
+        toast.info(`Convite enviado para ${data.email}`);
+        setCredenciais({ nome: data.nome, email: data.email });
+      } else toast.error(`Colaborador criado, mas o convite não foi enviado: ${sent.error}`);
     } else if (userId) {
-      toast.info(`Senha de acesso de ${data.nome}: ${data.senha}`, {
-        description: "Compartilhe com o colaborador por um canal seguro — essa senha não fica salva em nenhum outro lugar.",
-        duration: 20000,
-      });
+      setCredenciais({ nome: data.nome, email: data.email, senha: data.senha });
     }
     setIsMembroModalOpen(false);
   };
@@ -453,6 +454,7 @@ export default function RHColaboradores() {
         />
       )}
 
+      <CredenciaisAcessoModal dados={credenciais} onClose={() => setCredenciais(null)} />
       <NovoMembroModal
         isOpen={isMembroModalOpen} onClose={() => setIsMembroModalOpen(false)} onSave={handleSaveMembro}
         canGrantTenantAccess={!!user?.isMaster} filiais={filiaisOptions}

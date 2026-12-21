@@ -682,10 +682,8 @@ function AppContent() {
             <Route path=":id" element={<ReuniaoRoom />} />
           </Route>
 
-          {/* O painel SaaS é aberto também por Configurações > Empresa: mantém o mesmo menu lateral. */}
-          <Route path="admin" element={<ProtectedRoute requireMaster><SettingsLayout /></ProtectedRoute>}>
-            <Route index element={<AdminSaaS />} />
-          </Route>
+          {/* Administrador Master: página inteira, sem o menu lateral de Configurações. */}
+          <Route path="admin" element={<ProtectedRoute requireMaster><div className="h-full overflow-y-auto p-4 lg:p-8 relative min-w-0 w-full"><AdminSaaS /></div></ProtectedRoute>} />
           <Route path="parceiros" element={<ProtectedRoute requirePartner><SettingsLayout /></ProtectedRoute>}>
             <Route index element={<PartnersOverview />} />
           </Route>
