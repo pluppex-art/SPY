@@ -16,6 +16,7 @@ import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mes
 export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
 function situacao(c: Cliente, m: string): { texto: string; tom: "success" | "info" | "warning" | "neutral" } {
+  if (c.parceiro) return { texto: "Parceiro", tom: "info" };
   if (m === c.primeiroMes && c.primeiroMes < c.inicioCheio) return { texto: "Entra neste mês (teste)", tom: "info" };
   if (m === c.primeiroMes) return { texto: "Entra neste mês", tom: "info" };
   if (m === c.inicioCheio) return { texto: "Passa a pagar o valor cheio", tom: "warning" };
@@ -76,7 +77,7 @@ export function AdminRecebimentosTab() {
 
   const doMes = useMemo(() => clientes
     .map((c) => ({ c, valor: valorNoMes(c, mes) }))
-    .filter((x) => x.valor > 0 || x.c.primeiroMes === mes)
+    .filter((x) => x.valor > 0 || x.c.primeiroMes === mes || x.c.parceiro)
     .sort((a, b) => a.c.nome.localeCompare(b.c.nome, "pt-BR")), [clientes, mes]);
   const foraDaLista = useMemo(() => empresas.filter((e) => !clientes.some((c) => c.tenantId === e.id) && e.id !== "85917b01-b7c6-4ca6-95cb-6afe8393f72f"), [empresas, clientes]);
   // Como cada cliente está quitado: os pagamentos do checkout/Stripe/Pix chegam sozinhos; os registrados à mão somam.
@@ -110,7 +111,7 @@ export function AdminRecebimentosTab() {
   const salvar = async () => {
     if (!edit) return;
     if (!edit.nome.trim()) return toast.error("Escolha ou escreva o nome do cliente.");
-    if (edit.valorMensal <= 0) return toast.error("Informe o valor mensal cheio.");
+    if (!edit.parceiro && edit.valorMensal <= 0) return toast.error("Informe o valor mensal cheio.");
     if (edit.inicioCheio < edit.primeiroMes) return toast.error("O valor cheio não pode começar antes do primeiro mês.");
     const existe = clientes.some((x) => x.id === edit.id);
     if (await gravar(existe ? clientes.map((x) => (x.id === edit.id ? edit : x)) : [...clientes, edit])) { toast.success("Salvo."); setEdit(null); }
@@ -165,7 +166,9 @@ export function AdminRecebimentosTab() {
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
                         <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}</td>
-                        <td className="py-3 px-3">{(() => { const a = aloc[c.id]; const pg = a?.pagos[mes]; return pg ? (
+                        <td className="py-3 px-3">{(() => { const a = aloc[c.id]; const pg = a?.pagos[mes]; return c.parceiro ? (
+                          <span className="text-[var(--color-text-muted)] font-bold block">Parceiro · sem cobrança</span>
+                        ) : pg ? (
                           <><span className="text-emerald-500 font-bold block">{pg.adiantado ? "Pago adiantado" : "Pago"}{pg.data ? ` em ${dataBR(pg.data)}` : ""}</span><span className="text-[10px] text-[var(--color-text-muted)] block">{rotuloOrigem(pg.origem)}</span></>
                         ) : (
                           <><span className="text-amber-500 font-bold block">A receber</span>{a && a.parcial > 0 && <span className="text-[10px] text-[var(--color-text-muted)] block">já entrou {brl(a.parcial)}</span>}</>
@@ -272,6 +275,10 @@ export function AdminRecebimentosTab() {
               <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Nome do cliente</label>
               <input className={input} value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} placeholder="Ex.: Luminar loja elétrica" />
             </div>
+            <label className="flex items-center gap-2 text-xs font-bold text-[var(--color-text-primary)] cursor-pointer select-none">
+              <input type="checkbox" checked={!!edit.parceiro} onChange={(e) => setEdit({ ...edit, parceiro: e.target.checked || undefined, ...(e.target.checked ? { valorPrimeiroMes: 0, valorMensal: 0 } : {}) })} />
+              Parceiro (não paga mensalidade)
+            </label>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Começa a pagar em</label><input type="month" className={input} value={edit.primeiroMes} onChange={(e) => setEdit({ ...edit, primeiroMes: e.target.value, inicioCheio: edit.inicioCheio < e.target.value ? e.target.value : edit.inicioCheio })} /></div>
               <div><label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Paga no primeiro período (R$)</label><input inputMode="decimal" className={input} value={edit.valorPrimeiroMes || ""} onChange={(e) => setEdit({ ...edit, valorPrimeiroMes: num(e.target.value) })} placeholder="Ex.: 300" /></div>
