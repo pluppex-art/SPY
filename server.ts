@@ -3680,7 +3680,9 @@ registerKommoRoutes(app, { requireUser, resolveRequestedTenantId, limiter: kommo
 const kommoWebhookLimiter = rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false });
 registerKommoWebhookRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: kommoWebhookLimiter });
 // Telefonia (VoIPBin): ligar para o lead e anotar a ligação encerrada no histórico. Só funciona com servidor conectado.
-registerVoipbinRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: kommoLimiter });
+// Pedido de ligação da página pública: cada pedido pode gerar uma ligação paga, então o teto por IP é baixo.
+const voipbinPedidoLimiter = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
+registerVoipbinRoutes(app, { requireUser, resolveRequestedTenantId, supabaseService, limiter: kommoLimiter, limiterPedido: voipbinPedidoLimiter });
 
 app.get("/api/varejo/maxdata/entries", requireUser, async (req: any, res) => {
   const tenantId = await resolveRequestedTenantId(req, res);

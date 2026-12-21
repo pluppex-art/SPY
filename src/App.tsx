@@ -109,6 +109,7 @@ const FinanceiroContatos = lazy(() => import("./pages/finance/FinanceiroContatos
 const Indicacoes = lazy(() => import("./pages/finance/Indicacoes"));
 const IndicacoesVendas = lazy(() => import("./pages/crm/Indicacoes"));
 const IndicacaoPublica = lazy(() => import("./pages/public/IndicacaoPublica"));
+const LigarParaEmpresa = lazy(() => import("./pages/public/LigarParaEmpresa"));
 
 const Calendario = lazy(() => import("./pages/agenda/Calendario"));
 const Eventos = lazy(() => import("./pages/agenda/Eventos"));
@@ -711,6 +712,7 @@ function AppContent() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/treinamento" element={<Treinamento />} />
         <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
+        <Route path="/ligar/:slug" element={<LigarParaEmpresa />} />
         <Route path="/indicacao" element={<IndicacaoPublica />} />
         <Route path="/indicacao/:code" element={<IndicacaoPublica />} />
 

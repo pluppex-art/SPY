@@ -21,6 +21,7 @@ import { randomBytes, timingSafeEqual } from "crypto";
 import { isIP } from "net";
 import { phoneKey } from "../src/lib/funnelIds.js";
 import { normalizePhoneBR } from "./kommoMap.js";
+import { upsertLead } from "./leadUpsert.js";
 
 type Db = any;
 interface Deps {
@@ -28,6 +29,8 @@ interface Deps {
   resolveRequestedTenantId: (req: any, res: any) => Promise<string | null>;
   supabaseService: any;
   limiter: any;
+  /** Limite bem mais apertado para o pedido de ligação feito na página pública (cada pedido pode gerar uma ligação paga). */
+  limiterPedido?: any;
   fetchImpl?: typeof fetch;
 }
 
@@ -40,6 +43,12 @@ export interface VoipbinConfig {
   sourceNumber: string; // número da empresa na operadora, E.164 (+5511...)
   flowId: string;       // fluxo (roteiro da chamada) criado no VoIPBin
   webhookToken: string;
+  /** Página pública /ligar/:paginaSlug */
+  paginaSlug?: string;
+  paginaAtiva?: boolean;
+  /** Se ligado, o visitante pode pedir que a empresa ligue para ele (gera ligação paga). Desligado: só mostra o número. */
+  ligarParaVisitante?: boolean;
+  paginaMensagem?: string;
 }
 
 // ── Peças puras (testadas) ─────────────────────────────────────────────────────────────────────
@@ -146,6 +155,20 @@ export function avaliarTesteDeConexao(status: number, corpo: any, numeroDaEmpres
   return { ok: true, etapa: "tudo", mensagem: "Tudo certo: o servidor respondeu, a chave vale e o número da empresa existe." };
 }
 
+const SLUG_RE = /^[a-z0-9]{8,24}$/;
+const LIMITE_POR_HORA = 20;   // pedidos de ligação por empresa
+const INTERVALO_POR_NUMERO_MIN = 10;
+
+/** Valida o pedido feito na página pública: nome e telefone brasileiro (só Brasil: evita ligação internacional paga). */
+export function validarPedidoDeLigacao(b: any): { ok: true; nome: string; telefone: string; e164: string } | { ok: false; erro: string } {
+  const nome = String(b?.nome ?? "").trim().slice(0, 200);
+  const telefone = String(b?.telefone ?? "").trim().slice(0, 30);
+  if (!nome) return { ok: false, erro: "Informe o seu nome." };
+  const e164 = paraE164(telefone);
+  if (!e164) return { ok: false, erro: "Informe um telefone brasileiro com DDD." };
+  return { ok: true, nome, telefone, e164 };
+}
+
 const safeEqual = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -187,10 +210,12 @@ const aoNavegador = (cfg: Partial<VoipbinConfig>, base: string, tenantId: string
   configurado: !!(cfg.baseUrl && cfg.accessKey && cfg.sourceNumber && cfg.flowId),
   baseUrl: cfg.baseUrl || "", sourceNumber: cfg.sourceNumber || "", flowId: cfg.flowId || "",
   temChave: !!cfg.accessKey,
+  paginaAtiva: !!cfg.paginaAtiva, ligarParaVisitante: !!cfg.ligarParaVisitante, paginaMensagem: cfg.paginaMensagem || "",
+  paginaUrl: cfg.paginaSlug ? `${base}/ligar/${cfg.paginaSlug}` : "",
   webhookUrl: cfg.webhookToken ? `${base}/api/public/voipbin-webhook/${tenantId}/${cfg.webhookToken}` : "",
 });
 
-export function registerVoipbinRoutes(app: Express, { requireUser, resolveRequestedTenantId, supabaseService, limiter, fetchImpl }: Deps) {
+export function registerVoipbinRoutes(app: Express, { requireUser, resolveRequestedTenantId, supabaseService, limiter, limiterPedido, fetchImpl }: Deps) {
   const sb = supabaseService;
   const doFetch = fetchImpl || fetch;
   const baseDoApp = (req: any) => (process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
@@ -223,7 +248,14 @@ export function registerVoipbinRoutes(app: Express, { requireUser, resolveReques
     const novaChave = String(req.body?.accessKey ?? "").trim();
     const accessKey = novaChave || atual.accessKey || "";
     if (!accessKey) return res.status(400).json({ error: "Informe a chave de acesso do VoIPBin." });
-    const value: VoipbinConfig = { baseUrl, accessKey, sourceNumber, flowId, webhookToken: atual.webhookToken || randomBytes(24).toString("hex") };
+    const paginaAtiva = req.body?.paginaAtiva === undefined ? !!atual.paginaAtiva : !!req.body.paginaAtiva;
+    const value: VoipbinConfig = {
+      baseUrl, accessKey, sourceNumber, flowId, webhookToken: atual.webhookToken || randomBytes(24).toString("hex"),
+      paginaSlug: atual.paginaSlug || (paginaAtiva ? randomBytes(9).toString("hex").slice(0, 12) : undefined),
+      paginaAtiva,
+      ligarParaVisitante: req.body?.ligarParaVisitante === undefined ? !!atual.ligarParaVisitante : !!req.body.ligarParaVisitante,
+      paginaMensagem: String(req.body?.paginaMensagem ?? atual.paginaMensagem ?? "").trim().slice(0, 300),
+    };
     const { error } = await sb.from("app_settings").upsert({ tenant_id: tenantId, key: VOIPBIN_SETTING_KEY, value }, { onConflict: "tenant_id,key" });
     if (error) return res.status(500).json({ error: "Não foi possível salvar a configuração." });
     res.json(aoNavegador(value, baseDoApp(req), tenantId));
@@ -275,6 +307,67 @@ export function registerVoipbinRoutes(app: Express, { requireUser, resolveReques
     } catch (e: any) {
       console.error("[voipbin] ligar erro:", e?.name);
       res.status(504).json({ error: "Não consegui falar com o servidor de telefonia." });
+    }
+  });
+
+  // ── Página pública "Ligar para a empresa" (/ligar/:slug) ─────────────────────────────────────
+  const empresaDaPagina = async (slug: string) => {
+    if (!SLUG_RE.test(slug)) return null;
+    const { data } = await sb.from("app_settings").select("tenant_id, value").eq("key", VOIPBIN_SETTING_KEY).eq("value->>paginaSlug", slug).maybeSingle();
+    const cfg = data?.value as VoipbinConfig | undefined;
+    if (!data || !cfg?.paginaAtiva || !cfg.sourceNumber) return null;
+    return { tenantId: data.tenant_id as string, cfg };
+  };
+
+  app.get("/api/public/ligar/:slug", limiter, async (req: any, res) => {
+    try {
+      if (!sb) return res.status(503).json({ error: "Indisponível no momento." });
+      const e = await empresaDaPagina(String(req.params.slug || "").toLowerCase());
+      if (!e) return res.status(404).json({ error: "Esta página de ligação não está disponível." });
+      const { data: t } = await sb.from("tenants").select("name").eq("id", e.tenantId).maybeSingle();
+      res.json({ empresa: t?.name || "", telefone: e.cfg.sourceNumber, mensagem: e.cfg.paginaMensagem || "", podePedirLigacao: !!e.cfg.ligarParaVisitante });
+    } catch (err: any) {
+      console.error("[voipbin/pagina]", err?.message);
+      res.status(500).json({ error: "Não foi possível abrir agora. Tente novamente em instantes." });
+    }
+  });
+
+  app.post("/api/public/ligar/:slug", limiterPedido || limiter, async (req: any, res) => {
+    try {
+      if (!sb) return res.status(503).json({ error: "Indisponível no momento." });
+      if (req.body?.website) return res.json({ ok: true }); // isca para robôs
+      const e = await empresaDaPagina(String(req.params.slug || "").toLowerCase());
+      if (!e) return res.status(404).json({ error: "Esta página de ligação não está disponível." });
+      if (!e.cfg.ligarParaVisitante) return res.status(409).json({ error: "Esta empresa não recebe pedidos de ligação por aqui. Use o telefone da página." });
+      const v = validarPedidoDeLigacao(req.body);
+      if (v.ok === false) return res.status(400).json({ error: v.erro });
+      const base = urlDoServidorSegura(e.cfg.baseUrl || "");
+      if (!base || !e.cfg.accessKey || !e.cfg.flowId) return res.status(409).json({ error: "A telefonia desta empresa não está disponível agora. Use o telefone da página." });
+
+      // Cada pedido pode gerar uma ligação paga: teto por empresa e por número.
+      const hora = new Date(Date.now() - 3_600_000).toISOString();
+      const { count } = await sb.from("lead_activities").select("id", { count: "exact", head: true }).eq("tenant_id", e.tenantId).like("id", "voipbin-pedido-%").gte("created_at", hora);
+      if ((count ?? 0) >= LIMITE_POR_HORA) return res.status(429).json({ error: "Muitos pedidos agora. Tente de novo em alguns minutos ou ligue para o telefone da página." });
+
+      const lead = await upsertLead(sb, e.tenantId, { name: v.nome, phone: v.telefone, source: "Página de ligação", papel: "entrada", publico: true, nota: "Pediu para receber uma ligação pela página pública." });
+      const recente = new Date(Date.now() - INTERVALO_POR_NUMERO_MIN * 60_000).toISOString();
+      const { count: jaPediu } = await sb.from("lead_activities").select("id", { count: "exact", head: true }).eq("tenant_id", e.tenantId).eq("lead_id", lead.id).like("id", "voipbin-pedido-%").gte("created_at", recente);
+      if ((jaPediu ?? 0) > 0) return res.json({ ok: true, ligando: false, jaPediu: true });
+
+      await sb.from("lead_activities").insert({ id: `voipbin-pedido-${randomBytes(8).toString("hex")}`, tenant_id: e.tenantId, lead_id: lead.id, type: "Ligação", title: "Pediu para receber uma ligação (página pública)", description: "O visitante pediu que a empresa ligasse para ele.", seller: "Página de ligação" });
+      const r = await doFetch(`${base}/calls?accesskey=${encodeURIComponent(e.cfg.accessKey)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpoDaLigacao(e.cfg as VoipbinConfig, v.e164, { spy_lead_id: String(lead.id), origem: "pagina_publica" })),
+        signal: AbortSignal.timeout(15_000),
+      }).catch(() => null);
+      if (!r || !r.ok) {
+        console.error("[voipbin/pagina] ligação falhou, HTTP", r?.status ?? "sem resposta");
+        return res.status(502).json({ error: "Recebemos o seu contato, mas não conseguimos ligar agora. Nossa equipe fala com você em breve." });
+      }
+      res.json({ ok: true, ligando: true });
+    } catch (err: any) {
+      console.error("[voipbin/pedido]", err?.message);
+      res.status(500).json({ error: "Não foi possível enviar agora. Tente novamente em instantes." });
     }
   });
 

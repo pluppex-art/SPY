@@ -8,7 +8,7 @@ import { FormField } from "../../../../components/ui/form-field";
 import { apiFetch } from "../../../../lib/apiClient";
 import { useAuth } from "../../../../contexts/AuthContext";
 
-interface Tela { configurado: boolean; baseUrl: string; sourceNumber: string; flowId: string; temChave: boolean; webhookUrl: string }
+interface Tela { paginaAtiva: boolean; ligarParaVisitante: boolean; paginaMensagem: string; paginaUrl: string; configurado: boolean; baseUrl: string; sourceNumber: string; flowId: string; temChave: boolean; webhookUrl: string }
 
 /** Telefonia (VoIPBin) da empresa selecionada: endereço do servidor, número, fluxo e chave. Só administrador. */
 export function ConfigIntegracoesTelefonia() {
@@ -20,9 +20,12 @@ export function ConfigIntegracoesTelefonia() {
   const [sourceNumber, setSourceNumber] = useState("");
   const [flowId, setFlowId] = useState("");
   const [accessKey, setAccessKey] = useState("");
+  const [paginaAtiva, setPaginaAtiva] = useState(false);
+  const [ligarParaVisitante, setLigarParaVisitante] = useState(false);
+  const [paginaMensagem, setPaginaMensagem] = useState("");
 
   const qs = `?tenantId=${encodeURIComponent(activeTenantId || "")}`;
-  const preencher = (t: Tela) => { setTela(t); setBaseUrl(t.baseUrl); setSourceNumber(t.sourceNumber); setFlowId(t.flowId); setAccessKey(""); };
+  const preencher = (t: Tela) => { setTela(t); setBaseUrl(t.baseUrl); setSourceNumber(t.sourceNumber); setFlowId(t.flowId); setAccessKey(""); setPaginaAtiva(t.paginaAtiva); setLigarParaVisitante(t.ligarParaVisitante); setPaginaMensagem(t.paginaMensagem); };
 
   const carregar = useCallback(async () => {
     const res = await apiFetch(`/api/integrations/voipbin/config${qs}`);
@@ -43,7 +46,7 @@ export function ConfigIntegracoesTelefonia() {
     try {
       const res = await apiFetch(`/api/integrations/voipbin/config${qs}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ baseUrl, sourceNumber, flowId, ...(accessKey.trim() ? { accessKey: accessKey.trim() } : {}) }),
+        body: JSON.stringify({ baseUrl, sourceNumber, flowId, paginaAtiva, ligarParaVisitante, paginaMensagem, ...(accessKey.trim() ? { accessKey: accessKey.trim() } : {}) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || `Erro ${res.status}`);
@@ -61,8 +64,8 @@ export function ConfigIntegracoesTelefonia() {
     } catch { toast.error("Não consegui testar agora."); } finally { setOcupado(false); }
   };
 
-  const copiar = async () => {
-    try { await navigator.clipboard.writeText(tela?.webhookUrl || ""); toast.success("Endereço copiado."); } catch { toast.error("Não consegui copiar. Selecione o texto e copie."); }
+  const copiar = async (texto = tela?.webhookUrl || "") => {
+    try { await navigator.clipboard.writeText(texto); toast.success("Endereço copiado."); } catch { toast.error("Não consegui copiar. Selecione o texto e copie."); }
   };
 
   return (
@@ -104,6 +107,26 @@ export function ConfigIntegracoesTelefonia() {
         )}
       </Card>
 
+      {tela && (
+        <Card className="p-5 space-y-3">
+          <h3 className="font-black text-sm flex items-center gap-2">Página pública para ligar <Badge variant={tela.paginaAtiva ? "success" : "neutral"}>{tela.paginaAtiva ? "No ar" : "Desligada"}</Badge></h3>
+          <p className="text-xs text-[var(--color-text-muted)]">Um link para colocar no site, no Instagram ou no WhatsApp. Quem abre vê o telefone da empresa com um botão de ligar. Só vale depois de salvar.</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={paginaAtiva} onChange={(e) => setPaginaAtiva(e.target.checked)} /> Ligar a página pública</label>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={ligarParaVisitante} disabled={!paginaAtiva} onChange={(e) => setLigarParaVisitante(e.target.checked)} />
+            <span>Deixar o visitante pedir que a empresa ligue para ele. <strong>Atenção:</strong> cada pedido gera uma ligação paga na sua operadora. Há limite de 20 pedidos por hora e só números do Brasil.</span></label>
+          <FormField label="Mensagem da página" hint="Uma frase curta mostrada no topo. Opcional.">
+            <Input value={paginaMensagem} maxLength={300} onChange={(e) => setPaginaMensagem(e.target.value)} placeholder="Atendemos de segunda a sexta, das 9h às 18h." />
+          </FormField>
+          {tela.paginaUrl && (
+            <div className="flex gap-2 items-center">
+              <Input readOnly value={tela.paginaUrl} onFocus={(e) => e.currentTarget.select()} />
+              <Button size="sm" variant="outline" onClick={() => void copiar(tela.paginaUrl)}>Copiar</Button>
+              <Button size="sm" variant="outline" onClick={() => window.open(tela.paginaUrl, "_blank")}>Abrir</Button>
+            </div>
+          )}
+        </Card>
+      )}
+
       {tela?.webhookUrl && (
         <Card className="p-5 space-y-2">
           <h3 className="font-black text-sm">Aviso de fim de ligação</h3>
@@ -112,7 +135,7 @@ export function ConfigIntegracoesTelefonia() {
           </p>
           <div className="flex gap-2 items-center">
             <Input readOnly value={tela.webhookUrl} onFocus={(e) => e.currentTarget.select()} />
-            <Button size="sm" variant="outline" onClick={() => void copiar()}>Copiar</Button>
+            <Button size="sm" variant="outline" onClick={() => void copiar(tela?.webhookUrl)}>Copiar</Button>
           </div>
         </Card>
       )}

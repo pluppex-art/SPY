@@ -107,3 +107,13 @@ test("teste de conexão: cada falha diz o que conferir", () => {
   assert.equal(avaliarTesteDeConexao(502, null, "+551130000000").etapa, "servidor");
   assert.equal(avaliarTesteDeConexao(200, { qualquer: "coisa" }, "+551130000000").etapa, "servidor");
 });
+
+import { validarPedidoDeLigacao } from "../../server/voipbin.js";
+
+test("pedido da página pública: só telefone brasileiro com nome", () => {
+  assert.deepEqual(validarPedidoDeLigacao({ nome: " Ana ", telefone: "(11) 98765-4321" }), { ok: true, nome: "Ana", telefone: "(11) 98765-4321", e164: "+5511987654321" });
+  assert.equal(validarPedidoDeLigacao({ nome: "", telefone: "11987654321" }).ok, false);
+  assert.equal(validarPedidoDeLigacao({ nome: "Ana", telefone: "+1 202 555 0100" }).ok, false); // internacional: não liga
+  assert.equal(validarPedidoDeLigacao({ nome: "Ana", telefone: "123" }).ok, false);
+  assert.equal(validarPedidoDeLigacao(null).ok, false);
+});
