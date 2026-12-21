@@ -68,8 +68,7 @@
   },
   "overrides": {
     "node-domexception": "https://registry.npmjs.org/node-domexception/-/node-domexception-1.0.0.tgz",
-    "uuid": "^11.1.1",
-    "unzipper": "0.12.5"
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
