@@ -144,6 +144,27 @@ export function createEventoRouter({ db, base, publicAppUrl }: {
     res.json({ status: "awaiting_confirmation", emailEnviado });
   });
 
+  /** Link geral (/primeiro-acesso sem pedido): a pessoa digita o e-mail da compra e o link PESSOAL chega nesse e-mail.
+   *  A resposta é sempre a mesma, para ninguém descobrir quais e-mails são clientes; o e-mail digitado nunca cria acesso sozinho. */
+  const limiteReenvio = rateLimit({ windowMs: 15 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
+  router.post("/reenviar-acesso", limiteReenvio, async (req, res) => {
+    const resposta = { ok: true, mensagem: "Se este e-mail tem uma compra aguardando acesso, o link para criar a senha foi enviado agora. Confira também o spam." };
+    const email = String(req.body?.email || "").trim().toLowerCase().slice(0, 200);
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Informe um e-mail válido." });
+    try {
+      const { data: o } = await db.from("checkout_orders").select("*").ilike("email", likeEsc(email))
+        .in("consent_version", [EVENTO.marca, LINK_CADASTRO]).eq("status", "awaiting_confirmation").is("fulfilled_at", null)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (o && o.informed_paid_at && Date.now() - new Date(o.informed_paid_at).getTime() <= EVENTO.prazoAcessoMs && !(await emailEmUso(email))) {
+        await sendPlatformEmail({ to: o.email, ...compraTreinamentoEmail({
+          name: o.nome, empresa: o.empresa, email: o.email, valor: formatBRLCentavos(o.total_cents),
+          acessoUrl: `${publicAppUrl}/primeiro-acesso?pedido=${o.token}`, loginUrl: `${publicAppUrl}/login`,
+        }) });
+      }
+    } catch (e: any) { console.error("[evento] reenviar-acesso:", e?.message); }
+    res.json(resposta);
+  });
+
   router.post("/pedido/:token/acesso", async (req, res) => {
     const o = await pedidoDoEvento(req.params.token);
     if (!o) return res.status(404).json({ error: "Link inválido." });

@@ -9,7 +9,9 @@ import { LOGIN_DEFAULT_COLOR } from "../../lib/theme";
 
 export default function PrimeiroAcesso() {
   const [token] = useState(() => new URLSearchParams(window.location.search).get("pedido") || "");
-  const [estado, setEstado] = useState<"carregando" | "formulario" | "aviso">("carregando");
+  const [estado, setEstado] = useState<"carregando" | "formulario" | "aviso" | "pedirEmail">("carregando");
+  const [emailDigitado, setEmailDigitado] = useState("");
+  const [enviado, setEnviado] = useState("");
   const [aviso, setAviso] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -23,7 +25,7 @@ export default function PrimeiroAcesso() {
   useEffect(() => {
     document.title = "SPY — primeiro acesso";
     const avisar = (t: string) => { setAviso(t); setEstado("aviso"); };
-    if (!token) { avisar("Abra esta página pelo link que enviamos para o seu e-mail."); return; }
+    if (!token) { setEstado("pedirEmail"); return; }
     fetch(`/api/evento/pedido/${encodeURIComponent(token)}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return avisar(j.error || "Link inválido.");
@@ -49,6 +51,18 @@ export default function PrimeiroAcesso() {
     } catch (x: any) { setErro(x.message); setOcupado(false); }
   };
 
+  const pedirLink = async (e: React.FormEvent) => {
+    e.preventDefault(); if (ocupado) return;
+    setErro(""); setOcupado(true);
+    try {
+      const r = await fetch("/api/evento/reenviar-acesso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: emailDigitado }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status === 429 ? "Muitas tentativas. Aguarde alguns minutos." : j.error || "Não foi possível enviar. Tente de novo.");
+      setEnviado(j.mensagem || "Link enviado.");
+    } catch (x: any) { setErro(x.message); }
+    finally { setOcupado(false); }
+  };
+
   const olho = (
     <button type="button" onClick={() => setVer((v) => !v)} onMouseDown={(e) => e.preventDefault()} className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5" style={{ color: "#64748B" }} aria-label={ver ? "Ocultar senha" : "Mostrar senha"}>
       {ver ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -59,6 +73,22 @@ export default function PrimeiroAcesso() {
   return (
     <AuthLayout primaryColor={cor} title="Crie o seu acesso" subtitle="Escolha a senha que você vai usar no SPY.">
       {estado === "carregando" && <Loader2 className="w-5 h-5 animate-spin mx-auto" style={{ color: cor }} />}
+      {estado === "pedirEmail" && (enviado ? (
+        <div className="space-y-4">
+          <p className="text-sm" style={{ color: "#94A3B8" }}>{enviado}</p>
+          <a href="/login" className="block text-xs text-center" style={{ color: "#64748B" }}>Ir para o login →</a>
+        </div>
+      ) : (
+        <form onSubmit={pedirLink} className="space-y-5">
+          <div className="space-y-1.5">{rotulo("pa-email-compra", "E-mail usado na compra")}<FieldInput id="pa-email-compra" type="email" value={emailDigitado} onChange={setEmailDigitado} placeholder="voce@empresa.com" icon={Mail} primaryColor={cor} autoComplete="email" />
+            <p className="text-[11px]" style={{ color: "#64748B" }}>Enviamos para este e-mail o link para você escolher a sua senha e criar o seu sistema.</p></div>
+          {erro && <div className="text-xs rounded-xl px-4 py-3" role="alert" style={{ background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.2)", color: "#FB7185" }}>⚠ {erro}</div>}
+          <button type="submit" disabled={ocupado} className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: `linear-gradient(135deg, ${cor} 0%, ${hexAlpha(cor, 0.85)} 100%)`, color: "#fff" }}>
+            {ocupado ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando…</> : <>Receber o link de acesso <ArrowRight className="w-4 h-4" /></>}
+          </button>
+          <a href="/login" className="block text-xs text-center" style={{ color: "#64748B" }}>Já tenho acesso → entrar</a>
+        </form>
+      ))}
       {estado === "aviso" && (
         <div className="space-y-4">
           <p className="text-sm" style={{ color: "#94A3B8" }}>{aviso}</p>

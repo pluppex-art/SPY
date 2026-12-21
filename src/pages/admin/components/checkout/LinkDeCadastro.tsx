@@ -44,7 +44,21 @@ export function LinkDeCadastro({ planos, inicial, aoCriar }: { planos: PlanoDoPa
       <input required type={tipo} className={`${campo} mt-1`} value={dados[k]} onChange={(e) => setDados((d) => ({ ...d, [k]: e.target.value }))} /></label>
   );
 
+  const linkGeral = `${window.location.origin}/primeiro-acesso`;
+  const textoGeral = `Olá! Para criar o seu acesso ao SPY, abra o link, digite o e-mail da sua compra e siga o passo a passo (você recebe um link por e-mail para escolher a sua senha): ${linkGeral}`;
   return (
+    <>
+    <Card className="p-5 space-y-3">
+      <div>
+        <h3 className="font-black text-sm">Link geral de acesso (depois do checkout)</h3>
+        <p className="text-xs text-[var(--color-text-muted)] m-0">O mesmo link para qualquer cliente que já pagou. Ele digita o e-mail da compra, recebe o link pessoal por e-mail, escolhe a senha e o sistema da empresa é criado. Quem não tem compra aguardando acesso não entra.</p>
+      </div>
+      <p className="text-xs break-all font-mono m-0 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] p-3">{linkGeral}</p>
+      <div className="flex gap-2 flex-wrap items-center">
+        <Button size="sm" variant="outline" onClick={() => void copiarLink(linkGeral)}><Copy className="w-3.5 h-3.5 mr-1" /> Copiar link</Button>
+        <a href={`https://wa.me/?text=${encodeURIComponent(textoGeral)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary-blue)]"><MessageCircle className="w-3.5 h-3.5" /> Mandar no WhatsApp</a>
+      </div>
+    </Card>
     <Card className="p-5 space-y-3" id="link-de-cadastro">
       <div>
         <h3 className="font-black text-sm">Link de cadastro para cliente</h3>
@@ -75,5 +89,6 @@ export function LinkDeCadastro({ planos, inicial, aoCriar }: { planos: PlanoDoPa
         </div>
       )}
     </Card>
+    </>
   );
 }
