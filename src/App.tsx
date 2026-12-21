@@ -152,6 +152,7 @@ const ConfigCRMCampos = lazy(() => import("./pages/settings/SettingsPages").then
 const ConfigCRMSLA = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigCRMSLA })));
 const ConfigCRMGatilhosIA = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigCRMGatilhosIA })));
 const ConfigIntegracoesHeroSpark = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigIntegracoesHeroSpark })));
+const ConfigIntegracoesTelefonia = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigIntegracoesTelefonia })));
 const ConfigIntegracoesSMTP = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigIntegracoesSMTP })));
 const ConfigSistemaBackups = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigSistemaBackups })));
 const ConfigSistemaAuroraUso = lazy(() => import("./pages/settings/SettingsPages").then(m => ({ default: m.ConfigSistemaAuroraUso })));
@@ -642,6 +643,7 @@ function AppContent() {
             <Route path="integracoes/visao-geral" element={<Navigate to="/app/configuracoes/integracoes/apps" replace />} />
             <Route path="integracoes/apps" element={<ConfigIntegracoesApps />} />
             <Route path="integracoes/herospark" element={<ConfigIntegracoesHeroSpark />} />
+            <Route path="integracoes/telefonia" element={<ConfigIntegracoesTelefonia />} />
             <Route path="integracoes/smtp" element={<ConfigIntegracoesSMTP />} />
             <Route path="integracoes/webhooks" element={<ConfigIntegracoesWebhooks />} />
             <Route path="integracoes/sdr-webhooks" element={<ConfigIntegracoesSDR />} />

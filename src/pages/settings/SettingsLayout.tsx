@@ -41,6 +41,7 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/integracoes/conexoes": "Conecte as contas da sua empresa. O que for sincronizado fica disponível para a Aurora responder com informações reais, sempre apenas do seu usuário.",
   "/app/configuracoes/integracoes/apps": "Tudo o que dá para ligar ao SPY numa página só: anúncios, WhatsApp, pagamentos, e-mail, vendas e outros sistemas. Cada cartão explica o que faz e como ligar.",
   "/app/configuracoes/integracoes/herospark": "Receba no funil as compras, os Pix e boletos gerados e os carrinhos abandonados da sua conta na HeroSpark.",
+  "/app/configuracoes/integracoes/telefonia": "Ligue para o lead com um clique pelo telefone da empresa. A ligação encerrada aparece sozinha no histórico do lead.",
   "/app/configuracoes/integracoes/smtp": "Configure o servidor de e-mail da empresa para os e-mails do sistema saírem com o seu remetente.",
   "/app/configuracoes/integracoes/webhooks": "Cadastre endereços que recebem um aviso automático quando algo acontece no SPY, e acompanhe o registro dos envios.",
   "/app/configuracoes/integracoes/sdr-webhooks": "Cadastre os endereços de integração das automações de pré-vendas e teste a conexão com o botão Disparar Teste.",

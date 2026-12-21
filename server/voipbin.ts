@@ -10,8 +10,9 @@
  *           recebe o fim da chamada e anota "Ligação" no histórico do lead (sem criar lead novo)
  *
  * Configuração em app_settings["integracoes_voipbin"]: a chave "integracoes_%" só admin lê pelo app
- * (política app_settings_secrets_admin_only); o servidor lê com a chave de serviço. A chave de acesso
- * nunca volta para o navegador.
+ * (política app_settings_secrets_admin_only); o servidor lê com a chave de serviço. A rota de configuração
+ * nunca devolve a chave de acesso (só "temChave"); como nas demais integrações, o administrador da empresa
+ * a enxerga pelas configurações do app.
  * O webhook do VoIPBin NÃO é assinado (documentação não descreve assinatura): por isso o token fica na
  * própria URL, aleatório e por empresa, e a rota só grava anotação em lead que já existe.
  */

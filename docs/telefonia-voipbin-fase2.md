@@ -37,7 +37,7 @@ A VPS atual não é adequada para o VoIPBin:
 Nada disso liga sozinho: sem servidor VoIPBin conectado, o botão apenas avisa "telefonia não conectada".
 
 - `server/voipbin.ts` — conversa com a API do VoIPBin (contrato lido do OpenAPI público deles).
-  - `GET/POST /api/integrations/voipbin/config` (só admin da empresa): endereço do servidor (só https público), chave de acesso (nunca volta ao navegador), número da empresa (+55...) e fluxo.
+  - `GET/POST /api/integrations/voipbin/config` (só admin da empresa): endereço do servidor (só https público), chave de acesso (a rota de configuração nunca a devolve; o administrador da empresa a enxerga pelas configurações, como nas outras integrações), número da empresa (+55...) e fluxo.
   - `POST /api/integrations/voipbin/ligar`: liga para o telefone do lead, respeitando quem pode ver cada lead.
   - `POST /api/public/voipbin-webhook/:tenantId/:token`: recebe o fim da chamada e anota "Ligação" no histórico do lead (id fixo, reenvio não duplica; não cria lead novo).
 - Botão "Ligação VoIP" do lead: antes só gravava uma ligação falsa no histórico; agora liga de verdade, ou avisa que a telefonia não está conectada.

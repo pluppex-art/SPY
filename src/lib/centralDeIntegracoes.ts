@@ -106,6 +106,20 @@ export const INTEGRACOES: Integracao[] = [
     busca: ["herospark", "hero spark", "carrinho", "boleto", "pix", "compra", "checkout", "hotmart"], objetivos: ["vendas"],
   },
   {
+    id: "telefonia", rota: "/app/configuracoes/integracoes/telefonia", titulo: "Telefonia (ligar para o lead)", grupo: "contas",
+    paraQue: "Ligue para o lead com um clique, pelo telefone da empresa, e veja no histórico dele quanto tempo durou a conversa.",
+    exemplo: "O vendedor abre o lead, clica em Ligação VoIP e, ao desligar, a ligação já está anotada no histórico.",
+    tempo: "30 min", precisaDeTI: true,
+    antes: ["Um servidor de telefonia VoIPBin já instalado", "Uma operadora (linha SIP) contratada e o número da empresa", "A chave de acesso e o fluxo de chamada criados no VoIPBin"],
+    passos: ["Peça a quem cuida do servidor o endereço, a chave de acesso e o identificador do fluxo.", "Preencha esses dados e o número da empresa e clique em Salvar.", "Copie o endereço do aviso de fim de ligação e cadastre-o no VoIPBin como webhook (método POST).", "Abra um lead com telefone e clique em Ligação VoIP para testar."],
+    deuCerto: "A página mostra “Conectada” e a ligação de teste aparece no histórico do lead quando termina.",
+    duvidas: [
+      ["Preciso do VoIPBin para isso?", "Sim. O SPY não tem telefone próprio: ele comanda o servidor de telefonia da sua empresa e anota o resultado."],
+      ["A ligação não apareceu no histórico.", "Confira se o endereço do aviso foi cadastrado no VoIPBin e se o telefone da ligação é o de um lead já cadastrado. Ligação de número desconhecido não cria lead."],
+    ],
+    busca: ["telefone", "telefonia", "ligar", "ligacao", "voip", "voipbin", "sip", "ramal"], objetivos: ["outro"],
+  },
+  {
     id: "webhooks", rota: "/app/configuracoes/integracoes/webhooks", titulo: "Avisos automáticos (webhooks)", grupo: "avisos",
     paraQue: "Mande um aviso para outro sistema sempre que algo acontecer no SPY, como uma venda fechada.",
     exemplo: "Quando um lead vira cliente, o seu sistema financeiro recebe os dados na hora.",
@@ -172,6 +186,7 @@ export function situacaoDe(id: string, { appSettings, globalWebhooks }: Dados): 
   switch (id) {
     case "smtp": return preenchido(s.integracoes_smtp?.smtpServer) && preenchido(s.integracoes_smtp?.smtpUser) ? "preenchida" : "desligada";
     case "herospark": return s.integracoes_herospark?.ultimo ? "ligada" : s.integracoes_herospark?.token ? "aguardando" : "desligada";
+    case "telefonia": return preenchido(s.integracoes_voipbin?.baseUrl) && preenchido(s.integracoes_voipbin?.accessKey) && preenchido(s.integracoes_voipbin?.flowId) ? "ligada" : "desligada";
     case "webhooks": return (globalWebhooks ?? []).some((w) => w.active) ? "ligada" : (globalWebhooks ?? []).length ? "preenchida" : "desligada";
     case "sdr": return Object.values(s.integracoes_sdr_webhooks ?? {}).some((v) => typeof v === "string" && /^https?:\/\//.test(v)) ? "preenchida" : "desligada";
     case "apps": {
@@ -218,6 +233,7 @@ export const DESCRICAO_SIMPLES: Record<string, string> = {
   "maxdata-estoque": "Traga o estoque do seu sistema Max Data para o SPY mostrar o que está acabando.",
   n8n: "Mande um aviso para outro sistema sempre que algo acontecer, como uma venda fechada.",
   herospark: "Compras, Pix e carrinhos abandonados da HeroSpark viram leads no funil.",
+  telefonia: "Ligue para o lead com um clique e veja a ligação no histórico dele.",
   smtp: "Faça os e-mails do sistema saírem com o nome e o endereço da sua empresa.",
 };
 
