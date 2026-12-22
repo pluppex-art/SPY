@@ -29,6 +29,8 @@ export type Cliente = {
   /** venda fechada (Ganho) no CRM que deu origem ao pagamento: o valor vendido entra como recebido na data do fechamento */
   leadGanhoId?: string;
   /** parceiro: não paga mensalidade (aparece na lista com o status "Parceiro", sem cobrança) */
+  /** o valor da venda ligada é o total do CONTRATO (não dinheiro recebido): não conta como pagamento; o que entrou são as parcelas/entrada */
+  contrato?: boolean;
   parceiro?: boolean;
   /** como a proposta foi fechada: total, mensalidade (valor cheio) e implementação parcelada */
   proposta?: Proposta;
@@ -85,7 +87,7 @@ export function useGanhosDoCrm(): { ganhos: Record<string, Ganho>; lista: Ganho[
     void supabase.from("leads").select("id, name, company, value, closed_at").eq("tenant_id", PLUPPEX_TENANT_ID).eq("status", "Fechado").is("deleted_at", null).order("closed_at", { ascending: false }).limit(300)
       .then(({ data }) => setLista(((data as any[]) || []).map((l) => ({
         id: l.id, nome: String(l.name || "").trim(), empresa: String(l.company || "").trim(),
-        valor: Number(String(l.value ?? "0").replace(/\./g, "").replace(",", ".")) || Number(l.value) || 0,
+        valor: typeof l.value === "number" ? l.value : String(l.value ?? "").includes(",") ? Number(String(l.value).replace(/\./g, "").replace(",", ".")) || 0 : Number(l.value) || 0,
         data: String(l.closed_at || "").slice(0, 10),
       }))));
   }, []);
@@ -96,10 +98,10 @@ export const normalizaNome = (t: string) => t.normalize("NFD").replace(/[\u0300-
 
 export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>, ganhos: Record<string, Ganho> = {}): Pagamento[] => {
   const g = c.leadGanhoId ? ganhos[c.leadGanhoId] : undefined;
-  const doGanho: Pagamento[] = g && g.valor > 0 ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
+  const doGanho: Pagamento[] = g && g.valor > 0 && !c.contrato ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
   // A venda fechada e o pagamento que a confirmou (Pix do checkout, Stripe ou marcado à mão) são o mesmo dinheiro: conta uma vez só (a venda manda).
   const outros = [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])];
-  if (g && g.valor > 0) { const i = outros.findIndex((p) => Math.abs(p.valor - g.valor) < 0.01); if (i >= 0) outros.splice(i, 1); }
+  if (g && g.valor > 0 && !c.contrato) { const i = outros.findIndex((p) => Math.abs(p.valor - g.valor) < 0.01); if (i >= 0) outros.splice(i, 1); }
   return [...doGanho, ...outros].sort((a, b) => a.data.localeCompare(b.data));
 };
 
