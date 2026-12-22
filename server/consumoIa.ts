@@ -17,7 +17,7 @@ export type ResumoDoMes = {
 export function quemGastou(linha: Pick<LinhaDeUso, "workflow_name" | "source">): QuemGastou {
   const nome = (linha.workflow_name || "").toLowerCase();
   if (nome.includes("aurora")) return "aurora";
-  if (nome.includes("agente secreto")) return "agente_secreto";
+  if (nome.includes("agente secreto") || nome.includes("assessor secreto")) return "agente_secreto";
   if (linha.source === "spy-server") return "sistema";
   return "outros";
 }

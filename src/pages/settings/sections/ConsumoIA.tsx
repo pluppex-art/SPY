@@ -6,7 +6,7 @@ import { saasApi, type BillingStatus, type ConsumoDoMes } from "../../../lib/saa
 
 const QUEM = [
   { chave: "aurora", nome: "Aurora", explica: "Perguntas e pedidos que a sua equipe faz para a assistente." },
-  { chave: "agente_secreto", nome: "Agente Secreto", explica: "Leitura automática das conversas do WhatsApp." },
+  { chave: "agente_secreto", nome: "Assessor Secreto", explica: "Leitura automática das conversas do WhatsApp." },
   { chave: "sistema", nome: "Recursos do sistema", explica: "Textos, páginas, análises e outras ajudas de IA nas telas." },
   { chave: "outros", nome: "Outros agentes", explica: "Agentes especiais (financeiro, CRM e semelhantes)." },
 ] as const;

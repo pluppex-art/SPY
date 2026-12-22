@@ -6064,7 +6064,7 @@ app.post("/api/whatsapp/instances/for-user", requireUser, async (req: any, res) 
 
 // Sessão do Agente Secreto do PRÓPRIO usuário logado (whatsapp_instances.colaborador_id). O nome da sessão
 // nunca vem do cliente: sai do colaborador ligado ao login, então ninguém consegue pedir o QR de outra pessoa.
-// Alimenta o aviso "Agente Secreto desconectado" + o botão Reconectar (QR) para o vendedor se reconectar sozinho.
+// Alimenta o aviso "Assessor Secreto desconectado" + o botão Reconectar (QR) para o vendedor se reconectar sozinho.
 // Cada colaborador tem até duas sessões de WhatsApp: "vendas" (Agente Secreto, padrão) e "interno" (Agente Secreto Interno, lê os grupos da equipe).
 // Quais agentes a sessão alimenta (consulta a config no WAHA): Interno = webhook do SPY; Vendas = webhook do n8n.
 // Falha na consulta = não sabe: o Interno aparece como não ligado e o de Vendas vai sem resposta (a tela não afirma nada).
@@ -6119,14 +6119,14 @@ app.get("/api/agente-secreto/minha-sessao", requireUser, whatsappLimiter, async 
     }
   } catch (err: any) {
     console.error("[agente-secreto/minha-sessao]", err?.message);
-    res.status(500).json({ error: "Erro ao consultar a sessão do Agente Secreto." });
+    res.status(500).json({ error: "Erro ao consultar a sessão do Assessor Secreto." });
   }
 });
 
 app.post("/api/agente-secreto/minha-sessao/qr", requireUser, whatsappLimiter, async (req: any, res) => {
   try {
     const mine = await agenteSecretoSessionOf(req, finalidadeDe(req.query?.finalidade ?? req.body?.finalidade));
-    if (!mine) return res.status(404).json({ error: "Você não tem uma sessão do Agente Secreto." });
+    if (!mine) return res.status(404).json({ error: "Você não tem uma sessão do Assessor Secreto." });
     const provider = getWhatsAppProvider();
     const state = await provider.getConnectionState(mine.session);
     await syncInstanceStatus(mine.instanceId, state.status, state.phone);
@@ -6179,7 +6179,7 @@ app.get("/api/agente-secreto/equipe", requireUser, whatsappLimiter, async (req: 
     res.json({ items, agentes });
   } catch (err: any) {
     console.error("[agente-secreto/equipe]", err?.message);
-    res.status(500).json({ error: "Erro ao consultar o Agente Secreto da equipe." });
+    res.status(500).json({ error: "Erro ao consultar o Assessor Secreto da equipe." });
   }
 });
 
@@ -6204,7 +6204,7 @@ registrarRotasWhatsAppOficial(app, {
   urlPublica: PUBLIC_APP_URL,
 });
 
-// Cria a sessão de WhatsApp de uma pessoa, UMA só, que serve aos dois Agentes Secretos (cada um é um produto, com a sua chave de módulo):
+// Cria a sessão de WhatsApp de uma pessoa, UMA só, que serve aos dois Assessores Secretos (cada um é um produto, com a sua chave de módulo):
 //  - Vendas (módulo agente_secreto, só vendedor/closer): copia o webhook do n8n de uma sessão-modelo da empresa, só com o evento message.any.
 //  - Interno (módulo agente_interno): acrescenta o webhook do próprio SPY, que repassa só as mensagens de GRUPO ao n8n, e libera os grupos.
 // Sem sessão-modelo (e com Vendas ligado para um vendedor) não inventa webhook: pede para configurar a primeira.
@@ -6215,7 +6215,7 @@ app.post("/api/agente-secreto/sessoes", requireUser, whatsappLimiter, async (req
   if (criandoSessaoAgente.has(colaboradorId)) return res.status(409).json({ error: "A sessão deste colaborador já está sendo criada. Aguarde alguns segundos." });
   criandoSessaoAgente.add(colaboradorId);
   try {
-    if (!(await isTenantAdminReq(req))) return res.status(403).json({ error: "Apenas administradores podem criar sessões do Agente Secreto." });
+    if (!(await isTenantAdminReq(req))) return res.status(403).json({ error: "Apenas administradores podem criar sessões do Assessor Secreto." });
     const provider = getWhatsAppProvider();
     if (!isWahaConfigured() || !provider.getSessionConfig || !provider.createSessionWithConfig) {
       return res.status(503).json({ error: "WhatsApp (WAHA) não está configurado neste ambiente." });
@@ -6231,9 +6231,9 @@ app.post("/api/agente-secreto/sessoes", requireUser, whatsappLimiter, async (req
       vendas: tenant?.modules?.agente_secreto === true && isVendedorColab(colab),
       interno: tenant?.modules?.agente_interno === true,
     };
-    if (!quer.vendas && !quer.interno) return res.status(409).json({ error: "Nenhum Agente Secreto contratado para esta pessoa (o de Vendas vale só para vendedor/closer). Veja Admin > Módulos." });
+    if (!quer.vendas && !quer.interno) return res.status(409).json({ error: "Nenhum Assessor Secreto contratado para esta pessoa (o de Vendas vale só para vendedor/closer). Veja Admin > Módulos." });
 
-    // Webhook de Vendas: sessão pessoal de outro colaborador; empresa nova (sem nenhuma) usa a sessão do Agente Secreto da empresa.
+    // Webhook de Vendas: sessão pessoal de outro colaborador; empresa nova (sem nenhuma) usa a sessão do Assessor Secreto da empresa.
     let webhooks: any[] = [];
     let webhookUrl: string | null = null;
     if (quer.vendas) {
@@ -6247,16 +6247,16 @@ app.post("/api/agente-secreto/sessoes", requireUser, whatsappLimiter, async (req
           if (doN8n.length) { webhooks = doN8n.map((w: any) => ({ ...w, events: ["message.any"] })); webhookUrl = m.webhook_url || null; break; }
         } catch { /* tenta o próximo modelo */ }
       }
-      if (!webhooks.length) return res.status(409).json({ error: "Não encontrei uma sessão do Agente Secreto com webhook configurado nesta empresa para copiar. Confira se o agente de implementação já terminou de criar os agentes dela." });
+      if (!webhooks.length) return res.status(409).json({ error: "Não encontrei uma sessão do Assessor Secreto com webhook configurado nesta empresa para copiar. Confira se o agente de implementação já terminou de criar os agentes dela." });
     }
 
     const primeiroNome = String(colab.nome || "Colaborador").trim().split(/\s+/)[0]
       .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]/g, "") || "Colaborador";
-    let name = `agente-secreto-${primeiroNome}`;
+    let name = `assessor-secreto-${primeiroNome}`;
     for (let i = 2; i < 10; i++) {
       const { data: taken } = await req.supabase.from("whatsapp_instances").select("id").eq("tenant_id", colab.tenant_id).eq("name", name).limit(1);
       if (!taken?.length) break;
-      name = `agente-secreto-${primeiroNome}-${i}`;
+      name = `assessor-secreto-${primeiroNome}-${i}`;
     }
 
     // A linha nasce antes da sessão: o webhook do Interno precisa do id e do segredo dela.
@@ -6319,7 +6319,7 @@ app.post("/api/agente-secreto/sessoes/:colaboradorId/qr", requireUser, whatsappL
     if (!(await isTenantAdminReq(req))) return res.status(403).json({ error: "Apenas administradores." });
     if (!isWahaConfigured()) return res.status(503).json({ error: "WhatsApp (WAHA) não está configurado neste ambiente." });
     const sess = await sessaoDoColaborador(req, colaboradorId, finalidadeDe(req.query?.finalidade ?? req.body?.finalidade));
-    if (!sess) return res.status(404).json({ error: "Este colaborador não tem sessão do Agente Secreto. Crie a sessão primeiro." });
+    if (!sess) return res.status(404).json({ error: "Este colaborador não tem sessão do Assessor Secreto. Crie a sessão primeiro." });
     const provider = getWhatsAppProvider();
     const state = await provider.getConnectionState(sess.session);
     await syncInstanceStatus(sess.instanceId, state.status, state.phone);

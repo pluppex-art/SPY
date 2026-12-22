@@ -28,3 +28,11 @@ test("separa por empresa e mostra o que veio sem empresa", () => {
   const r = resumirPorEmpresa("2026-12", [linha("a", 10), linha("b", 90), linha(null, 5), linha("a", 20)], [{ id: "a", nome: "Alfa", limite: 100 }, { id: "b", nome: "Beta", limite: null }]);
   assert.deepEqual(r.map((e) => [e.nome, e.total.tokens, e.limite]), [["Beta", 90, null], ["Alfa", 30, 100], ["Sem empresa identificada", 5, null]]);
 });
+
+test("o nome novo do fluxo (Assessor Secreto) conta no mesmo grupo do Agente Secreto", () => {
+  const r = resumirConsumo("2026-12", [
+    { created_at: "2026-12-02T15:00:00Z", workflow_name: "Assessor Secreto", source: "estimado_chars", total_tokens: 1000 },
+    { created_at: "2026-12-02T16:00:00Z", workflow_name: "Agente Secreto", source: "estimado_chars", total_tokens: 2000 },
+  ]);
+  assert.deepEqual(r.porQuem.agente_secreto, { respostas: 2, tokens: 3000 });
+});

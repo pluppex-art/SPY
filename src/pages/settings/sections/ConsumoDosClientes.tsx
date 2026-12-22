@@ -32,7 +32,7 @@ export function ConsumoDosClientes({ mes }: { mes: string }) {
             <thead>
               <tr className="text-left text-xs text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]">
                 <th className="py-2 pr-3 font-semibold">Empresa</th>
-                {["Aurora", "Agente Secreto", "Sistema", "Outros", "Total", "Limite"].map((t) => <th key={t} className="py-2 pl-3 text-right font-semibold">{t}</th>)}
+                {["Aurora", "Assessor Secreto", "Sistema", "Outros", "Total", "Limite"].map((t) => <th key={t} className="py-2 pl-3 text-right font-semibold">{t}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border-subtle)]">
