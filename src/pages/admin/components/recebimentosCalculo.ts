@@ -85,10 +85,15 @@ export function useGanhosDoCrm(): { ganhos: Record<string, Ganho>; lista: Ganho[
   return { ganhos: Object.fromEntries(lista.map((g) => [g.id, g])), lista };
 }
 
+export const normalizaNome = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
 export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>, ganhos: Record<string, Ganho> = {}): Pagamento[] => {
   const g = c.leadGanhoId ? ganhos[c.leadGanhoId] : undefined;
   const doGanho: Pagamento[] = g && g.valor > 0 ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
-  return [...doGanho, ...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])].sort((a, b) => a.data.localeCompare(b.data));
+  // A venda fechada e o pagamento que a confirmou (Pix do checkout, Stripe ou marcado à mão) são o mesmo dinheiro: conta uma vez só (a venda manda).
+  const outros = [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])];
+  if (g && g.valor > 0) { const i = outros.findIndex((p) => Math.abs(p.valor - g.valor) < 0.01); if (i >= 0) outros.splice(i, 1); }
+  return [...doGanho, ...outros].sort((a, b) => a.data.localeCompare(b.data));
 };
 
 export type Alocacao = {
