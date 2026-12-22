@@ -224,6 +224,8 @@ export async function runSyncChunk(opts: { svc: any; conn: MaxDataConn; tenantId
     }
   } catch (e: any) { status = "erro"; erro = String(e?.message || e).slice(0, 500); }
   await save({ status, cursor: { page }, total, sincronizados, erro, iniciado_em: (fresh ? null : cur?.iniciado_em) ?? new Date().toISOString() });
+  // Cliente repetido (mesmo CPF/CNPJ e primeiro nome) fica marcado para as telas esconderem; nada é apagado.
+  if (entity === "clientes" && status === "concluida") { try { await svc.rpc("marcar_repetidos_maxdata_clientes", { p_tenant: tenantId }); } catch { /* marcação é só visual */ } }
   return { entidade: entity, status, total, sincronizados, erro, cursor: { page } };
 }
 
