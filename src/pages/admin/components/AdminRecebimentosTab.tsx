@@ -17,6 +17,9 @@ export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, val
 
 function situacao(c: Cliente, m: string): { texto: string; tom: "success" | "info" | "warning" | "neutral" } {
   if (c.parceiro) return { texto: "Parceiro", tom: "info" };
+  if (c.situacao === "cancelado") return { texto: "Cancelado", tom: "neutral" };
+  if (c.situacao === "teste") return { texto: "Em teste", tom: "info" };
+  if (c.situacao === "cheio") return { texto: "Valor cheio", tom: "success" };
   if (m === c.primeiroMes && c.primeiroMes < c.inicioCheio) return { texto: "Entra neste mês (teste)", tom: "info" };
   if (m === c.primeiroMes) return { texto: "Entra neste mês", tom: "info" };
   if (m === c.inicioCheio) return { texto: "Passa a pagar o valor cheio", tom: "warning" };
@@ -342,10 +345,16 @@ export function AdminRecebimentosTab() {
               <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Nome do cliente</label>
               <input className={input} value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} placeholder="Ex.: Luminar loja elétrica" />
             </div>
-            <label className="flex items-center gap-2 text-xs font-bold text-[var(--color-text-primary)] cursor-pointer select-none">
-              <input type="checkbox" checked={!!edit.parceiro} onChange={(e) => setEdit({ ...edit, parceiro: e.target.checked || undefined, ...(e.target.checked ? { valorPrimeiroMes: 0, valorMensal: 0 } : {}) })} />
-              Parceiro (não paga mensalidade)
-            </label>
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Situação do cliente</label>
+              <select className={input} value={edit.parceiro ? "parceiro" : edit.situacao ?? ""} onChange={(e) => { const v = e.target.value; setEdit({ ...edit, parceiro: v === "parceiro" ? true : undefined, situacao: v === "teste" || v === "cheio" || v === "cancelado" ? v : undefined, ...(v === "parceiro" ? { valorPrimeiroMes: 0, valorMensal: 0 } : {}) }); }}>
+                <option value="">Automática (pelas datas e valores)</option>
+                <option value="teste">Em teste</option>
+                <option value="cheio">Valor cheio</option>
+                <option value="parceiro">Parceiro (não paga mensalidade)</option>
+                <option value="cancelado">Cancelado (para de cobrar)</option>
+              </select>
+            </div>
             <div>
               <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">Responsável / dono (aparece como principal)</label>
               <input className={input} value={edit.contato ?? ""} onChange={(e) => setEdit({ ...edit, contato: e.target.value || undefined })} placeholder="Ex.: Sidnei" />

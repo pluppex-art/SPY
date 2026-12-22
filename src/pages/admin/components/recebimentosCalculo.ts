@@ -35,6 +35,8 @@ export type Cliente = {
   contrato?: boolean;
   /** pagamentos automáticos (checkout, Stripe, Pix, marcação ou venda do CRM) que o master excluiu desta conta: não contam aqui, mas nada é apagado do histórico */
   ignorados?: string[];
+  /** situação escolhida à mão (sobrepõe a automática): em teste, valor cheio ou cancelado; vale do mês atual em diante */
+  situacao?: "teste" | "cheio" | "cancelado";
   parceiro?: boolean;
   /** como a proposta foi fechada: total, mensalidade (valor cheio) e implementação parcelada */
   proposta?: Proposta;
@@ -52,6 +54,7 @@ export const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().joi
 
 /** O que o cliente deve pagar no mês (0 = nada: ainda não começou ou já saiu). */
 export function valorNoMes(c: Cliente, m: string): number {
+  if (c.situacao && m >= mesAtual() && m >= c.primeiroMes) return c.situacao === "cancelado" ? 0 : c.situacao === "cheio" ? c.valorMensal : c.valorPrimeiroMes;
   if (m < c.primeiroMes || (c.fimMes && m > c.fimMes)) return 0;
   return m < c.inicioCheio ? c.valorPrimeiroMes : c.valorMensal;
 }
