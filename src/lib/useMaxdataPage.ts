@@ -29,6 +29,15 @@ export function setFilialMaxdata(origem: "maxdata:estoque" | "maxdata:notas", no
 /** Origens visíveis nos filtros: com uma filial ativa, só a conexão dela. */
 export function origensVisiveis(unidade: string) { return unidade ? MAXDATA_ORIGENS.filter((o) => !o.value || o.value === unidade) : MAXDATA_ORIGENS; }
 
+/**
+ * Clientes da Max Data com o mesmo CPF/CNPJ e primeiro nome aparecem uma vez só (o banco marca o repetido; nada é apagado).
+ * Na visão "todas as conexões" some também o que repete entre estoque e notas; numa conexão só, o que repete dentro dela.
+ */
+function escondeRepetidos(q: any, table: string, origem: string) {
+  if (table !== "maxdata_clientes") return q;
+  return q.eq(origem === MAXDATA_TODAS ? "repetido_geral" : "repetido_fonte", false);
+}
+
 type Opts = { table: "maxdata_clientes" | "maxdata_produtos"; origem: string; tenantId: string | null | undefined; term: string; page: number; pageSize: number; from?: number; count?: number; searchCols: string[]; orderBy: string; refresh?: number };
 
 /**
@@ -59,6 +68,7 @@ export function useMaxdataPage({ table, origem: origemPedida, tenantId, term, pa
       setLoading(true); setError(null);
       let q: any = supabase!.from(table).select("*", { count: "exact" }).eq("tenant_id", tenantId!);
       q = origem === MAXDATA_TODAS ? q.in("externo_sistema", ["maxdata:estoque", "maxdata:notas"]) : q.eq("externo_sistema", origem);
+      q = escondeRepetidos(q, table, origem);
       const s = term.replace(/[%_,()\\]/g, " ").trim();
       if (s) q = q.or(searchCols.map((c) => `${c}.ilike.%${s}%`).join(","));
       const { data, count, error: err } = await q.order(orderBy, { ascending: true }).range(inicio, Math.max(inicio, fim));
@@ -123,7 +133,8 @@ export function useMaxdataStats(table: "maxdata_clientes" | "maxdata_produtos", 
     setLoading(true);
     const base = () => {
       let q: any = supabase!.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenantId!);
-      return origem === MAXDATA_TODAS ? q.in("externo_sistema", ["maxdata:estoque", "maxdata:notas"]) : q.eq("externo_sistema", origem);
+      q = origem === MAXDATA_TODAS ? q.in("externo_sistema", ["maxdata:estoque", "maxdata:notas"]) : q.eq("externo_sistema", origem);
+      return escondeRepetidos(q, table, origem);
     };
     const filtros: Record<string, (q: any) => any> = table === "maxdata_clientes"
       ? {
