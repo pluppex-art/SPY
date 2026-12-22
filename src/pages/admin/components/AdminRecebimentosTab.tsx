@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Link2, Pencil, Play, Plus, Settings2, Sparkles, Trash2, TrendingUp, Undo2, Wallet } from "lucide-react";
 import { Card } from "../../../components/ui/card";
@@ -86,6 +86,17 @@ export function AdminRecebimentosTab() {
       return { g, cliente, confere };
     });
   }, [ganhosLista, clientes, auto.porEmpresa]);
+  // Ligação automática: venda fechada do CRM com o mesmo nome de um cliente da lista e valor que confere (ou cliente sem pagamento) liga sozinha.
+  const autoLigou = useRef(false);
+  useEffect(() => {
+    if (!carregado || autoLigou.current || !auto.pronto) return;
+    const prontos = semLigacao.filter((x) => x.cliente && x.confere);
+    if (!prontos.length) return;
+    autoLigou.current = true;
+    const porCliente = new Map(prontos.map((x) => [x.cliente!.id, x.g.id]));
+    void gravar(clientes.map((x) => (porCliente.has(x.id) && !x.leadGanhoId ? { ...x, leadGanhoId: porCliente.get(x.id) } : x))).then((ok) => { if (ok) toast.success(`${porCliente.size} cliente(s) ligado(s) automaticamente ao CRM.`); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregado, auto.pronto, semLigacao]);
   const doMes = useMemo(() => clientes
     .filter((c) => valorNoMes(c, mes) > 0 || c.primeiroMes === mes || c.parceiro)
     .map((c) => { const mov = movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), mes); return { c, mov, valor: mov.previsto }; })
