@@ -1,7 +1,7 @@
 import { useUnidadeMax } from "../../lib/unidadeMaxdata";
 import { useState, useEffect, useMemo } from "react";
 import { Button } from "../../components/ui/button";
-import { Plus, Building2, CheckCircle2, FileText, Award, Users, AlertCircle, Phone } from "lucide-react";
+import { GitMerge, Plus, Building2, CheckCircle2, FileText, Award, Users, AlertCircle, Phone } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { apiFetch } from "../../lib/apiClient";
 import { useFidelidade } from "../../lib/fidelidade";
@@ -17,6 +17,8 @@ import { clientesSpec } from "../../lib/importSpecs";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
 import { useData } from "../../contexts/DataContext";
+import { acharDuplicado, agruparDuplicados } from "../../lib/clientesDuplicados";
+import { UnificarDuplicadosModal } from "./components/Clientes/UnificarDuplicadosModal";
 import { ClientesKPIs } from "./components/Clientes/ClientesKPIs";
 import { ClientesList } from "./components/Clientes/ClientesList";
 import { ClientesResumo } from "./components/Clientes/ClientesResumo";
@@ -40,6 +42,8 @@ export default function Clientes() {
   // recarregar a página).
   const { leads, clienteBase: clientes, contracts, addClienteBase, updateClienteBase, deleteClienteBase, ensureLeadForCliente } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [unificarAberto, setUnificarAberto] = useState(false);
+  const qtdDuplicados = useMemo(() => agruparDuplicados((clientes || []) as any[]).length, [clientes]);
   const [editingCliente, setEditingCliente] = useState<any | null>(null);
   const [contatosClienteId, setContatosClienteId] = useState<string | null>(null);
   const [selectedLeadForDetails, setSelectedLeadForDetails] = useState<any | null>(null);
@@ -234,13 +238,9 @@ export default function Clientes() {
     // já usado em createClientFromWonLead (DataContext.tsx) pro fluxo automático,
     // só que faltava aqui no cadastro manual (achado real: "Guruseg" duplicado
     // na Base de Clientes).
-    const duplicate = clientes.find(c =>
-      c.id !== editingCliente?.id &&
-      ((documento && c.documento && c.documento === documento) ||
-       (email && c.email && c.email.toLowerCase() === email.toLowerCase()))
-    );
-    if (duplicate) {
-      toast.error(`Já existe um cliente cadastrado com esse ${duplicate.documento === documento && documento ? "documento" : "e-mail"}: ${duplicate.name}.`);
+    const achado = acharDuplicado(clientes as any[], { documento, email, phone: data.telefone, name: data.nome }, editingCliente?.id);
+    if (achado) {
+      toast.error(`Já existe um cliente com esse ${achado.motivo}: ${achado.cliente.name}. Abra o cadastro dele em vez de criar outro.`);
       return;
     }
 
@@ -317,6 +317,7 @@ export default function Clientes() {
       actions={
         <div className="flex items-center gap-2 flex-wrap">
         {activeTenantId && <BotaoImportar spec={clientesSpec({ tenantId: activeTenantId })} />}
+        {qtdDuplicados > 0 && <Button variant="outline" onClick={() => setUnificarAberto(true)} className="h-9 px-3 text-xs font-bold gap-1.5" title="Cadastros repetidos na base"><GitMerge className="w-3.5 h-3.5" /> Unificar duplicados ({qtdDuplicados})</Button>}
         <Button 
           onClick={() => setIsModalOpen(true)} 
           className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs"
@@ -409,6 +410,7 @@ export default function Clientes() {
         permitirEnviarMax={escritaMax}
       />
 
+      <UnificarDuplicadosModal aberto={unificarAberto} onClose={() => setUnificarAberto(false)} clientes={(clientes || []) as any[]} />
       <ClienteContatosModal
         isOpen={!!contatosClienteId}
         onClose={() => setContatosClienteId(null)}

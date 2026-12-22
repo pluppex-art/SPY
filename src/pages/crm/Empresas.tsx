@@ -11,6 +11,7 @@ import { supabase } from "../../lib/supabase";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { friendlyError } from "../../lib/friendlyError";
+import { acharDuplicado } from "../../lib/clientesDuplicados";
 import { useIbgeLocalidades } from "../../lib/ibgeLocalidades";
 import { useData } from "../../contexts/DataContext";
 import { normalizeText, whatsappDigits } from "../../lib/utils";
@@ -105,12 +106,15 @@ export default function Empresas() {
     if (!supabase) return;
     if (!activeTenantId) { toast.error("Tenant não identificado."); return; }
 
+    const achado = acharDuplicado(empresas as any[], { documento: novaEmpresa.documento, email: novaEmpresa.email, phone: novaEmpresa.phone, name: novaEmpresa.nome });
+    if (achado) { toast.error(`Já existe uma empresa com esse ${achado.motivo}: ${achado.cliente.name}.`); return; }
+
     const { data, error } = await supabase.from("clientes").insert({
       name: novaEmpresa.nome,
       industry: novaEmpresa.industry,
       city: novaEmpresa.cidade,
       state: novaEmpresa.estado.toUpperCase(),
-      email: novaEmpresa.email || "contato@empresa.com",
+      email: novaEmpresa.email || null,
       phone: novaEmpresa.phone || "",
       documento: novaEmpresa.documento || null,
       status: "Ativo",
