@@ -11,7 +11,7 @@ import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
-import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, movimentoDoMes, normalizaNome, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, type Pagamento, CHAVE, alocar, detalheDoMes, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, movimentoDoMes, normalizaNome, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
@@ -175,7 +175,7 @@ export function AdminRecebimentosTab() {
                         <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.tenantId && (() => { const lim = planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.limits?.users; const n = usuarios[c.tenantId!] ?? 0; return <span className="text-[10px] text-[var(--color-text-muted)] block" title="Usuários ativos da empresa e o limite do plano dela">{n} usuário(s) em uso{lim ? ` de ${lim} do plano` : ""}</span>; })()}{c.leadGanhoId && ganhos[c.leadGanhoId] ? <span className="text-[10px] text-emerald-500 block">CRM: venda de {brl(ganhos[c.leadGanhoId].valor)}{ganhos[c.leadGanhoId].data ? ` fechada em ${dataBR(ganhos[c.leadGanhoId].data)}` : ""}</span> : !c.parceiro && <span className="text-[10px] text-amber-500 block">Sem venda do CRM ligada</span>}{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
-                        <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}{mov.adiantado > 0 && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">inclui {brl(mov.adiantado)} de meses adiantados</span>}{mov.jaPagoEm && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">já pago em {curtoMes(mov.jaPagoEm)}</span>}</td>
+                        <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}{mov.adiantado > 0 && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">inclui {brl(mov.adiantado)} de meses adiantados</span>}{mov.jaPagoEm && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">já pago em {curtoMes(mov.jaPagoEm)}</span>}{(() => { const d = detalheDoMes(c, mes); return d && !mov.jaPagoEm ? <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">mensalidade {brl(d.mensal)}{d.impl > 0 ? ` + implementação ${brl(d.impl)} (${d.parcela}/${d.parcelas})` : ""}</span> : null; })()}</td>
                         <td className="py-3 px-3">{(() => { const a = aloc[c.id]; const pg = a?.pagos[mes]; return c.parceiro ? (
                           <span className="text-[var(--color-text-muted)] font-bold block">Parceiro · sem cobrança</span>
                         ) : pg ? (
@@ -242,6 +242,15 @@ export function AdminRecebimentosTab() {
                 <div className="rounded-xl bg-[var(--color-surface-sunken)] p-3"><span className="text-[10px] uppercase font-black tracking-wider text-[var(--color-text-faint)] block">Pago até</span><span className="text-base font-black text-[var(--color-text-primary)]">{a.pagoAte ? curtoMes(a.pagoAte) : "—"}</span></div>
                 <div className="rounded-xl bg-[var(--color-surface-sunken)] p-3"><span className="text-[10px] uppercase font-black tracking-wider text-[var(--color-text-faint)] block">Volta a cobrar</span><span className="text-base font-black text-[var(--color-text-primary)]">{a.voltaEm ? curtoMes(a.voltaEm) : a.pagoAte ? "—" : curtoMes(c.primeiroMes)}</span></div>
               </div>
+              {c.proposta && (
+                <div className="rounded-xl border border-[var(--color-border-default)] p-3 text-xs space-y-1">
+                  <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-1">Proposta</h4>
+                  <p className="m-0 flex justify-between"><span>Total da proposta</span><b className="tabular-nums">{brl(c.proposta.total)}</b></p>
+                  <p className="m-0 flex justify-between"><span>Mensalidade (valor cheio)</span><b className="tabular-nums">{brl(c.proposta.mensalidade)}</b></p>
+                  {c.proposta.implementacao > 0 && <p className="m-0 flex justify-between"><span>Implementação, parcelada em {c.proposta.parcelas}×</span><b className="tabular-nums">{brl(c.proposta.implementacao)} · {brl(c.proposta.implementacao / Math.max(1, c.proposta.parcelas))} por mês</b></p>}
+                  <p className="m-0 flex justify-between"><span>Já recebido</span><b className="tabular-nums text-emerald-500">{brl(a.recebido)}</b></p>
+                  <p className="m-0 flex justify-between"><span>Falta receber da proposta</span><b className="tabular-nums text-amber-500">{brl(Math.max(0, c.proposta.total - a.recebido))}</b></p>
+                </div>)}
               {a.sobra > 0 && <p className="text-[11px] text-[var(--color-text-muted)]">Sobraram {brl(a.sobra)} de adiantamento, que ainda não fecham o mês seguinte.</p>}
               <div>
                 <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-2">Pagamentos recebidos</h4>
@@ -322,6 +331,14 @@ export function AdminRecebimentosTab() {
                 {ganhosLista.map((g) => <option key={g.id} value={g.id}>{(g.empresa || g.nome)} · {brl(g.valor)}{g.data ? ` · ${dataBR(g.data)}` : ""}</option>)}
               </select>
               <p className="text-[11px] text-[var(--color-text-muted)] mt-1">O valor vendido entra como recebido na data do fechamento e quita os meses a partir do primeiro. Use para quem pagou de uma vez (ex.: 12 meses direto).</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-border-default)] p-3 space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] m-0">Proposta (opcional): separa mensalidade e implementação</p>
+              <div className="grid grid-cols-2 gap-3">
+                {([["total", "Total da proposta (R$)"], ["mensalidade", "Mensalidade, valor cheio (R$)"], ["implementacao", "Implementação total (R$)"], ["parcelas", "Parcelas da implementação"]] as const).map(([k, rot]) => (
+                  <div key={k}><label className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block mb-1">{rot}</label>
+                    <input inputMode="decimal" className={input} value={edit.proposta?.[k] || ""} onChange={(e) => { const v = num(e.target.value); const base = edit.proposta ?? { total: 0, mensalidade: 0, implementacao: 0, parcelas: 12 }; const nova = { ...base, [k]: v }; setEdit({ ...edit, proposta: nova.total || nova.mensalidade || nova.implementacao ? nova : undefined }); }} /></div>))}
+              </div>
             </div>
             <p className="text-[11px] text-[var(--color-text-muted)]">Sem período de teste? Deixe “Passa ao valor cheio” no mesmo mês de “Começa a pagar” e o primeiro valor é ignorado.</p>
             <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border-default)]">
