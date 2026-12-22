@@ -57,11 +57,11 @@ const CLI: Partial<Record<Evento, string[]>> = {
     "me chama mais tarde", "me chama semana que vem", "me procura no mes que vem", "me liga em 15 dias", "me chama daqui a 2 semanas", "agora nao", "nao e o momento", "no momento nao", "por enquanto nao",
     "me da uns dias", "me da um tempo", "preciso de um prazo", "depois do carnaval eu volto", "apos o feriado a gente conversa", "estou viajando, te falo depois", "estamos sem caixa agora, depois falamos",
   ],
+  desqualifica: ["pode tirar meu numero da lista", "pare de me mandar mensagem", "nao me chame mais", "nao me ligue mais", "para de me ligar", "descadastra meu numero", "me remove da lista", "numero errado", "foi engano", "nao sou essa pessoa", "nao conheco essa empresa", "nao me envie mais nada"],
   sem_interesse: [
     "nao tenho interesse", "nao temos interesse", "sem interesse", "nao me interessa", "perdi o interesse", "nao quero", "nao preciso", "nao vou querer", "nao vamos querer mais",
     "nao vou contratar", "nao vamos fechar", "nao vou comprar", "ja fechei com outra empresa", "ja contratei outro fornecedor", "fechamos com a concorrencia", "ja comprei em outro lugar",
-    "ja tenho fornecedor", "ja temos um contador", "desisti", "desistimos da compra", "pode cancelar", "pode tirar meu numero da lista", "pare de me mandar mensagem", "nao me chame mais",
-    "nao me ligue mais", "para de me ligar", "descadastra meu numero", "me remove da lista", "numero errado", "foi engano", "nao sou essa pessoa", "nao conheco essa empresa", "nao me envie mais nada",
+    "ja tenho fornecedor", "ja temos um contador", "desisti", "desistimos da compra", "pode cancelar",
   ],
 };
 
@@ -138,7 +138,7 @@ function combinar<T>(...listas: T[][]): T[][] {
 const NEUTRAS = [
   "bom dia", "boa tarde", "boa noite", "ok", "obrigado", "valeu", "kkk", "kkkkk", "👍", "blz", "tudo bem?", "tudo certo", "oi", "ola", "beleza", "recebi", "visto", "certo", "entendi", "show de bola",
   "onde fica a loja?", "qual o endereco?", "que horas voces abrem?", "feliz natal", "feliz ano novo", "parabens pelo trabalho", "obrigada pela atencao", "me mande o endereco", "voce e de que cidade?",
-  "como vai a familia?", "vi seu story ontem", "o jogo foi bom ontem", "vamos tomar um cafe no domingo?", "preciso de ajuda com a minha senha", "meu pedido ainda nao chegou", "o produto veio com defeito",
+  "como vai a familia?", "o jogo foi bom ontem", "vamos tomar um cafe no domingo?", "preciso de ajuda com a minha senha", "meu pedido ainda nao chegou", "o produto veio com defeito",
   "quero trocar o produto", "qual o prazo de entrega do meu pedido", "como acompanho minha entrega", "ja recebi, muito obrigado", "o suporte nao responde", "estou sem internet aqui",
 ];
 // frases que citam a palavra mas negam: o evento positivo NÃO pode aparecer

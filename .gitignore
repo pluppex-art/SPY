@@ -15,3 +15,4 @@ E-EMPREENDA+/
 .vercel
 scripts/vsl/saida/
 scripts/vsl/voz/
+docs/classificacao-etapas/*.corpus.jsonl
