@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Play, Plus, Settings2, Sparkles, Trash2, TrendingUp, Undo2, Wallet } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Link2, Pencil, Play, Plus, Settings2, Sparkles, Trash2, TrendingUp, Undo2, Wallet } from "lucide-react";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
@@ -11,7 +11,7 @@ import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 import { saasApi, STATUS_LABEL, type Plan } from "../../../lib/saasApi";
 import { AdminAssinaturasTab } from "./AdminAssinaturasTab";
-import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, movimentoDoMes, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
+import { type Cliente, type Pagamento, CHAVE, alocar, brl, curtoMes, dataBR, mesAtual, pagamentosDoCliente, rotuloMes, rotuloOrigem, movimentoDoMes, normalizaNome, somaMeses, useGanhosDoCrm, usePagamentosAutomaticos, valorNoMes } from "./recebimentosCalculo";
 
 export { type Cliente, CHAVE, brl, curtoMes, mesAtual, rotuloMes, somaMeses, valorNoMes };
 
@@ -76,6 +76,16 @@ export function AdminRecebimentosTab() {
   };
 
   const aloc = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, alocar(c, pagamentosDoCliente(c, auto.porEmpresa, ganhos))])), [clientes, auto.porEmpresa, ganhos]);
+  const semLigacao = useMemo(() => {
+    const ligados = new Set(clientes.map((c) => c.leadGanhoId).filter(Boolean));
+    return ganhosLista.filter((g) => !ligados.has(g.id)).map((g) => {
+      const nome = normalizaNome(g.empresa || g.nome);
+      const cliente = nome ? clientes.find((c) => !c.leadGanhoId && (normalizaNome(c.nome).includes(nome) || nome.includes(normalizaNome(c.nome)))) : undefined;
+      const pags = cliente ? pagamentosDoCliente(cliente, auto.porEmpresa, {}) : [];
+      const confere = !!cliente && (g.valor <= 0 || pags.length === 0 || pags.some((p) => Math.abs(p.valor - g.valor) < 0.01));
+      return { g, cliente, confere };
+    });
+  }, [ganhosLista, clientes, auto.porEmpresa]);
   const doMes = useMemo(() => clientes
     .filter((c) => valorNoMes(c, mes) > 0 || c.primeiroMes === mes || c.parceiro)
     .map((c) => { const mov = movimentoDoMes(c, aloc[c.id] ?? alocar(c, []), mes); return { c, mov, valor: mov.previsto }; })
@@ -162,7 +172,7 @@ export function AdminRecebimentosTab() {
                     const s = situacao(c, mes);
                     return (
                       <tr key={c.id}>
-                        <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.tenantId && (() => { const lim = planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.limits?.users; const n = usuarios[c.tenantId!] ?? 0; return <span className="text-[10px] text-[var(--color-text-muted)] block" title="Usuários ativos da empresa e o limite do plano dela">{n} usuário(s) em uso{lim ? ` de ${lim} do plano` : ""}</span>; })()}{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
+                        <td className="py-3 px-4"><span className="font-bold text-[var(--color-text-primary)] block">{c.nome}</span>{c.tenantId && (() => { const lim = planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.limits?.users; const n = usuarios[c.tenantId!] ?? 0; return <span className="text-[10px] text-[var(--color-text-muted)] block" title="Usuários ativos da empresa e o limite do plano dela">{n} usuário(s) em uso{lim ? ` de ${lim} do plano` : ""}</span>; })()}{c.leadGanhoId && ganhos[c.leadGanhoId] ? <span className="text-[10px] text-emerald-500 block">CRM: venda de {brl(ganhos[c.leadGanhoId].valor)}{ganhos[c.leadGanhoId].data ? ` fechada em ${dataBR(ganhos[c.leadGanhoId].data)}` : ""}</span> : !c.parceiro && <span className="text-[10px] text-amber-500 block">Sem venda do CRM ligada</span>}{c.obs && <span className="text-[10px] text-[var(--color-text-muted)] block truncate max-w-[260px]">{c.obs}</span>}</td>
                         <td className="py-3 px-3"><Badge variant={s.tom}>{s.texto}</Badge>{m_proximo(c, mes) && <span className="block text-[10px] text-[var(--color-text-muted)] mt-1">{m_proximo(c, mes)}</span>}</td>
                         <td className="py-3 px-3">{c.tenantId ? <AssinaturaDaEmpresa sub={subs[c.tenantId]} plano={planos.find((p) => p.id === subs[c.tenantId!]?.plan_id)?.name} onGerir={() => setGerir({ id: c.tenantId!, nome: c.nome })} /> : <span className="text-[var(--color-text-faint)]">—</span>}</td>
                         <td className="py-3 px-3 text-right tabular-nums font-black text-[var(--color-text-primary)]">{brl(valor)}{mov.adiantado > 0 && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">inclui {brl(mov.adiantado)} de meses adiantados</span>}{mov.jaPagoEm && <span className="block text-[10px] font-normal text-[var(--color-text-muted)]">já pago em {curtoMes(mov.jaPagoEm)}</span>}</td>
@@ -188,6 +198,22 @@ export function AdminRecebimentosTab() {
               </table>
             </div>)}
       </Card>
+
+      {carregado && semLigacao.length > 0 && (
+        <Card className="p-4 sm:p-5">
+          <h3 className="text-sm font-black text-[var(--color-text-primary)] mb-1">Vendas fechadas no CRM sem ligação ({semLigacao.length})</h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] mb-3">Toda venda fechada (Ganho) no CRM do SPY deve estar ligada a um cliente desta lista: o valor e a data do fechamento vêm de lá. Ligue ou adicione cada uma.</p>
+          <ul className="divide-y divide-[var(--color-border-subtle,var(--color-border-default))]">
+            {semLigacao.map(({ g, cliente, confere }) => (
+              <li key={g.id} className="py-2 flex flex-wrap items-center gap-3">
+                <span className="font-bold text-xs text-[var(--color-text-primary)] flex-1 min-w-[180px]">{g.empresa || g.nome}<span className="block text-[10px] font-normal text-[var(--color-text-muted)]">{brl(g.valor)}{g.data ? ` · fechada em ${dataBR(g.data)}` : ""}</span></span>
+                {cliente ? (confere
+                  ? <Button variant="outline" onClick={async () => { if (await gravar(clientes.map((x) => (x.id === cliente.id ? { ...x, leadGanhoId: g.id } : x)))) toast.success("Ligado ao CRM."); }} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Link2 className="w-3.5 h-3.5" /> Ligar a {cliente.nome}</Button>
+                  : <span className="text-[10px] text-amber-500 max-w-[260px]">{cliente.nome} já está na lista, mas o valor do CRM ({brl(g.valor)}) não bate com o que foi pago. Ajuste o valor da venda no CRM ou use o botão de editar do cliente.</span>)
+                : <Button variant="outline" onClick={() => setEdit({ ...vazio(), nome: g.empresa || g.nome, leadGanhoId: g.id, primeiroMes: (g.data || mesAtual()).slice(0, 7), inicioCheio: somaMeses((g.data || mesAtual()).slice(0, 7), 1), valorPrimeiroMes: g.valor, valorMensal: 985 })} className="h-8 px-2.5 text-[11px] font-bold gap-1"><Plus className="w-3.5 h-3.5" /> Adicionar à lista</Button>}
+              </li>))}
+          </ul>
+        </Card>)}
 
       {carregado && foraDaLista.length > 0 && (
         <Card className="p-4 sm:p-5">
