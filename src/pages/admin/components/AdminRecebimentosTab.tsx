@@ -127,6 +127,13 @@ export function AdminRecebimentosTab() {
     const p: Pagamento = { id: crypto.randomUUID(), data: novoPag.data, valor, origem: novoPag.origem, obs: novoPag.obs.trim() || undefined };
     if (await gravar(clientes.map((x) => (x.id === c.id ? { ...x, pagamentos: [...(x.pagamentos ?? []), p] } : x)))) { toast.success("Pagamento registrado."); setNovoPag({ ...novoPag, valor: "", obs: "" }); }
   };
+  const excluirAutomatico = async (c: Cliente, p: Pagamento) => {
+    if (!(await confirmDialog({ title: "Excluir este pagamento da conta", description: `Os ${brl(p.valor)} de ${dataBR(p.data)} deixam de contar para ${c.nome}. Nada é apagado do histórico de cobrança ou do CRM; você pode restaurar depois.`, confirmText: "Excluir" }))) return;
+    if (await gravar(clientes.map((x) => (x.id === c.id ? { ...x, ignorados: [...(x.ignorados ?? []), p.id] } : x)))) toast.success("Pagamento excluído da conta.");
+  };
+  const restaurarExcluidos = async (c: Cliente) => {
+    if (await gravar(clientes.map((x) => (x.id === c.id ? { ...x, ignorados: undefined } : x)))) toast.success("Pagamentos restaurados.");
+  };
   const removerPagamento = async (c: Cliente, id: string) => {
     if (!(await confirmDialog({ title: "Remover pagamento", description: "Remover este pagamento registrado à mão?" }))) return;
     await gravar(clientes.map((x) => (x.id === c.id ? { ...x, pagamentos: (x.pagamentos ?? []).filter((p) => p.id !== id) } : x)));
@@ -285,9 +292,10 @@ export function AdminRecebimentosTab() {
                         <span className="w-20 text-[var(--color-text-muted)] shrink-0">{dataBR(p.data)}</span>
                         <span className="font-black tabular-nums text-[var(--color-text-primary)] w-28 shrink-0">{brl(p.valor)}</span>
                         <span className="flex-1 min-w-0 truncate text-[var(--color-text-muted)]">{p.auto ? <Badge variant="success">automático</Badge> : <Badge variant="neutral">à mão</Badge>} <span className="ml-1">{rotuloOrigem(p.origem)}{p.obs ? ` · ${p.obs}` : ""}</span></span>
-                        {!p.auto && <Button variant="ghost" size="icon" onClick={() => void removerPagamento(c, p.id)} aria-label="Remover pagamento" className="hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></Button>}
+                        <Button variant="ghost" size="icon" onClick={() => void (p.auto ? excluirAutomatico(c, p) : removerPagamento(c, p.id))} aria-label="Excluir pagamento" className="hover:text-rose-500"><Trash2 className="w-3.5 h-3.5" /></Button>
                       </li>))}
                   </ul>)}
+                {(c.ignorados?.length ?? 0) > 0 && <p className="text-[11px] text-[var(--color-text-muted)] mt-2">{c.ignorados!.length} pagamento(s) excluído(s) desta conta. <button type="button" className="underline cursor-pointer" onClick={() => void restaurarExcluidos(c)}>Restaurar</button></p>}
               </div>
               <div className="rounded-xl border border-[var(--color-border-default)] p-3 space-y-3">
                 <h4 className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">Registrar um pagamento recebido por fora</h4>
