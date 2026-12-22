@@ -33,6 +33,8 @@ export type Cliente = {
   leadId?: string;
   /** o valor da venda ligada é o total do CONTRATO (não dinheiro recebido): não conta como pagamento; o que entrou são as parcelas/entrada */
   contrato?: boolean;
+  /** pagamentos automáticos (checkout, Stripe, Pix, marcação ou venda do CRM) que o master excluiu desta conta: não contam aqui, mas nada é apagado do histórico */
+  ignorados?: string[];
   parceiro?: boolean;
   /** como a proposta foi fechada: total, mensalidade (valor cheio) e implementação parcelada */
   proposta?: Proposta;
@@ -98,12 +100,13 @@ export function useGanhosDoCrm(): { ganhos: Record<string, Ganho>; lista: Ganho[
 
 export const normalizaNome = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
-export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>, ganhos: Record<string, Ganho> = {}): Pagamento[] => {
+export const pagamentosDoCliente = (c: Cliente, auto: Record<string, Pagamento[]>, ganhos: Record<string, Ganho> = {}, incluirIgnorados = false): Pagamento[] => {
+  const fora = new Set(incluirIgnorados ? [] : c.ignorados ?? []);
   const g = c.leadGanhoId ? ganhos[c.leadGanhoId] : undefined;
-  const doGanho: Pagamento[] = g && g.valor > 0 && !c.contrato ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
+  const doGanho: Pagamento[] = g && g.valor > 0 && !c.contrato && !fora.has(`ganho-${g.id}`) ? [{ id: `ganho-${g.id}`, data: g.data || mesAtual() + "-01", valor: g.valor, origem: "ganho", obs: `venda de ${g.nome || g.empresa}`, auto: true }] : [];
   // A venda fechada e o pagamento que a confirmou (Pix do checkout, Stripe ou marcado à mão) são o mesmo dinheiro: conta uma vez só (a venda manda).
-  const outros = [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])];
-  if (g && g.valor > 0 && !c.contrato) { const i = outros.findIndex((p) => Math.abs(p.valor - g.valor) < 0.01); if (i >= 0) outros.splice(i, 1); }
+  const outros = [...(c.tenantId ? auto[c.tenantId] ?? [] : []), ...(c.pagamentos ?? [])].filter((p) => !fora.has(p.id));
+  if (g && doGanho.length) { const i = outros.findIndex((p) => Math.abs(p.valor - g.valor) < 0.01); if (i >= 0) outros.splice(i, 1); }
   return [...doGanho, ...outros].sort((a, b) => a.data.localeCompare(b.data));
 };
 
