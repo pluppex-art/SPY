@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { HelpTip } from "../../../components/ui/help-tip";
 import { Exibicao } from "../../../components/ui/exibicao";
+import { PagamentosAoSpy } from "./PagamentosAoSpy";
 interface AdminBillingTabProps {
   revenueData: { name: string; mrr: number }[];
   CustomTooltip: React.ComponentType<any>;
@@ -179,8 +180,9 @@ export function AdminBillingTab({ revenueData, CustomTooltip }: AdminBillingTabP
   return (
     <div className="space-y-6">
       {/* O que é esta tela: o que as empresas faturaram dos PRÓPRIOS clientes, não o que pagam ao SPY (isso está em Recebimentos). */}
+      <PagamentosAoSpy />
       <p className="text-xs text-[var(--color-text-muted)] rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] px-4 py-3">
-        Aqui está o <b>faturamento das empresas com os clientes delas</b> (lançamentos Receber já pagos). Não é a mensalidade paga ao SPY: essa está em <b>Recebimentos e assinaturas</b>. A sua empresa e o Negócio Fora da Curva (parceria) ficam de fora da conta.
+        Aqui está o <b>faturamento das empresas com os clientes delas</b> (lançamentos Receber já pagos). Não é o que elas pagam ao SPY: isso está no quadro acima e em <b>Recebimentos e assinaturas</b>. A sua empresa e o Negócio Fora da Curva (parceria) ficam de fora da conta.
       </p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={DollarSign} color="#10b981" label="Faturamento das empresas" value={formatCurrency(totalMrr)} sub={`${tenantsComFaturamento} empresa(s) com registro`} hint="Soma dos lançamentos Receber já pagos das empresas clientes, sem a sua empresa e sem o Negócio Fora da Curva." />
