@@ -4,6 +4,9 @@ import { PLUPPEX_TENANT_ID, supabase } from "../../../lib/supabase";
 /** Um pagamento recebido de um cliente. Os valores são em reais; as datas, "AAAA-MM-DD". */
 export type Pagamento = { id: string; data: string; valor: number; origem: string; obs?: string; auto?: boolean };
 
+/** Proposta fechada com o cliente. Valores em reais. */
+export type Proposta = { total: number; mensalidade: number; implementacao: number; parcelas: number };
+
 /** Um cliente que paga o SPY. Os meses são "AAAA-MM". */
 export type Cliente = {
   id: string;
@@ -25,6 +28,8 @@ export type Cliente = {
   leadGanhoId?: string;
   /** parceiro: não paga mensalidade (aparece na lista com o status "Parceiro", sem cobrança) */
   parceiro?: boolean;
+  /** como a proposta foi fechada: total, mensalidade (valor cheio) e implementação parcelada */
+  proposta?: Proposta;
   obs?: string;
 };
 
@@ -160,4 +165,14 @@ export function movimentoDoMes(c: Cliente, a: Alocacao, m: string): { previsto: 
   for (const [k, v] of Object.entries(a.pagos)) if (k > m && v.data && v.data.slice(0, 7) === m) adiantado += valorNoMes(c, k);
   adiantado = Math.round(adiantado * 100) / 100;
   return { previsto: proprio + adiantado, recebido: (pg && !jaPagoAntes ? proprio : 0) + adiantado, adiantado, jaPagoEm: jaPagoAntes ? mesDoPag : null };
+}
+
+/** Como o valor de um mês se divide na proposta: mensalidade + parcela da implementação (quando há e ainda está no prazo). */
+export function detalheDoMes(c: Cliente, m: string): { mensal: number; impl: number; parcela: number; parcelas: number } | null {
+  const p = c.proposta;
+  if (!p || m < c.primeiroMes) return null;
+  const [a1, b1] = c.primeiroMes.split("-").map(Number); const [a2, b2] = m.split("-").map(Number);
+  const parcela = (a2 - a1) * 12 + (b2 - b1) + 1;
+  const n = Math.max(1, p.parcelas || 1);
+  return { mensal: p.mensalidade, impl: p.implementacao > 0 && parcela <= n ? p.implementacao / n : 0, parcela, parcelas: n };
 }
