@@ -11,6 +11,8 @@ export type Proposta = { total: number; mensalidade: number; implementacao: numb
 export type Cliente = {
   id: string;
   nome: string;
+  /** responsável / dono (aparece como principal; vem da venda do CRM quando ligada) */
+  contato?: string;
   tenantId?: string;
   /** primeiro mês em que paga alguma coisa (ex.: o mês de teste, R$ 300) */
   primeiroMes: string;
