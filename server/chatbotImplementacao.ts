@@ -79,10 +79,17 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
         return res.status(409).json({ error: "Há mais de uma implementação com esse número. Resolva a duplicidade em Implementações antes de iniciar." });
       } else if ((found as { reason: string }).reason === "implementacao_nao_encontrada") {
         if (empresa.length < 2) return res.status(400).json({ error: "Número novo: informe o nome da empresa para cadastrar o cliente." });
-        const clienteId = randomUUID();
-        const { error: cErr } = await req.supabase.from("clientes").insert({ id: clienteId, tenant_id: bot.tenant_id, name: empresa, phone, status: "Em Implantação" });
-        if (cErr) { console.error("[chatbot/iniciar] cliente:", cErr.message); return res.status(500).json({ error: "Não foi possível cadastrar o cliente." }); }
-        clienteCriado = clienteId;
+        // Cliente já cadastrado com esse telefone (qualquer formato) ou nome: reaproveita em vez de criar repetido.
+        const ult9 = String(phone).replace(/\D/g, "").slice(-9);
+        const { data: candidatos } = await req.supabase.from("clientes").select("id, name, phone").eq("tenant_id", bot.tenant_id).not("phone", "is", null).limit(5000);
+        const jaExiste = (candidatos || []).find((c: any) => String(c.phone || "").replace(/\D/g, "").slice(-9) === ult9 && ult9.length >= 8)
+          ?? (candidatos || []).find((c: any) => String(c.name || "").trim().toLowerCase() === empresa.trim().toLowerCase());
+        const clienteId = jaExiste?.id ?? randomUUID();
+        if (!jaExiste) {
+          const { error: cErr } = await req.supabase.from("clientes").insert({ id: clienteId, tenant_id: bot.tenant_id, name: empresa, phone, status: "Em Implantação" });
+          if (cErr) { console.error("[chatbot/iniciar] cliente:", cErr.message); return res.status(500).json({ error: "Não foi possível cadastrar o cliente." }); }
+          clienteCriado = clienteId;
+        }
         const { data: nova, error: iErr } = await req.supabase.from("implementations").insert({
           tenant_id: bot.tenant_id, cliente_id: clienteId, status: "Em andamento", responsavel: bot.name,
           data: { nome_fantasia: empresa, resp_whatsapp: phone },
@@ -91,7 +98,7 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
         }).select("id").maybeSingle();
         if (iErr || !nova) {
           console.error("[chatbot/iniciar] implementação:", iErr?.message);
-          await req.supabase.from("clientes").delete().eq("id", clienteId).eq("tenant_id", bot.tenant_id);
+          if (clienteCriado) await req.supabase.from("clientes").delete().eq("id", clienteId).eq("tenant_id", bot.tenant_id); // só apaga o que criou agora
           return res.status(500).json({ error: "Não foi possível criar a implementação." });
         }
         implementationId = nova.id; criado = true;

@@ -1,6 +1,7 @@
 import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
+import { acharDuplicado } from "../lib/clientesDuplicados";
 import { toast } from 'sonner';
 import { avisar } from '../lib/avisos';
 import { linkDoCompromisso } from "../lib/linksDoAviso";
@@ -337,6 +338,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user, authLoading, updatePreferences, activeTenantId, activeFilialId, isModuleEnabled } = useAuth();
   // Os pop-ups em tempo real rodam em callbacks de longa vida: leem o usuário atual por ref (preferências e vendedor).
   const userRef = React.useRef(user);
+  const clienteBaseRef = React.useRef<any[]>([]);
   userRef.current = user;
   const { formatCurrency } = useLocalization();
   const tenantId = activeTenantId;
@@ -1027,6 +1029,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [scheduledExports, setScheduledExports] = useState<any[]>([]);
   const [educationContent, setEducationContent] = useState<any[]>([]);
   const [clienteBase, setClienteBase] = useState<any[]>([]);
+  clienteBaseRef.current = clienteBase;
   const [indicacoes, setIndicacoes] = useState<Indicacao[]>([]);
   const [auroraAgents, setAuroraAgents] = useState<AuroraAgent[]>([]);
 
@@ -1949,7 +1952,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const createClientFromWonLead = async (lead: Lead) => {
+  const createClientFromWonLeadInner = async (lead: Lead) => {
     // BUG real (visto em produção: lead "Fabiano Fagundes" — To Na Pista
     // Boliche — sumido da Base de Clientes): `lead.clientId` confiava cego
     // que o registro apontado ainda existia. Excluir um cliente pela tela
@@ -1960,7 +1963,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     // Confirma que o clientId aponta pra um cliente que existe de verdade
     // antes de aceitar como "já vinculado".
     if (!supabase || !tenantId) return;
-    if (lead.clientId && clienteBase.some((c: any) => c.id === lead.clientId)) return;
+    if (lead.clientId && clienteBaseRef.current.some((c: any) => c.id === lead.clientId)) return;
     try {
       const documento = lead.cnpj || null;
       let existing: any = null;
@@ -1978,6 +1981,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!existing && nomeCliente) {
         const { data } = await supabase.from('clientes').select('id, name').eq('tenant_id', tenantId).ilike('name', nomeCliente.replace(/[%_\\]/g, (m) => '\\' + m)).limit(1).maybeSingle();
         existing = data;
+      }
+
+      // Mesmo cliente por documento, e-mail ou telefone (com formatos diferentes), olhando também os criados há instantes por outro lead ganho.
+      if (!existing) {
+        const dup = acharDuplicado(clienteBaseRef.current as any[], { documento: lead.cnpj, email: lead.email, phone: lead.phone, name: nomeCliente });
+        if (dup) existing = dup.cliente;
       }
 
       let clientId = existing?.id;
@@ -2013,6 +2022,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (inserted) {
           clientId = inserted.id;
           clientName = inserted.name;
+          clienteBaseRef.current = [inserted, ...clienteBaseRef.current];
           setClienteBase(prev => [inserted, ...prev]);
         }
       }
@@ -2055,6 +2065,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error("Falha ao converter lead ganho em cliente:", err);
     }
+  };
+
+  // Um lead ganho de cada vez: duas conversões ao mesmo tempo (reconciliação em lote, vários leads do mesmo cliente) criavam o mesmo cliente repetido.
+  const filaClienteRef = React.useRef<Promise<void>>(Promise.resolve());
+  const createClientFromWonLead = (lead: Lead): Promise<void> => {
+    const p = filaClienteRef.current.then(() => createClientFromWonLeadInner(lead)).catch(() => {});
+    filaClienteRef.current = p;
+    return p;
   };
 
   const updateLead = async (id: string, mudancas: Partial<Lead> & { desfazerGanho?: boolean }) => {
