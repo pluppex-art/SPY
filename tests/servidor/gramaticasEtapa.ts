@@ -3,13 +3,15 @@
 // "espaços" ({quero}, {marcar}...) com várias palavras, e o gerador cruza tudo: um modelo com 15 × 8 × 10 × 17
 // opções já dá mais de vinte mil frases. Depois vêm saudações, despedidas, abreviações, caixa alta, acento faltando e letra repetida.
 // Aqui só ficam frases escritas por nós: elas provam que o classificador cumpre o desenho, não medem o acerto com conversas reais.
-import type { Autor, Mensagem } from "../../server/classificadorEtapa.js";
+import type { Autor, Mensagem, TipoAtividade, TipoPrazo } from "../../server/classificadorEtapa.js";
 import { normalizar } from "../../server/classificadorEtapa.js";
 
 export type Esperado = "avancar" | "manter" | "sugerir_ganho" | "sugerir_perda" | "sugerir_desqualificar";
-export type Cenario = { texto: string; autor: Autor; contexto?: Mensagem[]; modelo: string };
-export type Modelo = { id: string; autor: Autor; molde: string; espacos: Record<string, string[]>; contexto?: Mensagem };
-export type Bloco = { etapa: string; esperado: Esperado; resumo: string; modelos: Modelo[] };
+export type Cenario = { texto: string; autor: Autor; contexto?: Mensagem[]; modelo: string; prazo?: PrazoEsperado };
+export type PrazoEsperado = { tipo: TipoPrazo; hora?: string };
+export type AtividadeEsperada = { tipo: TipoAtividade; responsavel: "vendedor" | "cliente" };
+export type Modelo = { id: string; autor: Autor; molde: string; espacos: Record<string, string[]>; contexto?: Mensagem; prazo?: PrazoEsperado };
+export type Bloco = { etapa: string; esperado: Esperado; resumo: string; modelos: Modelo[]; atividade?: AtividadeEsperada };
 
 // ───────────────────────── espaços reaproveitados ─────────────────────────
 const QUERO = ["quero", "queria", "gostaria de", "preciso", "precisava", "queremos", "gostariamos de", "estou precisando de", "estou querendo", "tenho vontade de", "vou querer", "preciso muito de", "quero muito"];
@@ -203,6 +205,20 @@ const DESQUALIFICADO: Bloco = {
     cli("dq-fornecedor", "{saud} {sou} {quem} {fim}", { saud: SAUDACOES, sou: ["sou", "somos"], quem: ["um fornecedor", "uma fornecedora", "fornecedor de materiais", "representante comercial", "representante", "fabricante", "um fabricante", "fornecedor de embalagens"], fim: ["", "e queria apresentar nossos servicos", "queria falar com o comprador", "gostaria de oferecer", "e tenho uma proposta para voces", "de outra empresa", "de marketing"] }),
     cli("dq-ofereco", "{saud} {ofereco} {coisa}", { saud: SAUDACOES, ofereco: ["ofereco", "oferecemos", "temos uma solucao de", "tenho uma solucao de", "gostaria de apresentar", "queria apresentar", "quero apresentar", "queremos apresentar"], coisa: ["nossos servicos", "meus servicos", "nossos produtos", "meu produto", "nossa solucao", "nossa parceria", "meu portfolio", "marketing digital", "seguros", "consorcios", "sites e aplicativos", "trafego pago"] }),
     cli("dq-estudante", "{saud} {estudante} {fim}", { saud: SAUDACOES, estudante: ["sou estudante", "somos estudantes", "sou aluno", "sou aluna", "sou universitario", "sou universitaria", "sou pesquisador", "sou jornalista", "estou fazendo um trabalho escolar", "e um trabalho da faculdade", "preciso para um tcc", "e uma pesquisa academica", "e para um trabalho de conclusao"], fim: ["", "so quero uma informacao", "e queria uma entrevista", "pfv", "obrigado", "preciso de umas respostas"] }),
+    cli("dq-pessoal-afeto", "{saud} {afeto} {compl}", { saud: ["", "oi", "bom dia", "boa tarde", "boa noite", "oi tudo bem", "e ai", "opa", "oie"], afeto: ["meu amor", "amorzinho", "meu bem", "mozao", "benzinho", "minha vida", "meu anjo", "princesa", "meu lindo", "minha linda", "minha gata", "meu gato"], compl: ["ja almocou?", "como foi o dia?", "chegou bem?", "to com saudade", "te amo", "beijo", "dormiu bem?", "ja chegou em casa?", "vai sair hoje?", "ja jantou?", "acordou bem?", "te adoro", "estou com saudade", "ta em casa?", "vai pra casa agora?", "um beijo no coracao", "beijinho", "bjs", "saudade de voce", "bom dia meu bem"] }),
+    cli("dq-pessoal-vida", "{saud} {frase} {fim}", { saud: ["", "oi", "e ai", "opa", "bom dia", "boa noite", "fala", "oie"], frase: ["bora tomar uma cerveja hoje", "vamos no churrasco no sabado", "viu o jogo do flamengo ontem", "quem ganhou o jogo", "resultado do jogo de ontem", "vai ter churrasco domingo", "bora sair hoje a noite", "vamos pra balada", "vai no happy hour", "vamos beber alguma coisa", "bora no barzinho", "festa de aniversario do joao sabado", "cha de bebe da maria domingo", "casamento da prima no mes que vem", "o brasileirao ta pegando fogo", "time do coracao perdeu de novo", "viu o jogo do corinthians", "gol do palmeiras ontem foi lindo", "campeonato esta emocionante", "escalacao do time ta fraca"], fim: ["", "kkk", "rs", "hein", "ne", "viu", "kkkk", "😂", "haha", "bjs"] }),
+    cli("dq-pessoal-familia", "{saud} {meu} {estado} {fim}", { saud: ["", "oi", "e ai", "opa", "bom dia", "boa noite", "oie", "fala"], meu: ["meu filho", "minha filha", "meu marido", "minha esposa", "minha mae", "meu pai", "meu irmao", "minha irma", "meu tio", "minha tia", "meu primo", "minha prima", "meu cunhado", "minha cunhada", "meu sobrinho", "minha sogra", "meu sogro", "minha namorada", "meu namorado", "meu avo"], estado: ["ta doente", "esta gravida", "foi pra praia", "ganhou um premio", "chegou de viagem", "vai fazer aniversario", "passou no vestibular", "quebrou o braco", "me ligou ontem", "viajou ontem", "teve alta", "ficou noivo", "fez 15 anos", "nasceu ontem", "foi internado", "ficou doente", "esta de ferias", "vai casar", "foi morar fora", "ganhou um cachorro"], fim: ["", "kkk", "rs", "gente", "ne", "viu", "ate que enfim", "que bom", "graças a deus", "nossa"] }),
+    cli("dq-pessoal-saude", "{saud} {frase}", { saud: ["", "oi", "bom dia", "e ai", "opa", "boa noite", "oie"], frase: ["estou doente hoje", "to com febre desde ontem", "estou com gripe", "to com dor de cabeca", "estou com dor de barriga", "tenho consulta medica amanha", "consulta no dentista na quinta", "vou fazer exame de sangue", "o pediatra mandou repouso", "preciso buscar as criancas na escola", "tenho reuniao de pais amanha", "vou levar as criancas na natacao", "o boletim do menino chegou", "dever de casa do joao ta dificil", "to com covid", "estou gripado", "me deu uma dor nas costas", "fui no medico hoje", "estou de repouso"] }),
+    cli("dq-pessoal-fe", "{saud} {frase}", { saud: ["", "oi", "bom dia", "boa noite", "boa tarde", "ola", "paz do senhor"], frase: ["deus te abencoe", "deus abencoe sua familia", "gloria a deus", "gracas a deus deu tudo certo", "tem culto hoje a noite", "vai na missa domingo", "vou pra igreja agora", "ore por mim", "reze por mim", "estou orando por voce", "santa ceia no domingo", "retiro espiritual no fim de semana", "batismo do meu sobrinho", "paz do senhor irmao", "que deus guarde voce", "vamos orar juntos"] }),
+    cli("dq-pessoal-lazer", "{saud} {frase} {fim}", { saud: ["", "oi", "e ai", "opa", "bom dia", "boa noite", "oie"], frase: ["viu a novela ontem", "assistiu a serie nova", "viu o filme que te falei", "olha esse video engracado", "olha essa foto da viagem", "assiste isso aqui", "viu o que aconteceu no bbb", "o capitulo de ontem foi forte", "netflix tem filme novo", "mandou o meme no grupo", "ve esse meme", "viu a fofoca", "ferias na praia foram otimas", "viagem pra bahia foi demais", "foto da familia ficou linda", "estou no sitio com a familia", "na chacara hoje", "voltei do clube agora"], fim: ["", "kkk", "rs", "haha", "😂", "olha so", "nossa", "gente"] }),
+    cli("dq-pessoal-dinheiro", "{saud} {frase}", { saud: ["", "oi", "e ai", "opa", "oie"], frase: ["me empresta uns trocados", "me empresta cem reais", "vaquinha do churrasco", "entrei na rifa", "rifa do time", "amigo secreto da familia", "bolao da copa", "me paga o que me deve", "te devo um favor", "me da uma carona ate o centro", "me da carona amanha", "me ajuda na mudanca sabado", "mudanca do meu irmao domingo", "vaquinha pro presente da vovo"] }),
+    cli("dq-interna-turno", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "boa tarde", "e ai", "opa"], frase: ["quem cobre meu turno amanha", "troca de turno na sexta?", "quem vai abrir a loja amanha", "quem fecha o caixa hoje", "a chave da loja ta com voce", "quem vai cobrir meu plantao sabado", "preciso trocar o plantao", "escala da proxima semana saiu", "escala de domingo ta fechada", "abrir o caixa as 8h", "fazer a sangria do caixa", "fechar a loja hoje as 19h", "quem fecha o escritorio hoje", "troca de escala com a maria", "cobrir meu horario na terca", "quem abre o caixa amanha"] }),
+    cli("dq-interna-rh", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "boa tarde", "e ai", "opa"], frase: ["esqueci de bater o ponto", "ajuste de ponto pendente", "banco de horas zerou", "fiz hora extra ontem", "preciso justificar a falta", "o atestado ja foi pro rh", "saiu o holerite", "o contracheque chegou", "a folha de pagamento atrasou", "vale refeicao caiu", "vale transporte do mes", "vou pedir ferias em janeiro", "minhas ferias saem quando", "folga amanha", "rescisao do carlos saiu", "decimo terceiro cai quando", "adiantamento salarial", "exame admissional marcado", "folha de ponto assinada", "ponto eletronico fora do ar"] }),
+    cli("dq-interna-chefe", "{saud} {quem} {fez}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "e ai"], quem: ["o chefe", "a chefe", "o gerente", "a gerente", "o diretor", "a diretora", "o supervisor", "a supervisora", "o coordenador", "o dono", "o patrao", "a patroa"], fez: ["pediu o relatorio", "mandou avisar", "quer falar com voce", "chamou a gente", "esta procurando voce", "cobrou o fechamento", "reclamou do atraso", "liberou a folga", "aprovou as ferias", "autorizou a hora extra", "passou aqui agora", "disse que nao vem hoje"] }),
+    cli("dq-interna-reuniao", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "e ai"], frase: ["reuniao da equipe as 14h", "reuniao do time amanha cedo", "daily as 9h", "daily do time", "reuniao interna sexta", "alinhamento interno hoje", "reuniao com a diretoria amanha", "retro do time quinta", "planning da semana", "reuniao de lideranca as 16h", "alinhamento do time comercial", "reuniao da gerencia na segunda", "reuniao de equipe cancelada", "adiaram a reuniao da equipe"] }),
+    cli("dq-interna-metas", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "e ai"], frase: ["bati a meta do mes", "batemos a meta da semana", "ranking de vendas saiu", "minha comissao atrasou", "comissao do mes caiu", "relatorio do mes pronto", "relatorio semanal enviado", "planilha de metas atualizada", "planilha de escala atualizada", "treinamento interno amanha", "onboarding da equipe nova", "apresentacao interna sexta", "meta do time ta dificil", "relatorio de vendas atrasou"] }),
+    cli("dq-interna-colegas", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "e ai"], frase: ["almoco da equipe sexta", "confraternizacao da empresa dia 20", "amigo secreto da empresa", "festa da empresa sabado", "grupo da equipe esta parado", "o pessoal do trabalho vai sair hoje", "galera do trabalho vai no happy hour", "meu colega de trabalho faltou", "minha colega esta de ferias", "grupo do trabalho bombando", "colegas de trabalho vao no churrasco", "pessoal do financeiro esta de folga", "o pessoal do ti resolveu", "setor de compras avisou", "equipe do comercial viajou", "o pessoal da logistica atrasou"] }),
+    cli("dq-interna-sistema", "{saud} {frase}", { saud: ["", "oi", "gente", "pessoal", "galera", "bom dia", "e ai"], frase: ["o sistema caiu aqui", "o sistema travou de novo", "o sistema esta fora do ar", "a internet caiu", "a internet ta ruim aqui", "a impressora nao funciona", "o computador travou", "o wifi caiu", "a maquininha caiu", "a maquininha nao funciona", "o ar condicionado quebrou", "faltou luz aqui", "o elevador parou", "o sistema ficou lento hoje", "a luz acabou na loja"] }),
     cli("dq-golpe", "{saud} {golpe} {fim}", { saud: SAUDACOES, golpe: ["isso e golpe", "isso e spam", "voces sao golpistas", "e fraude", "vou denunciar", "vou bloquear voces", "e um trote", "foi so brincadeira", "era pegadinha", "so estava curiosando", "foi so curiosidade", "foi por curiosidade", "so estava testando"], fim: ["", "obrigado", "pfv", "ok", "ja avisei"] }),
   ],
 };
@@ -227,16 +243,120 @@ const REPESCAGEM: Bloco = {
   modelos: [...FOLLOW_UP.modelos],
 };
 
+
+// ───────────────────────── atividades (Ligação, E-mail, Reunião, Outro) ─────────────────────────
+// Cada modelo de atividade vira vários, um por tipo de prazo (hoje, amanhã, dia da semana, em N dias, com hora...),
+// para conferir também QUANDO a atividade deve acontecer.
+const PRAZOS: { tipo: TipoPrazo; itens: string[] }[] = [
+  { tipo: "hoje", itens: ["hoje", "ainda hoje", "hoje a tarde", "hoje de manha", "hoje a noite", "hoje no fim do dia"] },
+  { tipo: "agora", itens: ["agora", "agora mesmo", "neste momento"] },
+  { tipo: "mais_tarde", itens: ["mais tarde", "daqui a pouco", "logo mais", "em instantes"] },
+  { tipo: "amanha", itens: ["amanha", "amanha cedo", "amanha de manha", "amanha a tarde", "amanha logo cedo", "amanha no fim do dia"] },
+  { tipo: "depois_de_amanha", itens: ["depois de amanha", "depois de amanha cedo", "depois de amanha a tarde"] },
+  { tipo: "dia_da_semana", itens: ["na segunda", "na terca", "na quarta", "na quinta", "na sexta", "no sabado", "segunda feira", "terca feira", "quarta feira", "quinta feira", "sexta feira", "na segunda de manha", "na sexta a tarde", "quinta de manha", "na quarta a noite"] },
+  { tipo: "semana_que_vem", itens: ["semana que vem", "na semana que vem", "na proxima semana", "proxima semana", "semana que vem de manha"] },
+  { tipo: "mes_que_vem", itens: ["mes que vem", "no mes que vem", "no proximo mes", "proximo mes"] },
+  { tipo: "dia_do_mes", itens: ["dia 5", "dia 10", "dia 15", "dia 20", "dia 25", "dia 30", "no dia 12", "no dia 8", "dia 3", "dia 18", "no dia 22", "dia 28"] },
+  { tipo: "em_dias", itens: ["em 2 dias", "em 3 dias", "em uns 5 dias", "daqui a 3 dias", "daqui a 7 dias", "em 10 dias", "em 15 dias", "daqui a 15 dias", "em dois dias", "em tres dias", "daqui a dois dias", "em 20 dias"] },
+  { tipo: "em_semanas", itens: ["em 2 semanas", "daqui a 2 semanas", "em 3 semanas", "em duas semanas", "daqui a 3 semanas", "em uma semana", "daqui a uma semana"] },
+  { tipo: "em_meses", itens: ["em 2 meses", "daqui a 3 meses", "em 6 meses", "em um mes", "daqui a um mes", "em tres meses", "daqui a seis meses"] },
+];
+const HORAS: [string, string][] = [["8h", "08:00"], ["9h", "09:00"], ["10h30", "10:30"], ["11h", "11:00"], ["14h", "14:00"], ["15h", "15:00"], ["16h30", "16:30"], ["17h", "17:00"], ["meio dia", "12:00"], ["13h30", "13:30"]];
+const DIAS_HORA: { tipo: TipoPrazo; dia: string }[] = [{ tipo: "hoje", dia: "hoje" }, { tipo: "amanha", dia: "amanha" }, { tipo: "dia_da_semana", dia: "na sexta" }, { tipo: "dia_da_semana", dia: "na terca" }, { tipo: "dia_do_mes", dia: "dia 15" }];
+
+/** Um molde com {quando} vira um modelo por tipo de prazo (+ um sem prazo + alguns com hora). */
+function comPrazos(id: string, autor: Autor, molde: string, espacos: Record<string, string[]>, opcoes: { semPrazo?: boolean; horas?: boolean; tipos?: TipoPrazo[] } = {}): Modelo[] {
+  const out: Modelo[] = [];
+  for (const pz of PRAZOS) {
+    if (opcoes.tipos && !opcoes.tipos.includes(pz.tipo)) continue;
+    out.push({ id: `${id}@${pz.tipo}`, autor, molde, espacos: { ...espacos, quando: pz.itens }, prazo: { tipo: pz.tipo } });
+  }
+  if (opcoes.semPrazo !== false) out.push({ id: `${id}@sem-prazo`, autor, molde, espacos: { ...espacos, quando: [""] } });
+  if (opcoes.horas !== false) {
+    for (const d of DIAS_HORA) for (const [h, hh] of HORAS.slice(0, 5)) {
+      out.push({ id: `${id}@hora-${d.tipo}-${h.replace(/\W/g, "")}`, autor, molde, espacos: { ...espacos, quando: [`${d.dia} as ${h}`, `${d.dia} ${h === "meio dia" ? "ao" : "as"} ${h}`] }, prazo: { tipo: d.tipo, hora: hh } });
+    }
+  }
+  return out;
+}
+const SAUD2 = ["", "oi", "ola", "bom dia", "boa tarde", "boa noite", "opa", "e ai", "oie", "oi tudo bem"];
+const OBJ_EMAIL = ["a proposta", "o orcamento", "as informacoes", "o contrato", "o material", "os detalhes", "a tabela", "o catalogo", "a cotacao", "a apresentacao", "os valores", "o resumo", "o link", "o boleto", "a nota fiscal"];
+const POR_EMAIL = ["por email", "por e mail", "no email", "pelo email", "via email", "por gmail", "no meu email", "no seu email", "por e-mail", "no e-mail"];
+const OBJ_ENVIAR = ["a proposta", "o orcamento", "a cotacao", "a simulacao", "a tabela", "o catalogo", "o material", "a apresentacao", "o contrato", "o boleto", "o link de pagamento", "os valores", "o cronograma", "o termo", "a minuta", "a fatura", "a chave pix", "os dados para pagamento"];
+
+const AT_LIGACAO: Bloco = {
+  etapa: "Atividade — Ligação", esperado: "manter", atividade: { tipo: "Ligação", responsavel: "vendedor" },
+  resumo: "O cliente pede que liguem ou o vendedor promete ligar. A atividade é do vendedor, tipo Ligação, com o prazo que a fala trouxer (hoje, amanhã, dia da semana, dia do mês, em N dias, com hora).",
+  modelos: [
+    ...comPrazos("al-cliente-pede", "cliente", "{saud} {pede} {quando}", { saud: SAUD2, pede: ["me liga", "me ligue", "pode me ligar", "podem me ligar", "consegue me ligar", "liga para mim", "ligue para mim", "me telefona", "pode ligar", "podem ligar", "me da uma ligada", "da uma ligada", "me liguem", "me retorna por telefone", "retorna a ligacao", "prefiro ligacao", "quero uma ligacao", "me da um toque"] }),
+    ...comPrazos("al-vendedor-promete", "vendedor", "{saud} {liga} {quando}", { saud: SAUD2, liga: ["te ligo", "vou te ligar", "ligo para voce", "ligo pra voce", "te telefono", "vou te telefonar", "ligarei", "te dou uma ligada", "estarei ligando", "vou ligar", "te dou um toque", "retorno a ligacao"] }),
+  ],
+};
+const AT_EMAIL: Bloco = {
+  etapa: "Atividade — E-mail", esperado: "manter", atividade: { tipo: "E-mail", responsavel: "vendedor" },
+  resumo: "O cliente pede que mandem algo por e-mail ou o vendedor promete enviar por e-mail. A atividade é do vendedor, tipo E-mail, com o prazo da fala.",
+  modelos: [
+    ...comPrazos("ae-cliente-pede", "cliente", "{saud} {manda} {obj} {via} {quando}", { saud: SAUD2, manda: ["manda", "mande", "envia", "envie", "pode mandar", "pode enviar", "podem mandar", "podem enviar", "me manda", "me envie", "me envia", "me mande", "encaminha", "encaminhe"], obj: OBJ_EMAIL, via: POR_EMAIL }),
+    ...comPrazos("ae-vendedor-promete", "vendedor", "{saud} {vou} {obj} {via} {quando}", { saud: SAUD2, vou: ["vou enviar", "vou mandar", "irei enviar", "ja vou enviar", "vou te enviar", "vou te mandar", "te envio", "te mando", "vou encaminhar", "te encaminho", "estarei enviando", "estou enviando"], obj: OBJ_EMAIL, via: POR_EMAIL }),
+  ],
+};
+const AT_REUNIAO: Bloco = {
+  etapa: "Atividade — Reunião", esperado: "manter", atividade: { tipo: "Reunião", responsavel: "vendedor" },
+  resumo: "O cliente pede reunião, call, apresentação ou visita, ou o vendedor marca/confirma. A atividade é do vendedor, tipo Reunião, com dia e hora.",
+  modelos: [
+    ...comPrazos("ar-cliente-pede", "cliente", "{saud} {quero} {marcar} {uma} {quando}", { saud: SAUD2, quero: ["quero", "queria", "gostaria de", "preciso", "podemos", "vamos", "bora", "seria possivel", "da pra", "queremos", "gostariamos de", "precisamos"], marcar: ["marcar", "agendar", "combinar", "fazer", "ter", "definir", "alinhar"], uma: ["uma reuniao", "uma call", "uma videochamada", "um bate papo", "uma conversa", "uma apresentacao", "uma demonstracao"] }),
+    ...comPrazos("ar-cliente-visita", "cliente", "{saud} {pode} {visita} {quando}", { saud: SAUD2, pode: ["pode", "podem", "poderia", "poderiam"], visita: ["vir aqui na empresa", "passar aqui na minha loja", "aparecer aqui no escritorio", "vir aqui na fabrica", "passar aqui na clinica", "aparecer aqui na nossa unidade"] }),
+    ...comPrazos("ar-vendedor-marca", "vendedor", "{ok} {reuniao} {quando}", { ok: ["perfeito", "combinado", "otimo", "fechado", "confirmado", "beleza", "ok", "certo"], reuniao: ["reuniao marcada para", "reuniao agendada para", "ficou agendado para", "ficou marcado para", "agendei para", "marquei para", "confirmei para", "visita agendada para", "call marcada para", "te espero", "nos vemos", "nos falamos"] }, { tipos: ["hoje", "amanha", "depois_de_amanha", "dia_da_semana", "semana_que_vem", "dia_do_mes"], semPrazo: false }),
+    ...comPrazos("ar-vendedor-visita", "vendedor", "{saud} {visita} {quando}", { saud: SAUD2, visita: ["passo ai", "vou ai", "vou ate ai", "vou visitar voces", "vou passar ai", "passarei ai", "estarei ai", "chego ai", "faco uma visita", "fazemos uma visita"] }),
+  ],
+};
+const AT_PROPOSTA: Bloco = {
+  etapa: "Atividade — Outro (proposta/orçamento)", esperado: "manter", atividade: { tipo: "Outro", responsavel: "vendedor" },
+  resumo: "O cliente pede preço, orçamento ou proposta, ou o vendedor promete enviar valores. Vira atividade Outro do vendedor (“Enviar proposta/orçamento”), com prazo.",
+  modelos: [
+    ...comPrazos("ap-cliente-pede", "cliente", "{saud} {pede} {obj} {quando}", { saud: SAUD2, pede: ["me manda", "me mande", "me envia", "me envie", "pode me mandar", "pode me enviar", "podem me enviar", "preciso de", "quero", "queria", "gostaria de"], obj: ["um orcamento", "uma proposta", "uma cotacao", "uma simulacao", "a tabela de precos", "a lista de precos", "os valores"] }),
+    ...comPrazos("ap-vendedor-promete", "vendedor", "{saud} {vou} {obj} {quando}", { saud: SAUD2, vou: ["vou te enviar", "vou te mandar", "vou enviar", "vou mandar", "vou preparar", "vou montar", "vou fazer", "te envio", "te mando", "te passo", "te encaminho", "irei enviar", "ja vou te enviar"], obj: OBJ_ENVIAR.slice(0, 8) }),
+  ],
+};
+const AT_CONTRATO: Bloco = {
+  etapa: "Atividade — Outro (contrato/pagamento)", esperado: "manter", atividade: { tipo: "Outro", responsavel: "vendedor" },
+  resumo: "O cliente quer fechar (pede contrato, boleto, Pix) ou avisa quando vai pagar; o vendedor promete enviar contrato ou dados. Vira atividade Outro do vendedor, com prazo.",
+  modelos: [
+    ...comPrazos("ac-cliente-pede", "cliente", "{saud} {pode} {obj} {quando}", { saud: SAUD2, pode: ["pode gerar", "podem gerar", "pode mandar", "podem mandar", "manda", "mande", "envia", "envie", "emite", "emita", "pode emitir"], obj: ["o contrato", "o boleto", "o pix", "a chave pix", "o link de pagamento", "a nota fiscal", "a fatura", "o termo", "os dados para pagamento"] }),
+    ...comPrazos("ac-cliente-paga", "cliente", "{saud} {pago} {quando}", { saud: SAUD2, pago: ["vou pagar", "vamos pagar", "pago", "pagamos", "faco o pix", "fazemos o pix", "deposito", "depositamos", "transfiro", "transferimos", "quito", "quitamos", "acerto", "acertamos"] }, { tipos: ["hoje", "amanha", "depois_de_amanha", "dia_da_semana", "semana_que_vem", "mes_que_vem", "dia_do_mes", "em_dias"], semPrazo: false }),
+    ...comPrazos("ac-vendedor-promete", "vendedor", "{saud} {vou} {obj} {quando}", { saud: SAUD2, vou: ["vou te enviar", "vou te mandar", "vou enviar", "vou mandar", "vou gerar", "te envio", "te mando", "te passo", "te encaminho", "ja vou te enviar"], obj: ["o contrato", "o boleto", "o link de pagamento", "a chave pix", "os dados para pagamento", "a minuta", "o termo", "a fatura"] }),
+  ],
+};
+const AT_RETORNO: Bloco = {
+  etapa: "Atividade — Outro (retorno/follow-up)", esperado: "manter", atividade: { tipo: "Outro", responsavel: "vendedor" },
+  resumo: "O cliente adia com data (“me chama semana que vem”), o vendedor promete retornar, verificar com outro setor ou acompanhar. Vira atividade Outro com prazo; quando é o cliente quem vai voltar, o responsável é o cliente.",
+  modelos: [
+    ...comPrazos("ar2-cliente-chama", "cliente", "{saud} {chama} {quando}", { saud: SAUD2, chama: ["me chama", "me chame", "me procura", "me procure", "me avisa", "me contata", "me contate", "volta a falar comigo", "entra em contato comigo"] }, { semPrazo: false, tipos: ["mais_tarde", "amanha", "semana_que_vem", "mes_que_vem", "dia_do_mes", "em_dias", "em_semanas", "dia_da_semana"] }),
+    ...comPrazos("ar2-vendedor-retorna", "vendedor", "{saud} {retorno} {quando}", { saud: SAUD2, retorno: ["te retorno", "te dou retorno", "volto a falar", "retorno para voce", "retorno pra voce", "te aviso", "entro em contato", "te procuro", "volto a te chamar", "te respondo", "te trago uma resposta", "te passo um posicionamento"] }),
+    ...comPrazos("ar2-vendedor-verifica", "vendedor", "{saud} {vou} {com} e te retorno {quando}", { saud: SAUD2, vou: ["vou verificar", "vou conferir", "vou checar", "vou consultar", "vou confirmar", "vou alinhar", "vou levantar"], com: ["com o estoque", "com o financeiro", "com a diretoria", "com o gerente", "com a producao", "com a logistica", "com o juridico", "com a equipe", "com o time", "com o setor responsavel"] }),
+  ],
+};
+const AT_CLIENTE_VOLTA: Bloco = {
+  etapa: "Atividade — Outro (cliente vai retornar)", esperado: "manter", atividade: { tipo: "Outro", responsavel: "cliente" },
+  resumo: "O cliente diz que vai voltar a falar numa data (“eu te retorno semana que vem”). A atividade fica como Outro, com o cliente como responsável, para o vendedor acompanhar e cobrar se passar do prazo.",
+  modelos: [
+    ...comPrazos("acv-cliente-volta", "cliente", "{saud} {volta} {quando}", { saud: SAUD2, volta: ["eu te retorno", "te retorno", "te falo", "eu te falo", "te aviso", "eu te aviso", "te chamo", "eu te chamo", "te procuro", "eu te procuro", "dou retorno", "eu volto", "volto a falar", "entro em contato"] }, { semPrazo: false, tipos: ["mais_tarde", "amanha", "semana_que_vem", "mes_que_vem", "dia_do_mes", "em_dias", "em_semanas", "dia_da_semana", "hoje"] }),
+  ],
+};
+const ATIVIDADES: Bloco[] = [AT_LIGACAO, AT_EMAIL, AT_REUNIAO, AT_PROPOSTA, AT_CONTRATO, AT_RETORNO, AT_CLIENTE_VOLTA];
+
 const sistemaGanho = (b: Bloco): Bloco => ({ ...b, modelos: b.modelos.slice() });
 
 export const FUNIS = {
   consultivo: {
     titulo: "Vendas Consultivas",
+    atividades: ATIVIDADES,
     etapas: ["Novo Lead", "Qualificação", "Diagnóstico", "Reunião / Apresentação", "Proposta", "Follow-Up", "Negociação", "Contrato", "Ganho", "Perdido", "Desqualificado"],
     blocos: [NOVO_LEAD, QUALIFICACAO, DIAGNOSTICO, REUNIAO, PROPOSTA, FOLLOW_UP, NEGOCIACAO, CONTRATO, GANHO, PERDIDO, DESQUALIFICADO],
   },
   rapido: {
     titulo: "Vendas Rápidas",
+    atividades: ATIVIDADES,
     etapas: ["Novo Lead", "Orçamento", "Repescagem", "Ganho", "Perdido", "Desqualificado"],
     blocos: [{ ...NOVO_LEAD_RAPIDO, modelos: [...NOVO_LEAD.modelos, ...NOVO_LEAD_INTERESSE] }, ORCAMENTO, REPESCAGEM, sistemaGanho(GANHO), sistemaGanho(PERDIDO), sistemaGanho(DESQUALIFICADO)],
   },
@@ -268,13 +388,17 @@ function montar(mo: Modelo, idx: number): string {
 
 const ABREV: [RegExp, string][] = [[/\bvoce\b/g, "vc"], [/\bvoces\b/g, "vcs"], [/\bque\b/g, "q"], [/\bnao\b/g, "n"], [/\bpara\b/g, "pra"], [/\bpor favor\b/g, "pfv"], [/\bobrigado\b/g, "obg"], [/\borcamento\b/g, "orc"], [/\btambem\b/g, "tbm"], [/\bcomo\b/g, "cm"]];
 const SEM_ACENTO = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const RUIDOS: ((t: string, h: number) => string)[] = [
-  (t) => t, (t) => t, (t) => t.toUpperCase(), (t) => ABREV.reduce((a, [re, to]) => a.replace(re, to), t), (t) => t.replace(/[,.?!]/g, ""),
+const TRANSFORMA: ((t: string) => string)[] = [
+  (t) => t, (t) => t, (t) => t, (t) => t.toUpperCase(), (t) => ABREV.reduce((a, [re, to]) => a.replace(re, to), t), (t) => t.replace(/[,.?!]/g, ""),
   (t) => t.charAt(0).toUpperCase() + t.slice(1), (t) => t.replace(/\b(\w*?)([aeiou])\b/, "$1$2$2$2"), (t) => SEM_ACENTO(t),
-  (t) => ABREV.reduce((a, [re, to]) => a.replace(re, to), t).toUpperCase(), (t, h) => t + [" 😊", " 🙏", " 👍", " kkk", " rs", "!", "...", " 😉", " ✅", " 🙌"][h % 10],
-  (t, h) => ["oi, ", "ola, ", "bom dia, ", "boa tarde, ", "boa noite, ", "opa, ", "e ai, ", "oi! ", "ola! ", "boa tarde! "][h % 10] + t,
-  (t, h) => t + [" por favor", " pfv", " obrigado", " valeu", " ok?", " desde ja agradeco", " obg", " tmj", " combinado?"," combinado?"][h % 10],
+  (t) => ABREV.reduce((a, [re, to]) => a.replace(re, to), t).toUpperCase(),
 ];
+const ABRE = ["", "", "", "oi, ", "ola, ", "bom dia, ", "boa tarde, ", "boa noite, ", "opa, ", "e ai, ", "oi! ", "ola! ", "oi tudo bem? ", "ola tudo bem, ", "fala, ", "hey, ", "oie, ", "salve, ", "bom dia! ", "boa tarde! ", "ei, ", "oi gente, ", "oii "];
+const FECHA = ["", "", "", " 😊", " 🙏", " 👍", " kkk", " rs", "!", "...", " 😉", " ✅", " 🙌", " por favor", " pfv", " obrigado", " valeu", " ok?", " desde ja agradeco", " obg", " tmj", " tudo bem", " 😅", " 🤝", " blz"];
+function ruido(texto: string, h: number): string {
+  const t = ABRE[h % ABRE.length] + texto + FECHA[(h >>> 7) % FECHA.length];
+  return TRANSFORMA[(h >>> 14) % TRANSFORMA.length](t);
+}
 
 /** Gera até `alvo` cenários distintos (distintos depois de tirar acento, caixa e pontuação) para o bloco. */
 export function gerarBloco(b: Bloco, alvo: number, semente = 1): Cenario[] {
@@ -283,31 +407,30 @@ export function gerarBloco(b: Bloco, alvo: number, semente = 1): Cenario[] {
   const porModelo = Math.ceil(alvo / b.modelos.length);
   const sobras: Modelo[] = [];
   for (const mo of b.modelos) {
-    const cap = Math.min(combinacoes(mo), porModelo * 3);
     let feitos = 0;
-    for (let i = 0; i < cap * 4 && feitos < porModelo; i++) {
+    for (let i = 0; i < porModelo * 12 && feitos < porModelo; i++) {
       const h = hash(semente * 7919 + i * 31 + mo.id.length * 17 + mo.id.charCodeAt(0));
       let texto = montar(mo, i);
-      texto = RUIDOS[h % RUIDOS.length](texto, h >>> 5);
+      texto = ruido(texto, h);
       const k = normalizar(texto);
       if (!k || vistos.has(mo.id + "|" + k) || vistos.has(k)) continue;
       vistos.add(k);
-      out.push({ texto, autor: mo.autor, contexto: mo.contexto ? [mo.contexto] : undefined, modelo: mo.id });
+      out.push({ texto, autor: mo.autor, contexto: mo.contexto ? [mo.contexto] : undefined, modelo: mo.id, prazo: mo.prazo });
       feitos++;
     }
     if (feitos < porModelo) sobras.push(mo);
   }
   // modelos pequenos não chegam na cota: os grandes completam
   const grandes = b.modelos.filter((x) => !sobras.includes(x));
-  for (let rodada = 1; out.length < alvo && grandes.length && rodada < 6; rodada++) {
+  for (let rodada = 1; out.length < alvo && grandes.length && rodada < 40; rodada++) {
     for (const mo of grandes) {
-      for (let i = porModelo * rodada; i < porModelo * (rodada + 1) && out.length < alvo; i++) {
+      for (let i = porModelo * 12 * rodada; i < porModelo * 12 * (rodada + 1) && out.length < alvo; i++) {
         const h = hash(semente * 104729 + i * 13 + mo.id.length);
-        const texto = RUIDOS[h % RUIDOS.length](montar(mo, i), h >>> 5);
+        const texto = ruido(montar(mo, i), h);
         const k = normalizar(texto);
         if (!k || vistos.has(k)) continue;
         vistos.add(k);
-        out.push({ texto, autor: mo.autor, contexto: mo.contexto ? [mo.contexto] : undefined, modelo: mo.id });
+        out.push({ texto, autor: mo.autor, contexto: mo.contexto ? [mo.contexto] : undefined, modelo: mo.id, prazo: mo.prazo });
       }
     }
   }
@@ -318,7 +441,7 @@ export function gerarBloco(b: Bloco, alvo: number, semente = 1): Cenario[] {
 export const NEUTROS: Modelo[] = [
   cli("neutro-papo", "{saud} {frase}", {
     saud: SAUDACOES,
-    frase: ["ok", "obrigado", "valeu", "kkk", "kkkkk", "blz", "tudo certo", "recebi", "visto", "certo", "entendi", "show de bola", "onde fica a loja", "qual o endereco", "que horas voces abrem", "feliz natal", "feliz ano novo", "parabens pelo trabalho", "obrigada pela atencao", "voce e de que cidade", "como vai a familia", "vi seu story ontem", "o jogo foi bom ontem", "vamos tomar um cafe no domingo", "preciso de ajuda com a minha senha", "meu pedido ainda nao chegou", "o produto veio com defeito", "quero trocar o produto", "qual o prazo de entrega do meu pedido", "como acompanho minha entrega", "ja recebi muito obrigado", "o suporte nao responde", "estou sem internet aqui", "boa semana", "bom fim de semana", "deus abencoe", "que calor hoje", "ta chovendo ai", "quem ganhou o jogo", "feliz aniversario", "parabens pela empresa", "ate logo", "tchau", "falou", "abraco", "ate mais", "ate amanha", "bom descanso", "tenha um bom dia", "boa sorte", "fica com deus"],
+    frase: ["ok", "obrigado", "valeu", "kkk", "kkkkk", "blz", "tudo certo", "recebi", "visto", "certo", "entendi", "show de bola", "onde fica a loja", "qual o endereco", "que horas voces abrem", "feliz natal", "feliz ano novo", "parabens pelo trabalho", "obrigada pela atencao", "voce e de que cidade", "preciso de ajuda com a minha senha", "meu pedido ainda nao chegou", "o produto veio com defeito", "quero trocar o produto", "qual o prazo de entrega do meu pedido", "como acompanho minha entrega", "ja recebi muito obrigado", "o suporte nao responde", "estou sem internet aqui", "boa semana", "bom fim de semana", "parabens pela empresa", "ate logo", "tchau", "falou", "abraco", "ate mais", "ate amanha", "bom descanso", "tenha um bom dia", "boa sorte", "fica com deus"],
   }),
   cli("neutro-negado", "{saud} {neg}", {
     saud: SAUDACOES,

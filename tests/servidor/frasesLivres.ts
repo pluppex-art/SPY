@@ -74,3 +74,48 @@ export const LIVRES: Livre[] = [
   ["vendedor", "Qual o seu nome?", "manter"],
   ["cliente", "Feliz natal pra voces!", "manter"],
 ];
+
+// Conversa pessoal, papo de colegas de trabalho e atividades, também escritos do zero (medida de generalização).
+export const LIVRES_DESQ: [Autor, string][] = [
+  ["cliente", "Oi amor, ja chegou em casa?"],
+  ["cliente", "Mae, to saindo do trabalho agora, chego em 20 minutos"],
+  ["cliente", "Bora no churrasco do Marcos sabado?"],
+  ["cliente", "Viu o jogo ontem? O Flamengo jogou muito"],
+  ["cliente", "Meu filho acordou com febre hoje, vou levar no pediatra"],
+  ["cliente", "Deus abencoe sua familia irmao"],
+  ["cliente", "Me manda a foto da viagem, ficou linda"],
+  ["cliente", "To com saudade, vem logo"],
+  ["cliente", "Esqueci de bater o ponto ontem, tem como ajustar?"],
+  ["cliente", "Quem cobre meu plantao no sabado?"],
+  ["cliente", "O gerente pediu pra gente fechar o relatorio ate as 18h"],
+  ["cliente", "Gente, o sistema caiu de novo aqui na loja"],
+  ["cliente", "A escala da proxima semana ja saiu?"],
+  ["cliente", "Reuniao da equipe amanha as 9h na sala dois"],
+  ["cliente", "Saiu o holerite desse mes?"],
+  ["cliente", "O pessoal do financeiro ja foi almoçar?"],
+];
+export const LIVRES_NAO_DESQ: [Autor, string][] = [
+  ["cliente", "Vou falar com meu marido e te dou retorno sobre o orcamento"],
+  ["cliente", "Meu filho vai fazer aniversario, queria orcamento de um buffet"],
+  ["cliente", "Preciso de uma proposta para a minha equipe de 10 pessoas"],
+  ["cliente", "Na igreja que frequento precisamos de um sistema de som, quanto custa?"],
+];
+export type LivreAtividade = [Autor, string, "Ligação" | "E-mail" | "Reunião" | "Outro", "vendedor" | "cliente", string | null];
+export const LIVRES_ATIVIDADES: LivreAtividade[] = [
+  ["cliente", "Pode me ligar amanha por volta das 10h?", "Ligação", "vendedor", "amanha"],
+  ["cliente", "Se puder me liga na sexta a tarde", "Ligação", "vendedor", "dia_da_semana"],
+  ["vendedor", "Fechado, amanha cedo eu te ligo", "Ligação", "vendedor", "amanha"],
+  ["vendedor", "Vou te ligar hoje a tarde pra gente alinhar", "Ligação", "vendedor", "hoje"],
+  ["cliente", "Me manda os detalhes por email por favor", "E-mail", "vendedor", null],
+  ["vendedor", "Te envio por email ainda hoje o material", "E-mail", "vendedor", "hoje"],
+  ["cliente", "Queria marcar uma reuniao na quinta, pode ser?", "Reunião", "vendedor", "dia_da_semana"],
+  ["vendedor", "Reuniao confirmada para amanha as 15h", "Reunião", "vendedor", "amanha"],
+  ["vendedor", "Segunda as 10h estarei ai na sua empresa", "Reunião", "vendedor", "dia_da_semana"],
+  ["vendedor", "Vou te mandar a proposta amanha de manha", "Outro", "vendedor", "amanha"],
+  ["cliente", "Preciso do orcamento ate sexta", "Outro", "vendedor", "dia_da_semana"],
+  ["cliente", "Pode gerar o contrato que a gente assina semana que vem", "Outro", "vendedor", "semana_que_vem"],
+  ["cliente", "Faco o pix dia 10", "Outro", "vendedor", "dia_do_mes"],
+  ["cliente", "Me chama daqui a 15 dias que ai ja fechei o caixa", "Outro", "vendedor", "em_dias"],
+  ["cliente", "Eu te retorno semana que vem com a resposta do meu socio", "Outro", "cliente", "semana_que_vem"],
+  ["vendedor", "Vou consultar o estoque e te retorno amanha", "Outro", "vendedor", "amanha"],
+];

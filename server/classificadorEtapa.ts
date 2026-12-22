@@ -22,7 +22,9 @@ export type Evento =
   | "desqualifica" // número errado, vaga de emprego, fornecedor oferecendo serviço, pediu para sair da lista
   | "descreve_necessidade" // conta o negócio, o problema ou a meta (diagnóstico)
   | "pedido_item" // lista o que quer comprar e quanto (pedido para orçamento)
-  | "cobrou_retorno"; // o vendedor cobrando resposta ("conseguiu ver a proposta?")
+  | "cobrou_retorno" // o vendedor cobrando resposta ("conseguiu ver a proposta?")
+  | "conversa_pessoal" // papo de família, amigos, namoro, igreja, futebol: não é cliente
+  | "conversa_interna"; // papo de colegas de trabalho (escala, ponto, chefe, RH): não é cliente
 
 type EventoInterno = Evento | "oferece_reuniao" | "oferece_proposta" | "oferece_contrato";
 
@@ -56,7 +58,7 @@ export function normalizar(texto: string): string {
 
 type Frase = { norm: string; pergunta: boolean };
 
-const SAUDACAO = /^(?:(?:oie+|hey|hello|hi|opaa+|oi+|ola+|opa+|eai|e ai|ei|fala ai|fala|bom dia+|boa tarde|boa noite|tudo bem|tudo certo|eee ai|salve)\s+)+/;
+const SAUDACAO = /^(?:(?:gente|pessoal(?! d[aeo]s?\b)|galera(?! d[aeo]s?\b)|oie+|hey|hello|hi|opaa+|oi+|ola+|opa+|eai|e ai|ei|fala ai|fala|bom dia+|boa tarde|boa noite|tudo bem|tudo certo|eee ai|salve)\s+)+/;
 const CORTESIA = /(?:\s+(?:por favor|obrigado|ok|k+|kkk+|desde ja agradeco|valeu|rs|tmj))+$/;
 function limpar(n: string): string {
   let r = n;
@@ -173,7 +175,7 @@ const CLIENTE: Partial<Record<Evento, Padrao[]>> = {
     p("\\b(?:concorrencia|concorrentes?)\\b" + GAP + "(?:ta|esta|estao|fez|faz|cobra|oferece|passou)\\b" + GAP + "(?:mais )?(?:barat\\w+|em conta|menor|melhor)", 0.85),
     p("\\bdividir\\b", 0.75),
     p("\\b(?:melhorar|melhora|melhore|baixar|baixa|baixe|reduzir|reduz|reduza|abaixar|abaixa|abaixe|diminuir|diminui|diminua)\\b" + GAP + "(?:o |esse |este |um pouco o |um pouquinho o )?(?:preco|valor|orcamento|proposta|investimento|mensalidade|parcela)"),
-    p("\\b(?:esta|ta|ficou|achei|acho|esta meio|ta meio|achamos|considero)\\b" + GAP + "(?:caro|cara|salgado|salgada|puxado|puxada|alto|alta|acima|fora do|pesado|pesada)\\b", 0.85),
+    p("\\b(?:esta|ta|ficou|achei|acho|esta meio|ta meio|achamos|considero)\\b" + GAP + "(?:caro|cara|salgado|salgada|puxado|puxada|alto|alta|acima|fora do (?:meu|nosso|que|orcamento|budget|limite)|pesado|pesada)\\b", 0.85),
     p("\\b(?:muito|bem|meio|bastante|um pouco|um pouquinho)\\s+(?:caro|salgado|puxado|alto|pesado)\\b", 0.85),
     p("\\b(?:consegue|conseguem|pode|podem|da para|tem como|seria possivel|e possivel|topa|topam|aceita|aceitam)\\b" + GAP + "(?:fazer|dar|baixar|melhorar|reduzir|abaixar|dividir|parcelar|incluir|negociar|cobrir|igualar|chegar)\\b" + GAP + "(?:um |uma |o |a |em |ate |por )?(?:desconto|preco|valor|condicao|parcelamento|menos|em)\\b", 0.85),
     p("\\bparcel(?:a|as|ar|ado|amento|amentos|o|amos)\\b", 0.8),
@@ -200,7 +202,7 @@ const CLIENTE: Partial<Record<Evento, Padrao[]>> = {
     p("\\b(?:qual|que) (?:e )?(?:o )?(?:menor|ultimo|melhor)\\b" + GAP + "(?:valor|preco|oferta|proposta)", 0.8),
   ],
   quer_fechar: [
-    p("\\b(?:vou|vamos|vamo|vai|iremos|irei|quero|queremos|queria|podemos|pode|podem|bora|topo|topamos)\\b" + GAP + "(?:fechar|contratar|comprar|levar|assinar|formalizar|aceitar|seguir|avancar|fechamos|contratamos|pegar|adquirir)\\b" + "(?!" + GAP + "(?:se|caso)\\b)"),
+    p("\\b(?:vou|vamos|vamo|vai|iremos|irei|quero|queremos|queria|podemos|pode|podem|bora|topo|topamos)\\b" + GAP + "(?:fechar|contratar|comprar|levar|assinar|formalizar|aceitar|seguir|avancar|fechamos|contratamos|pegar|adquirir)\\b(?! (?:(?:as|os|a|o) (?:criancas|meninos|meninas|filhos|filhas|menino|menina|neto|neta)|(?:no|na|ao|em|pra|para)\\b))" + "(?!" + GAP + "(?:se|caso)\\b)"),
     p("\\b(?:fechamos|fechado entao|fechou entao|fechado combinado|esta fechado|ta fechado|negocio fechado|pode fechar|podem fechar|pode ser fechado|aceito|aceitamos|aceitei|aceitamos a proposta|fechei)\\b", 0.85),
     p("\\b(?:pode|podem|poderia|poderiam|consegue|conseguem)\\b" + GAP + "(?:emitir|gerar|mandar|enviar|fazer|preparar|criar|passar|encaminhar|abrir)\\b" + GAP + "(?:o |a |um |uma )?(?:contrato|boleto|pix|link de pagamento|link|nota|pedido|nota fiscal|fatura|cobranca|cadastro|ficha|termo)"),
     p("\\bcomo (?:eu |a gente |nos )?(?:faco|fazemos|fazer|se faz) (?:para|pra) (?:efetuar|fazer|realizar) o pagamento\\b", 0.85),
@@ -229,7 +231,7 @@ const CLIENTE: Partial<Record<Evento, Padrao[]>> = {
     p("^imagem comprovante\\b|\\bimagem comprovante de pagamento\\b", 0.9, false),
   ],
   retornar_depois: [
-    p("\\b(?:vou|vamos|deixa eu|deixe eu|vou so|vamos so)\\b" + GAP + "(?:pensar|analisar|avaliar|ver|verificar|consultar|conversar|falar|discutir|olhar|estudar)\\b" + GAP + "(?:com|sobre|melhor|isso|um pouco|bem|e|depois|antes|a respeito|daqui|aqui|em casa|na equipe|essa semana|essa|amanha|ate)\\b", 0.85),
+    p("\\b(?:vou|vamos|deixa eu|deixe eu|vou so|vamos so)\\b" + GAP + "(?:pensar|analisar|avaliar|ver|verificar|consultar|conversar|falar|discutir|olhar|estudar)\\b" + GAP + "(?:com|sobre|melhor|isso|um pouco|e|depois|antes|a respeito|daqui|aqui|em casa|na equipe|essa semana)\\b", 0.85),
     p("\\b(?:preciso|precisamos)\\b" + GAP + "(?:pensar|analisar|avaliar|consultar|estudar|discutir)\\b", 0.85),
     p("\\b(?:preciso|precisamos)\\b" + GAP + "ver\\b" + GAP + "(?:com|isso|melhor|bem|depois|antes|e te|e retorno|e volto|essa semana)\\b", 0.85),
     p("\\b(?:vou|vamos|deixa eu|preciso)\\b" + GAP + "(?:pensar|analisar|avaliar|consultar|estudar)\\b", 0.8),
@@ -291,7 +293,7 @@ const CLIENTE: Partial<Record<Evento, Padrao[]>> = {
   sem_interesse: [
     p("\\b(?:nao tenho|nao temos|sem|nao ha|nao tem|nao mais|perdi o) interesse\\b", 0.95, false),
     p("\\b(?:nao me interessa|nao nos interessa|nao tem interesse|nao tenho mais interesse|nao temos mais interesse|perdi o interesse|perdemos o interesse|nao me interessei)\\b", 0.95, false),
-    p("\\bnao (?:quero|queremos|preciso|precisamos|vou querer|vamos querer|desejo|desejamos)\\b\\s*(?:mais|isso|disso|nada|esse|essa|o servico|o produto|contratar|comprar|obrigado|obrigada|agradeco|por enquanto|no momento|nenhum|nenhuma|desculpa|valeu|por favor|de vez|de verdade|agora|combinado|ok|tmj)(?:\\s|$)", 0.85, false),
+    p("\\bnao (?:quero|queremos|preciso|precisamos|vou querer|vamos querer|desejo|desejamos)\\b\\s*(?:mais|isso|disso|nada|esse|essa|o servico|o produto|contratar|comprar|obrigado|obrigada|agradeco|por enquanto|no momento|nenhum|nenhuma|desculpa|valeu|por favor|de vez|de verdade|agora|combinado|ok|tmj|tudo bem|blz|beleza)(?:\\s|$)", 0.85, false),
     p("\\b(?:quero|queremos|vou|vamos) cancelar\\b", 0.9, false),
     p("^nao (?:quero|preciso|vou querer|vamos querer|queremos|precisamos)$", 0.85, false),
     p("\\bnao (?:vou|vamos|iremos|irei|pretendo|pretendemos) (?:contratar|comprar|fechar|seguir|continuar|avancar|levar|assinar|adquirir|aceitar|prosseguir)\\b", 0.9, false),
@@ -369,6 +371,38 @@ const VENDEDOR: Partial<Record<EventoInterno, Padrao[]>> = {
 // Eventos que dependem do que o vendedor acabou de oferecer: "sim", "pode ser", "amanhã às 15h"...
 const AFIRMA = /^(?:sim|pode|pode sim|pode ser|pode ser sim|combinado|fechado|fechou|ok|okay|ta bom|ta certo|ta|beleza|perfeito|otimo|show|bora|vamos|vamo|topo|claro|com certeza|certo|isso|isso mesmo|por favor|por gentileza|quero|quero sim|aceito|manda|mande|envia|envie|pode mandar|pode enviar|pode fazer|pode emitir|pode gerar|pode marcar|pode agendar|vamos la|bora la|uhum|aham|positivo|tranquilo|de acordo|com certeza sim|sim por favor|pode sim por favor)(?:\s+\w+){0,3}$/;
 const TEM_DIA_OU_HORA = new RegExp("\\b(?:" + DIAS + "|" + HORA + "|dia \\d{1,2}|\\d{1,2} \\d{2})\\b");
+
+
+// ───────────────────────── conversa que não é de cliente ─────────────────────────
+// Só valem quando não há nenhum sinal de venda na conversa (ver decidirEtapa).
+const PESSOAL: Padrao[] = [
+  p("\\b(?:meu amor|meu bem|amorzinho|mozao|benzinho|princesa|gatinha|gatinho|meu anjo|minha vida|meu lindo|minha linda|minha gata|meu gato)\\b", 0.9, false),
+  p("\\b(?:te amo|te adoro|te quero|saudade de voce|to com saudade|estou com saudade|morrendo de saudade|beijo no coracao|beijinho|um beijo|beijos|abraco apertado|bjs|bjo)\\b", 0.85, false),
+  p("\\b(?:como foi (?:o |seu )?(?:dia|trabalho|passeio|final de semana|fim de semana)|ja almocou|ja jantou|ja tomou cafe|dormiu bem|acordou bem|chegou bem|chegou em casa|ja chegou|ta em casa|esta em casa|vai sair hoje|vai pra casa|vai para casa)\\b", 0.85, false),
+  p("\\b(?:churrasco|rolezinho|role|balada|barzinho|happy hour|cervejinha|pizza hoje|vamos beber|vamos sair|bora sair|vamos tomar uma|bora tomar uma|festinha|festa de aniversario|chá de bebe|cha de bebe|cha de panela|despedida de solteiro|casamento (?:do|da|de|dos)|batizado|formatura do|churras)\\b", 0.8, false),
+  p("\\b(?:viu o jogo|o jogo (?:de|foi|ontem)|jogo ontem|(?:flamengo|corinthians|palmeiras|santos|vasco|gremio|cruzeiro|botafogo|fluminense|atletico|inter|sao paulo) (?:jogou|ganhou|perdeu|empatou))\\b", 0.8, false),
+  p("^(?:mae|mamae|pai|painho|mainha|vovo|vo|tia|tio|filho|filha|amor|mano|mana)\\s+(?:to|estou|ja|vou|chego|cheguei|saindo|me|cade|liga|vem|vai|quer|precisa)\\b", 0.8, false),
+  p("\\b(?:futebol|jogo do (?:flamengo|corinthians|palmeiras|sao paulo|santos|vasco|gremio|inter|cruzeiro|atletico|botafogo|fluminense)|campeonato|brasileirao|copa do mundo|quem ganhou o jogo|resultado do jogo|gol do|escalacao|time do coracao)\\b", 0.8, false),
+  p("\\b(?:meu filho|minha filha|meus filhos|meu marido|minha esposa|minha mulher|meu namorado|minha namorada|meu noivo|minha noiva|minha mae|meu pai|minha sogra|meu sogro|meu irmao|minha irma|meu avo|minha avo|meu tio|minha tia|meu primo|minha prima|meu cunhado|minha cunhada|meu sobrinho|minha sobrinha)\\b" + GAP + "(?:esta|ta|foi|vai|passou|ficou|teve|ganhou|nasceu|quebrou|esta doente|ta doente|me ligou|viajou|chegou|fez|faz aniversario|esta gravida|ta gravida|esta internad|ta internad)", 0.8, false),
+  p("\\b(?:buscar (?:as criancas|o menino|a menina|o neto|a neta)|levar (?:as criancas|o menino|a menina) (?:na|pra|para) (?:escola|creche|natacao|ingles)|reuniao de pais|boletim do|dever de casa|lição de casa|licao de casa|escolinha|pediatra|consulta (?:medica|no medico|do dentista|no dentista)|fui (?:no|ao) (?:medico|dentista)|exame de sangue|dor de cabeca|dor de barriga|dor nas costas|dor no corpo|estou doente|to doente|estou gripad[oa]|to gripad[oa]|de repouso|estou com febre|to com febre|gripe|covid|dengue)\\b", 0.8, false),
+  p("\\b(?:deus (?:te )?abencoe|que deus|gloria a deus|gracas a deus|paz do senhor|culto|missa|igreja|oracao|orando|orar|reze por mim|ore por mim|santa ceia|batismo|retiro espiritual|dizimo)\\b", 0.8, false),
+  p("\\b(?:novela|capitulo de ontem|serie|filme|netflix|meme|video engracado|olha essa foto|olha esse video|assiste isso|assista isso|viu o que aconteceu|fofoca|treta|bbb|reality)\\b", 0.8, false),
+  p("\\b(?:me da (?:uma )?carona|me empresta|me emprestar|empresta (?:uns|um pouco)|vaquinha|rifa|sorteio entre|amigo secreto|bolao|me paga o que me deve|te devo|me deve|me da uma carona|carona ate|boleia|mudanca do|me ajuda na mudanca)\\b", 0.8, false),
+  p("\\b(?:foto (?:da|do) (?:viagem|praia|familia|bebe|neném|nenem)|ferias na praia|viagem pra|viagem para|na praia|no sitio|na chacara|no clube hoje|do clube|no clube|feliz aniversario|parabens pelo aniversario|parabens pelo casamento|parabens pelo bebe|meus pesames|sinto muito pela perda|descanse em paz)\\b", 0.8, false),
+  p("^(?:kkk+|rs+|haha+|rsrs+|kk+)\\s+(?:que (?:loucura|absurdo|fofo|lindo|bonito|engracado)|nossa|eita|meu deus)", 0.75, false),
+];
+const INTERNA: Padrao[] = [
+  p("\\b(?:reuniao (?:da|de|do|dos|das) (?:equipe|time|diretoria|gerencia|lideranca)|reuniao (?:interna|de alinhamento interno)|alinhamento (?:interno|do time|da equipe)|reuniao com a diretoria|daily|dailys|retro do time|planning)\\b", 0.85, false),
+  p("\\b(?:escala (?:de|do|da|dessa|desta|da proxima)|troca de (?:turno|escala|plantao)|trocar (?:o )?(?:turno|plantao)|cobrir (?:o )?(?:meu )?(?:turno|plantao|horario)|quem cobre|quem vai cobrir|quem (?:vai )?abre (?:a loja|o caixa|o escritorio)|quem vai abrir (?:a loja|o caixa|o escritorio)|quem fecha (?:a loja|o caixa|o escritorio)|abrir a loja amanha|fechar a loja hoje|chave da (?:loja|sala|empresa)|fechar o caixa|abrir o caixa|sangria do caixa)\\b", 0.85, false),
+  p("\\b(?:bater o ponto|batida de ponto|esqueci (?:de )?bater o ponto|ajuste de ponto|banco de horas|hora extra|horas extras|folha de ponto|ponto eletronico|justificar (?:a )?falta|atestado|holerite|contracheque|folha de pagamento|vale refeicao|vale transporte|adiantamento salarial|decimo terceiro|rescisao|demissao|admissao|exame admissional|ferias do time|minhas ferias|pedir ferias|folga (?:amanha|hoje|na sexta|no sabado))\\b", 0.85, false),
+  p("\\b(?:o chefe|a chefe|o gerente|a gerente|o diretor|a diretora|o supervisor|a supervisora|o coordenador|a coordenadora|o dono|a dona|o patrao|a patroa|o rh|a rh|o pessoal do rh)\\b" + GAP + "(?:pediu|mandou|quer|falou|disse|chamou|ta procurando|esta procurando|cobrou|reclamou|liberou|aprovou|autorizou|chegou|passou aqui)", 0.8, false),
+  p("\\b(?:pessoal|equipe|time|galera|turma) (?:do|da|de|dos|das)|(?:setor de|departamento de)\\b" + GAP + "(?:comercial|financeiro|ti|tecnologia|rh|recursos humanos|marketing|logistica|estoque|producao|atendimento|suporte|compras|fiscal|juridico|diretoria|operacao|expedicao|manutencao|limpeza|cozinha|caixa|recepcao)", 0.8, false),
+  p("\\b(?:colega de trabalho|colegas de trabalho|meu colega|minha colega|nosso colega|nossa colega|pessoal do trabalho|galera do trabalho|grupo do trabalho|grupo da equipe|grupo do time|grupo do setor|grupo da empresa|almoco da equipe|confraternizacao da empresa|amigo secreto da empresa|festa da empresa)\\b", 0.85, false),
+  p("\\b(?:meta (?:do mes|da semana|do time|da equipe|de vendas do time)|bati a meta|batemos a meta|ranking de vendas|comissao (?:do mes|da semana|atrasada)|minha comissao|relatorio (?:do mes|da semana|semanal|mensal|de vendas)|planilha de (?:metas|vendas|controle|escala)|apresentacao interna|treinamento interno|onboarding da equipe)\\b", 0.8, false),
+  p("\\b(?:o sistema (?:caiu|travou|esta fora|ta fora|esta fora do ar|ficou lento|nao abre)|a internet (?:caiu|ta ruim|esta ruim)|a impressora|o computador (?:travou|nao liga)|o wifi|a maquininha (?:caiu|nao funciona|ta com problema)|o ar condicionado|a luz acabou|faltou luz|o elevador)\\b", 0.8, false),
+  p("\\b(?:cade o|cade a|onde esta o|onde ta o|viu o|viu a)\\b" + GAP + "(?:fulano|ciclano|beltrano|joao|maria|carlos|ana|pedro|marcos|paulo|lucas|rafael|juliana|fernanda|camila|bruno|aline|diego|renata|gerente|chefe|supervisor|motorista|entregador|vendedor novo|estagiario|estagiaria)", 0.8, false),
+];
+Object.assign(CLIENTE, { conversa_pessoal: PESSOAL, conversa_interna: INTERNA });
 
 // ───────────────────────── detecção ─────────────────────────
 
@@ -473,6 +507,8 @@ const EVENTO_PARA_TIPO: Partial<Record<Evento, TipoEtapa>> = {
   pagamento_recebido: "ganho",
 };
 
+const SEM_VENDA: Evento[] = ["sem_interesse", "desqualifica", "conversa_pessoal", "conversa_interna"];
+
 export type Decisao = {
   decisao: "avancar" | "manter" | "duvida" | "sugerir_ganho" | "sugerir_perda" | "sugerir_desqualificar";
   idxNovo?: number;
@@ -502,10 +538,14 @@ export function decidirEtapa(e: EntradaDecisao): Decisao {
 
   const ultimoCliente = [...e.msgs].map((m, i) => ({ m, i })).filter((x) => x.m.autor === "cliente").map((x) => x.i);
   const recentes = new Set(ultimoCliente.slice(-3));
+  const fora = sinais.find((s) => (s.evento === "conversa_pessoal" || s.evento === "conversa_interna") && s.autor === "cliente" && recentes.has(s.indice) && s.peso >= 0.8);
+  if (fora && atual !== "ganho" && !sinais.some((s) => !SEM_VENDA.includes(s.evento) && s.peso >= 0.8)) {
+    return { decisao: "sugerir_desqualificar", evento: fora.evento, evidencia: fora.trecho, confianca: fora.peso, motivo: fora.evento === "conversa_pessoal" ? "conversa pessoal, nao e cliente; so uma pessoa move para desqualificado" : "conversa interna de colegas de trabalho, nao e cliente; so uma pessoa move para desqualificado", ...base };
+  }
   const desq = sinais.find((s) => s.evento === "desqualifica" && s.autor === "cliente" && recentes.has(s.indice) && s.peso >= 0.7);
   if (desq) return { decisao: "sugerir_desqualificar", evento: "desqualifica", evidencia: desq.trecho, confianca: desq.peso, motivo: "numero errado, curriculo, fornecedor ou pedido para sair da lista; so uma pessoa move para desqualificado", ...base };
   const negativo = sinais.find((s) => s.evento === "sem_interesse" && s.autor === "cliente" && recentes.has(s.indice) && s.peso >= minimo);
-  const positivos = sinais.filter((s) => s.evento !== "sem_interesse" && s.evento !== "desqualifica");
+  const positivos = sinais.filter((s) => !SEM_VENDA.includes(s.evento));
   const ultimoPositivo = positivos.reduce((a, s) => Math.max(a, s.indice), -1);
 
   if (negativo) {
@@ -550,4 +590,102 @@ export function decidirEtapa(e: EntradaDecisao): Decisao {
   if (conflito) return { decisao: "duvida", idxNovo, tipoAlvo, evento: escolhido.evento, evidencia: escolhido.trecho, confianca: 0.5, motivo: "avanco e adiamento na mesma conversa", ...base };
 
   return { decisao: "avancar", idxNovo, tipoAlvo, evento: escolhido.evento, evidencia: escolhido.trecho, confianca: escolhido.peso, motivo: `evento ${escolhido.evento} indica etapa do tipo ${tipoAlvo}`, ...base };
+}
+
+// ───────────────────────── atividades (o que fazer, quem faz e quando) ─────────────────────────
+// Lê a conversa e sugere as atividades que o SPY oferece: Ligação, E-mail, Reunião e Outro (com prazo e hora quando a fala traz).
+
+export type TipoAtividade = "Ligação" | "E-mail" | "Reunião" | "Outro";
+export type TipoPrazo = "agora" | "hoje" | "mais_tarde" | "amanha" | "depois_de_amanha" | "dia_da_semana" | "semana_que_vem" | "mes_que_vem" | "dia_do_mes" | "em_dias" | "em_semanas" | "em_meses";
+export type Prazo = { tipo: TipoPrazo; valor?: string | number; hora?: string };
+export type Atividade = { tipo: TipoAtividade; titulo: string; responsavel: "vendedor" | "cliente"; prazo?: Prazo; evidencia: string; indice: number; motivo: string };
+
+const NUM_EXTENSO: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30 };
+const DIAS_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+
+/** Prazo e hora ditos na frase (texto já normalizado). */
+export function extrairPrazo(norm: string): Prazo | undefined {
+  let hora: string | undefined;
+  const h = /\b(\d{1,2})\s?(?:h|horas?)\s?(\d{2})?\b/.exec(norm);
+  if (h && Number(h[1]) <= 23) hora = `${String(Number(h[1])).padStart(2, "0")}:${h[2] ?? "00"}`;
+  else if (/\bmeio dia\b/.test(norm)) hora = "12:00";
+  const com = (p: Prazo): Prazo => (hora ? { ...p, hora } : p);
+  if (/\bdepois de amanha\b/.test(norm)) return com({ tipo: "depois_de_amanha" });
+  if (/\bamanha\b/.test(norm)) return com({ tipo: "amanha" });
+  const dm = /\b(?:em|daqui a|dentro de)\s+(?:uns |umas |mais ou menos )?(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s+(dias?|semanas?|meses|mes)\b/.exec(norm);
+  if (dm) {
+    const n = /^\d+$/.test(dm[1]) ? Number(dm[1]) : NUM_EXTENSO[dm[1]] ?? 1;
+    return com({ tipo: dm[2].startsWith("dia") ? "em_dias" : dm[2].startsWith("sem") ? "em_semanas" : "em_meses", valor: n });
+  }
+  if (/\b(?:semana que vem|proxima semana)\b/.test(norm)) return com({ tipo: "semana_que_vem" });
+  if (/\b(?:mes que vem|proximo mes)\b/.test(norm)) return com({ tipo: "mes_que_vem" });
+  const dia = /\bdia (\d{1,2})\b/.exec(norm);
+  if (dia && Number(dia[1]) >= 1 && Number(dia[1]) <= 31) return com({ tipo: "dia_do_mes", valor: Number(dia[1]) });
+  const sem = new RegExp("\\b(" + DIAS_SEMANA.join("|") + ")(?: feira)?\\b").exec(norm);
+  if (sem) return com({ tipo: "dia_da_semana", valor: sem[1] });
+  if (/\bhoje\b/.test(norm)) return com({ tipo: "hoje" });
+  if (/\b(?:agora|neste momento|agora mesmo)\b/.test(norm)) return com({ tipo: "agora" });
+  if (/\b(?:mais tarde|daqui a pouco|logo mais|em instantes|mais pra tarde)\b/.test(norm)) return com({ tipo: "mais_tarde" });
+  if (hora) return com({ tipo: "hoje" });
+  return undefined;
+}
+
+type RegraAtividade = { re: RegExp; tipo: TipoAtividade; titulo: string; responsavel: "vendedor" | "cliente"; autor: Autor };
+const OBJ_ENVIO = "(?:a |o |uma |um |sua |seu |os |as )?(?:proposta|orcamento|cotacao|simulacao|tabela|catalogo|material|apresentacao|contrato|boleto|pix|link|valores|precos|fatura|nota fiscal|nota|comprovante|dados|informacoes|detalhes|fotos|video|portfolio|cronograma|minuta|termo)";
+const REGRAS_ATIVIDADE: RegraAtividade[] = [
+  // o cliente pede
+  { autor: "cliente", tipo: "Ligação", titulo: "Ligar para o cliente", responsavel: "vendedor", re: /\b(?:me liga|me ligue|me liguem|pode me ligar|podem me ligar|consegue me ligar|liga para mim|ligue para mim|me telefona|me telefone|pode ligar|podem ligar|me chama no telefone|prefiro ligacao|prefiro uma ligacao|quero uma ligacao|queria uma ligacao|retorna a ligacao|retorne a ligacao|me retorna por telefone|me da um toque|me da uma ligada|da uma ligada)\b/ },
+  { autor: "cliente", tipo: "E-mail", titulo: "Enviar e-mail ao cliente", responsavel: "vendedor", re: new RegExp("\\b(?:manda|mande|envia|envie|encaminha|encaminhe|pode mandar|pode enviar|podem mandar|podem enviar|me manda|me envie|me envia|me mande|prefiro|preferia|melhor)\\b(?:\\s+\\w+){0,6}\\s+(?:por |no |pelo |via |em )(?:meu |seu |o |nosso )?(?:e mail|email|gmail|outlook|hotmail)\\b") },
+  { autor: "cliente", tipo: "Reunião", titulo: "Visita ao cliente", responsavel: "vendedor", re: /\b(?:pode|podem|poderia|poderiam) (?:vir|passar|aparecer|visitar)\b(?:\s+\w+){0,3}\s+(?:aqui|na minha|no meu|na nossa|no nosso|em minha|em nossa|na empresa|na loja|no escritorio)\b/ },
+  { autor: "cliente", tipo: "Outro", titulo: "Enviar orçamento/proposta", responsavel: "vendedor", re: new RegExp("\\b(?:me manda|me mande|me envia|me envie|pode me mandar|pode me enviar|podem me enviar|podem me mandar|manda|mande|envia|envie|preciso de|quero|queria|gostaria de)\\b(?:\\s+\\w+){0,3}\\s+(?:um |uma |o |a )?(?:orcamento|proposta|cotacao|simulacao|tabela de precos|lista de precos|valores)\\b") },
+  { autor: "cliente", tipo: "Outro", titulo: "Enviar contrato / dados de pagamento", responsavel: "vendedor", re: new RegExp("\\b(?:pode|podem|manda|mande|envia|envie|gera|gere|emite|emita|preciso do|quero o|me passa|me passe)\\b(?:\\s+\\w+){0,3}\\s+(?:o |a |um |uma )?(?:contrato|boleto|pix|chave pix|link de pagamento|dados para pagamento|nota fiscal|fatura|termo)\\b") },
+  { autor: "cliente", tipo: "Outro", titulo: "Retomar contato com o cliente", responsavel: "vendedor", re: /\b(?:me chama|me chame|me procura|me procure|me avisa|me aviso|me contata|me contate|retorna|retorne|volta a falar|entra em contato)\b(?:\s+\w+){0,3}\s+(?:depois|mais tarde|amanha|semana que vem|proxima semana|mes que vem|proximo mes|em (?:\d+|uns|uma|um|duas|dois|tres|quatro|cinco|seis|sete|oito|dez|quinze|vinte)|em instantes|daqui a|logo mais|na segunda|na terca|na quarta|na quinta|na sexta|segunda|terca|quarta|quinta|sexta|sabado|domingo|no sabado|no domingo|dia \d+|hoje)/ },
+  { autor: "cliente", tipo: "Outro", titulo: "Conferir pagamento do cliente", responsavel: "vendedor", re: /\b(?:vou pagar|vamos pagar|pago|pagamos|faco o pix|fazemos o pix|deposito|depositamos|transfiro|transferimos|quito|quitamos|acerto|acertamos)\b(?:\s+\w+){0,3}\s+(?:amanha|hoje|dia \d+|na segunda|na terca|na quarta|na quinta|na sexta|no sabado|segunda|terca|quarta|quinta|sexta|sabado|domingo|semana que vem|proxima semana|mes que vem|proximo mes|depois de amanha|em (?:\d+|uns|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze|vinte)|daqui a (?:\d+|dois|duas|tres|quatro|cinco|seis|sete|dez|quinze|vinte|uma|um))/ },
+  { autor: "cliente", tipo: "Outro", titulo: "Receber retorno do cliente", responsavel: "cliente", re: /\b(?:eu te retorno|te retorno|te falo|eu te falo|te aviso|eu te aviso|te chamo|eu te chamo|te procuro|eu te procuro|dou retorno|eu volto|volto a falar|entro em contato)\b(?:\s+\w+){0,3}\s+(?:depois|mais tarde|amanha|semana que vem|proxima semana|mes que vem|proximo mes|em (?:\d+|uns|uma|um|duas|dois|tres|quatro|cinco|seis|sete|oito|dez|quinze|vinte)|em instantes|daqui a|logo mais|na segunda|na terca|na quarta|na quinta|na sexta|segunda|terca|quarta|quinta|sexta|sabado|domingo|no sabado|no domingo|dia \d+|hoje|agora)/ },
+  // o vendedor promete
+  { autor: "vendedor", tipo: "Ligação", titulo: "Ligar para o cliente", responsavel: "vendedor", re: /\b(?:te ligo|ligo para voce|ligo pra voce|vou te ligar|vou ligar|te telefono|vou te telefonar|retorno a ligacao|te chamo no telefone|estarei ligando|ligarei|vamos nos falar por telefone|te dou uma ligada|te dou um toque)\b/ },
+  { autor: "vendedor", tipo: "E-mail", titulo: "Enviar e-mail ao cliente", responsavel: "vendedor", re: new RegExp("\\b(?:vou|irei|ja vou|vou te|te|estou|estarei|ja estou|ja estarei)\\s*(?:enviando|mandando|enviar|mandar|encaminhar|encaminho|envio|mando|encaminhando|passando|passo)\\b(?:\\s+\\w+){0,6}\\s+(?:por |no |pelo |via |em )(?:meu |seu |o |nosso )?(?:e mail|email|gmail|outlook)\\b") },
+  { autor: "vendedor", tipo: "Outro", titulo: "Enviar proposta/orçamento", responsavel: "vendedor", re: new RegExp("\\b(?:vou|irei|ja vou|vou te|te)\\s*(?:enviar|mandar|passar|encaminhar|preparar|montar|fazer|elaborar|gerar|emitir|enviarei|mandarei|envio|mando|passo|encaminho|preparo|monto|faco|elaboro|gero|emito)\\b(?:\\s+\\w+){0,2}\\s+" + OBJ_ENVIO + "\\b") },
+  { autor: "vendedor", tipo: "Outro", titulo: "Retornar ao cliente", responsavel: "vendedor", re: /\b(?:te retorno|te dou retorno|volto a falar|retorno para voce|retorno pra voce|vou verificar e te|vou ver e te|vou consultar e te|vou checar e te|te aviso|entro em contato|te procuro|volto a te chamar|te dou um posicionamento|te passo um posicionamento|te trago uma resposta|te respondo)\b/ },
+  { autor: "vendedor", tipo: "Outro", titulo: "Verificar internamente e retornar", responsavel: "vendedor", re: /\b(?:vou|vamos|irei) (?:verificar|conferir|checar|consultar|ver|confirmar|alinhar|levantar|apurar)\b(?:\s+\w+){0,3}\s+(?:com|no|na|junto|o setor|a equipe|o time|o estoque|o financeiro|a diretoria|o gerente|a gerencia|o juridico|a producao|a logistica)\b/ },
+  { autor: "vendedor", tipo: "Reunião", titulo: "Visita ao cliente", responsavel: "vendedor", re: /\b(?:passo ai|vou ai|vou ate ai|vou visitar|vou passar ai|passarei ai|estarei ai|chego ai|vou na sua|vou na sua empresa|vou ate a sua|faco uma visita|fazemos uma visita|visita (?:agendada|marcada|confirmada))\b/ },
+  { autor: "vendedor", tipo: "Outro", titulo: "Cobrar retorno do cliente", responsavel: "vendedor", re: /\b(?:vou cobrar|volto a cobrar|vou retomar|retomo (?:o )?contato|retomo com voce|vou acompanhar|acompanho de perto|volto a te cobrar|cobro um retorno|cobro retorno)\b/ },
+];
+
+/** Atividades que a conversa pede (o que fazer, de que tipo, quem faz e com que prazo). */
+export function sugerirAtividades(msgs: Mensagem[]): Atividade[] {
+  const out: Atividade[] = [];
+  const vistas = new Set<string>();
+  const add = (a: Atividade) => { const k = a.tipo + "|" + a.titulo + "|" + a.indice; if (!vistas.has(k)) { vistas.add(k); out.push(a); } };
+  msgs.forEach((m, indice) => {
+    const frases = frasesDe(m.texto);
+    const regras = REGRAS_ATIVIDADE.filter((r) => r.autor === m.autor);
+    const eventos = eventosDaMensagem(m.texto, m.autor, indice).filter((s) => s.peso >= 0.8).map((s) => s.evento);
+    const texto = frases.map((f) => f.norm).join(" . ");
+    const prazoMsg = extrairPrazo(texto);
+    const prazoFrase = (norm: string) => extrairPrazo(norm) ?? prazoMsg;
+    let ligacaoPedida = false;
+    for (const f of frases) {
+      for (const r of regras) {
+        const x = r.re.exec(f.norm);
+        if (!x) continue;
+        if (r.re.source.includes("me liga") && negado(f.norm, x.index)) continue;
+        if (r.tipo === "Ligação") ligacaoPedida = true;
+        const retorno = r.titulo === "Receber retorno do cliente";
+        add({ tipo: r.tipo, titulo: r.titulo, responsavel: r.responsavel, prazo: prazoFrase(f.norm), evidencia: x[0], indice, motivo: retorno ? "o cliente prometeu voltar a falar" : m.autor === "cliente" ? "o cliente pediu" : "o vendedor prometeu" });
+      }
+    }
+    // eventos de venda que viram atividade
+    if (m.autor === "cliente") {
+      if (eventos.includes("quer_reuniao") && !ligacaoPedida) add({ tipo: "Reunião", titulo: "Reunião com o cliente", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o cliente pediu reunião" });
+      if (eventos.includes("pediu_preco") && !out.some((a) => a.indice === indice && a.titulo === "Enviar orçamento/proposta")) add({ tipo: "Outro", titulo: "Enviar orçamento/proposta", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o cliente pediu preço" });
+      if (eventos.includes("pedido_item") && !out.some((a) => a.indice === indice && a.titulo === "Enviar orçamento/proposta")) add({ tipo: "Outro", titulo: "Enviar orçamento/proposta", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o cliente listou o que quer comprar" });
+      if (eventos.includes("quer_fechar") && !out.some((a) => a.indice === indice && a.titulo.startsWith("Enviar contrato"))) add({ tipo: "Outro", titulo: "Enviar contrato / dados de pagamento", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o cliente quer fechar" });
+      if (eventos.includes("retornar_depois") && prazoMsg && !out.some((a) => a.indice === indice)) add({ tipo: "Outro", titulo: "Retomar contato com o cliente", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o cliente adiou com data" });
+    } else {
+      if (eventos.includes("reuniao_marcada")) add({ tipo: "Reunião", titulo: "Reunião com o cliente", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "o vendedor marcou a reunião" });
+      if (eventos.includes("proposta_enviada") && prazoMsg) add({ tipo: "Outro", titulo: "Cobrar retorno da proposta", responsavel: "vendedor", prazo: prazoMsg, evidencia: texto.slice(0, 80), indice, motivo: "a proposta foi enviada; combinar prazo de retorno" });
+    }
+  });
+  return out;
 }
