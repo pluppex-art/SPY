@@ -29,6 +29,8 @@ export type Cliente = {
   /** venda fechada (Ganho) no CRM que deu origem ao pagamento: o valor vendido entra como recebido na data do fechamento */
   leadGanhoId?: string;
   /** parceiro: não paga mensalidade (aparece na lista com o status "Parceiro", sem cobrança) */
+  /** lead do CRM que ainda não virou venda fechada (só identifica o contato e mostra o estágio; não conta dinheiro) */
+  leadId?: string;
   /** o valor da venda ligada é o total do CONTRATO (não dinheiro recebido): não conta como pagamento; o que entrou são as parcelas/entrada */
   contrato?: boolean;
   parceiro?: boolean;
