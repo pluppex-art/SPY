@@ -218,7 +218,7 @@ export function LeadDetailsModalHero({
                 : "text-[var(--color-text-muted)]"
               )}>
               <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" aria-hidden="true" /> {inatividade.frase}</span>
-              {(inatividade.situacao === "estourado" || inatividade.situacao === "perto") && inatividade.sla && <span className="text-[9px]">{inatividade.sla}</span>}
+              {inatividade.relogio && <span className="text-[9px]">{inatividade.relogio}</span>}
             </div>
           </figure>
         </div>

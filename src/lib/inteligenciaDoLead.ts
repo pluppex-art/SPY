@@ -59,6 +59,10 @@ export interface Inatividade {
   frase: string;
   /** como está o prazo, quando há o que cobrar: "faltam 23 min do SLA", "SLA estourado há 2 h" */
   sla?: string;
+  /** o relógio do SLA, de frente para trás: "Faltam 23 min", "Vence agora" ou "Atrasado há 2 h"; só quando há prazo */
+  relogio?: string;
+  /** minutos que faltam para o prazo (negativo quando já estourou); só quando há prazo */
+  restaMinutos?: number;
   /** o que está sendo contado e como está o SLA */
   detalhe: string;
   situacao: SituacaoDaInatividade;
@@ -96,9 +100,10 @@ export function inatividadeDoLead({ lead, atividades, regras, resposta, agora = 
   const limite = regra?.active && regra.limitHours > 0 ? regra.limitHours * 60 : null;
   const julgar = (passados: number, prazo: number, antecedencia: number) => {
     const resta = prazo - passados;
+    const relogio = resta < 0 ? `Atrasado há ${duracaoCurta(-resta)}` : resta < 1 ? "Vence agora" : `Faltam ${duracaoCurta(resta)}`;
     return resta < 0
-      ? { situacao: "estourado" as const, sla: `SLA estourado há ${duracaoCurta(-resta)}` }
-      : { situacao: resta <= antecedencia ? ("perto" as const) : ("ok" as const), sla: `faltam ${duracaoCurta(resta)} do SLA` };
+      ? { situacao: "estourado" as const, sla: `SLA estourado há ${duracaoCurta(-resta)}`, relogio, resta }
+      : { situacao: resta <= antecedencia ? ("perto" as const) : ("ok" as const), sla: `faltam ${duracaoCurta(resta)} do SLA`, relogio, resta };
   };
 
   const espera = mapaDeEsperandoResposta(doLead).get(lead?.id);
@@ -106,10 +111,10 @@ export function inatividadeDoLead({ lead, atividades, regras, resposta, agora = 
     const parado = Math.max(0, (agora - espera.desde) / 60000);
     const c = { ...SLA_RESPOSTA_PADRAO, ...(resposta || {}) };
     const r = c.ativo ? julgar(minutosNoExpediente(espera.desde, agora, c), c.minutos, 0) : limite !== null ? julgar(parado, limite, regra!.alertBeforeMinutes || 0) : null;
-    return { texto: duracaoCurta(parado), frase: `Esperando há ${duracaoCurta(parado)}`, sla: r?.sla, detalhe: `Cliente esperando resposta${r ? ` · ${r.sla}` : ""}`, situacao: r?.situacao ?? "perto" };
+    return { texto: duracaoCurta(parado), frase: `Esperando há ${duracaoCurta(parado)}`, sla: r?.sla, relogio: r?.relogio, restaMinutos: r?.resta, detalhe: `Cliente esperando resposta${r ? ` · ${r.sla}` : ""}`, situacao: r?.situacao ?? "perto" };
   }
   if (minutos === null) return { texto, frase, detalhe: "Sem data para contar", situacao: "neutro" };
   if (limite === null) return { texto, frase, detalhe: `${base} · SLA ${prioridade} desligado`, situacao: "neutro" };
   const r = julgar(minutos, limite, regra!.alertBeforeMinutes || 0);
-  return { texto, frase, sla: r.sla, detalhe: `${base} · ${r.sla} (${prioridade}: ${regra!.limitHours} h)`, situacao: r.situacao };
+  return { texto, frase, sla: r.sla, relogio: r.relogio, restaMinutos: r.resta, detalhe: `${base} · ${r.sla} (${prioridade}: ${regra!.limitHours} h)`, situacao: r.situacao };
 }

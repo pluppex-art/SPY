@@ -161,8 +161,8 @@ export function PipelineListaView({
                       const parado = inatividadeDoLead({ lead, atividades: atividadesPorLead.get(lead.id) ?? [], regras: (appSettings as any)?.crm_sla_rules, resposta: (appSettings as any)?.crm_sla_resposta });
                       return (
                         <div className="mt-1.5">
-                          <span title={parado.sla} className={`px-1.5 py-0.5 rounded text-[9px] font-bold inline-block border ${parado.situacao === "estourado" ? "bg-danger/10 text-danger border-danger/25" : parado.situacao === "perto" ? "bg-warning/10 text-warning border-warning/25" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-faint)] border-transparent"}`}>
-                            ⏳ {parado.frase}
+                          <span title={[parado.frase, parado.sla].filter(Boolean).join(" · ")} className={`px-1.5 py-0.5 rounded text-[9px] font-bold inline-block border ${parado.situacao === "estourado" ? "bg-danger/10 text-danger border-danger/25" : parado.situacao === "perto" ? "bg-warning/10 text-warning border-warning/25" : "bg-[var(--color-surface-sunken)] text-[var(--color-text-faint)] border-transparent"}`}>
+                            ⏳ {parado.relogio ?? parado.frase}
                           </span>
                         </div>
                       );

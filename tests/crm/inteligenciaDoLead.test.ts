@@ -83,3 +83,31 @@ test("atividades separadas por negócio", async () => {
   const m = agruparPorLead([{ leadId: "a" }, { lead_id: "b" }, { leadId: "a" }, {}]);
   assert.deepEqual([m.get("a")!.length, m.get("b")!.length, m.size], [2, 1, 2]);
 });
+
+test("relógio do SLA corre de frente para trás: faltam, vence agora, atrasado", () => {
+  const contato = (h: number) => [{ leadId: "L", type: "Ligação", created_at: iso(h) }];
+  const ok = inatividadeDoLead({ lead, atividades: contato(2), regras, agora: AGORA });
+  assert.equal(ok.relogio, "Faltam 6 h");
+  assert.equal(ok.restaMinutos, 360);
+  const perto = inatividadeDoLead({ lead, atividades: contato(7.5), regras, agora: AGORA });
+  assert.equal(perto.relogio, "Faltam 30 min");
+  const vence = inatividadeDoLead({ lead, atividades: contato(8), regras, agora: AGORA });
+  assert.equal(vence.relogio, "Vence agora");
+  const atrasado = inatividadeDoLead({ lead, atividades: contato(10), regras, agora: AGORA });
+  assert.equal(atrasado.relogio, "Atrasado há 2 h");
+  assert.ok((atrasado.restaMinutos ?? 0) < 0);
+  // o tempo parado continua igual (a frase e o texto não mudaram)
+  assert.equal(atrasado.texto, "10 h");
+});
+
+test("relógio: sem SLA ligado ou negócio encerrado não há relógio", () => {
+  const contato = [{ leadId: "L", type: "Ligação", created_at: iso(3) }];
+  assert.equal(inatividadeDoLead({ lead: { ...lead, priority: "Baixa" }, atividades: contato, regras, agora: AGORA }).relogio, undefined);
+  assert.equal(inatividadeDoLead({ lead: { ...lead, status: "Perdido" }, atividades: contato, regras, agora: AGORA }).relogio, undefined);
+});
+
+test("relógio: cliente esperando resposta usa o prazo da resposta, só no expediente", () => {
+  const atividades = [{ leadId: "L", type: "WhatsApp", title: "Mensagem do cliente", description: "qual o preço?", created_at: iso(10) }];
+  const r = inatividadeDoLead({ lead, atividades, regras, agora: AGORA });
+  assert.match(String(r.relogio), /^Atrasado há /);
+});

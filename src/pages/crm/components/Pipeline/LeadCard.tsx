@@ -518,7 +518,7 @@ export function LeadCard({
               : parado.situacao === "perto" ? "bg-warning/10 border-warning/30 text-warning"
               : NEUTRAL_BADGE
             )} title={[parado.frase, parado.sla].filter(Boolean).join(" · ")}>
-              <Clock className="w-2.5 h-2.5" /> {parado.texto}
+              <Clock className="w-2.5 h-2.5" /> {parado.relogio ?? parado.texto}
             </span>
           )}
         </div>
