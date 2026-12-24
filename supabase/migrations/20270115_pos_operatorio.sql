@@ -1,4 +1,4 @@
--- NÃO APLICADA ainda (banco compartilhado entre homologação e produção). Só ADICIONA tabela, colunas e índices.
+-- APLICADA em 24/12/2026 (banco compartilhado entre homologação e produção). Só ADICIONA tabela, colunas e índices.
 -- Pós-operatório automático: a equipe registra a cirurgia e o servidor (server/posOperatorio.ts) manda o checklist
 -- pós-operatório nos dias combinados. Sem registro feito pela equipe, nada é enviado.
 -- Desfazer: supabase/rollbacks/20270115_pos_operatorio_desfazer.sql
