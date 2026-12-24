@@ -1,4 +1,4 @@
--- NÃO APLICADA (23/12/2026): aguarda autorização, porque o banco é o mesmo da homologação e da produção.
+-- APLICADA em 23/12/2026 (banco compartilhado entre homologação e produção).
 -- Recompra: cliente (negócio ganho) que pede outro produto ganha um negócio novo, aberto, no mesmo telefone.
 -- Hoje o índice único de telefone barra isso para qualquer empresa. Passa a valer só entre negócios que NÃO estão ganhos:
 -- continua existindo no máximo UM negócio aberto por telefone, mas o ganho antigo deixa de ocupar o telefone.
