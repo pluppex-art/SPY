@@ -106,6 +106,8 @@ export type Appointment = {
   phone?: string;
   date: string;
   notes?: string;
+  /** Resposta do paciente ao lembrete por WhatsApp (só leitura; quem grava é o servidor). */
+  confirmacaoStatus?: 'pendente' | 'confirmada' | 'cancelada_paciente' | null;
 };
 
 export type Indicacao = {

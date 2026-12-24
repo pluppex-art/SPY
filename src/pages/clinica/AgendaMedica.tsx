@@ -234,6 +234,8 @@ export default function AgendaClinica() {
                                 {apt.status === 'Atrasado' && <AlertCircle className="w-3.5 h-3.5 text-rose-500" />}
                                 {apt.status === 'Em Atendimento' && <Activity className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />}
                                 <span>{apt.status}</span>
+                                {apt.confirmacaoStatus === 'cancelada_paciente' && <span className="text-[10px] font-semibold text-rose-500" title="O paciente avisou pelo WhatsApp que não vai">não vai</span>}
+                                {apt.confirmacaoStatus === 'pendente' && <span className="text-[10px] font-medium text-[var(--color-text-muted)]" title="Lembrete enviado; aguardando resposta do paciente">aguarda resposta</span>}
                               </div>
                             </div>
                           </motion.button>
