@@ -178,6 +178,32 @@ export async function lembretesDeConsulta(db: any, enviar: EnviarWhatsApp, agora
   return out;
 }
 
+/** Grava a resposta do paciente (WhatsApp ou portal) e devolve a mensagem para ele; null se não gravou. */
+export async function aplicarResposta(db: any, tenantId: string, consulta: Consulta, resposta: Resposta, agora: number, canal: string): Promise<string | null> {
+  const quando = `${consulta.date.slice(8, 10)}/${consulta.date.slice(5, 7)} às ${String(consulta.time).slice(0, 5)}`;
+  let aviso: string;
+  if (resposta === "confirmar") {
+    const { error } = await db.from("appointments").update({ status: "Confirmado", confirmacao_status: "confirmada", confirmacao_em: new Date(agora).toISOString() })
+      .eq("id", consulta.id).eq("tenant_id", tenantId);
+    if (error) { console.error("[confirmacao-consulta]", error.message); return null; }
+    aviso = `Presença confirmada! Te esperamos ${quando}. Até lá!`;
+  } else {
+    const { error } = await db.from("appointments").update({ confirmacao_status: "cancelada_paciente", confirmacao_em: new Date(agora).toISOString() })
+      .eq("id", consulta.id).eq("tenant_id", tenantId);
+    if (error) { console.error("[confirmacao-consulta]", error.message); return null; }
+    aviso = "Tudo bem, obrigado por avisar! Nossa equipe vai entrar em contato para remarcar.";
+    const { data: usuarios } = await db.from("users").select("id").eq("tenant_id", tenantId).neq("active", false).limit(50);
+    if (usuarios?.length) {
+      await db.from("notifications").insert(usuarios.map((u: any) => ({
+        tenant_id: tenantId, user_id: u.id, type: "warning", link_url: "/app/clinica/agenda",
+        title: "Paciente não vai à consulta",
+        description: `${consulta.patient || "Um paciente"} avisou ${canal} que não poderá ir (${quando}). Ligue para remarcar.`,
+      })));
+    }
+  }
+  return aviso;
+}
+
 /**
  * Chamada pelo webhook do WhatsApp depois de gravar a mensagem. Devolve true se a mensagem era a resposta a um
  * lembrete de consulta (e foi tratada); false deixa o fluxo normal da conversa seguir.
@@ -192,27 +218,8 @@ export async function tratarRespostaDeConsulta(db: any, enviar: EnviarWhatsApp, 
     .eq("tenant_id", p.tenantId).eq("confirmacao_status", "pendente").gte("date", new Date(agora + FUSO_MIN * MIN - 24 * HORA).toISOString().slice(0, 10)).limit(200);
   const consulta = consultaDaResposta(pendentes || [], p.telefone, agora);
   if (!consulta) return false;
-  const quando = `${consulta.date.slice(8, 10)}/${consulta.date.slice(5, 7)} às ${String(consulta.time).slice(0, 5)}`;
-  let aviso: string;
-  if (resposta === "confirmar") {
-    const { error } = await db.from("appointments").update({ status: "Confirmado", confirmacao_status: "confirmada", confirmacao_em: new Date(agora).toISOString() })
-      .eq("id", consulta.id).eq("tenant_id", p.tenantId);
-    if (error) { console.error("[confirmacao-consulta]", error.message); return false; }
-    aviso = `Presença confirmada! Te esperamos ${quando}. Até lá!`;
-  } else {
-    const { error } = await db.from("appointments").update({ confirmacao_status: "cancelada_paciente", confirmacao_em: new Date(agora).toISOString() })
-      .eq("id", consulta.id).eq("tenant_id", p.tenantId);
-    if (error) { console.error("[confirmacao-consulta]", error.message); return false; }
-    aviso = "Tudo bem, obrigado por avisar! Nossa equipe vai entrar em contato para remarcar.";
-    const { data: usuarios } = await db.from("users").select("id").eq("tenant_id", p.tenantId).neq("active", false).limit(50);
-    if (usuarios?.length) {
-      await db.from("notifications").insert(usuarios.map((u: any) => ({
-        tenant_id: p.tenantId, user_id: u.id, type: "warning", link_url: "/app/clinica/agenda",
-        title: "Paciente não vai à consulta",
-        description: `${consulta.patient || "Um paciente"} avisou pelo WhatsApp que não poderá ir (${quando}). Ligue para remarcar.`,
-      })));
-    }
-  }
+  const aviso = await aplicarResposta(db, p.tenantId, consulta, resposta, agora, "pelo WhatsApp");
+  if (!aviso) return false;
   try { await enviar(p.sessao, p.telefone.replace(/\D/g, ""), aviso); await registrarNoChat(db, p.tenantId, p.sessao, p.telefone, aviso); }
   catch (e: any) { console.error("[confirmacao-consulta] resposta ao paciente não saiu:", e?.message); }
   return true;
