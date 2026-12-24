@@ -31,6 +31,8 @@ const FIELD = "w-full bg-[var(--color-surface-sunken)] border border-[var(--colo
 const LABEL = "text-[10px] font-black text-[var(--color-text-faint)] uppercase tracking-widest mb-1.5 block";
 
 import { Modal } from "../../components/ui/modal";
+import { BotaoImportar } from "../../components/ImportadorPlanilha";
+import { historicoSpec } from "../../lib/importClinica";
 import { friendlyError } from "../../lib/friendlyError";
 import { useClinicaConfig, PRONTUARIO_CAMPOS } from "../../lib/modules/clinicaConfig";
 
@@ -179,11 +181,14 @@ export default function ProntuariosDashboard() {
       title="Prontuário Eletrônico (EHR)"
       description="O prontuário eletrônico: histórico clínico completo, evolução do paciente e acompanhamento por vários profissionais."
       actions={
-        selectedPacienteId && (
-          <Button onClick={() => setShowNovaEntrada(true)} className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs">
-            <Plus className="w-3.5 h-3.5" /> Nova Entrada
-          </Button>
-        )
+        <div className="flex items-center gap-2 flex-wrap">
+          {activeTenantId && <BotaoImportar label="Importar histórico" spec={historicoSpec({ tenantId: activeTenantId, onDone: () => { if (selectedPacienteId) refetchProntuarios(selectedPacienteId); } })} />}
+          {selectedPacienteId && (
+            <Button onClick={() => setShowNovaEntrada(true)} className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs">
+              <Plus className="w-3.5 h-3.5" /> Nova Entrada
+            </Button>
+          )}
+        </div>
       }
     >
       {showNovaEntrada && <NovaEntradaModal onClose={() => setShowNovaEntrada(false)} onSave={handleSaveEntrada} />}
