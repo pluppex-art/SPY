@@ -5,8 +5,13 @@ export type ClienteLike = { id: string; name?: string | null; email?: string | n
 const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 export const docKey = (v: unknown) => { const d = digitos(v); return d.length === 11 || d.length === 14 ? `doc:${d}` : ""; };
 export const emailKey = (v: unknown) => { const e = String(v ?? "").trim().toLowerCase(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? `email:${e}` : ""; };
-/** Telefone: os 9 últimos dígitos (ignora +55, DDD digitado ou não, pontuação). Menos de 8 dígitos não vale como chave. */
-export const phoneKey = (v: unknown) => { const d = digitos(v); return d.length >= 8 ? `tel:${d.slice(-9)}` : ""; };
+/** Telefone: DDD + 8 últimos dígitos (vale com ou sem +55 e o 9). Sem DDD fica "tel:?" e é resolvido por `chaveadorDe`. */
+export const phoneKey = (v: unknown) => {
+  let d = digitos(v);
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  d = d.replace(/^0+/, "");
+  return d.length >= 10 ? `tel:${d.slice(0, 2)}${d.slice(-8)}` : d.length >= 8 ? `tel:?${d.slice(-8)}` : "";
+};
 const SEM_ACENTO = /[\u0300-\u036f]/g;
 const nomeNorm = (v: unknown) => String(v ?? "").normalize("NFD").replace(SEM_ACENTO, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 /** Nome só vale como chave quando é específico (2+ palavras ou 6+ letras): evita juntar "Luzia" com outra "Luzia". */
@@ -14,11 +19,30 @@ export const nameKey = (v: unknown) => { const n = nomeNorm(v); return n.length 
 
 export type Motivo = "documento" | "e-mail" | "telefone" | "nome";
 const ROTULO: Record<string, Motivo> = { doc: "documento", email: "e-mail", tel: "telefone", nome: "nome" };
-const chavesDe = (c: Partial<ClienteLike>) => [docKey(c.documento), emailKey(c.email), phoneKey(c.phone), nameKey(c.name)].filter(Boolean);
+/** Chaves de cada cadastro, olhando a lista inteira: número SEM DDD só é juntado a um com DDD quando existe um único DDD possível. */
+function chaveadorDe(todos: Partial<ClienteLike>[]) {
+  const ddds = new Map<string, Set<string>>();
+  for (const c of todos) {
+    const k = phoneKey(c.phone);
+    if (!k || k[4] === "?") continue;
+    const fim = k.slice(-8);
+    (ddds.get(fim) ?? ddds.set(fim, new Set()).get(fim)!).add(k.slice(4, 6));
+  }
+  const telefone = (v: unknown) => {
+    const k = phoneKey(v);
+    const possiveis = k[4] === "?" ? ddds.get(k.slice(-8)) : undefined;
+    return possiveis?.size === 1 ? `tel:${[...possiveis][0]}${k.slice(-8)}` : k;
+  };
+  return {
+    telefone,
+    chavesDe: (c: Partial<ClienteLike>) => [docKey(c.documento), emailKey(c.email), telefone(c.phone), nameKey(c.name)].filter(Boolean),
+  };
+}
 
 /** Procura na lista um cliente que seja o mesmo do candidato. Documento, e-mail e telefone são fortes; o nome só conta junto de outro dado igual ou quando o candidato não tem nenhum outro dado. */
 export function acharDuplicado<T extends ClienteLike>(lista: T[], candidato: Partial<ClienteLike>, ignorarId?: string): { cliente: T; motivo: Motivo } | null {
-  const fortes = [docKey(candidato.documento), emailKey(candidato.email), phoneKey(candidato.phone)].filter(Boolean);
+  const { telefone, chavesDe } = chaveadorDe([...lista.filter((c) => c.id !== ignorarId), candidato]);
+  const fortes = [docKey(candidato.documento), emailKey(candidato.email), telefone(candidato.phone)].filter(Boolean);
   const nome = nameKey(candidato.name);
   for (const c of lista) {
     if (ignorarId && c.id === ignorarId) continue;
@@ -37,6 +61,7 @@ export function agruparDuplicados<T extends ClienteLike>(lista: T[]): GrupoDupli
   const pai = new Map<string, string>();
   const raiz = (x: string): string => { let r = x; while (pai.get(r) !== r) r = pai.get(r)!; while (pai.get(x) !== r) { const n = pai.get(x)!; pai.set(x, r); x = n; } return r; };
   lista.forEach((c) => pai.set(c.id, c.id));
+  const { chavesDe } = chaveadorDe(lista);
   const dono = new Map<string, string>();
   const viaForte = new Set<string>();
   for (const c of lista) {
