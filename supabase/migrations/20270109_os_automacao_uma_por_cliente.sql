@@ -1,4 +1,4 @@
--- NÃO APLICADA (23/12/2026): aguarda autorização, porque o banco é o mesmo da homologação e da produção.
+-- APLICADA em 23/12/2026 (banco compartilhado entre homologação e produção).
 -- A OS criada pela automação de etapa (origem 'lead_stage', uma por negócio e regra) passa a não nascer quando o
 -- mesmo cliente já tem OS aberta (não concluída nem cancelada) no mesmo departamento, vinda de outro negócio.
 -- Concluída ou cancelada não conta: nova compra do cliente gera OS nova. Só muda esse caminho; o resto da função é igual.
