@@ -49,6 +49,7 @@ import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { lembretesDeConsulta, tratarRespostaDeConsulta } from "./server/confirmacaoConsulta.js";
 import { registrarFichasPaciente } from "./server/fichaPaciente.js";
 import { registrarFotosClinicas } from "./server/fotosClinicas.js";
+import { registrarVozProntuario } from "./server/vozProntuario.js";
 import { registrarPortalPaciente } from "./server/portalPaciente.js";
 import { registrarPosOperatorio, rodarPosOperatorio, vigiarMensagemDePosOperatorio } from "./server/posOperatorio.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
@@ -715,6 +716,7 @@ registrarPortalPaciente(app, {
   segredo: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
 });
 registrarFotosClinicas(app, { requireUser, supabaseService });
+registrarVozProntuario(app, { requireUser, url: process.env.VOZ_WEBHOOK_URL || "", chave: process.env.VOZ_WEBHOOK_CHAVE || "" });
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),

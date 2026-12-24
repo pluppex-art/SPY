@@ -33,6 +33,7 @@ const LABEL = "text-[10px] font-black text-[var(--color-text-faint)] uppercase t
 import { Modal } from "../../components/ui/modal";
 import { BotaoImportar } from "../../components/ImportadorPlanilha";
 import { historicoSpec } from "../../lib/importClinica";
+import { BotaoDitar, useVozLigada } from "./components/BotaoDitar";
 import { friendlyError } from "../../lib/friendlyError";
 import { useClinicaConfig, PRONTUARIO_CAMPOS } from "../../lib/modules/clinicaConfig";
 
@@ -43,6 +44,15 @@ function NovaEntradaModal({ onClose, onSave }: { onClose: () => void; onSave: (d
   });
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
   const cfg = useClinicaConfig().prontuario;
+  const voz = useVozLigada();
+  const [ditando, setDitando] = useState(0);
+  const rotulo = (texto: string, campo: string) => (
+    <div className="flex items-center justify-between gap-2 mb-1.5">
+      <label className={`${LABEL} mb-0`}>{texto}</label>
+      {voz && <BotaoDitar campo={texto} onOcupado={(o) => setDitando((n) => n + (o ? 1 : -1))}
+        onTexto={(t) => setForm((f) => ({ ...f, [campo]: [(f as any)[campo], t].filter(Boolean).join(" ") }))} />}
+    </div>
+  );
 
   return (
     <Modal
@@ -55,6 +65,7 @@ function NovaEntradaModal({ onClose, onSave }: { onClose: () => void; onSave: (d
         <div className="flex justify-end gap-2 w-full">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
+            disabled={ditando > 0}
             onClick={() => {
               if (cfg.exigirQueixaOuDiagnostico && !form.queixa_principal.trim() && !form.diagnostico.trim()) {
                 toast.error("Preencha ao menos a queixa principal ou o diagnóstico");
@@ -81,19 +92,19 @@ function NovaEntradaModal({ onClose, onSave }: { onClose: () => void; onSave: (d
           <input value={form.profissional} onChange={e => set("profissional", e.target.value)} placeholder="Dr(a). Nome" className={FIELD} />
         </div>
         <div>
-          <label className={LABEL}>Queixa Principal</label>
+          {rotulo("Queixa Principal", "queixa_principal")}
           <input value={form.queixa_principal} onChange={e => set("queixa_principal", e.target.value)} placeholder="Ex: dor de cabeça há 3 dias" className={FIELD} />
         </div>
         <div>
-          <label className={LABEL}>Histórico / Evolução</label>
+          {rotulo("Histórico / Evolução", "historico")}
           <textarea value={form.historico} onChange={e => set("historico", e.target.value)} rows={2} className={`${FIELD} resize-none`} />
         </div>
         <div>
-          <label className={LABEL}>Diagnóstico</label>
+          {rotulo("Diagnóstico", "diagnostico")}
           <textarea value={form.diagnostico} onChange={e => set("diagnostico", e.target.value)} rows={2} className={`${FIELD} resize-none`} />
         </div>
         <div>
-          <label className={LABEL}>Prescrição</label>
+          {rotulo("Prescrição", "prescricao")}
           <textarea value={form.prescricao} onChange={e => set("prescricao", e.target.value)} rows={2} className={`${FIELD} resize-none`} />
         </div>
         <div>
@@ -101,7 +112,7 @@ function NovaEntradaModal({ onClose, onSave }: { onClose: () => void; onSave: (d
           <input value={form.exames_solicitados} onChange={e => set("exames_solicitados", e.target.value)} placeholder="Ex: Hemograma completo, Raio-X tórax" className={FIELD} />
         </div>
         <div>
-          <label className={LABEL}>Observações</label>
+          {rotulo("Observações", "observacoes")}
           <textarea value={form.observacoes} onChange={e => set("observacoes", e.target.value)} rows={2} className={`${FIELD} resize-none`} />
         </div>
       </div>
