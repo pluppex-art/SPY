@@ -50,6 +50,7 @@ import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./serv
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerReceitaRoutes } from "./server/receita.js";
 import { registerAdsConversionRoutes } from "./server/adsConversions.js";
+import { registerRecompraRoutes } from "./server/recompraRotas.js";
 import { registerLoyaltyRoutes } from "./server/loyalty.js";
 import { registerVarejoSupervisorRoutes } from "./server/varejoSupervisor.js";
 import { registerTenantSocialProofRoutes } from "./server/tenantSocialProof.js";
@@ -7590,6 +7591,7 @@ registerReceitaRoutes(app, { requireUserOrInternalService, resolveRequestedTenan
 
 // Conversões do CRM para a Meta (lead qualificado e compra), disparadas pelo trigger do banco.
 registerAdsConversionRoutes(app, { supabaseService, requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter });
+registerRecompraRoutes(app, { supabaseService });
 
 // Fidelidade do cliente (Bronze/Prata/Ouro) por empresa.
 registerLoyaltyRoutes(app, { requireUser, resolveRequestedTenantId, limiter: emailCampaignLimiter });

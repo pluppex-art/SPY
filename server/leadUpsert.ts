@@ -113,7 +113,10 @@ const COLS = "id,name,email,phone,company,cnpj,city,state,status,stageId,pipelin
 export async function acharLead(db: SupabaseClient, tenantId: string, phone?: string, email?: string): Promise<any | null> {
   const vs = phoneVariants(phone);
   if (vs.length) {
-    const { data } = await db.from("leads").select(COLS).eq("tenant_id", tenantId).is("deleted_at", null).in("phone_digits", vs).order("created_at", { ascending: true }).limit(1);
+    const { data } = await db.from("leads").select(COLS).eq("tenant_id", tenantId).is("deleted_at", null).in("phone_digits", vs).order("created_at", { ascending: true }).limit(10);
+    // Cliente com negócio novo aberto (recompra): o aberto vale mais que o ganho antigo, que não se mexe.
+    const aberto = (data || []).find((l: any) => !["Fechado", "Ganho", "Ganhou"].includes(String(l.status)));
+    if (aberto) return aberto;
     if (data?.[0]) return data[0];
     const { data: c } = await db.from("lead_contatos").select("lead_id").eq("tenant_id", tenantId).in("phone_digits", vs).limit(1);
     if (c?.[0]?.lead_id) {
