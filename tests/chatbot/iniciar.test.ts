@@ -21,6 +21,7 @@ function fakeDb(seed: Record<string, Row[]>) {
     const q: any = {
       select: () => q, insert: (v: any) => { op = "insert"; ins = Array.isArray(v) ? v : [v]; return q; }, update: (p: any) => { op = "update"; patch = p; return q; }, delete: () => { op = "delete"; return q; },
       eq: (c: string, v: any) => { f.push((r) => r[c] === v); return q; }, limit: () => q,
+      not: (c: string, _op: string, v: any) => { f.push((r) => (r[c] ?? null) !== v); return q; },
       maybeSingle: () => { single = true; return Promise.resolve(run()); }, then: (a: any, b: any) => Promise.resolve(run()).then(a, b),
     };
     return q;
@@ -103,6 +104,23 @@ test("não duplica: conversa em andamento bloqueia; implementação existente é
 
   (sd as any).implementations[0].linked_tenant_id = "T9";
   assert.equal((await setup(sd).call({ whatsapp: "63999998888" })).status, 409);
+});
+
+test("cliente já cadastrado (mesmo telefone em outro formato, ou mesmo nome) é reaproveitado, não duplicado", async () => {
+  for (const existente of [{ name: "Outro Nome", phone: "(63) 9999-8888" }, { name: "acme ltda", phone: "63 3000-0000" }]) {
+    const sd = seed(); (sd as any).clientes = [{ id: "c1", tenant_id: SPY, ...existente }];
+    const { db, call } = setup(sd);
+    const r = await call({ whatsapp: "63999998888", empresa: "Acme Ltda" });
+    assert.equal(r.status, 201); assert.equal(r.body.clienteCriado, false);
+    assert.equal(db.t.clientes.length, 1); assert.equal(db.t.implementations[0].cliente_id, "c1");
+  }
+});
+
+test("mesmo número em outra cidade é outro cliente", async () => {
+  const sd = seed(); (sd as any).clientes = [{ id: "c1", tenant_id: SPY, name: "Outra Loja", phone: "(11) 99999-8888" }];
+  const { db, call } = setup(sd);
+  assert.equal((await call({ whatsapp: "63999998888", empresa: "Acme Ltda" })).body.clienteCriado, true);
+  assert.equal(db.t.clientes.length, 2);
 });
 
 test("sem o módulo chatbot contratado, não inicia", async () => {
