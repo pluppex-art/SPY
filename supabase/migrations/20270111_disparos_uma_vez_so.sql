@@ -1,4 +1,4 @@
--- NÃO APLICADA (23/12/2026): aguarda autorização, porque o banco é o mesmo da homologação e da produção.
+-- APLICADA em 23/12/2026 (banco compartilhado entre homologação e produção).
 -- Disparos uma vez só. Tirar um negócio de uma etapa e colocar de novo não repete o que a regra já fez:
 --  1) Ações das regras (tarefa, notificar, mensagem, api_call): cada ação roda no máximo uma vez por regra e origem
 --     (negócio:regra). Conta pela tabela automacao_disparos_feitos (chave única, inserida na mesma transação da ação,
