@@ -1,4 +1,4 @@
--- AINDA NÃO APLICADA. Só ADICIONA um depósito privado e uma tabela.
+-- APLICADA em 24/12/2026. Só ADICIONA um depósito privado e uma tabela.
 -- Receituário com assinatura ICP-Brasil. Ver server/receitas.ts.
 -- Não há política no depósito: só o servidor lê e grava os arquivos.
 -- Desfazer: supabase/rollbacks/20270119_receitas_desfazer.sql
