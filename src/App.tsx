@@ -233,6 +233,7 @@ const ImovelPublico = lazy(() => import("./pages/imobiliario/ImovelPublico"));
 const PropostaPublica = lazy(() => import("./pages/public/PropostaPublica"));
 const AssinaturaConcluida = lazy(() => import("./pages/public/AssinaturaConcluida"));
 const ImplementacaoPublica = lazy(() => import("./pages/public/ImplementacaoPublica"));
+const FichaPacientePublica = lazy(() => import("./pages/public/FichaPacientePublica"));
 const AprovacaoConteudoPublica = lazy(() => import("./pages/public/AprovacaoConteudoPublica"));
 const Checkout = lazy(() => import("./pages/public/Checkout"));
 const Treinamento = lazy(() => import("./pages/public/Treinamento"));
@@ -707,6 +708,8 @@ function AppContent() {
         <Route path="/implantacao/:token" element={<ImplementacaoPublica />} />
         {/* Aprovação de conteúdo pelo cliente da agência — acesso só pelo token do link */}
         <Route path="/aprovar/:token" element={<AprovacaoConteudoPublica />} />
+        {/* Ficha do paciente (anamnese, pré e pós-operatório) — acesso só pelo token do link */}
+        <Route path="/ficha/:token" element={<FichaPacientePublica />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/treinamento" element={<Treinamento />} />
         <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
