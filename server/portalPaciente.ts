@@ -13,11 +13,14 @@ import rateLimit from "express-rate-limit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aplicarResposta, inicioDaConsulta, mesmoTelefone, sessaoDaEmpresa } from "./confirmacaoConsulta.js";
 import { NOMES_FICHA, type TipoFicha } from "../src/lib/fichaPaciente.js";
+import { registrarPasskeys } from "./portalPasskey.js";
 
 export const CHAVE_PORTAL = "portal_paciente";
 const MIN = 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENCERRADA = /finaliz|cancel|faltou|realizad/i;
+/** Marca a sessão aberta por Face ID (não houve código). */
+const SEM_CODIGO = "face-id";
 
 const primeiroNome = (n: unknown) => String(n || "").trim().split(/\s+/)[0] || "";
 /** Número do Brasil só com dígitos e sem o 55; "" se não parecer um telefone. */
@@ -112,8 +115,8 @@ export function registrarPortalPaciente(app: Express, deps: Deps) {
   const mandarCodigo = async (tenantId: string, telefone: string) => {
     const chave = chaveDoTelefone(telefone), agora = Date.now();
     if (!(await pacientesDo(tenantId, telefone)).length) return;
-    const { data: recentes } = await db!.from("paciente_acessos").select("id").eq("tenant_id", tenantId).eq("telefone", chave).gte("criado_em", new Date(agora - 15 * MIN).toISOString()).limit(3);
-    const { data: daEmpresa } = await db!.from("paciente_acessos").select("id").eq("tenant_id", tenantId).gte("criado_em", new Date(agora - 60 * MIN).toISOString()).limit(100);
+    const { data: recentes } = await db!.from("paciente_acessos").select("id").eq("tenant_id", tenantId).neq("codigo_hash", SEM_CODIGO).eq("telefone", chave).gte("criado_em", new Date(agora - 15 * MIN).toISOString()).limit(3);
+    const { data: daEmpresa } = await db!.from("paciente_acessos").select("id").eq("tenant_id", tenantId).neq("codigo_hash", SEM_CODIGO).gte("criado_em", new Date(agora - 60 * MIN).toISOString()).limit(100);
     if ((recentes || []).length >= 3 || (daEmpresa || []).length >= 100) return;
     const sessao = await sessaoDaEmpresa(db, tenantId);
     if (!sessao) return;
@@ -163,6 +166,12 @@ export function registrarPortalPaciente(app: Express, deps: Deps) {
     res.json({ sessao });
   });
 
+  /** Pacientes pela chave guardada no acesso (DDD + 8 últimos). */
+  const pacientesDaChave = async (tenantId: string, chave: string) => {
+    const { data: todos } = await db!.from("pacientes").select("id, nome, telefone").eq("tenant_id", tenantId).ilike("telefone", `%${chave.slice(-4)}`).limit(500);
+    return (todos || []).filter((p: any) => { const t = telefoneLimpo(p.telefone); return t && chaveDoTelefone(t) === chave; });
+  };
+
   /** Confere a sessão e devolve os pacientes daquele número. */
   const entrou = async (req: Request, res: Response) => {
     const tenantId = await abrir(req, res);
@@ -173,10 +182,9 @@ export function registrarPortalPaciente(app: Express, deps: Deps) {
     const { data: a } = await db!.from("paciente_acessos").select("telefone, sessao_expira_em").eq("tenant_id", tenantId).eq("sessao_hash", sha(sessao)).maybeSingle();
     if (!a || Date.parse((a as any).sessao_expira_em) < Date.now()) return fora();
     const telefone = (a as any).telefone as string; // DDD + 8 últimos
-    const { data: todos } = await db!.from("pacientes").select("id, nome, telefone").eq("tenant_id", tenantId).ilike("telefone", `%${telefone.slice(-4)}`).limit(500);
-    const pacientes = (todos || []).filter((p: any) => { const t = telefoneLimpo(p.telefone); return t && chaveDoTelefone(t) === telefone; });
+    const pacientes = await pacientesDaChave(tenantId, telefone);
     if (!pacientes.length) return fora();
-    return { tenantId, pacientes };
+    return { tenantId, telefone, pacientes };
   };
 
   /** Consultas de hoje em diante dos pacientes da sessão (pelo cadastro ou pelo telefone da consulta). */
@@ -225,5 +233,17 @@ export function registrarPortalPaciente(app: Express, deps: Deps) {
     const mensagem = await aplicarResposta(db, s.tenantId, consulta, resposta, Date.now(), "pelo portal");
     if (!mensagem) return res.status(500).json({ error: "Não foi possível registrar. Tente de novo." });
     res.json({ ok: true, mensagem });
+  });
+
+  registrarPasskeys(app, {
+    db, publicAppUrl, segredo, limite, abrir, entrou, pacientesDoTelefone: pacientesDaChave, nomeDaClinica,
+    novaSessao: async (tenantId, chave) => {
+      const sessao = randomBytes(32).toString("base64url"), agora = Date.now();
+      const { error } = await db!.from("paciente_acessos").insert({
+        tenant_id: tenantId, telefone: chave, codigo_hash: SEM_CODIGO, expira_em: new Date(agora).toISOString(), usado_em: new Date(agora).toISOString(),
+        sessao_hash: sha(sessao), sessao_expira_em: new Date(agora + 12 * 60 * MIN).toISOString(),
+      });
+      return error ? null : sessao;
+    },
   });
 }

@@ -1,6 +1,8 @@
 // Portal do paciente: entra com o WhatsApp e um código, vê consultas e fichas. Sem conta e sem senha.
+// Depois do primeiro acesso dá para entrar com Face ID ou digital (passkey), ver server/portalPasskey.ts.
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 
 interface Consulta { id: string; data: string; hora: string; tipo: string; profissional: string; confirmacao: string | null; podeResponder: boolean }
 interface Ficha { titulo: string; paciente: string; respondidaEm: string | null; caminho: string | null }
@@ -22,6 +24,12 @@ export default function PortalPaciente() {
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  // "Este aparelho já ativou" fica só no aparelho; o botão de entrar com Face ID aparece a partir daí.
+  const marca = `portal-face:${tenantId}`;
+  const [temFace, setTemFace] = useState(false);
+  const [ativado, setAtivado] = useState(() => localStorage.getItem(marca) === "1");
+  useEffect(() => { if (browserSupportsWebAuthn()) platformAuthenticatorIsAvailable().then(setTemFace).catch(() => setTemFace(false)); }, []);
+  const marcarFace = (sim: boolean) => { if (sim) localStorage.setItem(marca, "1"); else localStorage.removeItem(marca); setAtivado(sim); };
 
   const chamar = useCallback(async (url: string, corpo?: unknown) => {
     const r = await fetch(url, {
@@ -51,6 +59,30 @@ export default function PortalPaciente() {
     e.preventDefault();
     agir(async () => { const j = await chamar(`${base}/entrar`, { telefone, codigo }); sessionStorage.setItem(guardada, j.sessao); setAviso(""); setSessao(j.sessao); });
   };
+  /** O paciente fechar a janela do Face ID não é erro para mostrar. */
+  const desistiu = (e: any) => e?.name === "NotAllowedError" || e?.name === "AbortError";
+  const entrarComFace = () => agir(async () => {
+    const { opcoes, desafioId } = await chamar(`${base}/face/entrar`, {});
+    let resposta;
+    try { resposta = await startAuthentication({ optionsJSON: opcoes }); } catch (e) { if (desistiu(e)) return; throw new Error("Não deu para usar o Face ID. Entre com o código."); }
+    const j = await chamar(`${base}/face/entrar/concluir`, { desafioId, resposta });
+    sessionStorage.setItem(guardada, j.sessao); setAviso(""); setSessao(j.sessao);
+  });
+  const ativarFace = () => agir(async () => {
+    const { opcoes, desafioId } = await chamar(`${base}/face/ativar`, {});
+    let resposta;
+    try { resposta = await startRegistration({ optionsJSON: opcoes }); } catch (e: any) {
+      if (e?.name === "InvalidStateError") { marcarFace(true); setAviso("O Face ID já estava ativado neste aparelho."); return; }
+      if (desistiu(e)) return;
+      throw new Error("Não deu para ativar o Face ID neste aparelho.");
+    }
+    setAviso((await chamar(`${base}/face/ativar/concluir`, { desafioId, resposta })).mensagem);
+    marcarFace(true);
+  });
+  const removerFace = () => {
+    if (!window.confirm("Remover o Face ID de todos os seus aparelhos?")) return;
+    agir(async () => { setAviso((await chamar(`${base}/face/remover`, {})).mensagem); marcarFace(false); });
+  };
   const responder = (c: Consulta, resposta: "confirmar" | "cancelar") => {
     if (resposta === "cancelar" && !window.confirm("Avisar a clínica que você não vai a esta consulta?")) return;
     agir(async () => { setAviso((await chamar(`${base}/consultas/${c.id}`, { resposta })).mensagem); await carregar(); });
@@ -71,6 +103,11 @@ export default function PortalPaciente() {
 
         {clinica && !sessao && (
           <div className="rounded-xl bg-white p-5 shadow-sm">
+            {temFace && ativado && !pedido && (
+              <div className="mb-4 border-b border-slate-200 pb-4">
+                <button type="button" className={botao} style={{ background: cor }} disabled={ocupado} onClick={entrarComFace}>Entrar com Face ID ou digital</button>
+              </div>
+            )}
             {!pedido ? (
               <form onSubmit={pedirCodigo} className="space-y-3">
                 <label className="block font-medium">Seu WhatsApp com DDD
@@ -123,6 +160,14 @@ export default function PortalPaciente() {
                 ))}
               </section>
             )}
+            {temFace && (ativado
+              ? <button className="w-full text-sm text-slate-600 underline" disabled={ocupado} onClick={removerFace}>Remover o Face ID</button>
+              : (
+                <section className="rounded-xl bg-white p-4 shadow-sm">
+                  <p className="mb-3 text-sm text-slate-600">Da próxima vez, entre sem código, usando o Face ID ou a digital. Ative só no seu próprio aparelho.</p>
+                  <button className={botao} style={{ background: cor }} disabled={ocupado} onClick={ativarFace}>Ativar Face ID neste aparelho</button>
+                </section>
+              ))}
             <button className="w-full text-sm text-slate-600 underline" onClick={sair}>Sair</button>
           </>
         )}
