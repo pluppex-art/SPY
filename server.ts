@@ -47,6 +47,7 @@ import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { cronAutorizado } from "./server/cronAuth.js";
 import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { lembretesDeConsulta, tratarRespostaDeConsulta } from "./server/confirmacaoConsulta.js";
+import { registrarFichasPaciente } from "./server/fichaPaciente.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerReceitaRoutes } from "./server/receita.js";
@@ -698,6 +699,11 @@ app.use("/api/pluggy", createPluggyRouter({ requireUser, requireMaster, resolveR
 app.post("/api/webhooks/assinaturas", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createAssinaturasWebhook({ supabaseService }));
 app.get("/api/assinaturas-marca/:token", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createMarcaAssinatura({ supabaseService }));
 app.get("/api/assinaturas-obrigado/:id", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), createObrigadoAssinatura({ supabaseService }));
+registrarFichasPaciente(app, {
+  requireUser, supabaseService,
+  publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
+  whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },
+});
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
