@@ -1,4 +1,4 @@
--- NÃO APLICADA ainda (banco compartilhado entre homologação e produção). Só ADICIONA um depósito privado e uma tabela.
+-- APLICADA em 24/12/2026 (banco compartilhado entre homologação e produção). Só ADICIONA um depósito privado e uma tabela.
 -- Fotos clínicas: arquivo original, sem compressão, em depósito PRIVADO. Ver server/fotosClinicas.ts.
 -- Não há política no depósito: o navegador só envia e abre por endereço temporário assinado pelo servidor.
 -- Desfazer: supabase/rollbacks/20270117_fotos_clinicas_desfazer.sql
