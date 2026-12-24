@@ -27,8 +27,8 @@ import { parseCurrencyBR } from "../lib/utils";
 import { useLocalization } from "./LocalizationContext";
 import { friendlyError } from "../lib/friendlyError";
 import { isLeadWon, normalizarStatusLead } from "../lib/leadStatus";
-import { saiDoGanho } from "../lib/etiquetaGanho";
-import { confirmDialog } from "../components/ui/confirm-dialog";
+import { saiDoGanho, marcaSaidaGanho, justificativaValida } from "../lib/etiquetaGanho";
+import { confirmDialog, promptJustificativa } from "../components/ui/confirm-dialog";
 import { mapaPapelPorEtapa, statusPelaEtapa } from "../lib/statusPelaEtapa";
 import { vendasDiretasComoContratos } from "../lib/vendasDiretas";
 import { completarBaixa } from '../pages/finance/lib/baixa';
@@ -2078,7 +2078,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const updateLead = async (id: string, mudancas: Partial<Lead> & { desfazerGanho?: boolean }) => {
     const { desfazerGanho, ...updates } = mudancas as any;
     // Quem ganhou é cliente e não sai de Ganho (ver lib/etiquetaGanho).
-    if (!desfazerGanho && saiDoGanho((leads || []).find((l: any) => l.id === id), updates)) {
+    const leadAtual = (leads || []).find((l: any) => l.id === id);
+    if (appSettings?.trava_ganho_justificada?.ativa === true) {
+      // Trava completa (empresa com a configuração ligada): só administrador/gestor tira, com justificativa escrita que vai
+      // junto na mudança (customFields.saidaGanho) e fica no histórico do negócio; o banco confere a mesma regra.
+      const papelPorEtapaGanho = mapaPapelPorEtapa(funis);
+      if (desfazerGanho) {
+        // Proposta excluída: a venda deixa de existir. Marca para o banco deixar passar e registrar o motivo.
+        if (leadAtual && isLeadWon(leadAtual.status)) {
+          updates.customFields = { ...(updates.customFields ?? leadAtual.customFields ?? {}), saidaGanho: marcaSaidaGanho("Venda desfeita: a proposta que fechou o negócio foi excluída.", user?.name || "Sistema", "venda_desfeita") };
+        }
+      } else if (saiDoGanho(leadAtual, updates, (sid) => papelPorEtapaGanho.get(sid))) {
+        if (!user?.isMaster && !user?.isTenantAdmin) {
+          toast.error("Este contato é cliente (Ganho) e não sai de Ganho. Peça a um administrador ou gestor.");
+          return false;
+        }
+        const motivo = await promptJustificativa({
+          title: "Tirar do Ganho?",
+          description: "Cliente não sai de Ganho. Só faça isso se o ganho foi lançado por engano ou a venda caiu. Escreva o motivo: ele fica registrado no negócio.",
+          confirmText: "Tirar do Ganho",
+        });
+        if (!motivo || !justificativaValida(motivo)) return false;
+        updates.customFields = { ...(updates.customFields ?? leadAtual?.customFields ?? {}), saidaGanho: marcaSaidaGanho(motivo, user?.name || "Administrador") };
+      }
+    } else if (!desfazerGanho && saiDoGanho(leadAtual, updates)) {
       if (!user?.isMaster && !user?.isTenantAdmin) {
         toast.error("Este contato é cliente (Ganho) e não sai de Ganho.");
         return false;
