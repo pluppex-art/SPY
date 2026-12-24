@@ -17,6 +17,7 @@ import { findImplementation, buildContextVars, pedidoDoCheckout } from "./chatbo
 import { tenantTemChatbot, MSG_SEM_CHATBOT } from "./chatbotModulo.js";
 import { sessaoPertenceAoBot, MSG_SESSAO_INVALIDA } from "./chatbotSessao.js";
 import { empresaImplanta } from "../src/lib/empresaImplantadora.js";
+import { phoneKey } from "../src/lib/funnelIds.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,9 +81,14 @@ export function registerChatbotImplementationStart(app: Express, deps: StartDeps
       } else if ((found as { reason: string }).reason === "implementacao_nao_encontrada") {
         if (empresa.length < 2) return res.status(400).json({ error: "Número novo: informe o nome da empresa para cadastrar o cliente." });
         // Cliente já cadastrado com esse telefone (qualquer formato) ou nome: reaproveita em vez de criar repetido.
-        const ult9 = String(phone).replace(/\D/g, "").slice(-9);
+        // DDD + 8 últimos: vale com ou sem o 55 e o 9, sem juntar o mesmo número de outra cidade.
+        const chave = phoneKey(phone);
+        const mesmoNumero = (salvo: unknown) => {
+          const d = String(salvo || "").replace(/\D/g, "");
+          return d.length >= 10 ? phoneKey(d) === chave : d.length >= 8 && chave.endsWith(d.slice(-8)); // cadastro antigo, sem DDD
+        };
         const { data: candidatos } = await req.supabase.from("clientes").select("id, name, phone").eq("tenant_id", bot.tenant_id).not("phone", "is", null).limit(5000);
-        const jaExiste = (candidatos || []).find((c: any) => String(c.phone || "").replace(/\D/g, "").slice(-9) === ult9 && ult9.length >= 8)
+        const jaExiste = (candidatos || []).find((c: any) => mesmoNumero(c.phone))
           ?? (candidatos || []).find((c: any) => String(c.name || "").trim().toLowerCase() === empresa.trim().toLowerCase());
         const clienteId = jaExiste?.id ?? randomUUID();
         if (!jaExiste) {
