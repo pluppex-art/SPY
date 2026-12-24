@@ -48,6 +48,7 @@ import { cronAutorizado } from "./server/cronAuth.js";
 import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { lembretesDeConsulta, tratarRespostaDeConsulta } from "./server/confirmacaoConsulta.js";
 import { registrarFichasPaciente } from "./server/fichaPaciente.js";
+import { registrarPortalPaciente } from "./server/portalPaciente.js";
 import { registrarPosOperatorio, rodarPosOperatorio, vigiarMensagemDePosOperatorio } from "./server/posOperatorio.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
@@ -707,6 +708,12 @@ registrarFichasPaciente(app, {
   whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },
 });
 registrarPosOperatorio(app, { requireUser, supabaseService });
+registrarPortalPaciente(app, {
+  requireUser, resolveRequestedTenantId, supabaseService,
+  publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
+  enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto),
+  segredo: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+});
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),

@@ -16,6 +16,7 @@ import { exportToCSV } from "../../lib/exportCsv";
 import { toast } from "sonner";
 import { BookingModal } from "./components/BookingModal";
 import { FichasPaciente } from "./components/FichasPaciente";
+import { PortalDoPaciente } from "./components/PortalDoPaciente";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
@@ -260,6 +261,8 @@ export default function Pacientes() {
       }
     >
       <div className="max-w-[1500px] mx-auto space-y-6 pb-12">
+
+        {activeTenantId && <PortalDoPaciente tenantId={activeTenantId} />}
 
         {showForm && <PacienteFormModal onClose={() => setShowForm(false)} onSave={handleSave} />}
         {fichasDe && <FichasPaciente paciente={fichasDe} onClose={() => setFichasDe(null)} />}
