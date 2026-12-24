@@ -123,14 +123,14 @@ async function empresasLigadas(db: any): Promise<Map<string, { clinica: string }
 }
 
 /** Número que conversa com o paciente: o do WhatsApp da empresa (não o pessoal de um colaborador). */
-async function sessaoDaEmpresa(db: any, tenantId: string): Promise<string | null> {
+export async function sessaoDaEmpresa(db: any, tenantId: string): Promise<string | null> {
   const { data } = await db.from("whatsapp_instances").select("id, colaborador_id, finalidade, provider, status")
     .eq("tenant_id", tenantId).eq("status", "CONNECTED").neq("provider", "cloud_api").limit(20);
   const ok = (data || []).filter((i: any) => i.finalidade !== "interno");
   return (ok.find((i: any) => !i.colaborador_id) ?? ok[0])?.id ?? null;
 }
 
-async function registrarNoChat(db: any, tenantId: string, sessao: string, telefone: string, texto: string) {
+export async function registrarNoChat(db: any, tenantId: string, sessao: string, telefone: string, texto: string) {
   const { data: contatos } = await db.from("chat_contacts").select("id, phone").eq("tenant_id", tenantId).eq("whatsapp_instance_id", sessao)
     .ilike("phone", `%${telefone.replace(/\D/g, "").slice(-8)}`).limit(5);
   const contato = (contatos || []).find((c: any) => mesmoTelefone(c.phone, telefone));

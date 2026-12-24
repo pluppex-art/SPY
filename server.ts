@@ -48,6 +48,7 @@ import { cronAutorizado } from "./server/cronAuth.js";
 import { lembretesNoSino } from "./server/lembretesNoSino.js";
 import { lembretesDeConsulta, tratarRespostaDeConsulta } from "./server/confirmacaoConsulta.js";
 import { registrarFichasPaciente } from "./server/fichaPaciente.js";
+import { registrarPosOperatorio, rodarPosOperatorio, vigiarMensagemDePosOperatorio } from "./server/posOperatorio.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerReceitaRoutes } from "./server/receita.js";
@@ -704,6 +705,7 @@ registrarFichasPaciente(app, {
   publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
   whatsapp: { ativo: () => getWhatsAppProvider().name === "waha", enviar: (session, telefone, texto) => getWhatsAppProvider().sendTextMessage(session, telefone, texto) },
 });
+registrarPosOperatorio(app, { requireUser, supabaseService });
 app.use("/api/assinaturas", createAssinaturasRouter({
   requireUser, resolveRequestedTenantId, supabaseService,
   publicAppUrl: (process.env.PUBLIC_APP_URL || "https://www.spycrm.com.br").replace(/\/+$/, ""),
@@ -6602,6 +6604,9 @@ app.post("/api/whatsapp/webhook/:instanceId", async (req: any, res) => {
     if (msgErr && msgErr.code !== "23505") console.error("[whatsapp/webhook] insert mensagem falhou:", msgErr.message);
     if (msgErr) return; // duplicata (23505) ou falha real — não dispara auto-reply de novo pro mesmo evento.
 
+    // Paciente operado escreveu algo que pede atenção: avisa a equipe e a conversa segue normal.
+    await vigiarMensagemDePosOperatorio(supabaseService, { tenantId: inst.tenant_id, telefone: phone, texto: text }).catch((e: any) => console.error("[pos-operatorio]", e?.message));
+
     // Resposta "1"/"2" a um lembrete de consulta (só empresas com confirmacao_consulta ligada): confirma ou avisa a equipe.
     if (await tratarRespostaDeConsulta(supabaseService, (s, t, x) => getWhatsAppProvider().sendTextMessage(s, t, x), { tenantId: inst.tenant_id, sessao: inst.id, telefone: phone, texto: text }).catch((e: any) => { console.error("[confirmacao-consulta]", e?.message); return false; })) return;
 
@@ -7400,7 +7405,10 @@ app.get("/api/push/cron", async (req: any, res) => {
   const consultas = isWahaConfigured()
     ? await lembretesDeConsulta(supabaseService, (s, t, x) => getWhatsAppProvider().sendTextMessage(s, t, x)).catch((e: any) => { console.error("[confirmacao-consulta]", e?.message); return { lembretes: 0, falhas: 0 }; })
     : { lembretes: 0, falhas: 0 };
-  res.json({ ok: true, ...push, ...lembretes, vendasPorEmail: vendas.emails, lembretesDeConsulta: consultas.lembretes });
+  const posOperatorio = isWahaConfigured()
+    ? await rodarPosOperatorio(supabaseService, (s, t, x) => getWhatsAppProvider().sendTextMessage(s, t, x), PUBLIC_APP_URL).catch((e: any) => { console.error("[pos-operatorio]", e?.message); return { convites: 0, semResposta: 0 }; })
+    : { convites: 0, semResposta: 0 };
+  res.json({ ok: true, ...push, ...lembretes, vendasPorEmail: vendas.emails, lembretesDeConsulta: consultas.lembretes, posOperatorio: posOperatorio.convites });
 });
 
 // Rotina diária do Radar: grava o retrato do dia (negócios esfriando e esquentando) de cada empresa, para o
