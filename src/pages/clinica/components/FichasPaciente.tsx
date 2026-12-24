@@ -6,6 +6,7 @@ import { Modal } from "../../../components/ui/modal";
 import { Button } from "../../../components/ui/button";
 import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { apiFetch } from "../../../lib/apiClient";
+import { PosOperatorio } from "./PosOperatorio";
 import { MODELOS, NOMES_FICHA, alertas, pendencias, textoDaResposta, type Pergunta, type Respostas, type TipoFicha } from "../../../lib/fichaPaciente";
 
 interface Ficha { id: string; tipo: TipoFicha; status: "aguardando" | "respondido"; itens: Pergunta[]; respostas: Respostas | null; link: string | null; criado_em: string; respondido_em: string | null }
@@ -83,6 +84,8 @@ export function FichasPaciente({ paciente, onClose }: { paciente: { id: string; 
             className="w-full rounded-[var(--radius-control)] border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
           <Button onClick={criar} disabled={ocupado} className="h-9 text-xs font-bold">Criar link</Button>
         </section>
+
+        <PosOperatorio pacienteId={paciente.id} />
 
         <section className="space-y-2">
           {fichas === null && <p className="text-xs text-[var(--color-text-muted)]">Carregando...</p>}
