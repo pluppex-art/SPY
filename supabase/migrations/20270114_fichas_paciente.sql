@@ -1,4 +1,4 @@
--- NÃO APLICADA ainda (banco compartilhado entre homologação e produção). Só ADICIONA uma tabela; nada existente muda.
+-- APLICADA em 24/12/2026 (banco compartilhado entre homologação e produção). Só ADICIONA uma tabela; nada existente muda.
 -- Fichas que o paciente preenche por link (anamnese, pré e pós-operatório). Ver server/fichaPaciente.ts.
 -- São dados de saúde: a equipe da empresa só LÊ (RLS); criar e responder passa pelo servidor.
 -- Desfazer: supabase/rollbacks/20270114_fichas_paciente_desfazer.sql
