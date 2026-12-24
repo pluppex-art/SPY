@@ -188,7 +188,7 @@ export default function AgendaClinica() {
           onToggle={(id) => setEscondidos(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
           onSelectAll={() => setEscondidos([])}
           getStatusStyle={getStatusStyle}
-          appointments={filteredAppointments}
+          appointments={doDia}
         />
 
         <div className="lg:col-span-3 space-y-6">

@@ -134,7 +134,7 @@ export default function PortalPaciente() {
               {painel.consultas.length === 0 && <p className="rounded-xl bg-white p-4 shadow-sm">Nenhuma consulta marcada.</p>}
               {painel.consultas.map((c) => (
                 <article key={c.id} className="rounded-xl bg-white p-4 shadow-sm">
-                  <p className="font-semibold capitalize">{dia(c.data)}, {c.hora}</p>
+                  <p className="font-semibold first-letter:uppercase">{dia(c.data)}, {c.hora}</p>
                   <p className="text-sm text-slate-600">{c.tipo}{c.profissional ? ` · ${c.profissional}` : ""}</p>
                   {c.confirmacao === "confirmada" && <p className="mt-2 font-semibold text-emerald-700">✓ Presença confirmada</p>}
                   {c.confirmacao === "cancelada_paciente" && <p className="mt-2 font-semibold text-rose-700">Você avisou que não vai. A clínica vai falar com você.</p>}
@@ -154,7 +154,7 @@ export default function PortalPaciente() {
                   <article key={i} className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm">
                     <p>{f.titulo}{painel.nomes.length > 1 ? ` · ${f.paciente}` : ""}</p>
                     {f.caminho
-                      ? <a href={f.caminho} className="rounded-lg px-4 py-2 text-sm font-bold text-white" style={{ background: cor }}>Preencher</a>
+                      ? <a href={f.caminho} className="rounded-lg px-4 py-2 text-sm font-bold !text-white" style={{ background: cor }}>Preencher</a>
                       : <span className="text-sm text-slate-500">Enviada</span>}
                   </article>
                 ))}
