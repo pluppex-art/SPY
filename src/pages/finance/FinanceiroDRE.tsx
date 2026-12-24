@@ -82,7 +82,8 @@ export default function FinanceiroDRE() {
     const previousStart = new Date(previousEnd.getTime() - duracaoMs);
     const entriesAnterior = financeEntries.filter(e => {
       if (regime === "caixa" && e.status !== "Pago") return false;
-      const d = parseEntryDate(e.date);
+      // Mesma data do período atual: no regime de competência, comparar pela data de pagamento misturava os meses.
+      const d = parseEntryDate(regime === "caixa" ? e.date : dataCompetencia(e));
       return !!d && d >= previousStart && d <= previousEnd;
     });
     const dreAnterior = calcularDRE(entriesAnterior, catMap);
