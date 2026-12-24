@@ -54,11 +54,13 @@ export default function ImplementacaoDetalhe() {
   const [notes, setNotes] = useState("");
   const [responsavel, setResponsavel] = useState("");
   const [usuarios, setUsuarios] = useState<string[]>([]);
+  // Só a equipe do próprio ambiente (a implementação é do SPY), nunca usuários de outras empresas.
   useEffect(() => {
-    supabase.from("users").select("name").is("deleted_at", null).order("name").then(({ data }) => {
+    if (!user?.tenantId) return;
+    supabase.from("users").select("name").eq("tenant_id", user.tenantId).is("deleted_at", null).order("name").then(({ data }) => {
       setUsuarios(Array.from(new Set((data || []).map((u: any) => String(u.name || "").trim()).filter(Boolean))));
     });
-  }, []);
+  }, [user?.tenantId]);
   // Go-live previsto = dia em que o cliente entrou no sistema (criação do ambiente dele).
   const goLiveDoAmbiente = async (tenantId: string | null) => {
     if (!tenantId) return {};
