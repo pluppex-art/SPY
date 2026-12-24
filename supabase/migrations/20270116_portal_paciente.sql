@@ -1,4 +1,4 @@
--- NÃO APLICADA ainda (banco compartilhado entre homologação e produção). Só ADICIONA uma tabela.
+-- APLICADA em 24/12/2026 (banco compartilhado entre homologação e produção). Só ADICIONA uma tabela.
 -- Portal do paciente: entrada com código enviado ao WhatsApp cadastrado. Ver server/portalPaciente.ts.
 -- O portal só abre em empresas que ligarem (app_settings 'portal_paciente' = {"ativo": true}).
 -- Desfazer: supabase/rollbacks/20270116_portal_paciente_desfazer.sql
