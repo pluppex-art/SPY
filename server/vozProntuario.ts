@@ -2,7 +2,7 @@
  * Voz no prontuário: o áudio ditado vai para o Whisper da VPS própria (pela porta de entrada no n8n, que é quem o
  * alcança) e volta como texto. Sem IA paga e sem serviço de terceiro.
  * O áudio é dado de saúde: não é gravado aqui, não vai para log e o fluxo do n8n não guarda execuções.
- * Sem VOZ_WEBHOOK_URL e VOZ_WEBHOOK_CHAVE o botão nem aparece.
+ * Não há senha fixa: o login da pessoa segue junto e o fluxo confere no Supabase se é um usuário do SPY.
  */
 import express, { type Express, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
@@ -12,12 +12,11 @@ export const MAX_AUDIO = 4 * 1024 * 1024; // a Vercel corta pedidos acima de 4,5
 interface Deps {
   requireUser: RequestHandler;
   url: string;
-  chave: string;
   buscar?: typeof fetch;
 }
 
-export function registrarVozProntuario(app: Express, { requireUser, url, chave, buscar = fetch }: Deps) {
-  const ligada = !!url && !!chave;
+export function registrarVozProntuario(app: Express, { requireUser, url, buscar = fetch }: Deps) {
+  const ligada = !!url;
   const limite = (n: number) => rateLimit({ windowMs: 60_000, limit: n, standardHeaders: true, legacyHeaders: false });
 
   app.get("/api/clinica/voz", requireUser, limite(60), (_req, res) => { res.json({ ligada }); });
@@ -28,7 +27,7 @@ export function registrarVozProntuario(app: Express, { requireUser, url, chave, 
     if (!Buffer.isBuffer(audio) || audio.length < 100) return res.status(400).json({ error: "Não chegou áudio. Grave de novo." });
     const tipo = String(req.headers["content-type"] || "audio/webm").split(";")[0];
     try {
-      const r = await buscar(url, { method: "POST", headers: { "x-voz-chave": chave, "Content-Type": tipo }, body: new Uint8Array(audio), signal: AbortSignal.timeout(285_000) });
+      const r = await buscar(url, { method: "POST", headers: { Authorization: String(req.headers.authorization || ""), "Content-Type": tipo }, body: new Uint8Array(audio), signal: AbortSignal.timeout(285_000) });
       if (!r.ok) throw new Error(`transcritor respondeu ${r.status}`);
       const texto = String(((await r.json()) as any)?.text || "").trim();
       if (!texto) return res.status(422).json({ error: "Não entendi nada no áudio. Grave de novo, mais perto do microfone." });
