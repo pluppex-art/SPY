@@ -20,6 +20,7 @@ import { TenantLinkCard } from "../../components/implementacao/TenantLinkCard";
 import { CreateTenantCard } from "../../components/implementacao/CreateTenantCard";
 import { RemoteIntegrationsPanel } from "../../components/implementacao/RemoteIntegrationsPanel";
 import { syncImplementationTenant } from "../../lib/implementationTenantApi";
+import { supabase } from "../../lib/supabase";
 import { cn } from "../../lib/utils";
 import {
   IMPLEMENTATION_SECTIONS, IMPLEMENTATION_STATUSES, IMPLEMENTATION_STATUS_TONE, computeProgress,
@@ -52,6 +53,18 @@ export default function ImplementacaoDetalhe() {
   const [createdHere, setCreatedHere] = useState(false);
   const [notes, setNotes] = useState("");
   const [responsavel, setResponsavel] = useState("");
+  const [usuarios, setUsuarios] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.from("users").select("name").is("deleted_at", null).order("name").then(({ data }) => {
+      setUsuarios(Array.from(new Set((data || []).map((u: any) => String(u.name || "").trim()).filter(Boolean))));
+    });
+  }, []);
+  // Go-live previsto = dia em que o cliente entrou no sistema (criação do ambiente dele).
+  const goLiveDoAmbiente = async (tenantId: string | null) => {
+    if (!tenantId) return {};
+    const { data: t } = await supabase.from("tenants").select("created_at").eq("id", tenantId).maybeSingle();
+    return t?.created_at ? { go_live_date: String(t.created_at).slice(0, 10) } : {};
+  };
   const [activeSection, setActiveSection] = useState(IMPLEMENTATION_SECTIONS[0].id);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [linkOpen, setLinkOpen] = useState(false);
@@ -283,11 +296,14 @@ export default function ImplementacaoDetalhe() {
             <div>
               <label className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide mb-1 block">Responsável</label>
               <input
-                type="text" value={responsavel} placeholder="Quem implanta"
+                type="text" list="responsaveis-implantacao" autoComplete="off" value={responsavel} placeholder="Quem implanta"
                 onChange={(e) => setResponsavel(e.target.value)}
                 onBlur={() => { if (responsavel !== (impl.responsavel || "")) updateImplementation(impl.id, { responsavel: responsavel || null }); }}
                 className={inputCls}
               />
+              <datalist id="responsaveis-implantacao">
+                {usuarios.map((n) => <option key={n} value={n} />)}
+              </datalist>
             </div>
             <div>
               <label className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide mb-1 block">Go-live previsto</label>
@@ -339,7 +355,7 @@ export default function ImplementacaoDetalhe() {
                 // `createdHere` mantém o cartão montado até fechar o modal que mostra o acesso (uma vez só).
                 onCreated={async (tenantId) => {
                   setCreatedHere(true);
-                  await updateImplementation(impl.id, { linked_tenant_id: tenantId, last_synced_at: new Date().toISOString() });
+                  await updateImplementation(impl.id, { linked_tenant_id: tenantId, last_synced_at: new Date().toISOString(), ...(await goLiveDoAmbiente(tenantId)) });
                 }}
               />
             )}
@@ -352,7 +368,7 @@ export default function ImplementacaoDetalhe() {
               linkedTenantId={impl.linked_tenant_id}
               lastSyncedAt={impl.last_synced_at}
               beforeSync={flush}
-              onSynced={async (patch) => { setData(patch.data); await updateImplementation(impl.id, patch); }}
+              onSynced={async (patch) => { setData(patch.data); await updateImplementation(impl.id, { ...patch, ...(await goLiveDoAmbiente(patch.linked_tenant_id)) }); }}
               onUnlink={() => updateImplementation(impl.id, { linked_tenant_id: null })}
             />
             )}
