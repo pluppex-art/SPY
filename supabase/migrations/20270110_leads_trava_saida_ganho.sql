@@ -1,4 +1,4 @@
--- NÃO APLICADA (23/12/2026): aguarda autorização, porque o banco é o mesmo da homologação e da produção.
+-- APLICADA em 23/12/2026 (banco compartilhado entre homologação e produção).
 -- Trava de Ganho no banco: negócio ganho (status Fechado/Ganho/Ganhou, ou na coluna Ganho) não sai de Ganho por nenhum
 -- caminho (tela, n8n, integração, SQL) sem justificativa. Quem pode: administrador/gestor da empresa, com a marca
 -- customFields.saidaGanho = {motivo (8+ letras), por, tipo, em}. Exceção: tipo 'venda_desfeita' (proposta excluída),
