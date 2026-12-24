@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Users, Search, UserPlus, Download, Phone, Clock, ShieldCheck, FileText, Trash2, Edit2, Cake, Stethoscope, Camera } from 'lucide-react';
+import { Users, Search, UserPlus, Download, Phone, Clock, ShieldCheck, FileText, Trash2, Edit2, Cake, Stethoscope, Camera, Pill } from 'lucide-react';
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { BookingModal } from "./components/BookingModal";
 import { FichasPaciente } from "./components/FichasPaciente";
 import { FotosPaciente } from "./components/FotosPaciente";
+import { ReceitasPaciente } from "./components/ReceitasPaciente";
 import { PortalDoPaciente } from "./components/PortalDoPaciente";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
@@ -155,6 +156,7 @@ export default function Pacientes() {
   const [editPaciente, setEditPaciente] = useState<Paciente | null>(null);
   const [fichasDe, setFichasDe] = useState<Paciente | null>(null);
   const [fotosDe, setFotosDe] = useState<Paciente | null>(null);
+  const [receitasDe, setReceitasDe] = useState<Paciente | null>(null);
   const [bookingFor, setBookingFor] = useState<Paciente | null>(null);
 
   const refetch = () => {
@@ -267,6 +269,7 @@ export default function Pacientes() {
         {activeTenantId && <PortalDoPaciente tenantId={activeTenantId} />}
 
         {showForm && <PacienteFormModal onClose={() => setShowForm(false)} onSave={handleSave} />}
+        {receitasDe && <ReceitasPaciente paciente={receitasDe} onClose={() => setReceitasDe(null)} />}
         {fotosDe && <FotosPaciente paciente={fotosDe} onClose={() => setFotosDe(null)} />}
         {fichasDe && <FichasPaciente paciente={fichasDe} onClose={() => setFichasDe(null)} />}
         {editPaciente && <PacienteFormModal onClose={() => setEditPaciente(null)} onSave={handleEdit} initial={editPaciente} />}
@@ -339,6 +342,7 @@ export default function Pacientes() {
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button onClick={() => setFichasDe(patient)} aria-label="Fichas do paciente" title="Anamnese e checklists" className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface)] hover:border-[var(--color-border-default)] text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] transition-colors"><FileText className="w-3.5 h-3.5" /></button>
                         <button onClick={() => setFotosDe(patient)} aria-label="Fotos do paciente" title="Fotos clínicas" className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface)] hover:border-[var(--color-border-default)] text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] transition-colors"><Camera className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => setReceitasDe(patient)} aria-label="Receitas do paciente" title="Receitas" className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface)] hover:border-[var(--color-border-default)] text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] transition-colors"><Pill className="w-3.5 h-3.5" /></button>
                         <button onClick={() => setEditPaciente(patient)} className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface)] hover:border-[var(--color-border-default)] text-[var(--color-text-faint)] hover:text-[var(--color-text-primary)] transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>
                         <button onClick={() => handleDelete(patient)} className="p-1.5 rounded-lg bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-rose-500/10 hover:border-rose-500/25 text-rose-500 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                       </div>
