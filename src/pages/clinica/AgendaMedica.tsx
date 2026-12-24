@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Stethoscope, MapPin, CheckCircle2, AlertCircle, Activity, Users, Clock, RefreshCw, CalendarDays } from 'lucide-react';
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -14,6 +14,8 @@ import { AgendaDetailPanel } from "./components/AgendaMedica/AgendaDetailPanel";
 import { BookingModal } from "./components/BookingModal";
 import { KpiFilterCard, FilterBar, FilterSearch, FilterSelect, usePeriodoIndicadores } from "../../components/ui/kpi-filter-card";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
+import { BotaoImportar } from "../../components/ImportadorPlanilha";
+import { agendaSpec } from "../../lib/importClinica";
 import { useClinicaConfig, buildSlots } from "../../lib/modules/clinicaConfig";
 
 
@@ -25,31 +27,36 @@ type Appointment = {
 
 export default function AgendaClinica() {
   const { appointments, addAppointment, updateAppointment, deleteAppointment, squads, leads, addTask } = useData();
-  const { activeTenantId } = useAuth();
+  const { activeTenantId, activeFilialId } = useAuth() as any;
   const cfg = useClinicaConfig();
   const hourlySlots = useMemo(() => buildSlots(cfg.agenda), [cfg.agenda]);
 
+  // Profissionais: quem tem consulta marcada mais os das equipes, pelo NOME (a marcação e a planilha não usam o mesmo código).
+  const nomeDoProfissional = (a: { drName?: string }) => a.drName || 'Sem profissional';
   const doctors = useMemo(() => {
-    if (!squads || squads.length === 0) return [];
-    const allMembers = squads.flatMap(s => s.membros || []);
-    const unique = Array.from(new Set(allMembers));
+    const nomes = new Map<string, string>();
+    for (const m of (squads || []).flatMap(s => s.membros || []) as string[]) {
+      const [name, esp] = m.split(' (');
+      nomes.set(name, esp ? esp.replace(')', '') : 'Geral');
+    }
+    for (const a of appointments as any[]) if (!nomes.has(nomeDoProfissional(a))) nomes.set(nomeDoProfissional(a), a.specialty || 'Geral');
     const colors = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899'];
-    return unique.map((name: string, i) => ({
-      id: `dr-${i}`,
-      name: name.includes('(') ? name.split(' (')[0] : name,
-      esp: name.includes('(') ? name.split('(')[1].replace(')', '') : 'Geral',
-      color: colors[i % colors.length]
-    }));
-  }, [squads]);
+    return Array.from(nomes, ([name, esp], i) => ({ id: name, name, esp, color: colors[i % colors.length] }));
+  }, [squads, appointments]);
 
-  const [selectedDrs, setSelectedDrs] = useState<string[]>([]);
+  // Guarda quem foi desmarcado: profissional novo já aparece.
+  const [escondidos, setEscondidos] = useState<string[]>([]);
+  const selectedDrs = useMemo(() => doctors.map(d => d.id).filter(id => !escondidos.includes(id)), [doctors, escondidos]);
+  const hoje = new Date().toLocaleDateString('en-CA');
+  const [dia, setDia] = useState(hoje);
+  const mudarDia = (passo: number) => setDia(atual => {
+    const d = new Date(`${atual}T12:00:00`);
+    d.setDate(d.getDate() + passo);
+    return d.toLocaleDateString('en-CA');
+  });
   const [selectedAptId, setSelectedAptId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
-
-  useEffect(() => {
-    if (doctors.length > 0 && selectedDrs.length === 0) setSelectedDrs(doctors.map(d => d.id));
-  }, [doctors]);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -61,7 +68,7 @@ export default function AgendaClinica() {
   const filteredAppointments = useMemo(() => {
     const q = search.trim().toLowerCase();
     return appointments.filter(apt =>
-      selectedDrs.includes(apt.drId) &&
+      selectedDrs.includes(nomeDoProfissional(apt)) &&
       (!statusFilter || apt.status === statusFilter) &&
       (!typeFilter || apt.type === typeFilter) &&
       (!q || `${apt.patient} ${apt.drName} ${apt.room}`.toLowerCase().includes(q))
@@ -77,6 +84,9 @@ export default function AgendaClinica() {
       done: base.filter(a => a.status === 'Finalizado').length,
     };
   }, [filteredAppointments, periodo.filtrar]);
+  const doDia = filteredAppointments.filter(a => String(a.date).slice(0, 10) === dia);
+  // Horário fora da grade configurada (ex.: veio de planilha) ganha a própria linha, em ordem.
+  const linhas = Array.from(new Set([...hourlySlots, ...doDia.map(a => a.time)])).sort();
   const selectedApt = appointments.find(a => a.id === selectedAptId);
 
   const handleSyncCalendar = async () => {
@@ -136,12 +146,12 @@ export default function AgendaClinica() {
           </Button>
 
           <div className="flex bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] p-0.5 rounded-[var(--radius-control)] h-9 items-center">
-            <Button variant="ghost" size="xs" className="h-7 w-7 p-0"><ChevronLeft className="w-4 h-4 text-[var(--color-text-muted)]" /></Button>
-            <div className="px-3 flex items-center text-xs font-bold text-[var(--color-text-primary)] min-w-[120px] justify-center">
-              Hoje
-            </div>
-            <Button variant="ghost" size="xs" className="h-7 w-7 p-0"><ChevronRight className="w-4 h-4 text-[var(--color-text-muted)]" /></Button>
+            <Button variant="ghost" size="xs" className="h-7 w-7 p-0" aria-label="Dia anterior" onClick={() => mudarDia(-1)}><ChevronLeft className="w-4 h-4 text-[var(--color-text-muted)]" /></Button>
+            <input type="date" aria-label="Dia da agenda" value={dia} onChange={(e) => { if (e.target.value) setDia(e.target.value); }} className="bg-transparent border-none px-1 text-xs font-bold text-[var(--color-text-primary)]" />
+            <Button variant="ghost" size="xs" className="h-7 w-7 p-0" aria-label="Próximo dia" onClick={() => mudarDia(1)}><ChevronRight className="w-4 h-4 text-[var(--color-text-muted)]" /></Button>
           </div>
+          {dia !== hoje && <Button variant="ghost" className="h-9 px-3 text-xs font-bold" onClick={() => setDia(hoje)}>Hoje</Button>}
+          {activeTenantId && <BotaoImportar label="Importar agenda" spec={agendaSpec({ tenantId: activeTenantId, filialId: activeFilialId })} />}
 
           <Button
             onClick={() => setIsBookingOpen(true)}
@@ -175,8 +185,8 @@ export default function AgendaClinica() {
         <AgendaSidebar
           doctors={doctors}
           selectedDrs={selectedDrs}
-          onToggle={(id) => setSelectedDrs(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
-          onSelectAll={() => setSelectedDrs(doctors.map(d => d.id))}
+          onToggle={(id) => setEscondidos(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
+          onSelectAll={() => setEscondidos([])}
           getStatusStyle={getStatusStyle}
           appointments={filteredAppointments}
         />
@@ -191,10 +201,10 @@ export default function AgendaClinica() {
               <div className="w-8" />
             </div>
             <div className="grid grid-cols-1 divide-y divide-[var(--color-border-subtle)] overflow-y-auto max-h-[800px] scrollbar-thin">
-              {hourlySlots.map((slot, i) => {
-                const apts = filteredAppointments.filter(a => a.time === slot);
+              {linhas.map((slot) => {
+                const apts = doDia.filter(a => a.time === slot);
                 return (
-                  <div key={i} className={`flex group min-h-[80px] relative transition-colors ${apts.length > 0 ? '' : 'hover:bg-[var(--color-surface-sunken)]/40'}`}>
+                  <div key={slot} className={`flex group min-h-[80px] relative transition-colors ${apts.length > 0 ? '' : 'hover:bg-[var(--color-surface-sunken)]/40'}`}>
                     <div className={`w-20 p-4 border-r border-[var(--color-border-subtle)] flex flex-col items-center justify-center bg-[var(--color-surface-sunken)]/30 shrink-0 ${apts.length > 0 ? 'border-l-4 border-l-[var(--color-primary-blue)]' : ''}`}>
                       <span className="text-sm font-black text-[var(--color-text-primary)] font-mono">{slot}</span>
                       <span className="text-[9px] text-[var(--color-text-faint)] font-medium mt-0.5">{cfg.agenda.intervaloMin}min</span>

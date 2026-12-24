@@ -18,7 +18,12 @@ export interface ParsedTable {
 const cellToString = (v: any): string => {
   if (v === null || v === undefined) return "";
   if (typeof v === "object") {
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (v instanceof Date) {
+      // Célula só de hora vem como 30/12/1899; data com hora mantém a hora.
+      const iso = v.toISOString(), hora = iso.slice(11, 16);
+      if (v.getUTCFullYear() < 1900) return hora;
+      return hora === "00:00" ? iso.slice(0, 10) : `${iso.slice(0, 10)} ${hora}`;
+    }
     if ("result" in v) return cellToString((v as any).result); // fórmula
     if ("text" in v) return String((v as any).text ?? ""); // hyperlink
     if ("richText" in v) return ((v as any).richText || []).map((t: any) => t.text).join("");
