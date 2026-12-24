@@ -1,4 +1,4 @@
--- AINDA NÃO APLICADA. Só ADICIONA duas tabelas.
+-- APLICADA em 24/12/2026 (banco compartilhado entre homologação e produção). Só ADICIONA duas tabelas.
 -- Face ID no portal do paciente (passkey/WebAuthn). Ver server/portalPasskey.ts.
 -- Guarda só a chave PÚBLICA do aparelho: rosto e digital nunca saem do celular.
 -- Desfazer: supabase/rollbacks/20270118_portal_face_id_desfazer.sql
