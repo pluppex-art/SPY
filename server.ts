@@ -46,6 +46,7 @@ import { registerPushRoutes } from "./server/webPush.js";
 import { enviarPushDosAvisos } from "./server/pushDoBanco.js";
 import { cronAutorizado } from "./server/cronAuth.js";
 import { lembretesNoSino } from "./server/lembretesNoSino.js";
+import { lembretesDeConsulta, tratarRespostaDeConsulta } from "./server/confirmacaoConsulta.js";
 import { registerEmailCampaignRoutes, mailDeTeste, marcaDaEmpresa } from "./server/emailCampaigns.js";
 import { registerAcquisitionRoutes } from "./server/acquisition.js";
 import { registerReceitaRoutes } from "./server/receita.js";
@@ -6600,6 +6601,9 @@ app.post("/api/whatsapp/webhook/:instanceId", async (req: any, res) => {
     if (msgErr && msgErr.code !== "23505") console.error("[whatsapp/webhook] insert mensagem falhou:", msgErr.message);
     if (msgErr) return; // duplicata (23505) ou falha real — não dispara auto-reply de novo pro mesmo evento.
 
+    // Resposta "1"/"2" a um lembrete de consulta (só empresas com confirmacao_consulta ligada): confirma ou avisa a equipe.
+    if (await tratarRespostaDeConsulta(supabaseService, (s, t, x) => getWhatsAppProvider().sendTextMessage(s, t, x), { tenantId: inst.tenant_id, sessao: inst.id, telefone: phone, texto: text }).catch((e: any) => { console.error("[confirmacao-consulta]", e?.message); return false; })) return;
+
     // Tenant suspenso ou sem saldo de IA: a mensagem já foi salva (dados guardados), mas a IA não responde.
     if (!AI_OUTSIDE_AURORA_ENABLED) return; // resposta automática da IA no WhatsApp desligada por decisão de produto.
     if (!(await saas.isAiAllowed(inst.tenant_id))) return;
@@ -7392,7 +7396,10 @@ app.get("/api/push/cron", async (req: any, res) => {
   const push = await enviarPushDosAvisos(supabaseService);
   const lembretes = await lembretesNoSino(supabaseService).catch((e: any) => { console.error("[lembretes-no-sino]", e?.message); return { criados: 0 }; });
   const vendas = await emailDeVendasRecebidas(supabaseService, PUBLIC_APP_URL).catch((e: any) => { console.error("[venda-por-email]", e?.message); return { vendas: 0, emails: 0 }; });
-  res.json({ ok: true, ...push, ...lembretes, vendasPorEmail: vendas.emails });
+  const consultas = isWahaConfigured()
+    ? await lembretesDeConsulta(supabaseService, (s, t, x) => getWhatsAppProvider().sendTextMessage(s, t, x)).catch((e: any) => { console.error("[confirmacao-consulta]", e?.message); return { lembretes: 0, falhas: 0 }; })
+    : { lembretes: 0, falhas: 0 };
+  res.json({ ok: true, ...push, ...lembretes, vendasPorEmail: vendas.emails, lembretesDeConsulta: consultas.lembretes });
 });
 
 // Rotina diária do Radar: grava o retrato do dia (negócios esfriando e esquentando) de cada empresa, para o

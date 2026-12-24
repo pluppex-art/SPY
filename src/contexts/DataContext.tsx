@@ -832,6 +832,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     id: r.id, time: r.time, patient: r.patient, patientId: r.patient_id ?? null,
     drId: r.dr_id, drName: r.dr_name, status: r.status, type: r.type,
     room: r.room, specialty: r.specialty, phone: r.phone, date: r.date, notes: r.notes,
+    confirmacaoStatus: r.confirmacao_status ?? null,
   });
 
   const mapSquadRow = (r: any): Squad => ({
@@ -3803,7 +3804,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if ('drId' in payload) payload.dr_id = payload.drId;
         if ('drName' in payload) payload.dr_name = payload.drName;
         if ('patientId' in payload) payload.patient_id = payload.patientId;
-        delete payload.drId; delete payload.drName; delete payload.patientId;
+        delete payload.drId; delete payload.drName; delete payload.patientId; delete payload.confirmacaoStatus;
         await supabase.from('appointments').update(payload).eq('id', id);
       } catch (err) {
         console.error("Supabase update appointment failed:", err);
