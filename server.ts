@@ -29,6 +29,7 @@ import { createCheckoutRouter } from "./server/checkout.js";
 import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
+import { efetivarPropostaAceita } from "./server/propostaAceita.js";
 import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura, createObrigadoAssinatura } from "./server/assinaturas.js";
 import { lerAceite } from "./src/lib/aceiteProposta.js";
 import { upsertLead, acharLead } from "./server/leadUpsert.js";
@@ -4074,6 +4075,9 @@ app.post("/api/public-proposal/:token/accept", async (req, res) => {
     } catch (notifErr: any) {
       console.error("[public-proposal] Aceite registrado, mas falhou ao notificar a equipe:", notifErr?.message);
     }
+
+    // Empresas com o aceite automático ligado: contrato, cobranças e Ganho saem agora, sem esperar alguém abrir o sistema.
+    if (proposal.tenant_id) await efetivarPropostaAceita(client as any, proposal.tenant_id, proposal.id);
 
     return res.json({ success: true, status: "Aceita", proposal: updated });
   } catch (err: any) {

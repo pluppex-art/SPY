@@ -34,6 +34,7 @@ import { vendasDiretasComoContratos } from "../lib/vendasDiretas";
 import { completarBaixa } from '../pages/finance/lib/baixa';
 import { montarEstorno, podeEstornar } from '../pages/finance/lib/estorno';
 import { deveLancarGanho, ehGanhoDoAgente, idLancamentoDoGanho, montarLancamentoDoGanho } from '../pages/finance/lib/ganho';
+import { aoGanharNegocio } from "../lib/implementationAutoStart";
 import { OPEN_ENDED_BATCH_CYCLES, getProposalDiscountRatio, getProposalHeadlineFromItems, addMonthsClamped, splitInstallments } from "../lib/saleCalculator";
 import { isSellerRestricted, scopeToSeller } from "../lib/sellerScope";
 import { ehGestor, rotaSempreCompleta, visaoDe } from "../lib/visaoDosDados";
@@ -2076,6 +2077,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return p;
   };
 
+  /**
+   * Negócio ganho cujo cliente ainda não existia na hora do Ganho (primeiro Ganho, ou Ganho vindo de assinatura, checkout
+   * ou integração): depois que o cliente nasce, inicia a implementação e a OS, como já acontece quando o cliente existe.
+   * Confere no banco o vínculo e a implementação (nunca duplica) e só age em empresa que usa o departamento Implementação.
+   */
+  const iniciarImplementacaoDoGanho = async (leadId: string) => {
+    try {
+      if (!supabase || !tenantId) return;
+      const { data: l } = await supabase.from('leads').select('*').eq('id', leadId).maybeSingle();
+      if (!l?.clientId) return;
+      const { data: cli } = await supabase.from('clientes').select('*').eq('id', l.clientId).maybeSingle();
+      if (!cli) return;
+      const r = await aoGanharNegocio(cli, l, {
+        supabase, addImplementation: implementationCrud.add, updateClienteBase: clienteBaseCrud.update, produtos: products as any[], tenantId,
+      });
+      if (r?.implementacaoCriada) toast.success(`Implementação iniciada automaticamente para "${cli.name}".`);
+    } catch (e: any) { console.warn('[ganho] implementação:', e?.message); }
+  };
+
   const updateLead = async (id: string, mudancas: Partial<Lead> & { desfazerGanho?: boolean }) => {
     const { desfazerGanho, ...updates } = mudancas as any;
     // Quem ganhou é cliente e não sai de Ganho (ver lib/etiquetaGanho).
@@ -2264,7 +2284,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     // (síncrono, antes do primeiro await) fecha a corrida pros dois lados.
     if (saved && becameWon && mergedLead && !reconciledWonLeadIdsRef.current.has(mergedLead.id)) {
       reconciledWonLeadIdsRef.current.add(mergedLead.id);
-      createClientFromWonLead(mergedLead);
+      // Sem cliente vinculado na hora do Ganho: a tela não inicia a implementação (ela exige cliente). Quando o cliente nasce, inicia.
+      const semClienteAntes = !(mergedLead as any).clientId;
+      createClientFromWonLead(mergedLead).then(() => { if (semClienteAntes) iniciarImplementacaoDoGanho(mergedLead.id); });
       lancarFinanceiroDoGanho(mergedLead);
     }
     return saved;
@@ -2298,6 +2320,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (reconciledWonLeadIdsRef.current.has(l.id)) continue;
         reconciledWonLeadIdsRef.current.add(l.id);
         await createClientFromWonLead(l);
+        await iniciarImplementacaoDoGanho(l.id);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

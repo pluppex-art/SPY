@@ -13,6 +13,7 @@ import { marcaDaEmpresa } from "./emailCampaigns.js";
 import { logoDaEmpresa } from "./faturaPdf.js";
 import { corDeFundo, logoComFundo } from "./logoFundo.js";
 import { AGRADECIMENTO_PADRAO, buscarPadrao, CHAVE_PADRAO, empresaPodeAssinar, lerPadrao } from "./assinaturaPadrao.js";
+import { efetivarPropostaAceita } from "./propostaAceita.js";
 import { Router } from "express";
 import type { NextFunction, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -225,6 +226,8 @@ async function aceitarProposta(sb: SupabaseClient, linha: any, quando: string) {
     .eq("id", id).eq("tenant_id", linha.tenant_id).in("status", ["Enviada", "Aberta"])
     .select("titulo, cliente").maybeSingle();
   if (error) return console.error("[assinaturas:proposta]", error.message);
+  // Empresas com o aceite automático ligado: contrato, cobranças e Ganho saem aqui, sem esperar alguém abrir o sistema.
+  if (data) await efetivarPropostaAceita(sb, linha.tenant_id, id);
   if (!data || !linha.criado_por) return;
   const { error: aviso } = await sb.from("notifications").insert({
     tenant_id: linha.tenant_id, user_id: linha.criado_por, type: "success", link_url: "/app/crm/propostas",
