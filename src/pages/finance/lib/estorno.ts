@@ -18,8 +18,15 @@ export function podeEstornar(e: LancamentoEstornavel, todos: Array<{ estorno_de?
   return { ok: true };
 }
 
-/** O pagamento que trava edição e exclusão: regra nova e já pago. */
-export const pagamentoTravado = (e: { status?: string; origem_registro?: string | null }): boolean => e.status === "Pago" && !!e.origem_registro;
+/** Chave da empresa que libera administrador a editar e excluir pagamento confirmado (hoje: SPY | IA). O banco confere a mesma regra. */
+export const CHAVE_PAGO_LIBERADO = "financeiro_editar_excluir_pago";
+
+/** Administrador de empresa com a liberação ligada pode editar e excluir pagamento confirmado. Os demais seguem a regra do estorno. */
+export const pagoLiberadoPara = (appSettings: any, user: { isMaster?: boolean; isTenantAdmin?: boolean } | null | undefined): boolean =>
+  appSettings?.[CHAVE_PAGO_LIBERADO]?.ativa === true && !!(user?.isMaster || user?.isTenantAdmin);
+
+/** O pagamento que trava edição e exclusão: regra nova e já pago. `liberado`: administrador com a liberação ligada (não trava). */
+export const pagamentoTravado = (e: { status?: string; origem_registro?: string | null }, liberado = false): boolean => !liberado && e.status === "Pago" && !!e.origem_registro;
 
 export function montarEstorno(orig: LancamentoEstornavel, hojeISO: string, categorias: Array<{ id: string; nome: string; codigo?: string | null }> = []) {
   const cat = categorias.find((c) => c.codigo === "2.02");

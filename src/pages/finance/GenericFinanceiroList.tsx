@@ -1,6 +1,6 @@
 import { PageContainer } from "../../components/PageContainer";
 import { ModalTitle } from "./components/ModalKit";
-import { pagamentoTravado } from "./lib/estorno";
+import { pagamentoTravado, pagoLiberadoPara } from "./lib/estorno";
 import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import {
@@ -15,6 +15,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area, Legend } from "recharts";
 import { useData } from "../../contexts/DataContext";
+import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "sonner";
 import { BotaoFaturaPdf } from "./BotaoFaturaPdf";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
@@ -70,6 +71,9 @@ interface GenericProps {
 }
 
 export default function GenericFinanceiroList({ title, desc, type, statusFilter, defaultStatus }: GenericProps) {
+  const { appSettings: appSettingsFin } = useData();
+  const { user: usuarioFin } = useAuth();
+  const pagoLiberado = pagoLiberadoPara(appSettingsFin, usuarioFin);
   const { financeEntries, addFinanceEntry, deleteFinanceEntry, updateFinanceEntry, estornarFinanceEntry, financeCategories, addFinanceCategory, financeBankAccounts, financeCentrosCusto, financeAttachments } = useData();
   const { formatCurrency } = useLocalization();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -489,12 +493,38 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
   };
 
   const handleDelete = async (item: (typeof financeEntries)[number]) => {
+    const pago = item.status === "Pago";
+    if (pago && (financeEntries as any[]).some((f) => f.estorno_de === item.id)) {
+      toast.error("Este pagamento tem um estorno ligado a ele. Exclua o estorno primeiro.");
+      return;
+    }
     if (!(await confirmDialog({
-      title: "Excluir lançamento",
-      description: `Excluir "${item.description}"? Essa ação não pode ser desfeita.`,
+      title: pago ? "Excluir pagamento confirmado" : "Excluir lançamento",
+      description: pago
+        ? `"${item.description}" já foi pago. Excluir muda o saldo da conta e os relatórios, e fica registrado no histórico. Essa ação não pode ser desfeita.`
+        : `Excluir "${item.description}"? Essa ação não pode ser desfeita.`,
+      confirmText: "Excluir",
     }))) return;
     deleteFinanceEntry(item.id);
     toast.success("Lançamento excluído.");
+    setTimeout(refetchEntries, 300);
+  };
+
+  // Excluir vários de uma vez (marcados na tabela). Pagamento confirmado protegido (sem a liberação) fica de fora, e a tela diz quantos.
+  const handleExcluirSelecionados = async () => {
+    const marcados = (financeEntries as any[]).filter((f) => selecionados.has(f.id));
+    const protegidos = marcados.filter((f) => pagamentoTravado(f, pagoLiberado));
+    const ids = marcados.filter((f) => !pagamentoTravado(f, pagoLiberado)).map((f) => f.id as string);
+    if (ids.length === 0) { toast.error("Os lançamentos marcados são pagamentos confirmados: para corrigir, use o estorno."); return; }
+    const pagos = marcados.filter((f) => f.status === "Pago" && !pagamentoTravado(f, pagoLiberado)).length;
+    if (!(await confirmDialog({
+      title: "Excluir lançamentos",
+      description: `Excluir ${ids.length} lançamento${ids.length > 1 ? "s" : ""}? ${pagos > 0 ? `${pagos} já ${pagos > 1 ? "estão pagos" : "está pago"}: o saldo e os relatórios mudam. ` : ""}${protegidos.length > 0 ? `${protegidos.length} pagamento${protegidos.length > 1 ? "s confirmados ficam" : " confirmado fica"} de fora (só saem por estorno). ` : ""}Essa ação não pode ser desfeita.`,
+      confirmText: "Excluir",
+    }))) return;
+    await Promise.all(ids.map((id) => deleteFinanceEntry(id)));
+    setSelecionados(new Set());
+    toast.success(`${ids.length} lançamento${ids.length > 1 ? "s excluídos" : " excluído"}.`);
     setTimeout(refetchEntries, 300);
   };
 
@@ -508,8 +538,8 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
     }))) return;
     if (await estornarFinanceEntry(item.id)) setTimeout(refetchEntries, 300);
   };
-  const handleRemover = (item: (typeof financeEntries)[number]) => (pagamentoTravado(item as any) ? handleEstornar(item) : handleDelete(item));
-  const tituloRemover = (item: (typeof financeEntries)[number]) => (pagamentoTravado(item as any) ? "Estornar pagamento" : "Excluir lançamento");
+  const handleRemover = (item: (typeof financeEntries)[number]) => (pagamentoTravado(item as any, pagoLiberado) ? handleEstornar(item) : handleDelete(item));
+  const tituloRemover = (item: (typeof financeEntries)[number]) => (pagamentoTravado(item as any, pagoLiberado) ? "Estornar pagamento" : "Excluir lançamento");
 
   // Duplicar: novo lançamento "A Vencer" com os mesmos dados (sem herdar parcelas/recorrência/rateio).
   const handleDuplicate = async (item: (typeof financeEntries)[number]) => {
@@ -799,6 +829,11 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
       actions={
         <div className="flex items-center gap-2">
           <DateRangeFilter dateFrom={filtroDataInicio || null} setDateFrom={(v) => setFiltroDataInicio(v ?? "")} dateTo={filtroDataFim || null} setDateTo={(v) => setFiltroDataFim(v ?? "")} className="!h-9 !rounded-lg" />
+          {selecionados.size > 0 && (
+            <Button variant="outline" onClick={handleExcluirSelecionados} className="h-9 px-4 text-xs font-bold gap-1.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10">
+              <Trash2 className="w-3.5 h-3.5" /> Excluir ({selecionados.size})
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={handleExport}
@@ -1064,7 +1099,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
                           className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
                           title={tituloRemover(item)}
                         >
-                          {pagamentoTravado(item as any) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                          {pagamentoTravado(item as any, pagoLiberado) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                     </td>
@@ -1123,7 +1158,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
                     className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-danger hover:bg-danger/10 hover:border-danger/25 p-1 transition-colors"
                     title={tituloRemover(item)}
                   >
-                    {pagamentoTravado(item as any) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    {pagamentoTravado(item as any, pagoLiberado) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                   </button>
                 </div>
                 <div>
@@ -1174,7 +1209,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
                 <button type="button" onClick={() => openEdit(item)} className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-[var(--color-primary-blue)] rounded-lg cursor-pointer" title="Editar lançamento"><Pencil className="w-3.5 h-3.5" /></button>
                 {type === "Receber" && <BotaoFaturaPdf id={String(item.id)} pago={item.status === "Pago"} className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-[var(--color-primary-blue)] rounded-lg cursor-pointer" />}
                 <button type="button" onClick={() => handleDuplicate(item)} className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-[var(--color-primary-blue)] rounded-lg cursor-pointer" title="Duplicar lançamento"><Copy className="w-3.5 h-3.5" /></button>
-                <button type="button" onClick={() => handleRemover(item)} className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-danger rounded-lg cursor-pointer" title={tituloRemover(item)}>{pagamentoTravado(item as any) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}</button>
+                <button type="button" onClick={() => handleRemover(item)} className="p-1.5 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-faint)] hover:text-danger rounded-lg cursor-pointer" title={tituloRemover(item)}>{pagamentoTravado(item as any, pagoLiberado) ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}</button>
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -1535,7 +1570,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
           <FinanceiroAnexosTab transacaoId={editingItem.id} />
         ) : (
         <form onSubmit={handleSaveEdit} className="space-y-4">
-          {editingItem && pagamentoTravado(editingItem as any) && (
+          {editingItem && pagamentoTravado(editingItem as any, pagoLiberado) && (
             <div className="flex items-start gap-2 px-3 py-2 text-[11px] rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
               <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>Pagamento confirmado: valor, categoria, conta, status e datas não podem mais ser alterados. Para corrigir, use <b>Estornar</b> e lance de novo.</span>
@@ -1753,7 +1788,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
               onClick={async () => { if (editingItem) { const item = editingItem; setEditingItem(null); await handleRemover(item); } }}
               className="h-10 px-4 text-xs font-bold gap-1.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10"
             >
-              {editingItem && pagamentoTravado(editingItem as any) ? <><Undo2 className="w-4 h-4" /> Estornar</> : <><Trash2 className="w-4 h-4" /> Excluir</>}
+              {editingItem && pagamentoTravado(editingItem as any, pagoLiberado) ? <><Undo2 className="w-4 h-4" /> Estornar</> : <><Trash2 className="w-4 h-4" /> Excluir</>}
             </Button>
             <div className="flex items-center gap-2">
               <Button
