@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { PageContainer } from "../../components/PageContainer";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -193,7 +194,7 @@ export default function FinanceiroExtrato() {
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                       <XAxis dataKey="data" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} minTickGap={20} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={40} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} tickFormatter={eixoMoeda} width={40} />
                       <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} />
                       <ReferenceLine y={0} stroke="var(--color-border-default)" />
                       <Area type="monotone" dataKey="saldo" name="Saldo" stroke="var(--color-primary-blue)" strokeWidth={2} fill="url(#saldoGradient)" />

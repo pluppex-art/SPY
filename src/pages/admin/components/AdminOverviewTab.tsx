@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { eixoMoeda } from "../../../lib/eixoMoeda";
 import { AlertTriangle, ArrowUpRight, Building2, CalendarClock, CheckCircle2, Plus, Sparkles, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../../components/ui/card";
@@ -112,7 +113,7 @@ export function AdminOverviewTab({ globalMrr, onNavigateTab, onOpenNewTenant }: 
                 <BarChart data={meses} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--color-border-subtle, rgba(128,128,128,.2))" strokeDasharray="3 3" />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                  <YAxis axisLine={false} tickLine={false} width={48} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))} />
+                  <YAxis axisLine={false} tickLine={false} width={48} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} tickFormatter={eixoMoeda} />
                   <RechartsTooltip cursor={{ fill: "rgba(128,128,128,.08)" }} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: 8, fontSize: 12 }} formatter={(v: any) => [brl(Number(v)), "Previsto"]} />
                   <Bar dataKey="total" radius={[6, 6, 0, 0]} fill="#3b82f6" />
                 </BarChart>
