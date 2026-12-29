@@ -615,8 +615,16 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
       numero_documento: editNumeroDocumento || null,
       value: parseFloat(editValue) || 0,
       date: editDate.trim() || editingItem.date,
-      // Só preenche a competência quando ainda não existe — nunca sobrescreve uma competência definida.
-      ...((editingItem as any).competencia_date ? {} : { competencia_date: toIsoDate(editDate) || toIsoDate(editingItem.date) }),
+      // Competência: preenche quando ainda não existe e acompanha a data quando ela era só o reflexo do vencimento antigo
+      // (senão o DRE por Competência continuava no mês antigo depois de mudar a data). Uma competência definida à parte não muda.
+      ...(() => {
+        const atual = String((editingItem as any).competencia_date ?? "").slice(0, 10);
+        const dataAntiga = toIsoDate(editingItem.date);
+        const dataNova = toIsoDate(editDate);
+        if (!atual) return { competencia_date: dataNova || dataAntiga };
+        if (dataNova && dataAntiga && atual === dataAntiga && dataNova !== dataAntiga) return { competencia_date: dataNova };
+        return {};
+      })(),
       status: editStatus,
       is_recurring: editIsRecurring,
       recurring_frequency: editIsRecurring ? editFrequency : null,

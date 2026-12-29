@@ -1,6 +1,7 @@
 import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
 import { leadTemPropostaQueConta as leadTemPropostaQueContaRegra } from "../lib/propostaRegras";
 import { idClienteDoLead } from "../lib/clienteDoLead";
+import { statusEfetivo, vencimentoIso, hojeBrasilia } from "../lib/statusFinanceiro";
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { acharDuplicado } from "../lib/clientesDuplicados";
@@ -333,7 +334,8 @@ function applyRealtimeUpsert<T extends { id: string }>(
 const normalizeFinanceEntry = (r: any): FinanceEntry => ({
   ...r,
   type: r.type === 'Receita' ? 'Receber' : r.type === 'Despesa' ? 'Pagar' : r.type,
-  status: r.status === 'Recebido' ? 'Pago' : r.status,
+  // Vencido e ainda não pago aparece como Atrasado, sem depender de alguém trocar o status.
+  status: statusEfetivo(r.status === 'Recebido' ? 'Pago' : r.status, vencimentoIso(r), hojeBrasilia()),
 });
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
