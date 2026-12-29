@@ -36,6 +36,8 @@ interface NotasSectionProps {
   handleUpdateScore?: (newScore: number, customTemp?: "Quente" | "Morno" | "Frio") => void;
   seller?: string;
   setAlterationLogs?: any;
+  /** Etapas do funil do lead: sem elas a nota era recalculada como se o lead estivesse sempre no começo do funil. */
+  stagesDef?: { id: string; name: string }[];
 }
 
 function parseNotes(raw: string | null | undefined): Note[] {
@@ -83,6 +85,7 @@ export function NotasSection({
   handleUpdateScore,
   seller,
   setAlterationLogs,
+  stagesDef,
 }: NotasSectionProps) {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
@@ -173,7 +176,7 @@ export function NotasSection({
     setSaving(false);
 
     // Recalcular Score IA do lead com base na etapa atual e no novo histórico de notas
-    const evalResult = calculateLeadScore(lead, null, null, updated);
+    const evalResult = calculateLeadScore(lead, stagesDef?.find((e) => String(e.id) === String(lead.stageId))?.name ?? null, stagesDef ?? null, updated);
     if (handleUpdateScore) {
       handleUpdateScore(evalResult.score, evalResult.temperature);
     } else {
@@ -214,7 +217,7 @@ export function NotasSection({
     toast.info("Anotação removida.");
 
     // Recalcular Score IA com as notas restantes e a etapa do lead
-    const evalResult = calculateLeadScore(lead, null, null, updated);
+    const evalResult = calculateLeadScore(lead, stagesDef?.find((e) => String(e.id) === String(lead.stageId))?.name ?? null, stagesDef ?? null, updated);
     if (handleUpdateScore) {
       handleUpdateScore(evalResult.score, evalResult.temperature);
     } else {

@@ -333,6 +333,7 @@ export function LeadDetailsModal({ isOpen, onClose, lead, abrirEm }: LeadDetails
                     handleUpdateScore={handleUpdateScore}
                     seller={seller}
                     setAlterationLogs={setAlterationLogs}
+                    stagesDef={stagesDef as any}
                   />
                 )}
 

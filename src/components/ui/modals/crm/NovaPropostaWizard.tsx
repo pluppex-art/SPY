@@ -201,7 +201,9 @@ export function NovaPropostaWizard({
     setClienteSearch("");
     setTituloProposta(companyName ? `Implementação SPY — ${companyName}` : "");
     setValorEstimado(String(lead?.value ? parseCurrencyValue(lead.value) : 0));
-    setProbabilidade(lead?.scoreIA ?? 50);
+    // A lista só tem 10/25/50/70/90: usa a chance de fechar (nota da tela) e fica na opção mais próxima, para o combo e o resumo mostrarem o mesmo número.
+    const base = Number((lead as any)?.notaNaTela ?? lead?.scoreIA ?? 50);
+    setProbabilidade([10, 25, 50, 70, 90].reduce((m, o) => (Math.abs(o - base) < Math.abs(m - base) ? o : m), 50));
     setOrigem(lead?.source || "Indicação");
     setObjetivo("");
     setTags([]);
@@ -269,7 +271,7 @@ export function NovaPropostaWizard({
       const mesesItens = Math.max(0, ...((existingItems as any[]) || []).filter((it: any) => it.billing_type !== "one_time").map((it: any) => Number(it.contract_months) || 0));
       if (mesesItens > 0) setPrazoContratoMeses(mesesItens);
       if (existingProposal.titulo) setTituloProposta(existingProposal.titulo);
-      if (typeof existingProposal.probabilidade === "number") setProbabilidade(existingProposal.probabilidade);
+      if (typeof existingProposal.probabilidade === "number") setProbabilidade([10, 25, 50, 70, 90].reduce((m, o) => (Math.abs(o - existingProposal.probabilidade!) < Math.abs(m - existingProposal.probabilidade!) ? o : m), 50));
       if (existingProposal.previsao_fechamento) setPrevisaoFechamento(existingProposal.previsao_fechamento);
       if (existingProposal.objetivo) setObjetivo(existingProposal.objetivo);
       if (existingProposal.origem) setOrigem(existingProposal.origem);
