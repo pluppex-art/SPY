@@ -478,9 +478,18 @@ export function useOS() {
       return;
     }
     const dataConclusao = novo === "Concluída" ? ordem.dataConclusao ?? new Date().toISOString().slice(0, 10) : ordem.dataConclusao;
+    // Etapa e status andam juntos: com funil, o novo status leva a OS para a etapa que corresponde a ele.
+    const funil = ordem.funilId ? funis.find(f => f.id === ordem.funilId) : undefined;
+    const abertas = funil?.etapas.filter(e => e.tipo === "aberta") ?? [];
+    const etapaDestino = !funil ? undefined
+      : novo === "Concluída" ? funil.etapas.find(e => e.tipo === "concluida")
+      : novo === "Cancelada" ? funil.etapas.find(e => e.tipo === "cancelada")
+      : novo === "Aberta" ? abertas[0]
+      : (abertas.find(e => e.id === ordem.etapaId) && abertas[0]?.id !== ordem.etapaId ? abertas.find(e => e.id === ordem.etapaId) : abertas[1] ?? abertas[0]);
+    const etapaId = etapaDestino?.id ?? ordem.etapaId;
     const anterior = ordens;
-    setOrdens(prev => prev.map(o => (o.id === id ? { ...o, status: novo, dataConclusao } : o)));
-    const { error } = await supabase.from("ordens_servico").update({ status: novo, data_conclusao: dataConclusao }).eq("id", id);
+    setOrdens(prev => prev.map(o => (o.id === id ? { ...o, status: novo, dataConclusao, etapaId } : o)));
+    const { error } = await supabase.from("ordens_servico").update({ status: novo, data_conclusao: dataConclusao, ...(etapaDestino ? { etapa_id: etapaDestino.id } : {}) }).eq("id", id);
     if (error) {
       setOrdens(anterior);
       errMsg(error, "Erro ao mudar o status da OS");

@@ -515,7 +515,7 @@ export function NovaPropostaWizard({
         const merged = [...new Set([...(currentLead?.productIds || []), ...newProductIds])];
         await updateLead(leadId, { productIds: merged });
       }
-      const textoProposta = existingProposal ? "Proposta atualizada!" : (status === "Rascunho" ? "Proposta salva como rascunho!" : "Proposta enviada ao cliente!");
+      const textoProposta = existingProposal ? "Proposta atualizada!" : (status === "Rascunho" ? "Proposta salva como rascunho!" : "Proposta marcada como enviada. Para o cliente receber, use \"Compartilhar link\".");
       if (!existingProposal && status !== "Rascunho") avisar("proposta", textoProposta); else toast.success(textoProposta);
       onDone?.(`📄 ${payload.titulo} — ${formatCurrency(totalProposta)} (${existingProposal ? "editada" : status === "Rascunho" ? "rascunho" : "enviada"}).`);
       onClose();
@@ -757,7 +757,7 @@ export function NovaPropostaWizard({
                   disabled={saving}
                   onClick={() => handleSave("Enviada")}
                 >
-                  <Send className="w-3.5 h-3.5" /> {saving ? "Salvando..." : (existingProposal ? "Salvar alterações" : "Enviar proposta ao cliente")}
+                  <Send className="w-3.5 h-3.5" /> {saving ? "Salvando..." : (existingProposal ? "Salvar alterações" : "Marcar como enviada")}
                 </Button>
               </>
             ) : (

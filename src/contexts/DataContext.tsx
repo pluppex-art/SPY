@@ -2071,8 +2071,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
         addNotification({
           title: "Novo Cliente na Base",
-          description: `${clientName} foi adicionado à Base de Clientes a partir do lead ganho "${lead.name}".`,
-          link_url: "/app/crm/clientes",
+          description: `${clientName} foi adicionado à Base de Clientes a partir do lead ganho "${lead.name}".${Number(lead.value) > 0 ? ` Valor fechado: ${formatCurrency(Number(lead.value))}. Contrato e cobrança não são criados sozinhos: crie o contrato para gerar a mensalidade.` : ""}`,
+          link_url: Number(lead.value) > 0 ? "/app/crm/contratos" : "/app/crm/clientes",
           type: "success",
         });
         toast.success(existing ? "Lead vinculado a um cliente já existente na base." : "Cliente adicionado à Base de Clientes!");
