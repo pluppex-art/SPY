@@ -1078,8 +1078,23 @@ export default function VarejoVendas() {
       const temComissaoPorItem = cart.some((it) => (it.comissaoPct || 0) > 0);
       // Sem produto com comissão cadastrada, mantém a regra antiga (% fixo do vendedor nas configurações).
       const comissaoPct = !temComissaoPorItem && vendedorSelecionado !== VENDEDOR_BALCAO ? Number(cfg.pdv.comissaoVendedorPct) || 0 : 0;
-      const { data: vendaCriada, error: vendaError } = await supabase.from("vendas").insert({
-        id: vendaId,
+      // Como o cliente pagou (a divisão do "Misto" é o que permite fechar o caixa por forma).
+      const pagamentos: { forma: string; valor: number }[] =
+        formaPagamento === "Misto"
+          ? [
+              { forma: "Dinheiro", valor: Number(mistoDinheiro) || 0 },
+              { forma: "Pix", valor: Number(mistoPix) || 0 },
+              { forma: "Cartão", valor: Number(mistoCartao) || 0 },
+            ].filter((x) => x.valor > 0)
+          : [{ forma: formaPagamento as string, valor: total }];
+      // Distribui o desconto proporcionalmente no preço unitário de cada item,
+      // para que a soma dos itens bata com o total realmente cobrado.
+      const discountRatio = subtotal > 0 ? total / subtotal : 1;
+      // Venda, pagamentos, itens, baixa de estoque e financeiro entram numa única transação no banco:
+      // se qualquer parte falhar, nada fica gravado (sem venda "aberta" órfã).
+      const { data: rpcResult, error: rpcError } = await supabase.rpc("registrar_venda_pdv", {
+        p_venda_id: vendaId,
+        p_venda: {
         tenant_id: activeTenantId,
         cliente_nome: vendaSnap.cliente_nome,
         // clientes.id é text, mas guarda uuid; só vincula se for uuid válido.
@@ -1093,34 +1108,9 @@ export default function VarejoVendas() {
         troco: troco > 0 ? troco : null,
         comissao_valor: temComissaoPorItem ? (comissaoItensTotal > 0 ? Math.round(comissaoItensTotal * 100) / 100 : null) : comissaoPct > 0 ? Math.round(total * comissaoPct) / 100 : null,
         forma_pagamento: formaDesc,
-        status: "aberta",
-      }).select("numero").single();
-      if (vendaError) throw new Error(`Falha ao registrar venda: ${vendaError.message}`);
-      vendaSnap.numero = vendaCriada?.numero ?? null;
-
-      // Como o cliente pagou (a divisão do "Misto" é o que permite fechar o caixa por forma).
-      const pagamentos: { forma: string; valor: number }[] =
-        formaPagamento === "Misto"
-          ? [
-              { forma: "Dinheiro", valor: Number(mistoDinheiro) || 0 },
-              { forma: "Pix", valor: Number(mistoPix) || 0 },
-              { forma: "Cartão", valor: Number(mistoCartao) || 0 },
-            ].filter((x) => x.valor > 0)
-          : [{ forma: formaPagamento as string, valor: total }];
-      if (pagamentos.length > 0) {
-        const { error: pagError } = await supabase.from("venda_pagamentos").insert(
-          pagamentos.map((x) => ({ tenant_id: activeTenantId, venda_id: vendaId, forma: x.forma, valor: Math.round(x.valor * 100) / 100 }))
-        );
-        if (pagError) throw new Error(`Falha ao registrar pagamento: ${pagError.message}`);
-      }
-
-      // Distribui o desconto proporcionalmente no preço unitário de cada item,
-      // para que a soma dos itens bata com o total realmente cobrado.
-      const discountRatio = subtotal > 0 ? total / subtotal : 1;
-      const { error: itemsError } = await supabase.from("venda_items").insert(
-        cart.map((item) => ({
-          tenant_id: activeTenantId,
-          venda_id: vendaId,
+      },
+        p_pagamentos: pagamentos.map((x) => ({ forma: x.forma, valor: Math.round(x.valor * 100) / 100 })),
+        p_itens: cart.map((item) => ({
           product_id: item.isAvulso ? null : item.productId,
           product_name: item.name,
           quantidade: item.quantidade,
@@ -1132,16 +1122,12 @@ export default function VarejoVendas() {
           comissao_vendedor_nome: item.comissaoVendedor?.nome || null,
           comissao_pct: item.comissaoVendedor && (item.comissaoPct || 0) > 0 ? item.comissaoPct : null,
           comissao_valor: comissaoDoItem(item) > 0 ? comissaoDoItem(item) : null,
-        }))
-      );
-      if (itemsError) throw new Error(`Falha ao registrar itens da venda: ${itemsError.message}`);
-
-      const { data: rpcResult, error: rpcError } = await supabase.rpc("finalizar_venda", {
-        p_venda_id: vendaId,
+        })),
         p_permitir_sem_estoque: !!cfg.pdv.permitirVendaSemEstoque,
         p_prazo_dias: formaPagamento === "A Prazo (Crediário)" ? Math.max(0, Number(prazoDias) || 0) : null,
       });
-      if (rpcError) throw new Error(`Falha ao finalizar venda: ${rpcError.message}`);
+      if (rpcError) throw new Error(`Falha ao registrar a venda: ${rpcError.message}`);
+      vendaSnap.numero = (rpcResult as any)?.numero ?? null;
 
       const valorFinal = Number((rpcResult as any)?.valor_total ?? total);
       vendaSnap.valor_total = valorFinal;
@@ -1152,7 +1138,7 @@ export default function VarejoVendas() {
         products.map((prod: any) => {
           const itemInCart = cart.find((c) => c.productId === prod.id && !c.isAvulso);
           if (!itemInCart) return prod;
-          return { ...prod, currentStock: Math.max(0, (prod.currentStock ?? 0) - itemInCart.quantidade) };
+          return { ...prod, currentStock: (prod.currentStock ?? 0) - itemInCart.quantidade };
         })
       );
 
