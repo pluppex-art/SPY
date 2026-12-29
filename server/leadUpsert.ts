@@ -182,11 +182,12 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
   const existente = await acharLead(db, tenantId, e.phone, e.email);
   if (existente) return atualizar(existente);
 
+  // Empresa sem funil gravado: o lead entra na 1ª etapa do funil padrão da tela ("1"), como o cadastro manual. Com stageId vazio ele sumia do Kanban e da Lista.
   const id = randomUUID();
   const { error } = await db.from("leads").insert({
     id, tenant_id: tenantId, name: e.name.slice(0, 200), email: e.email || "", phone: e.phone || "", company: e.company || "", cnpj: e.cnpj || "",
     city: e.city || null, state: e.state || null,
-    source: e.source, status: etapa?.status ?? (e.papel === "ganho" ? "Fechado" : "Novo"), stageId: etapa?.stageId ?? "", pipelineId: etapa?.pipelineId ?? "comercial",
+    source: e.source, status: etapa?.status ?? (e.papel === "ganho" ? "Fechado" : "Novo"), stageId: etapa?.stageId ?? (e.papel === "ganho" ? "" : "1"), pipelineId: etapa?.pipelineId ?? "comercial",
     priority: e.priority ?? "Média", value: e.value ?? 0, scoreIA: e.scoreIA ?? 50,
     notes: comNota("", e.nota), date: new Date().toISOString().split("T")[0],
     ...(e.customFields && Object.keys(e.customFields).length ? { customFields: e.customFields } : {}),

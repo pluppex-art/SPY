@@ -119,13 +119,13 @@ export default function OrdensServico() {
       await moverEtapaComConfirmacao(o.id, colunaId, funilAtual!.etapas);
       return;
     }
-    if (colunaId === "Cancelada" && !(await confirmDialog({ description: "Cancelar esta ordem de serviço?" }))) return;
+    if (colunaId === "Cancelada" && !(await confirmDialog({ title: "Cancelar ordem de serviço", description: "A OS fica com status Cancelada e continua no histórico.", confirmText: "Cancelar OS" }))) return;
     await os.moverStatus(o.id, colunaId as OsStatus);
   };
 
   const moverEtapaComConfirmacao = async (ordemId: string, etapaId: string, etapasDoFunil: typeof os.funis[number]["etapas"]) => {
     const etapa = etapasDoFunil.find(e => e.id === etapaId);
-    if (etapa?.tipo === "cancelada" && !(await confirmDialog({ description: "Cancelar esta ordem de serviço?" }))) return;
+    if (etapa?.tipo === "cancelada" && !(await confirmDialog({ title: "Cancelar ordem de serviço", description: "A OS fica com status Cancelada e continua no histórico.", confirmText: "Cancelar OS" }))) return;
     await os.moverOrdem(ordemId, etapaId);
   };
 

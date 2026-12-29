@@ -251,7 +251,7 @@ export default function AvaliacoesVeiculos() {
                 <span className="text-[10px] text-[var(--color-text-muted)] font-mono">{av.km.toLocaleString("pt-BR")} km</span>
               </div>
               <p className="text-[11px] text-[var(--color-text-muted)]">
-                FIPE: R$ {av.fipe.toLocaleString("pt-BR")} • Margem Sugerida: <strong className="text-emerald-500">R$ {av.oferta.toLocaleString("pt-BR")}</strong> • Cliente: {av.cliente} • Vistoriador: {av.avaliador}
+                FIPE: R$ {av.fipe.toLocaleString("pt-BR")} • Oferta: <strong className="text-emerald-500">R$ {av.oferta.toLocaleString("pt-BR")}</strong> • Margem Sugerida: <strong className="text-emerald-500">R$ {(av.fipe - av.oferta).toLocaleString("pt-BR")}</strong> • Cliente: {av.cliente} • Vistoriador: {av.avaliador}
               </p>
             </div>
 

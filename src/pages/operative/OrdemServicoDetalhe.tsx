@@ -113,7 +113,7 @@ export default function OrdemServicoDetalhe() {
 
   const mudarStatus = async (novo: OsStatus) => {
     if (!os) return;
-    if (novo === "Cancelada" && !(await confirmDialog({ description: "Cancelar esta ordem de serviço?" }))) return;
+    if (novo === "Cancelada" && !(await confirmDialog({ title: "Cancelar ordem de serviço", description: "A OS fica com status Cancelada e continua no histórico.", confirmText: "Cancelar OS" }))) return;
     const extra: Record<string, any> = { status: novo };
     if (novo === "Concluída" && !os.data_conclusao) extra.data_conclusao = new Date().toISOString().slice(0, 10);
     if (novo === "Faturada" && totals.total <= 0) { toast.error("Adicione itens com valor antes de faturar."); return; }
@@ -154,7 +154,7 @@ export default function OrdemServicoDetalhe() {
 
   const excluir = async () => {
     if (!supabase || !os || os.status !== "Rascunho") return;
-    if (!(await confirmDialog({ description: "Excluir este rascunho de ordem de serviço?" }))) return;
+    if (!(await confirmDialog({ title: "Excluir rascunho", description: "Excluir este rascunho de ordem de serviço?", confirmText: "Excluir rascunho" }))) return;
     const { error } = await supabase.from("ordens_servico").delete().eq("id", os.id).eq("tenant_id", activeTenantId!);
     if (error) { toast.error("Não foi possível excluir."); return; }
     toast.success("Ordem de serviço excluída.");

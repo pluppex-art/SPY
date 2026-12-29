@@ -218,7 +218,7 @@ function Catalog() {
       }
     >
       <div className="space-y-6 pb-20">
-        {(f.varejoOn || maxDisp.disponivel) && (
+        {maxDisp.disponivel && (   // a origem só tem o que escolher quando a empresa tem a Max Data conectada
           <div className="flex items-center gap-2 text-xs">
             <span className="text-[var(--color-text-muted)] font-bold">Origem:</span>
             <select value={origem} onChange={(e) => setOrigem(e.target.value)} className="h-9 rounded-[var(--radius-control)] border border-[var(--color-border-default)] bg-transparent px-2 text-xs">
