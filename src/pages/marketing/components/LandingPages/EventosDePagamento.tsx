@@ -5,6 +5,7 @@ import { useData } from "../../../../contexts/DataContext";
 import { funilStageNames } from "../../../../lib/funnelIds";
 import { EVENTOS_PAGAMENTO, type ConteudoLP } from "../../../../lib/paginaLP";
 import { campoInput } from "../Formularios/CamposLista";
+import { AvisosRecebidos } from "../../../../components/herospark/AvisosRecebidos";
 
 const rotulo = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
 
@@ -32,6 +33,7 @@ export function EventosDePagamento({ idPagina, token, eventos, onToken, onEvento
           </button>
         </div>
       </div>
+      <AvisosRecebidos paginaId={idPagina} escuro />
       {EVENTOS_PAGAMENTO.map((ev) => {
         const r = eventos[ev.id];
         const f = lista.find((x) => x.id === r?.funilId);

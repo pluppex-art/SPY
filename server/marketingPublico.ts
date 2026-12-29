@@ -20,6 +20,7 @@ import { cronAutorizado } from "./cronAuth.js";
 import { distribuirLead } from "./rodizioLeads.js";
 import { cartaoDaPagina, LEITOR_DE_LINK } from "./cartaoDaPagina.js";
 import { chaveDoEndereco } from "../src/lib/slugLP.js";
+import { registrarAviso, registrarChaveInvalida } from "./avisosPagamento.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -273,23 +274,28 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       const { data: lp } = await db.from("marketing_landing_pages").select("id,tenant_id,name,conteudo").eq("id", id).is("deleted_at", null).maybeSingle();
       const conteudo = lp ? normalizarConteudoLP(lp.conteudo) : null;
       const dado = Buffer.from(String(req.query.token ?? "")), certo = Buffer.from(conteudo?.webhookToken ?? "");
-      if (!lp || !conteudo || !certo.length || dado.length !== certo.length || !timingSafeEqual(dado, certo)) return res.status(401).json({ error: "Chave inválida" });
+      if (!lp || !conteudo || !certo.length || dado.length !== certo.length || !timingSafeEqual(dado, certo)) {
+        if (lp) await registrarChaveInvalida(db, lp.tenant_id, id);
+        return res.status(401).json({ error: "Chave inválida" });
+      }
       const aviso = lerAvisoDePagamento(req.body);
-      if (!aviso.tipo) return res.json({ success: true, ignorado: "evento desconhecido" });
+      const ctx = { tenantId: lp.tenant_id, origem: "pagina" as const, paginaId: id, evento: aviso.bruto || null, email: aviso.email, telefone: aviso.telefone };
+      if (!aviso.tipo) { await registrarAviso(db, { ...ctx, resultado: "ignorado", detalhe: "Evento desconhecido: o tipo do aviso não foi reconhecido." }); return res.json({ success: true, ignorado: "evento desconhecido" }); }
       const regra = conteudo.eventos[aviso.tipo];
-      if (!regra) return res.json({ success: true, ignorado: "sem regra para este evento" });
-      if (!aviso.email && !aviso.telefone) return res.json({ success: true, ignorado: "sem contato" });
+      if (!regra) { await registrarAviso(db, { ...ctx, resultado: "ignorado", detalhe: `A página não tem regra para "${aviso.tipo}" (Eventos de pagamento).` }); return res.json({ success: true, ignorado: "sem regra para este evento" }); }
+      if (!aviso.email && !aviso.telefone) { await registrarAviso(db, { ...ctx, resultado: "ignorado", detalhe: "O aviso veio sem e-mail nem telefone do comprador." }); return res.json({ success: true, ignorado: "sem contato" }); }
       const chave = `pagamento_${id.slice(0, 8)}`;
       // Aviso atrasado de carrinho/Pix não puxa de volta quem já pagou.
       if (aviso.tipo === "abandonou" || aviso.tipo === "aguardando") {
         const l = await acharLead(db, lp.tenant_id, aviso.telefone, aviso.email);
-        if (l?.customFields && typeof l.customFields === "object" && (l.customFields as any)[chave] === "pagou") return res.json({ success: true, ignorado: "já pagou" });
+        if (l?.customFields && typeof l.customFields === "object" && (l.customFields as any)[chave] === "pagou") { await registrarAviso(db, { ...ctx, resultado: "ignorado", detalhe: "Esse comprador já está como pago." }); return res.json({ success: true, ignorado: "já pagou" }); }
       }
       const r = await moverLeadParaEtapa(db, lp.tenant_id, {
         name: aviso.nome, email: aviso.email, phone: aviso.telefone, source: `Landing page: ${lp.name}`, funil: { id: regra.funilId, etapa: regra.etapa },
         nota: `Pagamento (${lp.name}): ${aviso.tipo === "abandonou" ? "entrou no checkout e não pagou" : aviso.tipo === "aguardando" ? "gerou Pix/boleto e ainda não pagou" : aviso.tipo === "pagou" ? "pagou" : "reembolso/cancelamento"}${aviso.bruto ? ` [${aviso.bruto}]` : ""}.`,
         value: aviso.tipo === "pagou" ? aviso.valor : undefined, marcas: { [chave]: aviso.tipo },
       });
+      await registrarAviso(db, { ...ctx, resultado: r ? "lead movido" : "sem alteração", detalhe: r ? `Lead levado para a etapa ${regra.etapa + 1} do funil escolhido.` : "O lead já estava nessa etapa ou não foi possível movê-lo." });
       res.json({ success: true, movido: !!r });
     } catch (e: any) {
       console.error("[lp/webhook]", e?.message);
