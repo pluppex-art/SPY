@@ -11,6 +11,7 @@ import { FUNIS_DEFAULT } from "../settings/sections/crm/funisTypes";
 import { leadPorte } from "../../lib/porteDoLead";
 import { leadCity, cityKey, groupCities, CIDADES_EVENTO_KEY } from "../../lib/leadLocation";
 import { useSavedFunil } from "../../hooks/useSavedFunil";
+import { corrigirFunil, funilParaUrl } from "../../lib/funilEscolhido";
 import { normalizeText } from "../../lib/utils";
 import { supabase } from "../../lib/supabase";
 import { aoGanharNegocio } from "../../lib/implementationAutoStart";
@@ -75,7 +76,7 @@ export function usePipeline() {
   const isSdrEnabled  = sdrFunis.length > 0;
 
   // Funil escolhido: fica salvo neste aparelho (por empresa) e volta igual depois de recarregar a página (ver useSavedFunil).
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const funilParam = searchParams.get("funil");
   // `escolherFunil` (grava a escolha do usuário) usa o `salvarFunil` do useSavedFunil, chamado mais abaixo — de propósito DEPOIS
   // da correção automática, para a restauração do funil salvo rodar por último e não ser desfeita por ela.
@@ -86,6 +87,7 @@ export function usePipeline() {
   // Funil escolhido na sidebar (?funil=<id>) — vale se existir no pool atual.
   useEffect(() => {
     if (!funilParam) return;
+    if (funilParam === "__todos__") { escolherFunil("__todos__"); return; }
     const f = [...comercialFunis, ...sdrFunis].find((x) => x.id === funilParam);
     if (!f) return;
     setCurrentPipeline(f.tipo === "sdr_ia" ? "sdr" : "comercial");
@@ -96,11 +98,9 @@ export function usePipeline() {
   // "__todos__" nunca é "corrigido" de volta pra um funil específico, já que
   // não é (e não precisa ser) um id de funil real.
   useEffect(() => {
-    if (selectedFunilId === "__todos__") return;
     const pool = currentPipeline === "sdr" ? sdrFunis : comercialFunis;
-    if (pool.length > 0 && !pool.find((f) => f.id === selectedFunilId)) {
-      setSelectedFunilId(pool[0].id);
-    }
+    // Função de atualização: enxerga o funil que o efeito do ?funil= acabou de pedir neste mesmo instante.
+    setSelectedFunilId((atual) => corrigirFunil(atual, pool, [...comercialFunis, ...sdrFunis], funilParam));
   }, [currentPipeline, sdrFunis, comercialFunis]);
 
   // Restaura o funil salvo (por empresa, neste aparelho). Fica DEPOIS da correção acima: no mesmo instante em que os funis
@@ -117,6 +117,19 @@ export function usePipeline() {
     },
   );
   salvarFunilRef.current = salvarFunil;
+
+  // O endereço acompanha o funil mostrado (seletor de cima, funil restaurado), para a sidebar marcar o mesmo.
+  const funilAnteriorRef = useRef("");
+  useEffect(() => {
+    const anterior = funilAnteriorRef.current;
+    funilAnteriorRef.current = selectedFunilId;
+    // Lê o endereço atual (e não o do desenho) para não desfazer outra limpeza de parâmetro feita no mesmo instante.
+    const params = new URLSearchParams(window.location.search);
+    const id = funilParaUrl(selectedFunilId, anterior, params.get("funil"));
+    if (!id) return;
+    params.set("funil", id);
+    setSearchParams(params, { replace: true });
+  }, [selectedFunilId, searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wrapper that resets filters synchronously when switching pipelines
   const switchPipeline = (pipeline: "comercial" | "sdr") => {
