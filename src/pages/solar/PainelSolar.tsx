@@ -40,28 +40,42 @@ export default function PainelSolar() {
   useEffect(() => {
     if (!supabase || !activeTenantId) return;
     let cancelled = false;
-    supabase
-      .from("solar_analises")
-      .select("id,cliente,status,potencia_estimada_kwp,valor_proposta,distribuidora,created_at,data_conclusao")
-      .eq("tenant_id", activeTenantId)
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) { console.error("Erro ao carregar painel solar:", error.message); return; }
-        if (data) {
-          setRows(data.map((d: any): SolarRow => ({
-            id: d.id,
-            cliente: d.cliente,
-            status: d.status,
-            potenciaKwp: d.potencia_estimada_kwp != null ? Number(d.potencia_estimada_kwp) : undefined,
-            valorContrato: d.valor_proposta != null ? Number(d.valor_proposta) : undefined,
-            concessionaria: d.distribuidora || undefined,
-            created_at: d.created_at,
-            data: d.created_at ? new Date(d.created_at).toLocaleDateString("pt-BR") : undefined,
-            data_conclusao: d.data_conclusao,
-          })));
-        }
-      });
+    // O painel soma as duas telas que gravam trabalho solar: Análise de Fatura (solar_analises) e Projetos (solar_projetos).
+    // Os projetos usam outros nomes de etapa; aqui viram as etapas do funil do painel.
+    const ETAPA_DO_PROJETO: Record<string, string> = {
+      "Dimensionamento": "Análise Concluída", "Vistoria Concluída": "Visita Técnica", "Homologação": "Homologação",
+      "Instalação": "Instalação", "Conectado à Rede": "Concluído",
+    };
+    Promise.all([
+      supabase.from("solar_analises").select("id,cliente,status,potencia_estimada_kwp,valor_proposta,distribuidora,created_at,data_conclusao").eq("tenant_id", activeTenantId).order("created_at", { ascending: false }),
+      supabase.from("solar_projetos").select("id,cliente,status,potencia_kwp,valor_contrato,concessionaria,created_at").eq("tenant_id", activeTenantId).is("arquivado_em", null).order("created_at", { ascending: false }),
+    ]).then(([analises, projetos]) => {
+      if (cancelled) return;
+      if (analises.error) console.error("Erro ao carregar análises solares:", analises.error.message);
+      if (projetos.error) console.error("Erro ao carregar projetos solares:", projetos.error.message);
+      const dasAnalises = (analises.data || []).map((d: any): SolarRow => ({
+        id: d.id,
+        cliente: d.cliente,
+        status: d.status,
+        potenciaKwp: d.potencia_estimada_kwp != null ? Number(d.potencia_estimada_kwp) : undefined,
+        valorContrato: d.valor_proposta != null ? Number(d.valor_proposta) : undefined,
+        concessionaria: d.distribuidora || undefined,
+        created_at: d.created_at,
+        data: d.created_at ? new Date(d.created_at).toLocaleDateString("pt-BR") : undefined,
+        data_conclusao: d.data_conclusao,
+      }));
+      const dosProjetos = (projetos.data || []).map((d: any): SolarRow => ({
+        id: d.id,
+        cliente: d.cliente,
+        status: ETAPA_DO_PROJETO[d.status] || d.status,
+        potenciaKwp: d.potencia_kwp != null ? Number(d.potencia_kwp) : undefined,
+        valorContrato: d.valor_contrato != null ? Number(d.valor_contrato) : undefined,
+        concessionaria: d.concessionaria || undefined,
+        created_at: d.created_at,
+        data: d.created_at ? new Date(d.created_at).toLocaleDateString("pt-BR") : undefined,
+      }));
+      setRows([...dasAnalises, ...dosProjetos]);
+    });
     return () => { cancelled = true; };
   }, [activeTenantId]);
 

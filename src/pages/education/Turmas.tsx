@@ -127,15 +127,16 @@ export default function Turmas() {
       <NovaTurmaModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSubmit={(data) => {
-          addTurma({
+        onSubmit={async (data) => {
+          const salva = await (addTurma as any)({
             id: Math.random().toString(36).substring(2, 9),
             nome: data.nome, curso: data.curso,
             professor: data.professor || "Não definido",
             vagas: parseInt(data.vagas) || cfgTurmas.vagasPadrao,
-            shift: data.shift, data_inicio: data.data_inicio,
+            shift: data.shift, data_inicio: data.data_inicio || null, // data em branco vai como vazio (null), não como texto "" que o banco recusa
             status: "Planejamento", progress: 0,
           });
+          if (!salva) return; // o aviso do erro já apareceu; não anuncia turma que não existe
           toast.success("Turma criada com sucesso!");
           setIsModalOpen(false);
         }}
