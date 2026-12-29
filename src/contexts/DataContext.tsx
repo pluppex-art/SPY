@@ -1,4 +1,5 @@
 import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
+import { leadTemPropostaQueConta as leadTemPropostaQueContaRegra } from "../lib/propostaRegras";
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { acharDuplicado } from "../lib/clientesDuplicados";
@@ -1059,6 +1060,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // somar o valor dela inflava o lead.
       .filter((p: any) => p.lead_id === leadId && !['Recusada', 'Rascunho', 'Cancelada'].includes(p.status))
       .reduce((sum: number, p: any) => sum + (Number(p.valor) || 0), 0);
+
+  // O lead só passa a ter o valor "das propostas" quando existe ao menos uma proposta que conta (não rascunho,
+  // recusada nem cancelada). Antes disso vale o valor que o vendedor digitou: salvar um rascunho não pode zerá-lo.
+  const leadTemPropostaQueConta = leadTemPropostaQueContaRegra;
 
   // Persistence & Supabase Synchronization
   //
@@ -3019,7 +3024,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const snapshot = [...proposalsRef.current.filter((p: any) => p.id !== proposalId), stampedProposal];
       const totalValue = sumProposalsValueForLead(payload.leadId, snapshot);
       await updateLead(payload.leadId, {
-        value: totalValue,
+        ...(leadTemPropostaQueConta(payload.leadId, snapshot) ? { value: totalValue } : {}),
         ...(mergedProductIds.length > 0 ? { productIds: mergedProductIds } : {}),
       });
       // Proposta comercial: o cliente (vinculado ao lead ou de mesmo nome na base) recebe o Setor de Atuação do lead.
@@ -3237,7 +3242,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (leadId) {
         const snapshot = proposalsRef.current.map((p: any) => p.id === id ? { ...p, valor: updates.valor } : p);
         const totalValue = sumProposalsValueForLead(leadId, snapshot);
-        await updateLead(leadId, { value: totalValue });
+        if (leadTemPropostaQueConta(leadId, snapshot)) await updateLead(leadId, { value: totalValue });
       }
     }
   };

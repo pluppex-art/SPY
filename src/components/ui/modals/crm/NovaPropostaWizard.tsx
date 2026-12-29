@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { formaPagamentoPadrao, faltaCobrarNoPagamento } from "../../../../lib/propostaRegras";
 import { formatBRL, lerValor } from "../../../../lib/dinheiro";
 import {
   X, Check, Building2, Target, ListChecks, Calendar, CreditCard,
@@ -161,6 +162,8 @@ export function NovaPropostaWizard({
 
   // ── Etapa 5: Pagamento ──────────────────────────────────────────────────────
   const [formaPagamento, setFormaPagamento] = useState<"unico" | "entrada_recorrencia" | "recorrencia">("entrada_recorrencia");
+  // Se o vendedor já escolheu a forma de pagamento, o padrão automático (abaixo) não mexe mais.
+  const [formaEscolhida, setFormaEscolhida] = useState(false);
   const [metodosPagamento, setMetodosPagamento] = useState<string[]>(["Boleto bancário", "PIX", "Transferência bancária"]);
   const [entradaAuto, setEntradaAuto] = useState(true);
   const [entradaPercentInput, setEntradaPercentInput] = useState("26.8");
@@ -249,6 +252,7 @@ export function NovaPropostaWizard({
     setCondicoesAdicionais(["Treinamento incluso", "Relatórios mensais", "Suporte prioritário"]);
 
     setFormaPagamento("entrada_recorrencia");
+    setFormaEscolhida(false);
     setMetodosPagamento(["Boleto bancário", "PIX", "Transferência bancária"]);
     setEntradaAuto(true);
     setEntradaPercentInput("26.8");
@@ -282,7 +286,7 @@ export function NovaPropostaWizard({
       }
       const pg = existingProposal.pagamento;
       if (pg) {
-        if (pg.formaPagamento) setFormaPagamento(pg.formaPagamento);
+        if (pg.formaPagamento) { setFormaPagamento(pg.formaPagamento); setFormaEscolhida(true); }
         if (Array.isArray(pg.metodos)) setMetodosPagamento(pg.metodos);
         if (typeof pg.valorEntrada === "number") { setEntradaAuto(false); setEntradaValorInput(String(pg.valorEntrada)); }
         if (pg.dataVencimentoEntrada) setDataVencimentoEntrada(pg.dataVencimentoEntrada);
@@ -358,6 +362,17 @@ export function NovaPropostaWizard({
   const valorProposta = recurringTotal > 0
     ? Math.max(0, recurringTotal - descontoCalc)
     : totalProposta;
+
+  // Padrão da forma de pagamento: sem item recorrente, "Entrada + recorrência" cobraria só a entrada
+  // (a parcela mensal é a soma dos itens recorrentes), então o padrão é "Pagamento único".
+  // Só vale enquanto o vendedor não escolheu a forma e a proposta é nova.
+  useEffect(() => {
+    if (formaEscolhida || existingProposal || items.length === 0) return;
+    setFormaPagamento(formaPagamentoPadrao(recurringTotal));
+  }, [recurringTotal, items.length, formaEscolhida, existingProposal]);
+  const escolherFormaPagamento = (f: "unico" | "entrada_recorrencia" | "recorrencia") => { setFormaEscolhida(true); setFormaPagamento(f); };
+  // O que o plano de pagamento escolhido deixa de cobrar do total da proposta (0 quando fecha certo).
+  const faltaCobrar = faltaCobrarNoPagamento(formaPagamento, recurringTotal, totalProposta, totalEmNMeses);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -672,7 +687,7 @@ export function NovaPropostaWizard({
           )}
           {step === 4 && (
             <StepPagamento
-              formaPagamento={formaPagamento} setFormaPagamento={setFormaPagamento}
+              formaPagamento={formaPagamento} setFormaPagamento={escolherFormaPagamento} faltaCobrar={faltaCobrar}
               metodosPagamento={metodosPagamento} toggleMetodo={toggleMetodo}
               entradaAuto={entradaAuto} setEntradaAuto={setEntradaAuto}
               entradaPercentInput={entradaPercentInput} setEntradaPercentInput={setEntradaPercentInput}
@@ -1132,7 +1147,7 @@ function StepPagamento(props: any) {
     diaFixoVencimento, setDiaFixoVencimento, diaDoMes, setDiaDoMes,
     descontoTipo, setDescontoTipo, descontoValor, setDescontoValor,
     observacoesPagamento, setObservacoesPagamento,
-    totalProposta, descontoCalc, primeiroCiclo, totalEmNMeses, formatCurrency,
+    totalProposta, descontoCalc, primeiroCiclo, totalEmNMeses, formatCurrency, faltaCobrar,
   } = props;
 
   const formaOptions = [
@@ -1162,6 +1177,13 @@ function StepPagamento(props: any) {
             ))}
           </div>
         </SectionCard>
+
+        {faltaCobrar > 0.009 && (
+          <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] font-semibold text-[var(--color-text-primary)]">
+            Esta forma de pagamento não fecha o valor da proposta: {formatCurrency(faltaCobrar)} ficam sem cobrança, porque não há item recorrente para gerar as parcelas.
+            Use "Pagamento único" ou marque um item como recorrente.
+          </div>
+        )}
 
         <SectionCard icon={FileText} title="Métodos de pagamento" desc="Selecione os métodos aceitos.">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
