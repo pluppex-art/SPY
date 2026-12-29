@@ -735,9 +735,9 @@ export function registerEmailCampaignRoutes(app: Express, { requireUser, resolve
     }
     let sequencias: any = null;
     try { await inscreverAutomaticos(supabaseService); } catch (e: any) { console.warn("[sequências auto]", e?.message); }
-    // Sequências só em horário comercial ampliado (8h às 20h de Brasília): com a rotina frequente, não saem de madrugada.
+    // Sequências só em horário comercial ampliado (8h às 20h de Brasília); só o que é marcado em minutos sai a qualquer hora.
     const horaBR = (new Date().getUTCHours() + 21) % 24;
-    if (horaBR >= 8 && horaBR < 20) try { sequencias = await processarSequencias(supabaseService, (process.env.PUBLIC_APP_URL || `https://${req.get("host")}`).replace(/\/+$/, ""), { cotaRestante, tenantNameOf }, { orcamentoMs: Math.max(5_000, 50_000 - (Date.now() - inicio)) }); } catch (e: any) { console.warn("[sequências cron]", e?.message); }
+    try { sequencias = await processarSequencias(supabaseService, (process.env.PUBLIC_APP_URL || `https://${req.get("host")}`).replace(/\/+$/, ""), { cotaRestante, tenantNameOf }, { orcamentoMs: Math.max(5_000, 50_000 - (Date.now() - inicio)), foraDoHorario: horaBR < 8 || horaBR >= 20 }); } catch (e: any) { console.warn("[sequências cron]", e?.message); }
     res.json({ campanhas: (campanhas || []).length, lotes, sequencias });
   });
 
