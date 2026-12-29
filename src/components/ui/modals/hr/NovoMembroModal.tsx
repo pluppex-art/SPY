@@ -100,7 +100,7 @@ export function NovoMembroModal({
   }, [isOpen, initialValue]);
 
   const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
-  const senhaFraca = modoAcesso === "senha" && senha.length > 0 && senha.length < 6;
+  const senhaFraca = modoAcesso === "senha" && senha.length > 0 && senha.length < 8;
   const senhaDiverge = modoAcesso === "senha" && senha.length > 0 && senha !== confirmaSenha;
   // Palavra + números ("luminar123", "empresa2026"): o Auth costuma recusar por constar em listas de senhas vazadas. Só um aviso — não bloqueia.
   const senhaProvavelmenteComum = modoAcesso === "senha" && !senhaFraca && /^[A-Za-z]+\d{1,6}$/.test(senha);
@@ -115,7 +115,7 @@ export function NovoMembroModal({
   const erros = {
     nome: !nome.trim() ? "Informe o nome." : "",
     email: !email.trim() ? "Informe o e-mail." : !emailOk ? "E-mail inválido." : "",
-    senha: senhaFraca ? "Mínimo de 6 caracteres." : "",
+    senha: senhaFraca ? "Mínimo de 8 caracteres." : "",
     confirma: senhaDiverge ? "As senhas não coincidem." : "",
   };
   const temErro = Object.values(erros).some(Boolean);

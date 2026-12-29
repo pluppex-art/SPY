@@ -149,9 +149,14 @@ export function ProductsSection({
     const hasProposal = (proposals || []).some((p: any) => p.lead_id === leadId) || (isLeadWon(currentLead?.status) && parseCurrencyBR(currentLead?.value) > 0);
     const interestValue = next.reduce(
       (sum, id) => sum + (Number(availableProducts.find((p) => p.id === id)?.price ?? (id === productId ? precoExtra : 0)) || 0), 0);
+    // Valor digitado à mão (R$ 5.000 estimado) não é trocado pelo preço de tabela: só acompanha os produtos quando o valor
+    // está zerado ou ainda é exatamente a soma dos produtos que já estavam marcados.
+    const valorAtual = parseCurrencyBR(currentLead?.value) || 0;
+    const somaAnterior = interesseIds.reduce((sum, id) => sum + (Number(availableProducts.find((p) => p.id === id)?.price) || 0), 0);
+    const valorEraDosProdutos = valorAtual === 0 || Math.abs(valorAtual - somaAnterior) < 0.01;
     updateLead(leadId, {
       customFields: { ...(currentLead?.customFields || {}), produtosInteresseIds: next },
-      ...(hasProposal ? {} : { value: interestValue }),
+      ...(hasProposal || !valorEraDosProdutos ? {} : { value: interestValue }),
     });
   };
   // Produto da Max Data (tabela própria, 150 mil linhas): ao marcar como interesse, ele é "promovido" uma única vez

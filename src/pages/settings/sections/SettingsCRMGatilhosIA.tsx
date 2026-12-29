@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "../../../components/ui/card";
 import { PageContainer } from "../../../components/PageContainer";
 import { useIAOverview } from "../../../hooks/useIAOverview";
@@ -18,15 +18,25 @@ const DEFAULT_SDR_STAGES: Record<string, string> = {
 };
 
 export function ConfigCRMGatilhosIA() {
-  const { leadScoreTriggers, setLeadScoreTriggers } = useData();
+  const { leadScoreTriggers, setLeadScoreTriggers, funis } = useData() as any;
   const { data: ia } = useIAOverview();
 
   const [condition, setCondition] = useState<"greater" | "less">("greater");
   const [scoreThreshold, setScoreThreshold] = useState<number>(75);
-  const [targetStageId, setTargetStageId] = useState<string>("sdr-1");
+  // Etapas de destino = as dos funis ativos da empresa (id "<funil>-<posição>", o mesmo que o lead guarda). Sem funil gravado, ficam as etapas padrão.
+  const etapasDestino = useMemo(() => {
+    const lista: Array<[string, string]> = [];
+    for (const f of ((funis as any[]) || []).filter((x) => x?.ativo !== false)) {
+      (f.etapas || []).forEach((nome: string, i: number) => lista.push([`${f.id}-${i}`, (funis as any[]).length > 1 ? `${f.nome} · ${nome}` : nome]));
+    }
+    return lista.length > 0 ? lista : Object.entries(DEFAULT_SDR_STAGES);
+  }, [funis]);
+  const [targetStageId, setTargetStageId] = useState<string>("");
+  const targetStageEscolhida = targetStageId || etapasDestino[0]?.[0] || "";
   const [autoMessage, setAutoMessage] = useState(false);
 
   const handleAddTrigger = () => {
+    const targetStageId = targetStageEscolhida;
     if (!targetStageId) {
       toast.error("Selecione a etapa de destino.");
       return;
@@ -69,8 +79,8 @@ export function ConfigCRMGatilhosIA() {
               </select>
               <input aria-label="Nota de 0 a 100" type="number" min="0" max="100" value={scoreThreshold} onChange={(e) => setScoreThreshold(Number(e.target.value))} className={`${campo} w-20`} />
               <span>mover para</span>
-              <select aria-label="Etapa de destino" value={targetStageId} onChange={(e) => setTargetStageId(e.target.value)} className={campo}>
-                {Object.entries(DEFAULT_SDR_STAGES).map(([id, label]) => (<option key={id} value={id}>{label}</option>))}
+              <select aria-label="Etapa de destino" value={targetStageId || etapasDestino[0]?.[0] || ""} onChange={(e) => setTargetStageId(e.target.value)} className={campo}>
+                {etapasDestino.map(([id, label]) => (<option key={id} value={id}>{label}</option>))}
               </select>
               <Button onClick={handleAddTrigger} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Adicionar regra</Button>
             </div>
@@ -80,7 +90,7 @@ export function ConfigCRMGatilhosIA() {
               <div key={trigger.id} className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
                 <span>
                   Nota <strong>{trigger.condition === "greater" ? "maior ou igual a" : "menor ou igual a"} {trigger.scoreThreshold}</strong> vai para{" "}
-                  <strong className="text-[var(--color-primary-blue)]">{DEFAULT_SDR_STAGES[trigger.targetStageId] || trigger.targetStageId}</strong>
+                  <strong className="text-[var(--color-primary-blue)]">{etapasDestino.find(([id]) => id === trigger.targetStageId)?.[1] || DEFAULT_SDR_STAGES[trigger.targetStageId] || trigger.targetStageId}</strong>
                 </span>
                 <Button variant="ghost" size="xs" onClick={() => handleDelete(trigger.id)} className="text-danger hover:bg-danger/10 shrink-0">Remover</Button>
               </div>
