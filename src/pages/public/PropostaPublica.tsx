@@ -162,6 +162,11 @@ export default function PropostaPublica() {
 
   return (
     <div className="min-h-dvh font-sans selection:bg-blue-600 selection:text-white pb-20 bg-[var(--color-surface)] text-[var(--color-text-primary)]">
+      {proposta.status === "Rascunho" && (
+        <div role="status" className="bg-amber-100 text-amber-900 text-xs font-bold text-center px-4 py-2">
+          Esta proposta ainda é um rascunho: valores e condições podem mudar antes do envio final.
+        </div>
+      )}
       {/* ── TOP NAV INSTITUCIONAL (COM BRANDING DO TENANT) ── */}
       <header className="sticky top-0 z-30 backdrop-blur-md border-b border-[var(--color-border-default)] bg-[var(--color-surface-elevated)]/90 shadow-xs px-4 sm:px-8 py-3.5">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">

@@ -26,9 +26,9 @@ export function ProdutosAICombo() {
     const subtotal = topProducts.reduce((acc, p) => acc + p.price, 0);
     const discount = subtotal * COMBO_DISCOUNT;
     const comboPrice = subtotal - discount;
-    const combinedMargin = subtotal > 0
-      ? topProducts.reduce((acc, p) => acc + p.margin * p.price, 0) / subtotal
-      : 0;
+    // Margem real do combo: o custo é o mesmo e o preço cai com o desconto, então a margem é menor que a média dos produtos.
+    const custoTotal = topProducts.reduce((acc, p) => acc + p.price * (1 - p.margin / 100), 0);
+    const combinedMargin = comboPrice > 0 ? ((comboPrice - custoTotal) / comboPrice) * 100 : 0;
 
     return { products: topProducts, subtotal, discount, comboPrice, combinedMargin };
   }, [products]);
@@ -112,7 +112,7 @@ export function ProdutosAICombo() {
 
         <div className="bg-[var(--color-surface)] border border-[var(--color-border-subtle)] p-3 rounded-xl flex items-center justify-between">
           <div>
-            <span className="text-[9px] text-amber-400 font-bold block uppercase tracking-wide">Média Margem Líquida</span>
+            <span className="text-[9px] text-amber-400 font-bold block uppercase tracking-wide">Margem líquida com o desconto</span>
             <p className="text-xs font-bold text-[var(--color-text-primary)] mt-0.5">Rentabilidade Combinada</p>
           </div>
           <span className="text-xs font-bold text-[var(--color-text-primary)] font-mono mt-0.5">

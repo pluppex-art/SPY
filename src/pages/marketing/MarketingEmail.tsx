@@ -120,7 +120,7 @@ export default function MarketingEmail() {
   const [canais, setCanais] = useState<string[]>([]);
   const [campanhas, setCampanhas] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
-  const [inclLeads, setInclLeads] = useState(true);
+  const [inclLeads, setInclLeads] = useState(false);
   const [inclClientes, setInclClientes] = useState(false);
   const [inclContatos, setInclContatos] = useState(false);
   const [inclEquipe, setInclEquipe] = useState(false);
@@ -205,7 +205,7 @@ export default function MarketingEmail() {
   const limparFormulario = () => {
     setEditando(null); setName(""); setSubject(""); setSubjectB(""); setBody(""); setBodyHtml(""); setFormato("modelo"); setCartoes(cartoesIniciais()); setLogoNo(conteudoVazio().logo); setModeloId(""); setNomeDoModelo(null); setAgendarPara(""); setAgendarHora("09:00"); setRastrear(true);
     setSources([]); setStatuses([]); setCanais([]); setCampanhas([]); setManual([]); setDoRadar([]); setManualText(""); setFileName(""); setExcluir([]); setShowList(false); setPreview(null);
-    setInclLeads(true); setInclClientes(false); setInclContatos(false); setInclEquipe(false);
+    setInclLeads(false); setInclClientes(false); setInclContatos(false); setInclEquipe(false);
   };
   const novaCampanha = () => { if (editando) limparFormulario(); setOpen(true); };
   const fecharFormulario = () => { setOpen(false); if (editando) limparFormulario(); };
