@@ -177,7 +177,7 @@ export default function ComprasVarejo() {
   }, [activeTenantId]);
 
   const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState("Emitida / Aguardando Fornecedor");
+  const [filterStatus, setFilterStatus] = useState(""); // abre mostrando todas as compras; o filtro por status é escolha de quem usa
   const [filterFornecedor, setFilterFornecedor] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const periodo = usePeriodoIndicadores("data de emissão da ordem");
