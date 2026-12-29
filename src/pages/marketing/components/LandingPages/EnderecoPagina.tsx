@@ -16,6 +16,7 @@ export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, on
 }) {
   const [estado, setEstado] = useState<EstadoEndereco>("vazio");
   const [motivo, setMotivo] = useState("");
+  const [ativo, setAtivo] = useState<boolean | null>(null);
   const { activeTenantId } = useAuth();
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, on
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error);
         if (j.empresa) onEmpresa(j.empresa);
+        setAtivo(typeof j.ativo === "boolean" ? j.ativo : null);
         if (slug) { setEstado(j.livre ? "livre" : "ocupado"); setMotivo(j.motivo || ""); } else setMotivo("");
       } catch { setEstado("invalido"); setMotivo("Não foi possível conferir agora."); }
     }, 350);
@@ -44,7 +46,12 @@ export function EnderecoPagina({ slug, setSlug, idPagina, empresa, onEmpresa, on
         {estado === "livre" && <CheckCircle2 className="w-4 h-4 text-emerald-500" aria-label="Livre" />}
         {(estado === "ocupado" || estado === "invalido") && <XCircle className="w-4 h-4 text-rose-500" aria-label="Indisponível" />}
       </div>
-      <p className="text-[11px] text-slate-500 mt-1">{motivo || (slug ? "Fica no ar sozinho, sem você configurar nada." : "Deixe vazio para usar só o link padrão do sistema.")}</p>
+      <p className="text-[11px] text-slate-500 mt-1">{motivo || (slug ? (ativo === false ? "" : "Endereço livre.") : "Deixe vazio para usar só o link padrão do sistema.")}</p>
+      {slug && ativo === false && (
+        <p className="text-[11px] text-amber-600 mt-1" role="status">
+          Este endereço ainda não está ativado para a sua empresa (falta liberar o domínio no provedor). Enquanto isso, divulgue o link padrão do sistema: {window.location.host}/p/{idPagina || "(aparece depois de salvar)"}.
+        </p>
+      )}
     </div>
   );
 }
