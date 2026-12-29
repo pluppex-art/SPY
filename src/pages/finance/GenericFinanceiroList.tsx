@@ -535,6 +535,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
       title: "Estornar pagamento",
       description: `Estornar "${item.description}"? Será criado um lançamento oposto de ${formatCurrency(Number(item.value) || 0)} ligado a este pagamento. O pagamento original permanece no histórico.`,
       confirmText: "Estornar",
+      variant: "success",
     }))) return;
     if (await estornarFinanceEntry(item.id)) setTimeout(refetchEntries, 300);
   };
@@ -595,6 +596,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
       title: "Alterar status do lançamento",
       description: `Confirmar alteração de status de "${editingItem.description}" para "${editStatus}"?`,
       confirmText: "Confirmar",
+      variant: "success",
     }))) {
       return;
     }
