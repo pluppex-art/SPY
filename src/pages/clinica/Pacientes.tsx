@@ -209,7 +209,7 @@ export default function Pacientes() {
 
   const handleSave = async (form: any) => {
     if (!supabase || !activeTenantId) { toast.error("Não foi possível conectar ao servidor."); return; }
-    const { data, error } = await supabase.from("pacientes").insert({ ...form, tenant_id: activeTenantId }).select().maybeSingle();
+    const { data, error } = await supabase.from("pacientes").insert({ ...form, data_nascimento: form.data_nascimento || null, tenant_id: activeTenantId }).select().maybeSingle();
     if (error) { toast.error(`Erro ao cadastrar paciente: ${friendlyError(error)}`); return; }
     if (data) setPacientes(prev => [rowToPaciente(data), ...prev]);
     toast.success("Paciente cadastrado com sucesso!");
@@ -217,7 +217,7 @@ export default function Pacientes() {
 
   const handleEdit = async (form: any) => {
     if (!editPaciente || !supabase) return;
-    const { error } = await supabase.from("pacientes").update(form).eq("id", editPaciente.id);
+    const { error } = await supabase.from("pacientes").update({ ...form, data_nascimento: form.data_nascimento || null }).eq("id", editPaciente.id);
     if (error) { toast.error(`Erro ao atualizar paciente: ${friendlyError(error)}`); return; }
     setPacientes(prev => prev.map(p => p.id === editPaciente.id ? { ...p, ...form } : p));
     toast.success("Paciente atualizado.");
