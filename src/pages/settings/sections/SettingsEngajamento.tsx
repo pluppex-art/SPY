@@ -10,14 +10,13 @@ import { useData } from "../../../contexts/DataContext";
 import { HelpTip } from "../../../components/ui/help-tip";
 const ENGAJAMENTO_MODELOS_KEY = "engajamento_modelos_mensagem";
 const BUSINESS_DASHBOARD_KPIS_KEY = "business_dashboard_kpis";
-// Contadores de disparo abaixo ("1.240 disparos" etc.) são apenas exemplos
-// ilustrativos dos modelos padrão — ainda não existe rastreamento real de
-// envios por modelo; um modelo novo sempre nasce com "0 disparos".
+// Ainda não existe rastreamento real de envios por modelo: todo modelo, inclusive os padrão,
+// começa com "0 disparos" (nada de número de exemplo em empresa nova).
 const DEFAULT_TEMPLATES = [
-  { id: '1', nome: 'Apresentação Comercial Inicial', tipo: 'WhatsApp', conteudo: '', uso: '1.240 disparos' },
-  { id: '2', nome: 'Recuperação de Lead Inativo (7 dias)', tipo: 'E-mail', conteudo: '', uso: '450 disparos' },
-  { id: '3', nome: 'Confirmação de Reunião com Closer', tipo: 'WhatsApp', conteudo: '', uso: '890 disparos' },
-  { id: '4', nome: 'Cobrança Prévia de Fatura', tipo: 'SMS', conteudo: '', uso: '120 disparos' },
+  { id: '1', nome: 'Apresentação Comercial Inicial', tipo: 'WhatsApp', conteudo: '', uso: '0 disparos' },
+  { id: '2', nome: 'Recuperação de Lead Inativo (7 dias)', tipo: 'E-mail', conteudo: '', uso: '0 disparos' },
+  { id: '3', nome: 'Confirmação de Reunião com Closer', tipo: 'WhatsApp', conteudo: '', uso: '0 disparos' },
+  { id: '4', nome: 'Cobrança Prévia de Fatura', tipo: 'SMS', conteudo: '', uso: '0 disparos' },
 ];
 
 export function ConfigEngajamentoModelos() {

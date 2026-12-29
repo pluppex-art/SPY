@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { friendlyError } from "../../lib/friendlyError";
 import { Card } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -78,6 +78,7 @@ export default function ConfigEmpresaDados() {
     if (saved) { setEmpresa(saved); setHydrated(true); }
   }, [appSettings, hydrated]);
 
+  const autoPreenchido = useRef<Record<string, string>>({});
   const [cnpjStatus, setCnpjStatus] = useState<{ status: CnpjStatus; message?: string }>({ status: "idle" });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -102,17 +103,26 @@ export default function ConfigEmpresaDados() {
               data.cep ? `CEP ${data.cep}` : "",
             ].filter(Boolean);
 
+            // Só preenche o que está vazio ou o que a consulta anterior preencheu: nunca apaga o que a pessoa digitou.
+            const veioDaReceita = autoPreenchido.current;
+            const escolher = (campo: keyof EmpresaDados, novo: string | undefined) => {
+              const atual = String(prev[campo] ?? "");
+              const pode = !atual.trim() || atual === veioDaReceita[campo];
+              const valor = pode && novo ? novo : atual;
+              if (pode && novo) veioDaReceita[campo] = novo;
+              return valor;
+            };
             const next = {
               ...prev,
-              razaoSocial: data.razao_social || prev.razaoSocial,
-              nomeFantasia: data.nome_fantasia || data.razao_social || prev.nomeFantasia,
-              emailContato: data.email || prev.emailContato,
-              telefoneContato: data.ddd_telefone_1 || prev.telefoneContato,
-              endereco: parts.length ? parts.join(", ") : prev.endereco,
+              razaoSocial: escolher("razaoSocial", data.razao_social),
+              nomeFantasia: escolher("nomeFantasia", data.nome_fantasia || data.razao_social),
+              emailContato: escolher("emailContato", data.email),
+              telefoneContato: escolher("telefoneContato", data.ddd_telefone_1),
+              endereco: escolher("endereco", parts.length ? parts.join(", ") : undefined),
             };
             return next;
           });
-          toast.success("Dados sincronizados com a Receita Federal!");
+          toast.success("Receita Federal conferida: preenchi só os campos vazios, o que você digitou foi mantido.");
         } else {
           const err = await resp.json().catch(() => ({}));
           setCnpjStatus({ status: "invalid", message: err.message || "CNPJ não encontrado." });
