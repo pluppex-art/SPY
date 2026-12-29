@@ -25,3 +25,15 @@ export function faltaCobrarNoPagamento(
 export function leadTemPropostaQueConta(leadId: string, propostas: Array<{ lead_id?: string | null; status?: string }>): boolean {
   return propostas.some((p) => p.lead_id === leadId && !STATUS_QUE_NAO_CONTAM.includes(String(p.status)));
 }
+
+/**
+ * Valor gravado em `proposals.valor`. Com item recorrente é a mensalidade, e o resto do sistema mede o desconto da
+ * proposta comparando essa mensalidade com a dos itens (e aplica a mesma proporção em todos os itens). Por isso o
+ * desconto geral entra na mensalidade na mesma proporção que vale para o total: abater o desconto inteiro só da
+ * mensalidade (R$ 197 − R$ 10) encolhia também os itens pontuais (R$ 944 virava R$ 896,08).
+ */
+export function valorGravadoDaProposta(recurringTotal: number, totalProposta: number, subtotal: number): number {
+  if (recurringTotal <= 0) return totalProposta;
+  const proporcao = subtotal > 0 ? Math.min(1, Math.max(0, totalProposta / subtotal)) : 1;
+  return recurringTotal * proporcao;
+}

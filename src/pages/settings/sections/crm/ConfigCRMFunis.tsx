@@ -77,7 +77,12 @@ export function ConfigCRMFunis() {
       const realId = await resolverId(f.id);
       await updateFunil(realId, { ...funilWithConfigs, id: realId });
     }
-    else await addFunil(funilWithConfigs);
+    else {
+      // Empresa que ainda só via os funis padrão na tela: o primeiro funil novo gravaria só ele e os padrões (onde os leads
+      // já estão) sumiriam do Kanban. Grava os padrões antes, como já acontece quando se edita um deles.
+      if (dbFunis.length === 0) await resolverId(FUNIS_DEFAULT[0].id);
+      await addFunil(funilWithConfigs);
+    }
     toast.success(existing ? `Funil "${f.nome}" atualizado!` : `Funil "${f.nome}" criado!`);
     setEditingFunil(null);
   };

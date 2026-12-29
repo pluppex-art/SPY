@@ -1,5 +1,6 @@
 import { setUnidadeMax, type UnidadeMax } from "../lib/unidadeMaxdata";
 import { leadTemPropostaQueConta as leadTemPropostaQueContaRegra } from "../lib/propostaRegras";
+import { idClienteDoLead } from "../lib/clienteDoLead";
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { findDuplicateLead, fillEmptyLeadFields } from "../lib/leadDedupe";
 import { acharDuplicado } from "../lib/clientesDuplicados";
@@ -2023,13 +2024,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           // Vendedor restrito vira dono do cliente que fechou; admin/gestor deixa sem dono (base compartilhada).
           seller_id: isSellerRestricted(user, cargos) ? user?.id ?? null : null,
         };
-        const { data: inserted, error } = await supabase.from('clientes').insert(newClient).select().maybeSingle();
+        // Id fixo por lead: se outra aba/pessoa criou o cliente deste lead no mesmo instante, o banco recusa o repetido (23505) e usamos o que já existe.
+        let { data: inserted, error } = await supabase.from('clientes').insert({ ...newClient, id: await idClienteDoLead(lead.id) }).select().maybeSingle();
+        if (error && (error as any).code === '23505') {
+          const r = await supabase.from('clientes').select('*').eq('id', await idClienteDoLead(lead.id)).maybeSingle();
+          if (r.data) { inserted = r.data; error = null; existing = r.data; }
+        }
         if (error) { console.error("Erro ao criar cliente a partir do lead ganho:", error.message); return; }
         if (inserted) {
           clientId = inserted.id;
           clientName = inserted.name;
-          clienteBaseRef.current = [inserted, ...clienteBaseRef.current];
-          setClienteBase(prev => [inserted, ...prev]);
+          clienteBaseRef.current = [inserted, ...clienteBaseRef.current.filter((c: any) => c.id !== inserted.id)];
+          setClienteBase(prev => [inserted, ...prev.filter((c: any) => c.id !== inserted.id)]);
         }
       }
 

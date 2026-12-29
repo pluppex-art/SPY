@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { formaPagamentoPadrao, faltaCobrarNoPagamento } from "../../../../lib/propostaRegras";
+import { formaPagamentoPadrao, faltaCobrarNoPagamento, valorGravadoDaProposta } from "../../../../lib/propostaRegras";
 import { formatBRL, lerValor } from "../../../../lib/dinheiro";
 import {
   X, Check, Building2, Target, ListChecks, Calendar, CreditCard,
@@ -359,9 +359,7 @@ export function NovaPropostaWizard({
   const mesesContrato = Math.max(1, Number(prazoContratoMeses) || 1);
   // Valor da proposta: recorrente guarda a MENSALIDADE (R$ 1.500 = R$ 1.500 todo
   // mês), nunca o total do contrato; sem item recorrente, é o total da venda.
-  const valorProposta = recurringTotal > 0
-    ? Math.max(0, recurringTotal - descontoCalc)
-    : totalProposta;
+  const valorProposta = valorGravadoDaProposta(recurringTotal, totalProposta, subtotal);
 
   // Padrão da forma de pagamento: sem item recorrente, "Entrada + recorrência" cobraria só a entrada
   // (a parcela mensal é a soma dos itens recorrentes), então o padrão é "Pagamento único".

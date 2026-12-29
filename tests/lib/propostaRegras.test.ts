@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { faltaCobrarNoPagamento, formaPagamentoPadrao, leadTemPropostaQueConta } from "../../src/lib/propostaRegras.js";
+import { faltaCobrarNoPagamento, formaPagamentoPadrao, leadTemPropostaQueConta, valorGravadoDaProposta } from "../../src/lib/propostaRegras.js";
 
 test("sem item recorrente o padrão é pagamento único", () => {
   assert.equal(formaPagamentoPadrao(0), "unico");
@@ -22,4 +22,16 @@ test("rascunho não conta como proposta; enviada conta", () => {
   assert.equal(leadTemPropostaQueConta("L1", [{ lead_id: "L1", status: "Rascunho" }]), false);
   assert.equal(leadTemPropostaQueConta("L1", [{ lead_id: "L1", status: "Cancelada" }, { lead_id: "L2", status: "Enviada" }]), false);
   assert.equal(leadTemPropostaQueConta("L1", [{ lead_id: "L1", status: "Rascunho" }, { lead_id: "L1", status: "Enviada" }]), true);
+});
+
+test("desconto geral entra na mensalidade na mesma proporção do total (caso R$ 944 + R$ 197/mês − R$ 10)", () => {
+  const gravado = valorGravadoDaProposta(197, 1131, 1141);
+  // Reaplicando a proporção gravada/mensalidade em todos os itens, o total volta a R$ 1.131.
+  const proporcao = gravado / 197;
+  assert.ok(Math.abs((944 + 197) * proporcao - 1131) < 0.01);
+  assert.equal(valorGravadoDaProposta(197, 197, 197), 197);
+});
+
+test("sem item recorrente grava o total da proposta", () => {
+  assert.equal(valorGravadoDaProposta(0, 934, 944), 934);
 });
