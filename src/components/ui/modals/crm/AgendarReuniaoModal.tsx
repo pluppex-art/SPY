@@ -205,14 +205,15 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
           }
         }
 
-        (addReuniao as any)({
+        // O endereço já vai em meetLink: a tabela de reuniões não tem coluna "local", e mandá-la fazia o banco recusar a reunião inteira.
+        const salva = await (addReuniao as any)({
           id: reuniaoId,
           ...baseReuniao,
           meetLink: presencialMeetDesc,
           tipo: "presencial",
-          local: localEndereco.trim(),
           googleEventId,
         });
+        if (!salva) return; // o aviso do erro já foi mostrado; não anuncia reunião que não existe
         setCreatedMeeting({
           id: reuniaoId,
           meetLink: presencialMeetDesc,
@@ -262,7 +263,8 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
           }
         }
 
-        (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: jitsiLink, googleEventId });
+        const salva = await (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: jitsiLink, googleEventId });
+        if (!salva) return;
         setCreatedMeeting({ id: reuniaoId, meetLink: jitsiLink, calendarLink });
         toast.success(calendarLink
           ? "Sala SPY criada! Convite enviado pelo Google Calendar."
@@ -279,7 +281,8 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
     if (googleAuthError || !googleEmail) {
       const link = manualLink.trim();
       if (!link) { toast.error("Insira um link do Google Meet ou conecte sua conta Google."); return; }
-      (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: link });
+      const salva = await (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: link });
+      if (!salva) return;
       setCreatedMeeting({ id: reuniaoId, meetLink: link });
       avisar("agendado", "Reunião agendada com link manual!");
       return;
@@ -304,7 +307,8 @@ export function AgendarReuniaoModal({ isOpen, onClose, lead, onConfirm }: Agenda
         toast.warning("Reunião criada, mas convite de calendário não enviado.");
       }
 
-      (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: meetSpace.meetingUri, googleEventId });
+      const salva = await (addReuniao as any)({ id: reuniaoId, ...baseReuniao, meetLink: meetSpace.meetingUri, googleEventId });
+      if (!salva) return;
       setCreatedMeeting({ id: reuniaoId, meetLink: meetSpace.meetingUri });
       avisar("agendado", "Reunião agendada! Convite enviado ao lead, closer e participantes.");
     } catch (err: any) {
