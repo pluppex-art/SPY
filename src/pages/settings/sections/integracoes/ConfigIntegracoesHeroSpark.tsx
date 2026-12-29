@@ -5,6 +5,7 @@ import { Button } from "../../../../components/ui/button";
 import { Badge } from "../../../../components/ui/badge";
 import { confirmDialog } from "../../../../components/ui/confirm-dialog";
 import { PassosDoHeroSpark } from "../../../../components/herospark/PassosDoHeroSpark";
+import { AvisosRecebidos } from "../../../../components/herospark/AvisosRecebidos";
 import { EVENTOS_HEROSPARK } from "../../../../lib/herospark";
 import { apiFetch } from "../../../../lib/apiClient";
 import { useAuth } from "../../../../contexts/AuthContext";
@@ -65,6 +66,7 @@ export function ConfigIntegracoesHeroSpark() {
         {tela && !tela.token && <Button size="sm" disabled={ocupado} onClick={() => void trocar()}>Ligar a HeroSpark</Button>}
       </Card>
       {tela?.token && <PassosDoHeroSpark endereco={tela.endereco} cabecalho={tela.cabecalho} token={tela.token} />}
+      {tela?.token && <AvisosRecebidos />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import rateLimit from "express-rate-limit";
 import { CABECALHO_DA_SENHA, EVENTOS_HEROSPARK, lerAviso, lerVendaHeroSpark, type AvisoHeroSpark } from "../src/lib/herospark.js";
 import { formatBRLCentavos } from "../src/lib/dinheiro.js";
 import { upsertLead, type Papel } from "./leadUpsert.js";
+import { registrarAviso } from "./avisosPagamento.js";
 
 export const CHAVE_HEROSPARK = "integracoes_herospark";
 
@@ -84,6 +85,7 @@ export function createHeroSparkRouter({ db, requireUser, requireMaster, requireT
 
       const tenantId = daPlataforma ? empresaVendedora : String(empresa.tenant_id);
       const funil = await registrarNoFunil(tenantId, a);
+      await registrarAviso(db, { tenantId, origem: "herospark", evento: a.evento, resultado: funil.repetido ? "repetido" : "registrado no funil", detalhe: funil.repetido ? "O mesmo aviso já tinha chegado antes." : `${NOTA[a.evento]}${a.produto ? ` — ${a.produto}` : ""}`, email: a.email, telefone: a.telefone });
       if (!daPlataforma) {
         await db.from("app_settings").update({ value: { ...empresa.value, ultimo: { evento: a.evento, em: new Date().toISOString() } } }).eq("tenant_id", tenantId).eq("key", CHAVE_HEROSPARK);
         return res.json({ ok: true, ...funil });
