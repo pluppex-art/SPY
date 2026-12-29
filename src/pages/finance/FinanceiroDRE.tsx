@@ -1,4 +1,5 @@
 import { Card } from "../../components/ui/card";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { Download, Calendar, BarChart3, ArrowUpRight, ArrowDownRight, Minus, LineChart as LineChartIcon, Wallet, TrendingUp, TrendingDown, Percent, ListOrdered, Gauge } from "lucide-react";
 import { FilterBar, FilterChips, type KpiItem } from "../../components/ui/kpi-filter-card";
 import { FinanceKpiFilter } from "./components/FinanceKpiFilter";
@@ -282,7 +283,7 @@ export default function FinanceiroDRE() {
               <LineChart data={monthlySeries} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                 <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={eixoMoeda} />
                 <Tooltip formatter={(v: number) => fmt(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} itemStyle={{ fontSize: "11px" }} />
                 <Line type="monotone" dataKey="receitaBruta" name="Receita Bruta" stroke="var(--color-info)" strokeWidth={2} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="despesaTotal" name="Despesas" stroke="var(--color-danger)" strokeWidth={2} dot={{ r: 3 }} />

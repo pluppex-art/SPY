@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { Link } from "react-router-dom";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { PageContainer } from "../../components/PageContainer";
@@ -173,7 +174,7 @@ export default function FinanceiroRelatorios() {
               <ComposedChart data={monthlySeries} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                 <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={eixoMoeda} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} itemStyle={{ fontSize: "11px" }} />
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
                 <Bar dataKey="receitaBruta" name="Receita" fill="var(--color-success)" radius={[4, 4, 0, 0]} />

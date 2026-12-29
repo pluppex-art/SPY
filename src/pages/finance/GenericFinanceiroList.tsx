@@ -1,4 +1,5 @@
 import { PageContainer } from "../../components/PageContainer";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { ModalTitle } from "./components/ModalKit";
 import { pagamentoTravado, pagoLiberadoPara } from "./lib/estorno";
 import { Card } from "../../components/ui/card";
@@ -793,7 +794,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                   <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`} />
+                  <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} width={48} tickFormatter={eixoMoeda} />
                   <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} itemStyle={{ fontSize: "11px" }} />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
                   <Area type="monotone" dataKey="Pago" stroke="#10b981" strokeWidth={2} fill={`url(#st-${type}-Pago)`} dot={{ r: 3 }} />
@@ -819,7 +820,7 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                   <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`} />
+                  <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} width={48} tickFormatter={eixoMoeda} />
                   <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} itemStyle={{ fontSize: "11px" }} />
                   <Area type="monotone" dataKey="value" name={type === "Pagar" ? "Pago" : "Recebido"} stroke={type === "Pagar" ? "#f43f5e" : "#10b981"} strokeWidth={2} fill={`url(#grad-${type})`} dot={{ r: 3, fill: type === "Pagar" ? "#f43f5e" : "#10b981" }} />
                 </AreaChart>
@@ -982,6 +983,15 @@ export default function GenericFinanceiroList({ title, desc, type, statusFilter,
           </div>
         </div>
 
+        {selecionados.size > 0 && (
+          <div className="sticky bottom-3 z-20 mx-auto my-2 w-fit flex items-center gap-3 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-raised)] px-4 py-2 shadow-lg print:hidden" role="region" aria-label="Ações para os itens marcados">
+            <span className="text-xs font-bold">{selecionados.size} marcado{selecionados.size > 1 ? "s" : ""}</span>
+            <Button variant="outline" onClick={handleExcluirSelecionados} className="h-8 px-3 text-xs font-bold gap-1.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10">
+              <Trash2 className="w-3.5 h-3.5" /> Excluir
+            </Button>
+            <button type="button" onClick={() => setSelecionados(new Set())} className="text-xs text-[var(--color-text-muted)] hover:underline">Limpar</button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           {/* Desktop Table */}
           <table className="w-full text-xs text-left hidden md:table">

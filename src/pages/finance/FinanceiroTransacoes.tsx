@@ -328,6 +328,15 @@ export default function FinanceiroTransacoes() {
           </div>
         </div>
 
+        {selecionados.size > 0 && (
+          <div className="sticky bottom-3 z-20 mx-auto my-2 w-fit flex items-center gap-3 rounded-full border border-[var(--color-border-default)] bg-[var(--color-surface-raised)] px-4 py-2 shadow-lg print:hidden" role="region" aria-label="Ações para os itens marcados">
+            <span className="text-xs font-bold">{selecionados.size} marcado{selecionados.size > 1 ? "s" : ""}</span>
+            <Button variant="outline" onClick={handleExcluirSelecionados} className="h-8 px-3 text-xs font-bold gap-1.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10">
+              <Trash2 className="w-3.5 h-3.5" /> Excluir
+            </Button>
+            <button type="button" onClick={() => setSelecionados(new Set())} className="text-xs text-[var(--color-text-muted)] hover:underline">Limpar</button>
+          </div>
+        )}
         {viewMode === "lista" ? (
           <Card className="overflow-hidden rounded-xl">
             <div className="overflow-x-auto">

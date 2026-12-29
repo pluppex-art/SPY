@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { PageContainer } from "../../components/PageContainer";
 import { } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -142,7 +143,7 @@ export default function FinanceiroFluxoCaixa() {
                 <ComposedChart data={fluxoDiario}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} minTickGap={20} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={40} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} tickFormatter={eixoMoeda} width={40} />
                   <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} />
                   <Legend wrapperStyle={{ fontSize: "11px" }} />
                   <Bar dataKey="entradas" name="Entradas" fill="var(--color-success)" radius={[3, 3, 0, 0]} maxBarSize={18} />

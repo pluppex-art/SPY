@@ -6,6 +6,11 @@ export interface InputProps
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
+    // Sem rótulo ligado ao campo, leitores de tela e testes não sabem o que ele é: o título ou o texto de exemplo viram o nome.
+    const nomeAcessivel =
+      props["aria-label"] || props["aria-labelledby"] || props.id
+        ? undefined
+        : props.title || props.placeholder || (type === "date" ? "Data" : type === "datetime-local" ? "Data e hora" : undefined)
     return (
       <input
         type={type}
@@ -14,6 +19,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           className
         )}
         ref={ref}
+        aria-label={nomeAcessivel}
         {...props}
       />
     )

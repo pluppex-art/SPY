@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { eixoMoeda } from "../../lib/eixoMoeda";
 import { PageContainer } from "../../components/PageContainer";
 import { } from "../../components/ui/card";
 import { FilterBar, type KpiItem } from "../../components/ui/kpi-filter-card";
@@ -139,7 +140,7 @@ export default function FinanceiroProjecao() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" vertical={false} />
                 <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <YAxis stroke="var(--color-text-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={eixoMoeda} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ backgroundColor: "var(--color-surface-elevated)", border: "1px solid var(--color-border-default)", borderRadius: "var(--radius-control)" }} itemStyle={{ fontSize: "11px" }} />
                 <ReferenceLine y={0} stroke="var(--color-text-faint)" strokeDasharray="3 3" />
                 <Area type="monotone" dataKey="acumulado" name="Saldo Acumulado" stroke="var(--color-primary-blue)" strokeWidth={2.5} fill="url(#saldoAcumuladoFill)" />
