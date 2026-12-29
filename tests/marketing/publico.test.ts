@@ -1040,3 +1040,34 @@ test("acrescentar pessoas: só quem é novo entra; campanha enviada volta a pron
     assert.equal(db.t.email_campaign_recipients.length, 3);
   } finally { srv.close(); }
 });
+
+test("gatilho por etapa, espera em minutos, sai quem comprou e de madrugada só sai o que é em minutos", async () => {
+  const { inscreverAutomaticos, processarSequencias, parsePassos } = await import("../../server/emailSequences.js");
+  assert.equal(parsePassos([{ dias: 90, unidade: "min", subject: "a", body: "b" }]).ok, true);
+  assert.equal(parsePassos([{ dias: 90, subject: "a", body: "b" }]).ok, false);
+  const SEQ = "12121212-1212-4121-8121-121212121212";
+  const desde = "2026-11-10T00:00:00.000Z";
+  const lead = (id: string, extra: any = {}) => ({ id, tenant_id: T, name: id, email: `${id}@x.com`, status: "Repescagem", created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-12T00:00:00Z", ...extra });
+  const db = criarFakeDb({
+    email_sequences: [{ id: SEQ, tenant_id: T, name: "R", status: "active", campaign_id: "13131313-1313-4131-8131-131313131313", steps: [{ dias: 10, unidade: "min", subject: "a", body: "b" }, { dias: 1, subject: "c", body: "d" }], auto: { gatilho: "etapa", statuses: ["Repescagem"], sources: [], canais: [], desde, ignorar: ["jaestava"] } }],
+    leads: [lead("jaestava"), lead("chegou"), lead("outra", { status: "Novo" })],
+    email_sequence_enrollments: [], email_campaign_recipients: [], email_campaigns: [], email_optouts: [],
+  });
+  const agora = Date.parse("2026-11-15T03:00:00Z"); // meia-noite em Brasília
+  assert.equal((await inscreverAutomaticos(db, { agora })).entraram, 1);
+  const en = db.t.email_sequence_enrollments[0];
+  assert.equal(en.email, "chegou@x.com");
+  assert.equal(en.next_send_at, new Date(agora + 10 * 60_000).toISOString());
+  Object.assign(en, { id: "n1", falhas: 0, created_at: new Date(agora).toISOString() });
+  const enviados: string[] = [];
+  const aj = { cotaRestante: async () => ({ restante: 10 }), tenantNameOf: async () => ({ name: "E", color: null }), enviar: async (_d: any, _t: string, m: any) => { enviados.push(m.to); } };
+  await processarSequencias(db, "https://app.test", aj as any, { agora: agora + 11 * 60_000, foraDoHorario: true });
+  assert.deepEqual(enviados, ["chegou@x.com"]); // o de minutos sai de madrugada
+  await processarSequencias(db, "https://app.test", aj as any, { agora: agora + 2 * 86_400_000, foraDoHorario: true });
+  assert.equal(enviados.length, 1); // o de dias espera as 8h
+  assert.equal(en.next_send_at, "2026-11-17T11:00:00.000Z");
+  Object.assign(db.t.leads[1], { status: "Ganho", closed_at: "2026-11-16T00:00:00Z" });
+  await processarSequencias(db, "https://app.test", aj as any, { agora: Date.parse("2026-11-17T12:00:00Z") });
+  assert.equal(enviados.length, 1);
+  assert.equal(en.status, "stopped");
+});

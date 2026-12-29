@@ -398,7 +398,7 @@ export default function MarketingEmail() {
     <PageContainer
       title="E-mail em massa"
       description="Envie um e-mail para leads, clientes, contatos, equipe ou uma lista própria (colada ou de um arquivo) — com ou sem cadastro no sistema — com descadastro automático."
-      actions={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => setSeqAberto(true)} className="h-9 px-3 text-xs">Sequências</Button><Button variant="outline" onClick={() => void abrirDescadastros()} className="h-9 px-3 text-xs">Descadastrados</Button><Button variant="outline" onClick={() => void load()} className="h-9 px-3 text-xs gap-1.5"><RefreshCw className="w-3.5 h-3.5" /></Button><Button onClick={novaCampanha} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Nova campanha</Button></div>}
+      actions={<div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => setSeqAberto(true)} className="h-9 px-3 text-xs">Automáticos (gatilhos)</Button><Button variant="outline" onClick={() => void abrirDescadastros()} className="h-9 px-3 text-xs">Descadastrados</Button><Button variant="outline" onClick={() => void load()} className="h-9 px-3 text-xs gap-1.5"><RefreshCw className="w-3.5 h-3.5" /></Button><Button onClick={novaCampanha} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-3.5 h-3.5" /> Nova campanha</Button></div>}
     >
       <div className="space-y-4 max-w-[1500px]">
         {options && (

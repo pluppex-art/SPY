@@ -1,17 +1,19 @@
 import type { Express } from "express";
 import { sendTenantEmail } from "./mailer.js";
+import { WON_LEAD_STATUSES } from "../src/lib/leadStatus.js";
 import { conferirCorpo } from "../src/lib/emailHtml.js";
 import { buildMail, bloquearEnderecoInexistente, ehEnderecoInexistente, cleanEmail, optoutUrl, optoutSet, pagedTable, parseAudience, resolveAudience, selectAudience } from "./emailCampaigns.js";
 
 /** Sequência de e-mails: vários envios em dias seguidos para cada pessoa inscrita (ex.: dia 0, dia 3, dia 7). */
 
-export interface Passo { dias: number; subject: string; body: string }
+/** `dias` é a quantidade da espera; `unidade` diz se são minutos, horas ou dias (vazio = dias). */
+export interface Passo { dias: number; unidade?: "min" | "h"; subject: string; body: string }
+const ESPERA = { min: { ms: 60_000, max: 1440, nome: "minutos" }, h: { ms: 3_600_000, max: 72, nome: "horas" }, d: { ms: 86_400_000, max: 60, nome: "dias" } } as const;
 const MAX_PASSOS = 8;
 const MAX_INSCRITOS = 5_000;
 const POR_RODADA = 200;
 const FALHAS_MAX = 3;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-const DIA_MS = 86_400_000;
 
 /** Valida os passos vindos da tela: de 1 a 8 e-mails; "dias" é a espera depois da inscrição (1º) ou do e-mail anterior (demais). */
 export function parsePassos(raw: unknown): { ok: true; passos: Passo[] } | { ok: false; erro: string } {
@@ -25,16 +27,44 @@ export function parsePassos(raw: unknown): { ok: true; passos: Passo[] } | { ok:
     const body = conferido.corpo;
     if (!subject || !body) return { ok: false, erro: `E-mail ${i + 1}: informe assunto e mensagem.` };
     const d = Math.floor(Number(raw[i]?.dias ?? 0));
-    if (!Number.isFinite(d) || d < 0 || d > 60) return { ok: false, erro: `E-mail ${i + 1}: a espera deve ser de 0 a 60 dias.` };
-    passos.push({ dias: d, subject, body });
+    const unidade = raw[i]?.unidade === "min" || raw[i]?.unidade === "h" ? (raw[i].unidade as "min" | "h") : undefined;
+    const lim = ESPERA[unidade ?? "d"];
+    if (!Number.isFinite(d) || d < 0 || d > lim.max) return { ok: false, erro: `E-mail ${i + 1}: a espera deve ser de 0 a ${lim.max} ${lim.nome}.` };
+    passos.push({ dias: d, ...(unidade ? { unidade } : {}), subject, body });
   }
   return { ok: true, passos };
 }
 
-/** Filtros da entrada automática (só leads): lista de origens, status e canais; vazio = todos. `desde` = só leads criados depois. */
-export function parseAuto(raw: any, desde: string): { sources: string[]; statuses: string[]; canais: string[]; desde: string } {
+export interface Auto { gatilho?: "etapa"; sources: string[]; statuses: string[]; canais: string[]; desde: string; ignorar?: string[]; desligado?: boolean }
+
+/**
+ * Gatilho da entrada automática (só leads). Sem `gatilho`: quem se cadastrar depois de `desde`. "etapa": quem chegar a uma das
+ * etapas de `statuses`. Filtros vazios = todos.
+ */
+export function parseAuto(raw: any, desde: string): Auto {
   const arr = (v: any) => (Array.isArray(v) ? v.map(String).slice(0, 100) : []);
-  return { sources: arr(raw?.sources), statuses: arr(raw?.statuses), canais: arr(raw?.canais), desde };
+  return { ...(raw?.gatilho === "etapa" ? { gatilho: "etapa" as const } : {}), sources: arr(raw?.sources), statuses: arr(raw?.statuses), canais: arr(raw?.canais), desde };
+}
+
+/** No gatilho por etapa, quem JÁ estava nela ao ligar fica de fora: só conta quem chegar depois. */
+async function prepararAuto(db: any, tenantId: string, raw: any): Promise<Auto> {
+  const auto = parseAuto(raw, new Date().toISOString());
+  if (auto.gatilho !== "etapa") return auto;
+  if (!auto.statuses.length) throw new Error("Escolha em qual etapa o e-mail deve disparar.");
+  const ja = await pagedTable(db, "leads", "id", tenantId, (q) => q.in("status", auto.statuses));
+  return { ...auto, ignorar: ja.map((l: any) => String(l.id)) };
+}
+
+const quemComprou = [...WON_LEAD_STATUSES] as string[];
+/** Comprou depois de entrar na sequência: não faz sentido continuar cobrando. */
+async function comprouDepois(db: any, en: any): Promise<boolean> {
+  const busca = async (coluna: string, valor: string) => (await db.from("leads").select("status, closed_at, updated_at, customFields").eq("tenant_id", en.tenant_id).eq(coluna, valor).limit(10)).data || [];
+  const leads = [...(await busca("email", en.email)), ...(UUID.test(String(en.lead_id || "").replace(/^lead:/, "")) ? await busca("id", String(en.lead_id).replace(/^lead:/, "")) : [])];
+  const desde = Date.parse(en.created_at || "") || 0;
+  return leads.some((l: any) => {
+    const ganhou = quemComprou.includes(l.status), pagou = Object.entries(l.customFields || {}).some(([k, v]) => k.startsWith("pagamento_") && v === "pagou");
+    return (ganhou || pagou) && Date.parse(l.closed_at || l.updated_at || "") > desde;
+  });
 }
 
 /** E-mails já inscritos (lê em páginas: o banco devolve no máximo 1000 linhas por consulta). */
@@ -54,9 +84,10 @@ export async function inscreverAutomaticos(db: any, opts: { agora?: number; sequ
   let entraram = 0;
   for (const seq of seqs || []) {
     const auto = seq.auto; const passos: Passo[] = seq.steps || [];
-    if (!auto?.desde || !passos.length) continue;
+    if (!auto?.desde || auto.desligado || !passos.length) continue;
+    const porEtapa = auto.gatilho === "etapa";
     // Lê em páginas (o banco devolve no máximo 1000 linhas por consulta), senão depois de 1000 leads novos os mais recentes nunca entrariam.
-    const consulta = (cols: string, de: number) => db.from("leads").select(cols).eq("tenant_id", seq.tenant_id).is("deleted_at", null).not("email", "is", null).neq("email", "").gte("created_at", auto.desde).order("created_at", { ascending: true }).order("id", { ascending: true }).range(de, de + 999);
+    const consulta = (cols: string, de: number) => db.from("leads").select(cols).eq("tenant_id", seq.tenant_id).is("deleted_at", null).not("email", "is", null).neq("email", "").gte(porEtapa ? "updated_at" : "created_at", auto.desde).order("created_at", { ascending: true }).order("id", { ascending: true }).range(de, de + 999);
     let cols = "id, name, email, company, source, status, customFields"; let leads: any[] = []; let el: any = null;
     for (let de = 0; de < 20_000; de += 1000) {
       let r = await consulta(cols, de);
@@ -66,12 +97,13 @@ export async function inscreverAutomaticos(db: any, opts: { agora?: number; sequ
       if (!r.data || r.data.length < 1000) break;
     }
     if (el) continue;
+    if (porEtapa) { const fora = new Set<string>(auto.ignorar || []); leads = leads.filter((l: any) => !fora.has(String(l.id))); if (!auto.statuses?.length) continue; }
     const sel = selectAudience(leads, { leads: true, sources: auto.sources, statuses: auto.statuses, canais: auto.canais } as any, await optoutSet(db, seq.tenant_id));
     if (!sel.rows.length) continue;
     const existentes = await jaInscritos(db, seq);
     const novos = sel.rows.filter((r) => !existentes.has(r.email));
     for (let i = 0; i < novos.length; i += 500) {
-      const { error: ei } = await db.from("email_sequence_enrollments").upsert(novos.slice(i, i + 500).map((r) => ({ sequence_id: seq.id, tenant_id: seq.tenant_id, lead_id: r.lead_id, email: r.email, name: r.name, company: r.company, step_idx: 0, next_send_at: quandoEnviar(agora, passos[0].dias), status: "active" })), { onConflict: "sequence_id,email", ignoreDuplicates: true });
+      const { error: ei } = await db.from("email_sequence_enrollments").upsert(novos.slice(i, i + 500).map((r) => ({ sequence_id: seq.id, tenant_id: seq.tenant_id, lead_id: r.lead_id, email: r.email, name: r.name, company: r.company, step_idx: 0, next_send_at: quandoEnviar(agora, passos[0]), status: "active" })), { onConflict: "sequence_id,email", ignoreDuplicates: true });
       if (ei) break;
       entraram += Math.min(500, novos.length - i);
     }
@@ -79,12 +111,14 @@ export async function inscreverAutomaticos(db: any, opts: { agora?: number; sequ
   return { sequencias: (seqs || []).length, entraram };
 }
 
-export const quandoEnviar = (agora: number, dias: number) => new Date(agora + dias * DIA_MS).toISOString();
+export const quandoEnviar = (agora: number, p: { dias: number; unidade?: "min" | "h" }) => new Date(agora + p.dias * ESPERA[p.unidade ?? "d"].ms).toISOString();
+/** Próximas 8h de Brasília (11h UTC). */
+const proximas8h = (agora: number) => { const d = new Date(agora); d.setUTCHours(11, 0, 0, 0); if (d.getTime() <= agora) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString(); };
 
 interface Ajudas { cotaRestante: (db: any, tenantId: string) => Promise<{ restante: number; porHora?: number }>; tenantNameOf: (tenantId: string) => Promise<{ name: string; color: string | null; logo?: string | null }>; enviar?: (db: any, tenantId: string, mail: any) => Promise<unknown> }
 
 /** Envia os e-mails da sequência que já estão no prazo. `tenantId` limita a uma empresa (botão "enviar agora"); sem ele roda todas (cron). */
-export async function processarSequencias(db: any, base: string, aj: Ajudas, opts: { tenantId?: string; sequenceId?: string; agora?: number; orcamentoMs?: number } = {}) {
+export async function processarSequencias(db: any, base: string, aj: Ajudas, opts: { tenantId?: string; sequenceId?: string; agora?: number; orcamentoMs?: number; foraDoHorario?: boolean } = {}) {
   const inicio = Date.now(); const agora = opts.agora ?? Date.now(); const orcamento = opts.orcamentoMs ?? 40_000;
   // Só sequências ativas entram na fila: linhas de sequência pausada, sempre as mais antigas, travariam a fila de todas as empresas.
   let qs = db.from("email_sequences").select("id").eq("status", "active").limit(1000);
@@ -118,6 +152,10 @@ export async function processarSequencias(db: any, base: string, aj: Ajudas, opt
       const { data: cliques } = await db.from("email_campaign_recipients").select("id").eq("campaign_id", seq.campaign_id).eq("email", en.email).gt("click_count", 0).limit(1);
       if (cliques && cliques.length) { await db.from("email_sequence_enrollments").update({ status: "stopped" }).eq("id", en.id); encerrados++; continue; }
     }
+    const gatilhoDeCompra = (seq.auto?.statuses || []).some((s: string) => quemComprou.includes(s));
+    if (!gatilhoDeCompra && await comprouDepois(db, en)) { await db.from("email_sequence_enrollments").update({ status: "stopped" }).eq("id", en.id); encerrados++; continue; }
+    // De madrugada só sai o que foi marcado em minutos (resposta a algo que a pessoa acabou de fazer).
+    if (opts.foraDoHorario && passo.unidade !== "min") { await db.from("email_sequence_enrollments").update({ next_send_at: proximas8h(agora) }).eq("id", en.id); continue; }
     if (!cotas.has(en.tenant_id)) { const c = await aj.cotaRestante(db, en.tenant_id); cotas.set(en.tenant_id, c.restante); if (c.porHora) noRitmo.add(en.tenant_id); }
     if ((cotas.get(en.tenant_id) || 0) <= 0) {
       semCota++;
@@ -145,7 +183,7 @@ export async function processarSequencias(db: any, base: string, aj: Ajudas, opt
       cotas.set(en.tenant_id, (cotas.get(en.tenant_id) || 0) - 1);
       const proximo = passos[en.step_idx + 1];
       await db.from("email_sequence_enrollments").update(proximo
-        ? { step_idx: en.step_idx + 1, next_send_at: quandoEnviar(agora, proximo.dias), falhas: 0 }
+        ? { step_idx: en.step_idx + 1, next_send_at: quandoEnviar(agora, proximo), falhas: 0 }
         : { step_idx: en.step_idx + 1, status: "done", falhas: 0 }).eq("id", en.id);
       enviados++;
     } catch (e: any) {
@@ -156,7 +194,7 @@ export async function processarSequencias(db: any, base: string, aj: Ajudas, opt
         falhas++; continue;
       }
       const f = (en.falhas || 0) + 1;
-      await db.from("email_sequence_enrollments").update(f >= FALHAS_MAX ? { status: "stopped", falhas: f } : { falhas: f, next_send_at: quandoEnviar(agora, 1) }).eq("id", en.id);
+      await db.from("email_sequence_enrollments").update(f >= FALHAS_MAX ? { status: "stopped", falhas: f } : { falhas: f, next_send_at: quandoEnviar(agora, { dias: 1 }) }).eq("id", en.id);
       falhas++;
     }
   }
@@ -191,7 +229,7 @@ export function registrarSequencias(app: Express, { requireUser, resolveRequeste
     const sel = await resolveAudience(db, tenantId, parseAudience(audRaw));
     if (sel.rows.length > MAX_INSCRITOS) throw new Error(`Público com ${sel.rows.length} pessoas; o máximo por sequência é ${MAX_INSCRITOS}. Filtre por origem ou status.`);
     const passos: Passo[] = seq.steps || [];
-    const quando = quandoEnviar(Date.now(), passos[0]?.dias ?? 0);
+    const quando = quandoEnviar(Date.now(), passos[0] ?? { dias: 0 });
     const existentes = await jaInscritos(db, seq);
     const novos = sel.rows.filter((r) => !existentes.has(r.email));
     for (let i = 0; i < novos.length; i += 500) {
@@ -213,7 +251,7 @@ export function registrarSequencias(app: Express, { requireUser, resolveRequeste
       const porCamp = new Map<string, any>((cs || []).map((c: any) => [c.id, c]));
       res.json({ sequences: (seqs || []).map((s: any) => {
         const mine = insc.filter((i: any) => i.sequence_id === s.id); const c = porCamp.get(s.campaign_id) || {};
-        return { id: s.id, name: s.name, status: s.status, passos: s.steps, auto: s.auto ? { ...s.auto, desde: undefined } : null, pararAoClicar: s.parar_ao_clicar === true, created_at: s.created_at,
+        return { id: s.id, name: s.name, status: s.status, passos: s.steps, auto: s.auto && !s.auto.desligado ? { ...s.auto, desde: undefined, ignorar: undefined } : null, gatilho: s.auto ? { ...s.auto, desde: undefined, ignorar: undefined } : null, pararAoClicar: s.parar_ao_clicar === true, created_at: s.created_at,
           inscritos: mine.length, ativos: mine.filter((i: any) => i.status === "active").length, concluidos: mine.filter((i: any) => i.status === "done").length, parados: mine.filter((i: any) => i.status === "stopped").length,
           enviados: c.sent || 0, falhas: c.failed || 0, abriram: c.opened || 0, clicaram: c.clicked || 0 };
       }) });
@@ -228,18 +266,19 @@ export function registrarSequencias(app: Express, { requireUser, resolveRequeste
     if (!name) return res.status(400).json({ error: "Dê um nome para a sequência." });
     const p = parsePassos(req.body?.passos);
     if (p.ok === false) return res.status(400).json({ error: p.erro });
-    const autoOn = req.body?.autoInscrever === true && req.body?.audience?.leads !== false;
+    const porEtapa = req.body?.gatilho === "etapa";
+    const autoOn = porEtapa || (req.body?.autoInscrever === true && req.body?.audience?.leads !== false);
     let campId: string | null = null; let seqId: string | null = null;
     try {
       const { data: camp, error: ec } = await db.from("email_campaigns").insert({ tenant_id: tenantId, name: `[Sequência] ${name}`.slice(0, 120), subject: p.passos[0].subject, body: p.passos[0].body, audience: { sequencia: true }, total: 0, status: "done", created_by: req.user.id }).select("id").single();
       if (ec) throw new Error(ec.message);
       campId = camp.id;
-      const { data: seq, error } = await db.from("email_sequences").insert({ tenant_id: tenantId, name, steps: p.passos, status: "active", campaign_id: campId, created_by: req.user.id, ...(autoOn ? { auto: parseAuto(req.body.audience, new Date().toISOString()) } : {}), ...(req.body?.pararAoClicar === true ? { parar_ao_clicar: true } : {}) }).select("*").single();
+      const { data: seq, error } = await db.from("email_sequences").insert({ tenant_id: tenantId, name, steps: p.passos, status: "active", campaign_id: campId, created_by: req.user.id, ...(autoOn ? { auto: await prepararAuto(db, tenantId, { ...req.body.audience, gatilho: req.body.gatilho }) } : {}), ...(req.body?.pararAoClicar === true ? { parar_ao_clicar: true } : {}) }).select("*").single();
       if (error && /parar_ao_clicar/i.test(error.message)) throw new Error("A opção de parar ao clicar ainda não foi liberada no banco de dados (migração 20261203). Peça para a equipe técnica aplicar ou crie sem ela.");
       if (error && autoOn && /auto/i.test(error.message) && !/email_sequence/i.test(error.message)) throw new Error("A entrada automática ainda não foi liberada no banco de dados (migração 20261202). Peça para a equipe técnica aplicar ou crie sem ela.");
       if (error) { if (migracao(error)) throw new Error(MSG_MIGRACAO); throw new Error(error.message); }
       seqId = seq.id;
-      const r = req.body?.audience ? await inscrever(seq, tenantId, req.body.audience) : { entraram: 0, jaEstavam: 0 };
+      const r = req.body?.audience && !porEtapa ? await inscrever(seq, tenantId, req.body.audience) : { entraram: 0, jaEstavam: 0 };
       res.json({ id: seq.id, ...r });
     } catch (e: any) {
       if (seqId) await db.from("email_sequences").delete().eq("id", seqId);
@@ -263,10 +302,13 @@ export function registrarSequencias(app: Express, { requireUser, resolveRequeste
     if (!(await aj.liberarMarketing(req, res, tenantId))) return;
     const seq = await carregar(req, res, tenantId); if (!seq) return;
     const ligar = req.body?.ativo === true;
-    const auto = ligar ? parseAuto(req.body, seq.auto?.desde || new Date().toISOString()) : null;
+    // Desligar guarda o gatilho e os filtros; religar começa a contar de agora.
+    let auto: Auto | null;
+    try { auto = ligar ? await prepararAuto(db, tenantId, { ...(seq.auto || req.body), desligado: false }) : seq.auto ? { ...seq.auto, desligado: true } : null; }
+    catch (e: any) { return res.status(400).json({ error: e.message }); }
     const { error } = await db.from("email_sequences").update({ auto }).eq("id", seq.id);
     if (error) return res.status(400).json({ error: /auto/i.test(error.message) ? "A entrada automática ainda não foi liberada no banco de dados (migração 20261202)." : error.message });
-    res.json({ ok: true, auto });
+    res.json({ ok: true, auto: auto && { ...auto, ignorar: undefined } });
   });
 
   app.post("/api/email-sequences/:id/parar-ao-clicar", requireUser, limiter, async (req: any, res: any) => {
