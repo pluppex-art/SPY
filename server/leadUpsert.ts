@@ -38,18 +38,18 @@ function statusDaEtapa(nome: string): string {
   return /novo/.test(n) ? "Novo" : "Em Aberto";
 }
 
-async function funilComercial(db: SupabaseClient, tenantId: string): Promise<{ id: string; nomes: string[] } | null> {
+async function funilComercial(db: SupabaseClient, tenantId: string, funilId?: string): Promise<{ id: string; nomes: string[] } | null> {
   const { data } = await db.from("crm_funis").select("id,tipo,etapas,etapas_config,ativo,created_at")
     .eq("tenant_id", tenantId).like("tipo", "comercial%").order("created_at", { ascending: true }).limit(10);
-  const f = (data || []).find((x: any) => x.ativo !== false && !String(x.tipo).includes("arquivado")) as any;
+  const f = (data || []).find((x: any) => (!funilId || x.id === funilId) && x.ativo !== false && !String(x.tipo).includes("arquivado")) as any;
   if (!f) return null;
   const nomes: string[] = Array.isArray(f.etapas_config) && f.etapas_config.length > 0 ? f.etapas_config.map((e: any) => String(e.nome)) : (Array.isArray(f.etapas) ? f.etapas.map(String) : []);
   return nomes.length ? { id: f.id, nomes } : null;
 }
 
 /** Etapa do funil comercial da empresa que combina com o papel; sem funil, cai no padrao (status sem etapa). */
-export async function etapaPorPapel(db: SupabaseClient, tenantId: string, papel: Papel): Promise<Etapa | null> {
-  const f = await funilComercial(db, tenantId);
+export async function etapaPorPapel(db: SupabaseClient, tenantId: string, papel: Papel, funilId?: string): Promise<Etapa | null> {
+  const f = await funilComercial(db, tenantId, funilId);
   if (!f) return null;
   let indice = -1;
   for (const re of REGEX[papel]) { indice = f.nomes.findIndex((n) => re.test(n)); if (indice >= 0) break; }
@@ -172,7 +172,10 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
     if (e.customFields && Object.keys(e.customFields).length) upd.customFields = { ...e.customFields, ...(existente.customFields && typeof existente.customFields === "object" ? existente.customFields : {}) };
     // Envio público nunca mexe no lead em andamento; só reabre quem estava Perdido/Desqualificado e se inscreveu de novo numa página com funil escolhido.
     const reabre = !!e.publico && !!e.funil?.id && (existente.status === "Perdido" || existente.status === "Desqualificado");
-    if ((!e.publico || reabre) && etapa && devePassar(existente, etapa)) { upd.stageId = etapa.stageId; upd.pipelineId = etapa.pipelineId; upd.status = etapa.status; }
+    // Sem funil escolhido, quem já está num funil comercial avança DENTRO dele (a venda não leva o card para o funil padrão).
+    const doCard = /^(.+)-\d+$/.exec(String(existente.stageId ?? ""))?.[1];
+    const alvo = (!e.funil?.id && doCard ? await etapaPorPapel(db, tenantId, e.papel, doCard) : null) ?? etapa;
+    if ((!e.publico || reabre) && alvo && devePassar(existente, alvo)) { upd.stageId = alvo.stageId; upd.pipelineId = alvo.pipelineId; upd.status = alvo.status; }
     else if (!e.publico && !etapa && e.papel === "ganho") upd.status = "Fechado";
     await db.from("leads").update(upd).eq("id", existente.id);
     if (e.publico && e.funil?.id && etapa && !reabre) await copiaVisualNoFunil(db, tenantId, existente, etapa, e);
