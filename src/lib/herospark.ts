@@ -70,3 +70,12 @@ export function lerVendaHeroSpark(v: unknown): VendaHeroSpark {
     }).slice(0, 40),
   };
 }
+
+/** Corpo do aviso como texto: JSON (o certo) ou campo=valor&campo=valor (quando a HeroSpark manda o corpo como formulário). Outra coisa = null. */
+export function lerCorpoDoAviso(texto: string): Record<string, unknown> | null {
+  const t = String(texto ?? "").trim();
+  if (!t) return {};
+  try { const j = JSON.parse(t); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { /* tenta como formulário */ }
+  if (!/^[\w.-]+=/.test(t)) return null;
+  return Object.fromEntries(new URLSearchParams(t));
+}
