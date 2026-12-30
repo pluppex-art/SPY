@@ -105,6 +105,8 @@ export type EntradaLead = {
   publico?: boolean;
   /** Funil e etapa escolhidos para onde o lead entra (página/formulário). Sem isso (ou se o funil sumiu), vale o funil comercial padrão. */
   funil?: { id: string; etapa: number };
+  /** Funil que a integração escolheu: a etapa sai do papel (venda paga = Ganho) e vale mais que o funil onde a pessoa está. */
+  funilPreferido?: string;
 };
 
 const COLS = "id,name,email,phone,company,cnpj,city,state,status,stageId,pipelineId,notes,value,deleted_at,customFields";
@@ -155,10 +157,16 @@ async function copiaVisualNoFunil(db: SupabaseClient, tenantId: string, original
 
 /** Cria o lead ou atualiza o que ja existe. Devolve o id e se foi criado agora. */
 export async function upsertLead(db: SupabaseClient, tenantId: string, e: EntradaLead): Promise<{ id: string; criado: boolean }> {
-  const etapa = (e.funil?.id ? await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa) : null) ?? await etapaPorPapel(db, tenantId, e.papel);
+  const preferida = !e.funil?.id && e.funilPreferido ? await etapaPorPapel(db, tenantId, e.papel, e.funilPreferido) : null;
+  const etapa = preferida ?? (e.funil?.id ? await etapaDoFunil(db, tenantId, e.funil.id, e.funil.etapa) : null) ?? await etapaPorPapel(db, tenantId, e.papel);
 
   // Mesmo telefone OU e-mail (da empresa) = a mesma pessoa: atualiza o lead que já existe, nunca cria outro.
   const atualizar = async (existente: any) => {
+    // Quem já era cliente em outro funil fica lá; a venda nova entra como cópia visual no funil escolhido.
+    if (preferida && e.papel === "ganho" && existente.status === "Fechado" && !String(existente.stageId ?? "").startsWith(`${preferida.funilId}-`)) {
+      await moverLeadParaEtapa(db, tenantId, { name: e.name, email: e.email, phone: e.phone, source: e.source, nota: e.nota, value: e.value, funil: { id: preferida.funilId, etapa: preferida.indice } });
+      return { id: existente.id as string, criado: false };
+    }
     const upd: Record<string, any> = { notes: comNota(existente.notes, e.nota), updated_at: new Date().toISOString() };
     const nomeVazio = !String(existente.name ?? "").trim() || /^[\d\s()+-]+$/.test(String(existente.name));
     if (nomeVazio && e.name) upd.name = e.name.slice(0, 200);
@@ -174,7 +182,7 @@ export async function upsertLead(db: SupabaseClient, tenantId: string, e: Entrad
     const reabre = !!e.publico && !!e.funil?.id && (existente.status === "Perdido" || existente.status === "Desqualificado");
     // Sem funil escolhido, quem já está num funil comercial avança DENTRO dele (a venda não leva o card para o funil padrão).
     const doCard = /^(.+)-\d+$/.exec(String(existente.stageId ?? ""))?.[1];
-    const alvo = (!e.funil?.id && doCard ? await etapaPorPapel(db, tenantId, e.papel, doCard) : null) ?? etapa;
+    const alvo = (!e.funil?.id && !preferida && doCard ? await etapaPorPapel(db, tenantId, e.papel, doCard) : null) ?? etapa;
     if ((!e.publico || reabre) && alvo && devePassar(existente, alvo)) { upd.stageId = alvo.stageId; upd.pipelineId = alvo.pipelineId; upd.status = alvo.status; }
     else if (!e.publico && !etapa && e.papel === "ganho") upd.status = "Fechado";
     await db.from("leads").update(upd).eq("id", existente.id);

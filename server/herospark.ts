@@ -44,7 +44,7 @@ export function createHeroSparkRouter({ db, requireUser, requireMaster, requireT
   const limite = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
 
   /** Põe o comprador no funil. O mesmo aviso repetido não anota duas vezes. */
-  async function registrarNoFunil(tenantId: string, a: AvisoHeroSpark) {
+  async function registrarNoFunil(tenantId: string, a: AvisoHeroSpark, funilPreferido?: string) {
     const quem = a.pagamentoId || `${a.email || a.telefone}:${a.produtoId}:${new Date().toISOString().slice(0, 10)}`;
     const marca = `hs-${createHash("sha256").update(`${tenantId}|${a.evento}|${quem}`).digest("hex").slice(0, 32)}`;
     const { data: ja } = await db!.from("lead_activities").select("id").eq("id", marca).maybeSingle();
@@ -55,7 +55,7 @@ export function createHeroSparkRouter({ db, requireUser, requireMaster, requireT
     const { id } = await upsertLead(db!, tenantId, {
       name: a.nome || a.email || a.telefone, email: a.email, phone: a.telefone, cnpj: a.documento, source: "HeroSpark", nota, papel: PAPEL[a.evento],
       value: a.valorCents && !so_anota ? a.valorCents / 100 : undefined, priority: a.evento === "carrinho_abandonado" ? "Média" : "Alta",
-      customFields: a.utm, publico: so_anota, // estorno e cancelamento só anotam: não mexem na etapa
+      customFields: a.utm, funilPreferido, publico: so_anota, // estorno e cancelamento só anotam: não mexem na etapa
     });
     const { error } = await db!.from("lead_activities").insert({ id: marca, tenant_id: tenantId, lead_id: id, type: "Sistema", title: "Aviso da HeroSpark", description: nota, seller: "HeroSpark", date: new Date().toISOString().slice(0, 10) });
     if (error && (error as any).code !== "23505") console.error("[herospark] histórico:", error.message);
@@ -84,7 +84,7 @@ export function createHeroSparkRouter({ db, requireUser, requireMaster, requireT
       if ("erro" in a) return res.status(400).json({ error: a.erro });
 
       const tenantId = daPlataforma ? empresaVendedora : String(empresa.tenant_id);
-      const funil = await registrarNoFunil(tenantId, a);
+      const funil = await registrarNoFunil(tenantId, a, daPlataforma ? undefined : String(empresa.value?.funilId ?? "") || undefined);
       await registrarAviso(db, { tenantId, origem: "herospark", evento: a.evento, resultado: funil.repetido ? "repetido" : "registrado no funil", detalhe: funil.repetido ? "O mesmo aviso já tinha chegado antes." : `${NOTA[a.evento]}${a.produto ? ` — ${a.produto}` : ""}`, email: a.email, telefone: a.telefone });
       if (!daPlataforma) {
         await db.from("app_settings").update({ value: { ...empresa.value, ultimo: { evento: a.evento, em: new Date().toISOString() } } }).eq("tenant_id", tenantId).eq("key", CHAVE_HEROSPARK);
