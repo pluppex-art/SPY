@@ -25,6 +25,7 @@ export function bancoDeMentira(tabelas: Record<string, any[]>) {
         is: (c: string, v: unknown) => { filtros.push((l) => (l[c] ?? null) === v); return q; },
         gte: (c: string, v: any) => { filtros.push((l) => l[c] >= v); return q; },
         in: (c: string, v: unknown[]) => { filtros.push((l) => v.includes(l[c])); return q; },
+        like: (c: string, v: string) => { filtros.push((l) => String(l[c]).startsWith(v.replace("%", ""))); return q; },
         ilike: (c: string, v: string) => { filtros.push((l) => String(l[c]).endsWith(v.replace("%", ""))); return q; },
         order: (c: string, o?: any) => { ordem = [c, o?.ascending !== false]; return q; },
         limit: (n: number) => { max = n; return q; },
