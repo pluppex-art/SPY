@@ -8,7 +8,7 @@ const ID_ESTILO_CUPOM = "cupom-impressao-estilo";
 
 export const CSS_IMPRESSAO_CUPOM = `
 @media screen { #${ID_AREA_CUPOM} { display: none !important; } }
-@page { size: 80mm auto; margin: 3mm; }
+@page { size: 80mm 297mm; margin: 3mm; }
 @media print {
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
   body > *:not(#${ID_AREA_CUPOM}) { display: none !important; }
