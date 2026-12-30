@@ -1,8 +1,12 @@
 import { HelpTip } from "./help-tip";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { abrirJanela, ehJanelaDeCima, fecharJanela } from "../../lib/pilhaDeJanelas";
+
+// Rolagem do fundo antes da primeira janela abrir (restaurada quando a última fecha).
+let rolagemAntes = "";
 
 interface ModalProps {
   isOpen: boolean;
@@ -40,6 +44,7 @@ export function Modal({
   closeOnBackdrop = true,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const idJanela = useId();
 
   // Teclado: ao abrir, o foco entra no painel; Tab/Shift+Tab ficam dentro dele; ao fechar, o foco volta a quem abriu.
   useEffect(() => {
@@ -71,11 +76,13 @@ export function Modal({
     if (!isOpen) return;
 
     // Evita dependência em `onClose` para reduzir recriações/limpezas em StrictMode.
+    // Com duas janelas abertas, o Esc fecha só a de cima.
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && ehJanelaDeCima(idJanela)) onClose();
     };
 
-    const prevOverflow = document.body.style.overflow;
+    // A primeira janela trava a rolagem do fundo; ela só volta quando a última fecha.
+    if (abrirJanela(idJanela)) rolagemAntes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     document.body.classList.add("axis-modal-open");
 
@@ -85,8 +92,10 @@ export function Modal({
       // Guard contra corrida onde o DOM/estado muda e o cleanup roda em momentos inesperados.
       // Garante que só tentamos restaurar o que ainda faz sentido.
       try {
-        document.body.style.overflow = prevOverflow;
-        document.body.classList.remove("axis-modal-open");
+        if (fecharJanela(idJanela)) {
+          document.body.style.overflow = rolagemAntes;
+          document.body.classList.remove("axis-modal-open");
+        }
       } finally {
         document.removeEventListener("keydown", handleKeyDown);
       }
@@ -95,7 +104,7 @@ export function Modal({
 
   if (!isOpen) return null;
 
-  const titleId = typeof title === "string" ? "axis-modal-title" : undefined;
+  const titleId = typeof title === "string" ? `${idJanela}-titulo` : undefined;
 
   return createPortal(
     <div
