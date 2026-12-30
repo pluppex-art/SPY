@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useRecursoAtivo } from "../../../lib/useRecursoAtivo";
 import { ROTA_PROPOSTAS } from "../../../lib/paginasOcultas";
 import { Button } from "../../../components/ui/button";
+import { Modal } from "../../../components/ui/modal";
 import { Plus, X, Trophy, ThumbsDown, ChevronRight, Check, Brain, MessageSquare, Phone, Mail, Calendar, FileText, Building2, MapPin, User, Tag, Send, Flame, Droplets, Snowflake, LayoutList, Columns3, Trash, Clock, AlertCircle, Edit2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../../lib/supabase";
@@ -138,16 +139,35 @@ function LeadFormModal({ onClose, onSave, initial, ativos, tipo }: {
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[var(--color-surface-elevated)] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl max-h-[92dvh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <div>
-            <h2 className="text-base font-black text-white">{isEdit ? "Editar Lead" : "Novo Lead"}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{isEdit ? "Atualize as informações" : `Adicione ao funil de ${tipo === "veiculo" ? "veículos" : "imóveis"}`}</p>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/5 text-slate-500"><X className="w-4 h-4" /></button>
-        </div>
-        <div className="p-6 space-y-4">
+    <Modal isOpen onClose={onClose} maxWidth="max-w-lg" title={
+      <div>
+        <h2 className="text-base font-black text-white">{isEdit ? "Editar Lead" : "Novo Lead"}</h2>
+        <p className="text-xs text-slate-500 mt-0.5">{isEdit ? "Atualize as informações" : `Adicione ao funil de ${tipo === "veiculo" ? "veículos" : "imóveis"}`}</p>
+      </div>
+    } footer={
+      <>
+          <Button variant="ghost" onClick={onClose} className="text-slate-400">Cancelar</Button>
+          <Button
+            onClick={() => {
+              if (!form.cliente.trim()) { toast.error("Nome é obrigatório"); return; }
+              if (tipo === "veiculo" && !form.ativoKey) { toast.error("Selecione o veículo de interesse"); return; }
+              const [ativoTipo, ativoId] = form.ativoKey ? form.ativoKey.split(":") : [null, null];
+              const { ativoKey, ...rest } = form;
+              onSave({
+                ...rest,
+                orcamento: Number(form.orcamento) || 0,
+                imovelId: ativoTipo === "imovel" ? ativoId : null,
+                veiculoId: ativoTipo === "veiculo" ? ativoId : null,
+              });
+              onClose();
+            }}
+            className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6"
+          >
+            {isEdit ? "Salvar Alterações" : "Adicionar ao Pipeline"}
+          </Button>
+      </>
+    }>
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={LABEL}>Nome do Cliente</label>
@@ -215,29 +235,7 @@ function LeadFormModal({ onClose, onSave, initial, ativos, tipo }: {
             </div>
           </div>
         </div>
-        <div className="p-6 border-t border-white/5 flex justify-end gap-3">
-          <Button variant="ghost" onClick={onClose} className="text-slate-400">Cancelar</Button>
-          <Button
-            onClick={() => {
-              if (!form.cliente.trim()) { toast.error("Nome é obrigatório"); return; }
-              if (tipo === "veiculo" && !form.ativoKey) { toast.error("Selecione o veículo de interesse"); return; }
-              const [ativoTipo, ativoId] = form.ativoKey ? form.ativoKey.split(":") : [null, null];
-              const { ativoKey, ...rest } = form;
-              onSave({
-                ...rest,
-                orcamento: Number(form.orcamento) || 0,
-                imovelId: ativoTipo === "imovel" ? ativoId : null,
-                veiculoId: ativoTipo === "veiculo" ? ativoId : null,
-              });
-              onClose();
-            }}
-            className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6"
-          >
-            {isEdit ? "Salvar Alterações" : "Adicionar ao Pipeline"}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -363,9 +361,8 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex">
-      <div className="flex-1 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="w-full max-w-[546px] bg-[var(--color-surface)] border-l border-white/10 flex flex-col overflow-hidden shadow-2xl">
+    <>
+      <Modal isOpen onClose={onClose} position="right" maxWidth="max-w-[546px]" noPadding ariaLabel={`Detalhes do lead ${lead.cliente}`}>
 
         {/* ── Hero ── */}
         <div className={`relative shrink-0 bg-gradient-to-b ${tc.hero} border-b border-white/[0.06] overflow-hidden`}>
@@ -823,7 +820,7 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
             </div>
           )}
         </div>
-      </div>
+      </Modal>
 
       <CriarPropostaModal
         isOpen={isPropostaModalOpen}
@@ -833,7 +830,7 @@ function LeadDetailDrawer({ lead, onClose, onEdit, onGanho, onPerdido, onDelete,
         submitText="Gerar Proposta"
         initialValue={{ cliente: lead.cliente, titulo: `Proposta — ${lead.interesse || "Imóvel"}` }}
       />
-    </div>
+    </>
   );
 }
 

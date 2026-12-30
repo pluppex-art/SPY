@@ -1,6 +1,6 @@
-import { motion, AnimatePresence } from "motion/react";
 import { Button } from "../../../../components/ui/button";
-import { X, Stethoscope, MapPin, Activity, Clock, Calendar, Trash2, Check } from "lucide-react";
+import { Modal } from "../../../../components/ui/modal";
+import { Stethoscope, MapPin, Activity, Clock, Calendar, Trash2, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface Appointment {
@@ -26,37 +26,15 @@ interface AgendaDetailPanelProps {
 export function AgendaDetailPanel({ selectedApt, onClose, onUpdateStatus, onDelete }: AgendaDetailPanelProps) {
   const navigate = useNavigate();
 
+  if (!selectedApt) return null;
+
   return (
-    <AnimatePresence>
-      {selectedApt && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-end">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            className="relative h-full w-full max-w-md bg-[var(--color-surface-elevated)] border-l border-[var(--color-border-default)] shadow-2xl p-0 flex flex-col z-10"
-          >
-            {/* Header */}
-            <div className="p-6 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)]">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xs font-bold text-[var(--color-primary-blue)] uppercase tracking-wider">
-                  Detalhes do Atendimento
-                </h3>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-1.5 hover:bg-[var(--color-surface-elevated)] rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer border-none bg-transparent"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+    <Modal isOpen onClose={onClose} position="right" maxWidth="max-w-md" noPadding title={
+      <h3 className="text-xs font-bold text-[var(--color-primary-blue)] uppercase tracking-wider">
+        Detalhes do Atendimento
+      </h3>
+    }>
+      <div className="p-6 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-sunken)] shrink-0">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-[var(--color-primary-blue)]/10 border border-[var(--color-primary-blue)]/20 flex items-center justify-center text-xl font-bold text-[var(--color-primary-blue)]">
                   {selectedApt.patient[0]}
@@ -75,7 +53,7 @@ export function AgendaDetailPanel({ selectedApt, onClose, onUpdateStatus, onDele
                   </div>
                 </div>
               </div>
-            </div>
+      </div>
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-6 space-y-5 scrollbar-thin">
@@ -164,9 +142,6 @@ export function AgendaDetailPanel({ selectedApt, onClose, onUpdateStatus, onDele
                 </div>
               </div>
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+    </Modal>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { motion, AnimatePresence } from "motion/react";
 import { X, Search, ChevronDown, Check, Calendar } from 'lucide-react';
 import { Button } from "../../../components/ui/button";
+import { Modal } from "../../../components/ui/modal";
 import { toast } from "sonner";
 import { useData } from "../../../contexts/DataContext";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -132,47 +132,18 @@ export function BookingModal({ isOpen, onClose, leads, addTask, addAppointment }
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-          />
-
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0, y: 15 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.95, opacity: 0, y: 15 }}
-            className="relative w-full max-w-xl bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-[var(--radius-panel)] max-h-[90dvh] overflow-y-auto shadow-2xl"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="p-6 bg-[var(--color-surface-sunken)] border-b border-[var(--color-border-subtle)]">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] flex items-center justify-center">
-                    <Calendar className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-[var(--color-text-primary)] uppercase tracking-tight">
-                      Novo Agendamento Clínico
-                     <HelpTip label="Sobre Novo Agendamento Clínico">Informe o paciente, o profissional e o horário da consulta ou do atendimento.</HelpTip></h2>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-1.5 hover:bg-[var(--color-surface-elevated)] rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer border-none bg-transparent"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={handleBooking} className="p-6 space-y-4">
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl" title={
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-lg bg-[var(--color-primary-blue)]/10 text-[var(--color-primary-blue)] flex items-center justify-center">
+          <Calendar className="w-4 h-4" />
+        </div>
+        <h2 className="text-base font-bold text-[var(--color-text-primary)] uppercase tracking-tight">
+          Novo Agendamento Clínico
+          <HelpTip label="Sobre Novo Agendamento Clínico">Informe o paciente, o profissional e o horário da consulta ou do atendimento.</HelpTip>
+        </h2>
+      </div>
+    }>
+            <form onSubmit={handleBooking} className="space-y-4">
               {/* Patient Selection */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-[var(--color-text-primary)]">
@@ -327,10 +298,7 @@ export function BookingModal({ isOpen, onClose, leads, addTask, addAppointment }
                   <Check className="w-4 h-4" /> Confirmar Agendamento
                 </Button>
               </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </Modal>
   );
 }
