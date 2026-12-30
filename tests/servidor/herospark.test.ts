@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { createHeroSparkRouter, type VendaExterna } from "../../server/herospark.js";
-import { EVENTOS_HEROSPARK, corpoDoWebhook, lerAviso, lerVendaHeroSpark } from "../../src/lib/herospark.js";
+import { EVENTOS_HEROSPARK, corpoDoWebhook, lerAviso, lerCorpoDoAviso, lerVendaHeroSpark } from "../../src/lib/herospark.js";
 
 test("corpo do webhook vira JSON válido quando a HeroSpark preenche as variáveis", () => {
   for (const e of EVENTOS_HEROSPARK) {
@@ -126,4 +126,12 @@ test("senhas: a empresa gera a sua; a do SPY nasce ao salvar e só troca quando 
     assert.equal((await s.chamar("PUT", "/admin", { ativo: false })).corpo.token, SENHA_SPY);
     assert.notEqual((await s.chamar("PUT", "/admin", { novaSenha: true })).corpo.token, SENHA_SPY);
   } finally { s.fechar(); }
+});
+
+test("corpo do aviso aceita JSON e campo=valor; texto solto é recusado", () => {
+  assert.deepEqual(lerCorpoDoAviso('{"evento":"pagamento_confirmado"}'), { evento: "pagamento_confirmado" });
+  assert.deepEqual(lerCorpoDoAviso("evento=pagamento_confirmado&email=a%40b.com&produto=Nova+Profiss%C3%A3o"), { evento: "pagamento_confirmado", email: "a@b.com", produto: "Nova Profissão" });
+  assert.equal(lerCorpoDoAviso("olá, isto não é um aviso"), null);
+  assert.equal(lerCorpoDoAviso("[1,2]"), null);
+  assert.deepEqual(lerCorpoDoAviso(""), {});
 });

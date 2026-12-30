@@ -28,6 +28,7 @@ import { createSaas, aiContext } from "./server/saas.js";
 import { createCheckoutRouter } from "./server/checkout.js";
 import { createEventoRouter } from "./server/evento.js";
 import { createHeroSparkRouter } from "./server/herospark.js";
+import { lerCorpoDoAviso } from "./src/lib/herospark.js";
 import { createPluggyRouter, createPluggyWebhookHandler } from "./server/pluggy.js";
 import { efetivarPropostaAceita } from "./server/propostaAceita.js";
 import { createAssinaturasRouter, createAssinaturasWebhook, createMarcaAssinatura, createObrigadoAssinatura } from "./server/assinaturas.js";
@@ -534,6 +535,18 @@ registrarWebhookWhatsAppOficial(
   rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }),
   (req: any, res, next) => (req.body !== undefined ? next() : express.raw({ type: "*/*", limit: "2mb" })(req, res, next)),
 );
+
+// Aviso da HeroSpark: o corpo pode vir como JSON ou como campo=valor; corpo ilegível vira 400 claro (antes virava 500 "erro interno").
+app.use("/api/herospark/webhook", (req: any, res, next) => {
+  if (req.method !== "POST" || (req.body !== undefined && typeof req.body !== "string")) return next();
+  const ler = () => {
+    const corpo = lerCorpoDoAviso(typeof req.body === "string" ? req.body : "");
+    if (corpo === null) return res.status(400).json({ error: "O corpo do aviso precisa ser JSON (veja o Body na tela da integração)." });
+    req.body = corpo; next();
+  };
+  if (typeof req.body === "string") return ler();
+  express.text({ type: "*/*", limit: "100kb" })(req, res, (err?: any) => (err ? next(err) : ler()));
+});
 
 // Vercel pre-parses the body before passing to Express — skip json() if already parsed
 app.use((req: any, res, next) => {
