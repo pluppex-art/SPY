@@ -280,6 +280,7 @@ export function PropostaEditorWordModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      ariaLabel="Editor da proposta"
       noPadding={true}
       maxWidth={
         isMaximized

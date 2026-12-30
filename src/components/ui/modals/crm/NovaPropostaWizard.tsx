@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formaPagamentoPadrao, faltaCobrarNoPagamento, valorGravadoDaProposta } from "../../../../lib/propostaRegras";
 import { formatBRL, lerValor } from "../../../../lib/dinheiro";
 import {
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { avisar } from "../../../../lib/avisos";
 import { confirmDialog } from "../../confirm-dialog";
 import { friendlyError } from "../../../../lib/friendlyError";
+import { useJanelaAcessivel } from "../../../../lib/useJanelaAcessivel";
 
 // ─── Tipos locais ───────────────────────────────────────────────────────────
 
@@ -557,12 +558,15 @@ export function NovaPropostaWizard({
     }
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const idJanela = useJanelaAcessivel(isOpen, onClose, dialogRef);
+
   if (!isOpen) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full h-full sm:w-[95vw] sm:h-[92dvh] max-w-[1400px] bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${idJanela}-titulo`} className="relative w-full h-full sm:w-[95vw] sm:h-[92dvh] max-w-[1400px] bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="shrink-0 px-6 pt-5 pb-4 border-b border-[var(--color-border-subtle)]">
           <div className="flex items-start justify-between gap-4">
@@ -570,7 +574,7 @@ export function NovaPropostaWizard({
               <p className="text-[11px] font-bold text-[var(--color-text-faint)] mb-1">
                 Propostas <span className="mx-1">›</span> {existingProposal ? "Editar proposta" : "Nova proposta"}
               </p>
-              <h2 className="text-xl font-black text-[var(--color-text-primary)]">
+              <h2 id={`${idJanela}-titulo`} className="text-xl font-black text-[var(--color-text-primary)]">
                 {isEdit && step < 5 ? `Editar: ${SECTION_LABEL[step]}` : step === 5 ? (existingProposal ? "Revisar e salvar proposta" : "Revisar e enviar proposta") : "Nova Proposta Comercial"}
               </h2>
               <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
@@ -604,7 +608,7 @@ export function NovaPropostaWizard({
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
-              <button onClick={onClose} className="p-2 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors">
+              <button onClick={onClose} aria-label="Fechar" className="p-2 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>

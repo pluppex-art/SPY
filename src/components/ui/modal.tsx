@@ -1,12 +1,9 @@
 import { HelpTip } from "./help-tip";
-import React, { useEffect, useId, useRef } from "react";
+import React, { useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { abrirJanela, ehJanelaDeCima, fecharJanela } from "../../lib/pilhaDeJanelas";
-
-// Rolagem do fundo antes da primeira janela abrir (restaurada quando a última fecha).
-let rolagemAntes = "";
+import { useJanelaAcessivel } from "../../lib/useJanelaAcessivel";
 
 interface ModalProps {
   isOpen: boolean;
@@ -47,63 +44,7 @@ export function Modal({
   ariaLabel,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const idJanela = useId();
-
-  // Teclado: ao abrir, o foco entra no painel; Tab/Shift+Tab ficam dentro dele; ao fechar, o foco volta a quem abriu.
-  useEffect(() => {
-    if (!isOpen) return;
-    const anterior = document.activeElement as HTMLElement | null;
-    const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-    const t = window.setTimeout(() => {
-      const el = dialogRef.current;
-      if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>(FOCAVEIS) ?? el).focus({ preventScroll: true });
-    }, 0);
-    const prender = (e: KeyboardEvent) => {
-      const el = dialogRef.current;
-      if (e.key !== "Tab" || !el || !el.contains(document.activeElement)) return;
-      const itens = Array.from(el.querySelectorAll<HTMLElement>(FOCAVEIS)).filter((n) => n.offsetParent !== null);
-      if (!itens.length) return;
-      const primeiro = itens[0], ultimo = itens[itens.length - 1];
-      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
-      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
-    };
-    document.addEventListener("keydown", prender);
-    return () => {
-      window.clearTimeout(t);
-      document.removeEventListener("keydown", prender);
-      if (anterior && document.contains(anterior)) anterior.focus({ preventScroll: true });
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    // Evita dependência em `onClose` para reduzir recriações/limpezas em StrictMode.
-    // Com duas janelas abertas, o Esc fecha só a de cima.
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && ehJanelaDeCima(idJanela)) onClose();
-    };
-
-    // A primeira janela trava a rolagem do fundo; ela só volta quando a última fecha.
-    if (abrirJanela(idJanela)) rolagemAntes = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.body.classList.add("axis-modal-open");
-
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      // Guard contra corrida onde o DOM/estado muda e o cleanup roda em momentos inesperados.
-      // Garante que só tentamos restaurar o que ainda faz sentido.
-      try {
-        if (fecharJanela(idJanela)) {
-          document.body.style.overflow = rolagemAntes;
-          document.body.classList.remove("axis-modal-open");
-        }
-      } finally {
-        document.removeEventListener("keydown", handleKeyDown);
-      }
-    };
-  }, [isOpen]);
+  const idJanela = useJanelaAcessivel(isOpen, onClose, dialogRef);
 
   if (!isOpen) return null;
 
