@@ -14,6 +14,7 @@ import { useData } from '../../../contexts/DataContext';
 import { BlocoAprovacao } from './Aprovacao';
 import { dataCurta } from '../useMarketingConteudo';
 import { confirmDialog } from '../../../components/ui/confirm-dialog';
+import { LIMITE_GANCHO, LIMITE_LEGENDA, ROTULO_PARA_QUEM, linkValido, numeroDoResultado } from "../../../lib/esteiraConteudo";
 
 const FORMATOS_CONTEUDO = ['Post', 'Carrossel', 'Reels / Vídeo curto', 'Stories', 'Vídeo longo', 'Artigo / Blog', 'E-mail', 'Live', 'Outro'];
 
@@ -26,8 +27,8 @@ interface TaskDetailsDrawerProps {
   tasks: any[];
   setTasks: React.Dispatch<React.SetStateAction<any[]>>;
   initialColumns: any[];
-  activeTab: 'overview' | 'script' | 'refs' | 'ai' | 'notas';
-  setActiveTab: (t: 'overview' | 'script' | 'refs' | 'ai' | 'notas') => void;
+  activeTab: 'overview' | 'script' | 'refs' | 'ai' | 'notas' | 'publicacao';
+  setActiveTab: (t: 'overview' | 'script' | 'refs' | 'ai' | 'notas' | 'publicacao') => void;
   updateTaskInDatabase: (task: any) => void;
   /** Clientes atendidos (agência/BPO). Sem nenhum, o campo não aparece. */
   clientes: { id: string; nome: string }[];
@@ -234,6 +235,7 @@ export function TaskDetailsDrawer({
          {[
            { id: 'overview', label: 'GERAL', icon: AlignLeft },
            { id: 'script', label: 'ROTEIRO', icon: FileText },
+           { id: 'publicacao', label: 'PUBLICAÇÃO', icon: Globe },
            { id: 'refs', label: 'REFERÊNCIAS', icon: Globe },
            { id: 'notas', label: `NOTAS${notas.length ? ` (${notas.length})` : ''}`, icon: StickyNote },
            ...(AI_OUTSIDE_AURORA_ENABLED ? [{ id: 'ai', label: 'ASSISTENTE IA', icon: Zap }] : []),
@@ -483,6 +485,114 @@ export function TaskDetailsDrawer({
               className="w-full bg-white/5 border border-white/5 rounded-2xl p-6 text-slate-300 text-sm leading-relaxed focus:border-blue-500 outline-none transition-all min-h-[300px] shadow-inner font-mono"
               placeholder="Escreva seu roteiro passo-a-passo aqui..."
             ></textarea>
+            <div className="space-y-1.5">
+              <h4 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Gancho (primeira frase)</h4>
+              <input
+                defaultValue={selectedTask.gancho || ''}
+                key={`gancho-${selectedTask.id}`}
+                maxLength={LIMITE_GANCHO}
+                onBlur={(e) => { if (e.target.value !== (selectedTask.gancho || '')) salvarExtras({ gancho: e.target.value }); }}
+                placeholder="O que prende a atenção nos primeiros segundos"
+                className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <h4 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Legenda</h4>
+              <textarea
+                defaultValue={selectedTask.legenda || ''}
+                key={`legenda-${selectedTask.id}`}
+                maxLength={LIMITE_LEGENDA}
+                rows={4}
+                onBlur={(e) => { if (e.target.value !== (selectedTask.legenda || '')) salvarExtras({ legenda: e.target.value }); }}
+                placeholder="Texto que vai junto com o post"
+                className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'publicacao' && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            <label className="space-y-1.5 block">
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Para quem é</span>
+              <select
+                value={selectedTask.paraQuem || ''}
+                onChange={(e) => salvarExtras({ paraQuem: e.target.value })}
+                className="bg-[var(--color-surface-elevated)] border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none w-full cursor-pointer hover:border-white/20 transition-all font-bold"
+              >
+                <option value="">Não definido</option>
+                {Object.entries(ROTULO_PARA_QUEM).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 block">
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Link do vídeo (arquivo ou pasta)</span>
+              <input
+                defaultValue={selectedTask.linkVideo || ''}
+                key={`linkVideo-${selectedTask.id}`}
+                onBlur={(e) => { const v = linkValido(e.target.value); if (e.target.value.trim() && !v) toast.error('Endereço inválido. Use um link que comece com http ou https.'); salvarExtras({ linkVideo: v }); e.target.value = v; }}
+                placeholder="https://..."
+                className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+              />
+            </label>
+            <label className="space-y-1.5 block">
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Link do post publicado</span>
+              <input
+                defaultValue={selectedTask.linkPost || ''}
+                key={`linkPost-${selectedTask.id}`}
+                onBlur={(e) => { const v = linkValido(e.target.value); if (e.target.value.trim() && !v) toast.error('Endereço inválido. Use um link que comece com http ou https.'); salvarExtras({ linkPost: v }); e.target.value = v; }}
+                placeholder="https://..."
+                className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+              />
+            </label>
+            <div className="space-y-2">
+              <h4 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Resultado</h4>
+              <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1.5 block">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Alcance</span>
+                <input
+                  inputMode="numeric"
+                  defaultValue={selectedTask.resultado?.alcance || ''}
+                  key={`res-alcance-${selectedTask.id}`}
+                  onBlur={(e) => salvarExtras({ resultado: { ...(selectedTask.resultado || {}), alcance: numeroDoResultado(e.target.value) } })}
+                  placeholder="0"
+                  className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+                />
+              </label>
+              <label className="space-y-1.5 block">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Salvamentos</span>
+                <input
+                  inputMode="numeric"
+                  defaultValue={selectedTask.resultado?.salvamentos || ''}
+                  key={`res-salvamentos-${selectedTask.id}`}
+                  onBlur={(e) => salvarExtras({ resultado: { ...(selectedTask.resultado || {}), salvamentos: numeroDoResultado(e.target.value) } })}
+                  placeholder="0"
+                  className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+                />
+              </label>
+              <label className="space-y-1.5 block">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Cliques</span>
+                <input
+                  inputMode="numeric"
+                  defaultValue={selectedTask.resultado?.cliques || ''}
+                  key={`res-cliques-${selectedTask.id}`}
+                  onBlur={(e) => salvarExtras({ resultado: { ...(selectedTask.resultado || {}), cliques: numeroDoResultado(e.target.value) } })}
+                  placeholder="0"
+                  className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+                />
+              </label>
+              <label className="space-y-1.5 block">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Leads gerados</span>
+                <input
+                  inputMode="numeric"
+                  defaultValue={selectedTask.resultado?.leads || ''}
+                  key={`res-leads-${selectedTask.id}`}
+                  onBlur={(e) => salvarExtras({ resultado: { ...(selectedTask.resultado || {}), leads: numeroDoResultado(e.target.value) } })}
+                  placeholder="0"
+                  className="w-full bg-white/5 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-blue-500 transition-all"
+                />
+              </label>
+              </div>
+            </div>
           </div>
         )}
 

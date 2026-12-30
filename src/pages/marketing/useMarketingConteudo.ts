@@ -6,6 +6,7 @@ import { DropResult } from "@hello-pangea/dnd";
 import { useData } from "../../contexts/DataContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { readKanbanConfig, KANBAN_KEYS, KANBAN_COR_CLASS, KANBAN_COR_DOT } from "../../hooks/useKanbanConfig";
+import { lerCamposEsteira, camposParaGravar } from "../../lib/esteiraConteudo";
 import { enviarParaAprovacao, lerAprovacao, linkVencido, novoToken, versaoDoConteudo } from "../../lib/aprovacaoConteudo";
 
 const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -63,6 +64,7 @@ function mapRowToTask(row: any) {
     anexos: Array.isArray(row.extras?.anexos) ? row.extras.anexos : [],
     clienteId: typeof row.extras?.clienteId === "string" ? row.extras.clienteId : "",
     aprovacao: lerAprovacao(row.extras?.aprovacao),
+    ...lerCamposEsteira(row.extras),
   };
 }
 
@@ -86,7 +88,7 @@ function taskToRow(task: any, tenantId?: string, extrasNoBanco: Record<string, a
   };
   row.publish_date = task.publishDateISO || null;
   if (gravaPrioridade && task.priority) row.priority = task.priority;
-  if (gravaExtras) row.extras = { ...extrasNoBanco, clienteId: task.clienteId || "", value: Math.max(0, Number(task.value) || 0), responsavel: task.responsavel || "", formato: task.formato || "", notas: Array.isArray(task.notas) ? task.notas.slice(-100) : [], checklist: task.checklist, script: task.script || "", hashtags: task.hashtags || [], refs: task.refs || [], anexos: task.anexos || [] };
+  if (gravaExtras) row.extras = { ...extrasNoBanco, clienteId: task.clienteId || "", value: Math.max(0, Number(task.value) || 0), responsavel: task.responsavel || "", formato: task.formato || "", notas: Array.isArray(task.notas) ? task.notas.slice(-100) : [], checklist: task.checklist, script: task.script || "", hashtags: task.hashtags || [], refs: task.refs || [], anexos: task.anexos || [], ...camposParaGravar(task) };
   if (row.extras && (extrasNoBanco.clienteId || "") !== row.extras.clienteId) delete row.extras.aprovacao;
   return row;
 }
@@ -105,7 +107,7 @@ export function useMarketingConteudo() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'script' | 'refs' | 'ai' | 'notas'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'script' | 'refs' | 'ai' | 'notas' | 'publicacao'>('overview');
 
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [draggedOverColId, setDraggedOverColId] = useState<string | null>(null);
