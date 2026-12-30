@@ -16,6 +16,7 @@ export const KANBAN_KEYS = {
 export const KANBAN_DEFAULTS: Record<string, KanbanColConfig[]> = {
   [KANBAN_KEYS.marketing]: [
     { id: 'ideia', nome: 'Ideias', cor: 'slate', iniciarMinimizado: false },
+    { id: 'roteiro', nome: 'Roteiro', cor: 'cyan', iniciarMinimizado: false },
     { id: 'producao', nome: 'Em Produção', cor: 'blue', iniciarMinimizado: false },
     { id: 'revisao', nome: 'Em Revisão', cor: 'amber', iniciarMinimizado: false },
     { id: 'agendado', nome: 'Agendado', cor: 'purple', iniciarMinimizado: false },
