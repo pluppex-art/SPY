@@ -1354,7 +1354,14 @@ export function createCheckoutRouter({ requireUser, requireMaster, supabaseServi
     if (!db) return res.status(503).json({ error: "Indisponível." });
     const { data, error } = await db.rpc("billing_tick");
     if (error) { console.error("[checkout] billing_tick:", error.message); return res.status(500).json({ error: "Erro ao executar a régua de cobrança." }); }
-    res.json({ ok: true, changed: data });
+    // Pedido Pix aberto que ninguém pagou e já passou do prazo: deixa de ocupar a lista. 'awaiting_confirmation' (comprovante em
+    // análise manual) NUNCA expira sozinho. Não derruba a rotina se falhar.
+    let expirados = 0;
+    try {
+      const { data: exp } = await db.from("checkout_orders").update({ status: "expired" }).eq("status", "pending").lt("expires_at", new Date().toISOString()).select("id");
+      expirados = exp?.length ?? 0;
+    } catch (e: any) { console.error("[checkout] expirar pedidos:", e?.message); }
+    res.json({ ok: true, changed: data, expirados });
   });
 
   // ── Administracao (super admin) ────────────────────────────────────────────
