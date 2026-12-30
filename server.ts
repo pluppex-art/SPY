@@ -3127,7 +3127,11 @@ app.post("/api/v1/finance-entries", requireApiKey, async (req, res) => {
     logApiKeyUsage(req, 409);
     return res.status(409).json({ error: "Este externalId já está em uso. Use um identificador único." });
   }
-  const { error } = await supabaseService.from("finance_entries").upsert(decisao.acao === "so_permitidos" ? soCamposPermitidos(payload) as Record<string, any> : payload, { onConflict: "id" });
+  // Pagamento já confirmado e igual: só atualiza os campos permitidos. Tem que ser UPDATE: um upsert sem type/value/status
+  // falha no NOT NULL da linha "nova" antes mesmo de o conflito ser resolvido (erro crônico "null value in column type").
+  const { error } = decisao.acao === "so_permitidos"
+    ? await (() => { const { id: _i, tenant_id: _t, ...campos } = soCamposPermitidos(payload) as Record<string, any>; return supabaseService.from("finance_entries").update(campos).eq("id", id).eq("tenant_id", tenantId); })()
+    : await supabaseService.from("finance_entries").upsert(payload, { onConflict: "id" });
 
   if (error) {
     console.error("[API v1] Erro ao criar finance_entry:", error.message);
