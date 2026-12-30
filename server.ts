@@ -3598,7 +3598,12 @@ app.put("/api/implementations/:id/tenant-integrations/:integration", requireUser
       tenant_id: impl.linked_tenant_id,
       provider: settingValue.provider || "",
       api_key: clean.apiKey,
-    }, { timeout: 10_000 }).catch((e) => console.warn("[impl-integration] aviso ao n8n (ia_provider) falhou:", e?.message));
+    }, {
+      timeout: 10_000,
+      // Senha do webhook do n8n (mesmo padrão do agente de implementação). Sem a variável, segue sem
+      // cabeçalho — assim o deploy pode ir antes de o n8n passar a exigir a senha.
+      headers: process.env.SPY_IA_PROVIDER_WEBHOOK_SECRET ? { "X-Webhook-Secret": process.env.SPY_IA_PROVIDER_WEBHOOK_SECRET } : {},
+    }).catch((e) => console.warn("[impl-integration] aviso ao n8n (ia_provider) falhou:", e?.message));
   }
   return res.json({ ok: true, missingRequired, integration: implMaskedView(def, settingValue) });
 });
