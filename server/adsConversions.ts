@@ -167,5 +167,10 @@ async function claim(db: any, tenantId: string, leadId: string, eventName: strin
   if (!takeOver) return false;
   const { data } = await db.from("ads_conversion_events").update({ status, detail, updated_at: new Date().toISOString() })
     .eq("tenant_id", tenantId).eq("lead_id", leadId).eq("platform", "meta").eq("event_name", eventName).in("status", ["failed", "skipped"]).select("id");
-  return !!data?.length;
+  if (data?.length) return true;
+  // Linha presa em 'sending' (o processo caiu entre reservar e enviar): depois de 5 min deixa de contar como "enviando" e pode ser retomada.
+  const preso = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { data: retomada } = await db.from("ads_conversion_events").update({ status, detail, updated_at: new Date().toISOString() })
+    .eq("tenant_id", tenantId).eq("lead_id", leadId).eq("platform", "meta").eq("event_name", eventName).eq("status", "sending").lt("updated_at", preso).select("id");
+  return !!retomada?.length;
 }
