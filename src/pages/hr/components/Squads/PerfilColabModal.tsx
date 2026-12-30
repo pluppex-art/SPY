@@ -1,4 +1,5 @@
 import { X, Users, Mail, Calendar } from "lucide-react";
+import { Modal } from "../../../../components/ui/modal";
 import { Badge } from "../../../../components/ui/badge";
 import { Button } from "../../../../components/ui/button";
 
@@ -16,9 +17,7 @@ export function PerfilColabModal({ colab, onClose }: PerfilColabModalProps) {
     "bg-rose-500/10 text-rose-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150" onClick={onClose}>
-      <div className="w-full max-w-md bg-[var(--color-surface)] border border-white/10 rounded-[2rem] max-h-[90dvh] overflow-y-auto shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200" onClick={e => e.stopPropagation()}>
-
+    <Modal isOpen onClose={onClose} maxWidth="max-w-md" noPadding ariaLabel={`Perfil de ${colab.nome}`}>
         <div className="h-28 bg-gradient-to-r from-indigo-600/30 to-blue-600/30 relative flex items-end justify-center">
           <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
             <X className="w-4 h-4" />
@@ -61,7 +60,6 @@ export function PerfilColabModal({ colab, onClose }: PerfilColabModalProps) {
             Fechar
           </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

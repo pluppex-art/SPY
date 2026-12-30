@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Activity, Loader2 } from 'lucide-react';
+import { Modal } from '../../../../components/ui/modal';
 import { toast } from 'sonner';
 import { apiFetch } from '../../../../lib/apiClient';
 
@@ -60,14 +61,11 @@ export function WebhookModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 animate-in fade-in duration-150">
-      <div className="bg-[var(--color-surface)] border border-white/10 rounded-2xl p-6 max-h-[90dvh] overflow-y-auto w-full max-w-md shadow-2xl relative text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200">
-        <button onClick={() => setWebhookModalLead(null)} className="absolute top-4 right-4 p-2 text-slate-500 hover:text-white rounded-lg hover:bg-white/5 transition-colors border-none bg-transparent cursor-pointer">
-          ✕
-        </button>
-        <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-blue-500" /> Webhook SDR para Closer
-        </h3>
+    <Modal isOpen onClose={() => setWebhookModalLead(null)} maxWidth="max-w-md" title={
+      <span className="flex items-center gap-2 text-lg font-bold text-white">
+        <Activity className="w-5 h-5 text-blue-500" /> Webhook SDR para Closer
+      </span>
+    }>
         <p className="text-xs text-slate-400 mb-6">
           Envie manualmente os dados do lead <strong className="text-white">{webhookModalLead.name}</strong> para uma URL de automação (n8n/Zapier). Disparo automático recorrente para todo handoff ainda não está implementado — este botão envia uma requisição real agora.
         </p>
@@ -93,7 +91,6 @@ export function WebhookModal({
             {isSending ? "Enviando..." : "Enviar Passagem de Bastão"}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

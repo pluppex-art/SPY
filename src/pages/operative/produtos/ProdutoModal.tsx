@@ -1,7 +1,7 @@
 import React from "react";
-import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
-import { Package, DollarSign, Layers, FileSpreadsheet, Boxes, X, Check, ArrowLeft, ArrowRight } from "lucide-react";
+import { Modal } from "../../../components/ui/modal";
+import { Package, DollarSign, Layers, FileSpreadsheet, Boxes, Check, ArrowLeft, ArrowRight } from "lucide-react";
 import { motion } from "motion/react";
 import { Product, ProductType, ProductAttachment } from "../../../types";
 import { ProdutoTabInfo } from "./produto-modal/ProdutoTabInfo";
@@ -101,29 +101,21 @@ export function ProdutoModal(props: ProdutoModalProps) {
   const onSaaS = props.activeTab === "saas" && saasTabOpen;
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-      <Card className="w-full max-w-3xl bg-[var(--color-surface)] border border-white/10 shadow-3xl rounded-2xl overflow-hidden flex flex-col h-[92dvh] max-h-[880px] ring-1 ring-black/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200">
-
-        {/* Header */}
-        <div className="p-5 border-b border-white/10 flex justify-between items-start bg-white/[0.02] shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-[#2563EB]/10 rounded-lg flex items-center justify-center text-[#2563EB]">
-                <Package className="w-4 h-4" />
-              </div>
-              <h3 className="font-black text-sm sm:text-base text-white uppercase tracking-tight">
-                {props.editingProduct ? "Editar Produto / Serviço" : "Cadastrar Novo Item"}
-              </h3>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Mapeamento fiscal, controle de estoque, vigência recorrente e parâmetros comerciais integrados.
-            </p>
+    <Modal isOpen={props.isOpen} onClose={props.onClose} maxWidth="max-w-3xl" noPadding className="h-[92dvh] max-h-[880px]" title={
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 bg-[#2563EB]/10 rounded-lg flex items-center justify-center text-[#2563EB]">
+            <Package className="w-4 h-4" />
           </div>
-          <button type="button" onClick={props.onClose}
-            className="text-slate-300 hover:text-white p-2 bg-slate-800 border border-slate-700 hover:bg-slate-700 rounded-xl transition-colors ml-4 shrink-0 cursor-pointer shadow-sm">
-            <X className="w-4 h-4" />
-          </button>
+          <h3 className="font-black text-sm sm:text-base text-white uppercase tracking-tight">
+            {props.editingProduct ? "Editar Produto / Serviço" : "Cadastrar Novo Item"}
+          </h3>
         </div>
+        <p className="text-[11px] text-slate-400 mt-1">
+          Mapeamento fiscal, controle de estoque, vigência recorrente e parâmetros comerciais integrados.
+        </p>
+      </div>
+    }>
 
         {/* Tabs */}
         <div className="px-5 py-2 border-b border-white/5 bg-[var(--color-surface)] flex gap-1.5 shrink-0">
@@ -234,7 +226,6 @@ export function ProdutoModal(props: ProdutoModalProps) {
             )}
           </div>
         </div>
-      </Card>
-    </div>
+    </Modal>
   );
 }

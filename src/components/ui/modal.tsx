@@ -27,6 +27,8 @@ interface ModalProps {
   overlay?: "dark" | "light";
   /** false = clicar fora do painel NÃO fecha (decisões que exigem escolha explícita). ESC continua fechando. Padrão: true. */
   closeOnBackdrop?: boolean;
+  /** Nome da janela para leitor de tela quando ela não tem `title` (ex.: banner próprio). */
+  ariaLabel?: string;
 }
 
 export function Modal({
@@ -42,6 +44,7 @@ export function Modal({
   noPadding = false,
   overlay = "dark",
   closeOnBackdrop = true,
+  ariaLabel,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const idJanela = useId();
@@ -104,7 +107,7 @@ export function Modal({
 
   if (!isOpen) return null;
 
-  const titleId = typeof title === "string" ? `${idJanela}-titulo` : undefined;
+  const titleId = title !== undefined && title !== null ? `${idJanela}-titulo` : undefined;
 
   return createPortal(
     <div
@@ -142,6 +145,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-label={titleId ? undefined : ariaLabel}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -158,7 +162,7 @@ export function Modal({
                 </h3>
               </div>
             ) : (
-              <div className="flex-1 min-w-0">
+              <div id={titleId} className="flex-1 min-w-0">
                 {title}
                 {description && <HelpTip label="Ajuda" className="mt-0.5">{description}</HelpTip>}
               </div>

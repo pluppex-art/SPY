@@ -1,5 +1,5 @@
 import { Button } from "../../../../components/ui/button";
-import { X } from "lucide-react";
+import { Modal } from "../../../../components/ui/modal";
 
 interface LandingPageCreateModalProps {
   isOpen: boolean;
@@ -23,21 +23,15 @@ export function LandingPageCreateModal({
 }: LandingPageCreateModalProps) {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-[var(--color-surface-elevated)] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90dvh] overflow-y-auto ring-1 ring-black/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200">
-        <div className="p-6 border-b border-white/10 flex justify-between items-center bg-white/[0.02]">
-          <div>
-            <h3 className="text-lg font-black text-white flex items-center gap-2 uppercase tracking-wide">
-              🚀 Cadastrar Landing Page
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">Registre uma página que você já publicou (no seu site ou em outra ferramenta) para acompanhar visitas e contatos.</p>
-          </div>
-          <button onClick={onClose} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl text-slate-400 hover:text-white transition-colors">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={onSubmit} className="p-6 flex flex-col gap-4">
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" title={
+      <div>
+        <h3 className="text-lg font-black text-white flex items-center gap-2 uppercase tracking-wide">
+          🚀 Cadastrar Landing Page
+        </h3>
+        <p className="text-xs text-slate-400 mt-1">Registre uma página que você já publicou (no seu site ou em outra ferramenta) para acompanhar visitas e contatos.</p>
+      </div>
+    }>
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div>
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1">Título da Página</label>
             <input
@@ -86,7 +80,6 @@ export function LandingPageCreateModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

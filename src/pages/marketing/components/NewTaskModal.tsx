@@ -1,5 +1,5 @@
-import { motion } from 'motion/react';
 import { Button } from '../../../components/ui/button';
+import { Modal } from '../../../components/ui/modal';
 
 interface NewTaskModalProps {
   isOpen: boolean;
@@ -46,19 +46,13 @@ export function NewTaskModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-[var(--color-surface-elevated)] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl max-h-[90dvh] overflow-y-auto ring-1 ring-black/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200"
-      >
-         <div className="p-6 border-b border-white/10 flex justify-between items-center text-white text-left">
-            <h3 className="text-lg font-black uppercase tracking-tighter">Criar Nova Pauta</h3>
-            <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 border-none bg-transparent cursor-pointer">
-              ✕
-            </button>
-         </div>
-         <div className="p-6 space-y-4 text-left">
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" title="Criar Nova Pauta" footer={
+      <>
+        <Button variant="ghost" onClick={onClose} className="flex-1 text-slate-400">Cancelar</Button>
+        <Button onClick={handleCreateTask} className="flex-1 bg-blue-600 hover:bg-blue-700 font-bold">Criar Pauta</Button>
+      </>
+    }>
+         <div className="space-y-4 text-left">
             <div className="space-y-1.5">
                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Título da Ideia</label>
                <input 
@@ -155,11 +149,6 @@ export function NewTaskModal({
                ></textarea>
             </div>
          </div>
-         <div className="p-6 bg-white/5 flex gap-3">
-            <Button variant="ghost" onClick={onClose} className="flex-1 text-slate-400">Cancelar</Button>
-            <Button onClick={handleCreateTask} className="flex-1 bg-blue-600 hover:bg-blue-700 font-bold">Criar Pauta</Button>
-         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 }
