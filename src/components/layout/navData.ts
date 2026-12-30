@@ -93,6 +93,7 @@ export const navSections = [
     reqModule: "bi",
     items: [
       ...(AI_OUTSIDE_AURORA_ENABLED ? [{ name: "Desempenho SDR / IA", path: "/app/performance-ia", icon: Brain }] : []),
+      { name: "Cérebro (Aurora)", path: "/app/cerebro", icon: Brain },
       { name: "CPM & Indicadores", path: "/app/indicadores", icon: BarChart2 },
       { name: "Relatórios Executivos", path: "/app/relatorios", icon: PieChart },
     ],
