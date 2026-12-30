@@ -1,12 +1,12 @@
 # Organização do projeto — levantamento de 30/12/2026
 
-Só leitura: nada abaixo foi apagado. Serve para decidir, com calma, o que limpar.
+Levantamento feito em 30/12/2026. Os arquivos sem uso listados abaixo foram apagados no mesmo dia, a pedido do dono (continuam no histórico do git).
 
 ## Já feito
 - Nove arquivos soltos na raiz (auditorias, guias antigos, TODO) foram para [historico/](historico/) e os links foram corrigidos. A raiz ficou só com o que o projeto usa.
 
-## Arquivos que nenhum outro arquivo importa (35)
-Achados por varredura automática de imports em `src/`, `server/` e `tests/`. **Candidatos** a remoção, não certeza: confirme com o dono antes. Se um deles for reativado no futuro, o git guarda o histórico.
+## Arquivos sem uso apagados em 30/12/2026 (34)
+Achados por varredura de imports em `src/`, `server/` e `tests/` (nenhum outro arquivo os importava). Para recuperar um deles: `git log --diff-filter=D -- <caminho>` e `git checkout <commit>^ -- <caminho>`.
 
 - `src/components/ui/lead-details/ChatSection.tsx`
 - `src/components/ui/lead-details/MessagingSection.tsx`
@@ -43,7 +43,6 @@ Achados por varredura automática de imports em `src/`, `server/` e `tests/`. **
 - `src/pages/settings/SettingsGenericForm.tsx`
 - `src/pages/settings/sections/AgentPromptControls.tsx`
 
-Observação: `LeadsPipelineBoard.tsx` (imobiliário), `PerfilColabModal.tsx` e `NovoSquadFormModal.tsx` (RH) estão nesta lista — janelas dentro deles já foram padronizadas, mas nenhuma tela os abre hoje.
 
 ## Arquivos muito grandes (difíceis de manter)
 | Linhas | Arquivo |
