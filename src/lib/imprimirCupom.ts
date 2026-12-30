@@ -8,8 +8,8 @@ const ID_ESTILO_CUPOM = "cupom-impressao-estilo";
 
 export const CSS_IMPRESSAO_CUPOM = `
 @media screen { #${ID_AREA_CUPOM} { display: none !important; } }
+@page { size: 80mm auto; margin: 3mm; }
 @media print {
-  @page { size: 80mm auto; margin: 3mm; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
   body > *:not(#${ID_AREA_CUPOM}) { display: none !important; }
   #${ID_AREA_CUPOM} { display: block !important; width: 100%; color: #000; }
@@ -25,20 +25,19 @@ export function imprimirCupom(): boolean {
   const origem = document.getElementById("thermal-receipt");
   if (!origem) return false;
 
-  if (!document.getElementById(ID_ESTILO_CUPOM)) {
-    const estilo = document.createElement("style");
-    estilo.id = ID_ESTILO_CUPOM;
-    estilo.textContent = CSS_IMPRESSAO_CUPOM;
-    document.head.appendChild(estilo);
-  }
-
+  // O estilo (inclusive o @page de 80 mm) só existe durante a impressão, para não afetar outras impressões do sistema.
+  document.getElementById(ID_ESTILO_CUPOM)?.remove();
   document.getElementById(ID_AREA_CUPOM)?.remove();
+  const estilo = document.createElement("style");
+  estilo.id = ID_ESTILO_CUPOM;
+  estilo.textContent = CSS_IMPRESSAO_CUPOM;
+  document.head.appendChild(estilo);
   const area = document.createElement("div");
   area.id = ID_AREA_CUPOM;
   area.appendChild(origem.cloneNode(true));
   document.body.appendChild(area);
 
-  const limpar = () => { area.remove(); window.removeEventListener("afterprint", limpar); };
+  const limpar = () => { area.remove(); estilo.remove(); window.removeEventListener("afterprint", limpar); };
   window.addEventListener("afterprint", limpar);
   window.print();
   // Se o navegador não disparar "afterprint", a cópia sai da página mesmo assim.
