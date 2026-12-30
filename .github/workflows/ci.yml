@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, homologacao]
 
 jobs:
   typecheck-and-audit:
@@ -20,6 +20,9 @@ jobs:
 
       - name: Type-check
         run: npm run lint
+
+      - name: Testes (unitários, sem banco real)
+        run: npm test
 
       - name: Dependency audit (fails on high/critical)
         run: npm audit --audit-level=high

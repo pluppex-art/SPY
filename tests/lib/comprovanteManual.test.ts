@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "../_compat/vitest.js";
 import { comComprovante, conferirComVenda, editarComprovante, lerComprovantes, semComprovante } from "../../src/lib/comprovantes";
 
 describe("comComprovante", () => {

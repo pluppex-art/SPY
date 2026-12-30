@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "../_compat/vitest.js";
 import { destinatariosDaVenda } from "../../server/vendaPorEmail";
 
 const usuarios = [

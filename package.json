@@ -9,6 +9,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "test": "tsx --test $(find tests -name '*.test.ts' -not -path 'tests/e2e/*' | sort)",
     "test:e2e": "tsx --test tests/e2e/critical.test.ts"
   },
   "dependencies": {
