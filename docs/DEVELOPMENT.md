@@ -1,5 +1,7 @@
 # Desenvolvimento
 
+> Guia de setembro/2026. O ponto de partida atual é [PROJETO.md](PROJETO.md).
+
 ## Rodando localmente
 
 ```bash
@@ -20,7 +22,7 @@ Ver [ENVIRONMENT.md](ENVIRONMENT.md) pra o que cada variável faz. Sem `VITE_SUP
 | `npm run lint` | Type-check (`tsc --noEmit`) — não formata nem linta estilo, só tipos |
 | `npm run clean` | Remove `dist/` |
 
-Não há suíte de testes automatizados (unit/integration) configurada hoje — `npm run lint` + `npm run build` são os únicos checks locais/CI (há apenas SQL de teste manual em `supabase/tests/`). Ver [TROUBLESHOOTING.md](TROUBLESHOOTING.md) e [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) pra testes de segurança feitos manualmente via SQL (`SET ROLE anon`) em vez de uma suíte automatizada.
+Testes: `npm test` roda ~930 testes automatizados em `tests/` (sem banco real, executor nativo do Node via `tsx`); veja [PROJETO.md](PROJETO.md) §10. O que a documentação antiga chamava de "sem suíte" ficou para trás. Testes de segurança de banco continuam manuais, via SQL (`SET ROLE anon`), em `supabase/tests/` e [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
 
 ## Estrutura de pastas
 

@@ -2,6 +2,8 @@
 
 CRM/ERP multi-tenant (React + Vite no frontend, Express no backend, Supabase/Postgres como banco). Um único deploy atende vários tenants (empresas) isolados por Row Level Security.
 
+**Comece por aqui:** [docs/RESUMO.md](docs/RESUMO.md) (uma página) e [docs/PROJETO.md](docs/PROJETO.md) (documentação geral, atualizada em 30/12/2026). Os guias abaixo são o detalhe, alguns de setembro/2026.
+
 Documentação completa em [`docs/`](docs/). A **documentação de projeto**, verificada contra o banco vivo e o código em 2026-09-24, está em [`docs/projeto/`](docs/projeto/):
 
 - [PRD](docs/projeto/01-PRD.md) — requisitos de produto
@@ -28,7 +30,7 @@ Guias temáticos em [`docs/`](docs/):
 
 ## Começando
 
-**Pré-requisitos:** Node.js 20+, um projeto Supabase.
+**Pré-requisitos:** Node.js 22+, um projeto Supabase.
 
 ```bash
 npm install
@@ -46,3 +48,4 @@ Veja [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) para o que cada variável faz e 
 | `npm run build` | Build de produção do frontend (`dist/`) + bundle do backend (`dist/server.cjs`) |
 | `npm start` | Roda o backend já buildado (`dist/server.cjs`) |
 | `npm run lint` | Type-check (`tsc --noEmit`) |
+| `npm test` | Testes automatizados (sem banco real) |
