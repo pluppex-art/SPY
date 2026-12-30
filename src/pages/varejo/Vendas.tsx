@@ -1,6 +1,7 @@
 import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { somar, formatBRL } from "../../lib/dinheiro";
+import { dinheiroDaVenda, motivoDoFechamento } from "../../lib/caixaDinheiro";
 import { toast } from "sonner";
 import { avisar } from "../../lib/avisos";
 import { apiFetch } from "../../lib/apiClient";
@@ -1295,8 +1296,14 @@ export default function VarejoVendas() {
       return;
     }
 
-    const motivo = motivoOperacaoCaixa.trim() || (modalCaixa === "fechamento" ? "Fechamento de Turno com Conferência" : "Operação de Caixa");
-    const resultado = await registrarOperacaoCaixa(modalCaixa || "sangria", val, motivo);
+    // No fechamento, o valor gravado é o contado na gaveta (conferência cega) e o motivo guarda esperado/diferença.
+    const contadoTxt = valorGavetaContado.trim();
+    const contado = contadoTxt === "" ? null : (parseFloat(contadoTxt.replace(",", ".")) || 0);
+    const motivo = modalCaixa === "fechamento"
+      ? motivoDoFechamento(saldoCaixaCalculado, contado)
+      : (motivoOperacaoCaixa.trim() || "Operação de Caixa");
+    const valorGravado = modalCaixa === "fechamento" ? (contado ?? 0) : val;
+    const resultado = await registrarOperacaoCaixa(modalCaixa || "sangria", valorGravado, motivo);
     if (!resultado) return;
 
     if (modalCaixa === "fechamento") {
@@ -1364,10 +1371,9 @@ export default function VarejoVendas() {
       if (op.tipo === "sangria") saldo -= op.valor;
     });
     // soma pagamentos em dinheiro do dia
+    // soma só o que entrou em dinheiro (no misto, apenas a parte em dinheiro)
     vendasHoje.forEach((v) => {
-      if (v.forma_pagamento?.toLowerCase().includes("dinheiro")) {
-        saldo += v.valor_total;
-      }
+      saldo += dinheiroDaVenda(v.forma_pagamento, v.valor_total);
     });
     return Math.max(0, saldo);
   }, [caixaOperacoes, vendasHoje]);
