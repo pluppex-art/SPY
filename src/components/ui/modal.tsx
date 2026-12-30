@@ -1,5 +1,5 @@
 import { HelpTip } from "./help-tip";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -39,6 +39,34 @@ export function Modal({
   overlay = "dark",
   closeOnBackdrop = true,
 }: ModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Teclado: ao abrir, o foco entra no painel; Tab/Shift+Tab ficam dentro dele; ao fechar, o foco volta a quem abriu.
+  useEffect(() => {
+    if (!isOpen) return;
+    const anterior = document.activeElement as HTMLElement | null;
+    const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const t = window.setTimeout(() => {
+      const el = dialogRef.current;
+      if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>(FOCAVEIS) ?? el).focus({ preventScroll: true });
+    }, 0);
+    const prender = (e: KeyboardEvent) => {
+      const el = dialogRef.current;
+      if (e.key !== "Tab" || !el || !el.contains(document.activeElement)) return;
+      const itens = Array.from(el.querySelectorAll<HTMLElement>(FOCAVEIS)).filter((n) => n.offsetParent !== null);
+      if (!itens.length) return;
+      const primeiro = itens[0], ultimo = itens[itens.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    };
+    document.addEventListener("keydown", prender);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("keydown", prender);
+      if (anterior && document.contains(anterior)) anterior.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -100,6 +128,8 @@ export function Modal({
             : "w-[calc(100vw-1.5rem)] sm:w-full border border-[var(--color-border-default)] rounded-[var(--radius-panel-lg)] max-h-[92dvh] sm:max-h-[90dvh] zoom-in-95 slide-in-from-bottom-2",
           className
         )}
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
