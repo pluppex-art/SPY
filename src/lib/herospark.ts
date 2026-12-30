@@ -28,7 +28,7 @@ export const corpoDoWebhook = (evento: EventoHeroSpark) =>
   `{\n  "evento": "${evento}",\n${VARIAVEIS.map(([c, v]) => `  "${c}": "{{ ${v} }}"`).join(",\n")}\n}`;
 
 export interface AvisoHeroSpark {
-  evento: EventoHeroSpark; pagamentoId: string; valorCents: number; assinatura: boolean; forma: string;
+  evento: EventoHeroSpark; pagamentoId: string; valorCents: number; ofertaCents: number; assinatura: boolean; forma: string;
   produtoId: string; produto: string; nome: string; email: string; telefone: string; documento: string; utm: Record<string, string>;
 }
 
@@ -48,7 +48,7 @@ export function lerAviso(corpo: unknown): AvisoHeroSpark | { erro: string } {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && telefone.replace(/\D/g, "").length < 8) return { erro: "O aviso precisa trazer e-mail ou telefone do comprador." };
   const utm = Object.fromEntries(["utm_source", "utm_medium", "utm_campaign"].flatMap((k) => (texto(c[k], 120) ? [[k, texto(c[k], 120)]] : [])));
   return {
-    evento, pagamentoId: texto(c.pagamento_id, 80), valorCents: centavos(c.valor_centavos) || centavos(c.oferta_centavos), assinatura: texto(c.tipo_oferta, 20) === "subscription",
+    evento, pagamentoId: texto(c.pagamento_id, 80), valorCents: centavos(c.valor_centavos) || centavos(c.oferta_centavos), ofertaCents: centavos(c.oferta_centavos), assinatura: texto(c.tipo_oferta, 20) === "subscription",
     forma: ({ credit_card: "cartão", pix: "Pix", bank_slip: "boleto" } as Record<string, string>)[texto(c.forma, 20)] ?? "",
     produtoId: texto(c.produto_id, 80), produto: texto(c.produto), nome: texto(c.nome, 120), email, telefone, documento: texto(c.documento, 20).replace(/\D/g, ""), utm,
   };
