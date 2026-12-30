@@ -2,7 +2,7 @@
 
 CRM/ERP multi-tenant (React + Vite no frontend, Express no backend, Supabase/Postgres como banco). Um único deploy atende vários tenants (empresas) isolados por Row Level Security.
 
-**Comece por aqui:** [docs/RESUMO.md](docs/RESUMO.md) (uma página) e [docs/PROJETO.md](docs/PROJETO.md) (documentação geral, atualizada em 30/12/2026). Os guias abaixo são o detalhe, alguns de setembro/2026.
+**Comece por aqui:** [docs/ENTRADA_COLABORADOR.md](docs/ENTRADA_COLABORADOR.md) (se você acabou de chegar), [docs/RESUMO.md](docs/RESUMO.md) (uma página) e [docs/PROJETO.md](docs/PROJETO.md) (documentação geral, atualizada em 30/12/2026). Os guias abaixo são o detalhe, alguns de setembro/2026.
 
 Documentação completa em [`docs/`](docs/). A **documentação de projeto**, verificada contra o banco vivo e o código em 2026-09-24, está em [`docs/projeto/`](docs/projeto/):
 
