@@ -8,6 +8,7 @@
 //    já ter validado tenant e permissão.
 //  - Tenant SEM linha em tenant_subscriptions = ativo (não suspende ninguém por omissão).
 
+import { registrarErro } from "./errorLog.js";
 import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -627,6 +628,7 @@ export function createSaas(deps: Deps) {
       return await aplicarAviso(res, evt, pay, subId);
     } catch (err: any) {
       console.error("[asaas-webhook]", err?.message);
+      void registrarErro(supabaseService, { origem: "servidor", mensagem: `[asaas-webhook] ${err?.message || err}`, stack: err?.stack, url: "POST /api/billing/webhook/asaas" });
       res.status(500).json({ error: "Erro ao processar o webhook." });
     }
   });
@@ -662,6 +664,7 @@ export function createSaas(deps: Deps) {
       return await aplicarAviso(res, aviso.evt, aviso.pay, aviso.subId);
     } catch (err: any) {
       console.error("[stripe-webhook]", err?.message);
+      void registrarErro(supabaseService, { origem: "servidor", mensagem: `[stripe-webhook] ${err?.message || err}`, stack: err?.stack, url: "POST /api/billing/webhook/stripe" });
       res.status(500).json({ error: "Erro ao processar o webhook." });
     }
   });

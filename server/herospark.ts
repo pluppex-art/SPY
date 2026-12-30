@@ -11,6 +11,7 @@ import { CABECALHO_DA_SENHA, EVENTOS_HEROSPARK, lerAviso, lerVendaHeroSpark, typ
 import { formatBRLCentavos } from "../src/lib/dinheiro.js";
 import { upsertLead, type Papel } from "./leadUpsert.js";
 import { registrarAviso } from "./avisosPagamento.js";
+import { registrarErro } from "./errorLog.js";
 import { atualizarPrecoPelaVenda } from "./precoPelaVenda.js";
 
 export const CHAVE_HEROSPARK = "integracoes_herospark";
@@ -110,6 +111,7 @@ export function createHeroSparkRouter({ db, requireUser, requireMaster, requireT
       res.json({ ok: true, acesso: r.status });
     } catch (e: any) {
       console.error("[herospark] aviso:", e?.message);
+      void registrarErro(db, { origem: "servidor", mensagem: `[herospark] aviso: ${e?.message || e}`, stack: e?.stack, url: "POST /api/herospark/webhook" });
       res.status(500).json({ error: "Erro ao processar o aviso." });
     }
   });

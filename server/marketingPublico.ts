@@ -21,6 +21,7 @@ import { distribuirLead } from "./rodizioLeads.js";
 import { cartaoDaPagina, LEITOR_DE_LINK } from "./cartaoDaPagina.js";
 import { chaveDoEndereco } from "../src/lib/slugLP.js";
 import { registrarAviso, registrarChaveInvalida } from "./avisosPagamento.js";
+import { registrarErro } from "./errorLog.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -299,6 +300,7 @@ export function registerMarketingPublicRoutes(app: Express, { supabaseService: d
       res.json({ success: true, movido: !!r });
     } catch (e: any) {
       console.error("[lp/webhook]", e?.message);
+      void registrarErro(db, { origem: "servidor", mensagem: `[lp/webhook] ${e?.message || e}`, stack: e?.stack, url: "POST /api/public/lp/:id/webhook" });
       res.status(500).json({ error: "Falha ao processar" });
     }
   });
