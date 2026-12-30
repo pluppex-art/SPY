@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "../_compat/vitest.js";
 import { resumirPendencias } from "../../server/publicacao";
 
 const c = (message: string, pais = 1) => ({ commit: { message, author: { date: "2026-12-07T10:00:00Z" } }, parents: Array(pais).fill({}) });
