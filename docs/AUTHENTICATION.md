@@ -32,7 +32,7 @@ Sem token válido → `401`. Ver [AUTHORIZATION.md](AUTHORIZATION.md) para as ca
 
 ## Conta master hardcoded (removida)
 
-Existia uma função `setupMasterUser()` em `src/lib/supabase.ts` que criava/logava uma conta fixa (`admin@gthec.com` / senha hardcoded no bundle do cliente) com `is_master: true`, acionável por um botão em `AdminSaaS.tsx`. Essa conta é real e ativa no banco — **removida do código nesta auditoria** (função, import, estado e botão), mas a conta em si continua existindo no Supabase Auth. Ver [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) (C1) — **requer ação manual**: trocar a senha dessa conta (ou desativá-la) diretamente no painel do Supabase Auth; o código não pode fazer isso por você.
+Existia uma função `setupMasterUser()` em `src/lib/supabase.ts` que criava/logava uma conta fixa (`admin@gthec.com` / senha hardcoded no bundle do cliente) com `is_master: true`, acionável por um botão em `AdminSaaS.tsx`. Essa conta é real e ativa no banco — **removida do código nesta auditoria** (função, import, estado e botão), mas a conta em si continua existindo no Supabase Auth. Ver [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md) (C1) — **requer ação manual**: trocar a senha dessa conta (ou desativá-la) diretamente no painel do Supabase Auth; o código não pode fazer isso por você.
 
 ## Auto-registro (`/register`)
 

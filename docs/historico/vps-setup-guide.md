@@ -2,8 +2,8 @@
 
 > **Atualização 2026-09-24 — leia antes de usar:**
 > - **Provedor de WhatsApp real do app = WAHA**, não Evolution API. O backend (`server/whatsappProvider.ts`) integra com o WAHA via `WAHA_API_URL`/`WAHA_API_KEY`; sem essas variáveis cai em um simulador. A seção 4 abaixo (Evolution API) é **legada** e não corresponde ao que o código usa. Passos de instalação do WAHA **não estão neste guia**: consulte a documentação oficial do WAHA e valide a configuração (a-validar).
-> - O WAHA precisa chamar o webhook de entrada do app: `POST <api>/api/whatsapp/webhook/:instanceId?secret=<webhook_secret>` (gerado ao criar a instância no CRM). Ver [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md).
-> - Variáveis do backend atuais: `SPY_CORS_ORIGIN`, `SPY_API_KEYS`, `WAHA_API_URL`, `WAHA_API_KEY` etc. — ver [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md). Nunca use `CORS_ORIGIN=*` nem chaves fixas de exemplo; gere segredos com `openssl rand -hex 32`.
+> - O WAHA precisa chamar o webhook de entrada do app: `POST <api>/api/whatsapp/webhook/:instanceId?secret=<webhook_secret>` (gerado ao criar a instância no CRM). Ver [`docs/WEBHOOKS.md`](../WEBHOOKS.md).
+> - Variáveis do backend atuais: `SPY_CORS_ORIGIN`, `SPY_API_KEYS`, `WAHA_API_URL`, `WAHA_API_KEY` etc. — ver [`docs/ENVIRONMENT.md`](../ENVIRONMENT.md). Nunca use `CORS_ORIGIN=*` nem chaves fixas de exemplo; gere segredos com `openssl rand -hex 32`.
 > - Este guia é anterior ao rebrand (Axis → S.P.Y.) e a parte de infraestrutura (Docker, Nginx Proxy Manager, n8n) **não foi revalidada** em 2026-09-24.
 
 Este documento é o guia definitivo preparado para a fase inicial do Axis CRM. Como a estratégia dos primeiros 6 meses é vender o sistema completo (standalone/white-label) por cliente para gerar fluxo de caixa antes da transição para SaaS, este script contempla a instalação independente da infraestrutura necessária para suportar 1 cliente isoladamente.

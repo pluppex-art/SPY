@@ -88,7 +88,7 @@ Todas exigem `requireUser`. Nenhuma tem checagem de papel adicional — qualquer
 | Rota | Auth | O que faz |
 |---|---|---|
 | `POST/PUT/DELETE /api/integrations/external[/:id]`, `POST …/:id/test` | `requireUser` + `requireTenantAdmin` | CRUD e teste de **conectores externos** (`external_integrations`; segredo só no servidor; front lê a view `external_integrations_safe`) |
-| `POST /api/integrations/webhook-test`, `/smtp-test`, `/meta-pixel-test`, `/ga4-test`, `/payment-gateway-test` | `requireUser` | Testes de conexão a host/URL informado pelo usuário — superfície de SSRF; devem passar por `server/ssrfGuard.ts` (ver [SECURITY_CHECKLIST.md](../SECURITY_CHECKLIST.md)) |
+| `POST /api/integrations/webhook-test`, `/smtp-test`, `/meta-pixel-test`, `/ga4-test`, `/payment-gateway-test` | `requireUser` | Testes de conexão a host/URL informado pelo usuário — superfície de SSRF; devem passar por `server/ssrfGuard.ts` (ver [SECURITY_CHECKLIST.md](historico/SECURITY_CHECKLIST.md)) |
 
 ## Google Calendar (`/api/google-calendar/*`)
 

@@ -1,6 +1,6 @@
 # Segurança
 
-Este documento resume as práticas e a postura de segurança do projeto. Para o levantamento detalhado achado-por-achado desta auditoria (2026-09), ver [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) (histórico completo + status de cada correção) e [`FINAL_SECURITY_REPORT.md`](../FINAL_SECURITY_REPORT.md) (resumo executivo). Para reportar uma vulnerabilidade nova, ver "Divulgação" no fim deste arquivo.
+Este documento resume as práticas e a postura de segurança do projeto. Para o levantamento detalhado achado-por-achado desta auditoria (2026-09), ver [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md) (histórico completo + status de cada correção) e [`FINAL_SECURITY_REPORT.md`](historico/FINAL_SECURITY_REPORT.md) (resumo executivo). Para reportar uma vulnerabilidade nova, ver "Divulgação" no fim deste arquivo.
 
 ## Princípio central: nunca confiar no cliente
 
@@ -36,7 +36,7 @@ Respostas de erro ao cliente usam mensagens genéricas em português; o detalhe 
 
 ## Dependências
 
-`npm audit` monitorado em CI (`--audit-level=high`, falha o build em achado alto/crítico). Duas dependências não usadas (`firebase`, `uuid`) foram removidas nesta auditoria. Três vulnerabilidades moderadas remanescentes (cadeia `express`→`body-parser`→`qs`) exigem um upgrade major do `express` — deliberadamente não forçado sem testar compatibilidade primeiro; ver [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
+`npm audit` monitorado em CI (`--audit-level=high`, falha o build em achado alto/crítico). Duas dependências não usadas (`firebase`, `uuid`) foram removidas nesta auditoria. Três vulnerabilidades moderadas remanescentes (cadeia `express`→`body-parser`→`qs`) exigem um upgrade major do `express` — deliberadamente não forçado sem testar compatibilidade primeiro; ver [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md).
 
 ## O que já estava correto antes desta auditoria
 

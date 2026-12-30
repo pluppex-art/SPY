@@ -48,7 +48,7 @@ Isso não limpa o `sessionStorage`/`localStorage` de ninguém; o cache `spy_cach
 
 ## Cache do servidor (Redis)
 
-As rotas de resumo/lista (`/api/dashboard/*`, `/api/finance/*-summary`, `/api/crm/*-list` etc.) usam cache Redis por TTL (20–60 s, sem invalidação ativa) quando `REDIS_URL` está configurada. Dado "atrasado" nessas telas normalmente some em até 1 minuto; a resposta traz o header `X-Cache: HIT|MISS`. Ver [docs/projeto/02-TRD.md](docs/projeto/02-TRD.md) §14.
+As rotas de resumo/lista (`/api/dashboard/*`, `/api/finance/*-summary`, `/api/crm/*-list` etc.) usam cache Redis por TTL (20–60 s, sem invalidação ativa) quando `REDIS_URL` está configurada. Dado "atrasado" nessas telas normalmente some em até 1 minuto; a resposta traz o header `X-Cache: HIT|MISS`. Ver [docs/projeto/02-TRD.md](../projeto/02-TRD.md) §14.
 
 ## Verificar se funcionou
 

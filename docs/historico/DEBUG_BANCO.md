@@ -25,12 +25,12 @@ Se algo falhar no carregamento você verá `[DataContext] ❌ Falha ao carregar 
 
 ### Se vir: "row violates row-level security policy" (ou `permission denied`, ou listas vazias sem erro)
 
-**Nunca "resolva" isso desabilitando RLS nem criando policies públicas (`using (true)`, `GRANT` para `anon`).** A RLS é a autoridade de isolamento entre tenants (ver [docs/DATABASE_SECURITY.md](docs/DATABASE_SECURITY.md)); desligá-la expõe os dados de todas as empresas. O erro quase sempre significa que a RLS **está funcionando** e algo do lado do usuário/da requisição está errado. Causas mais comuns:
+**Nunca "resolva" isso desabilitando RLS nem criando policies públicas (`using (true)`, `GRANT` para `anon`).** A RLS é a autoridade de isolamento entre tenants (ver [docs/DATABASE_SECURITY.md](../DATABASE_SECURITY.md)); desligá-la expõe os dados de todas as empresas. O erro quase sempre significa que a RLS **está funcionando** e algo do lado do usuário/da requisição está errado. Causas mais comuns:
 
 1. **Usuário sem tenant / sem linha em `public.users`.** `current_tenant_id()` lê `users.tenant_id` pelo `auth.uid()`; se o usuário existe no Auth mas não em `public.users` (ou está com `tenant_id` nulo), `has_tenant_access()` devolve falso para tudo.
 2. **`tenant_id` faltando (ou de outro tenant) no `insert`/`update`.** A policy `tenant_isolation` exige `has_tenant_access(tenant_id)` também no `WITH CHECK`. O `DataContext` carimba `tenant_id` automaticamente; código novo que faz `supabase.from(...).insert(...)` direto precisa fazer o mesmo.
 3. **Sessão expirada / sem JWT.** Sem sessão a requisição vai como `anon`, que não tem acesso às tabelas de negócio. Faça logout/login e confira se `supabase.auth.getSession()` devolve sessão.
-4. **Policy mais restritiva que o padrão.** Algumas tabelas não usam só `has_tenant_access` (ex.: escrita em `cargos`/`squads` só para admin do tenant/master, quando a migration CR1 estiver aplicada; tabelas sem caminho de parceiro; módulos por cargo). Confira a matriz em [docs/DATABASE_SECURITY.md](docs/DATABASE_SECURITY.md) e [docs/projeto/05-ESQUEMA-BACKEND.md](docs/projeto/05-ESQUEMA-BACKEND.md) §10.
+4. **Policy mais restritiva que o padrão.** Algumas tabelas não usam só `has_tenant_access` (ex.: escrita em `cargos`/`squads` só para admin do tenant/master, quando a migration CR1 estiver aplicada; tabelas sem caminho de parceiro; módulos por cargo). Confira a matriz em [docs/DATABASE_SECURITY.md](../DATABASE_SECURITY.md) e [docs/projeto/05-ESQUEMA-BACKEND.md](../projeto/05-ESQUEMA-BACKEND.md) §10.
 5. **Tabela nova sem policy** (RLS ligada e 0 policies = ninguém além de `service_role` acessa). Crie a policy `tenant_isolation` seguindo o checklist da seção 10.5 do mesmo documento.
 
 **Como diagnosticar com segurança** (SQL Editor do Supabase; a sessão simulada só vale dentro da transação e o `rollback` desfaz qualquer teste):

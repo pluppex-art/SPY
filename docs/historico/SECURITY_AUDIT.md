@@ -5,7 +5,7 @@
 > - Variáveis de ambiente renomeadas: `AXIS_*` → `SPY_*` (`SPY_CORS_ORIGIN`, `SPY_API_KEYS`; o código ainda aceita `AXIS_*` como fallback).
 > - Migrations de 2026-09-21 no repo (todas as migrations de 2026-09-21 (`a1`, `a4`, `cr1`, `cr2`, `cr3`, `fixes_m5_m7_baixo_get_public_imovel`) estão **aplicadas** no banco vivo desde 2026-09-24 (resta 1 produto órfão, ver `docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md` tarefa 1.6)) ainda pendentes de aplicação.
 > - Achados novos ainda abertos (SSRF em rotas de teste de integração, `resolveTenantId` do Google Calendar, aceite público de proposta sem checagem de status, cache Redis por tenant × RLS por módulo, `tenant-theme` sem limite, permissão por módulo só em modo log): ver TRD §19.6 e Plano, Fase 4.
-> Estado verificado atual: [`docs/projeto/05-ESQUEMA-BACKEND.md`](docs/projeto/05-ESQUEMA-BACKEND.md), [`docs/projeto/02-TRD.md`](docs/projeto/02-TRD.md) §19 e achados abertos em [`docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md`](docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md) (Fase 4).
+> Estado verificado atual: [`docs/projeto/05-ESQUEMA-BACKEND.md`](../projeto/05-ESQUEMA-BACKEND.md), [`docs/projeto/02-TRD.md`](../projeto/02-TRD.md) §19 e achados abertos em [`docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md`](../projeto/06-PLANO-DE-IMPLEMENTACAO.md) (Fase 4).
 
 **Escopo:** auditoria completa (frontend, backend `server.ts`/`api/`, Supabase/Postgres, RLS, Storage, dependências, Git/histórico). Nenhum código foi alterado durante esta auditoria — só leitura, grep, queries `SELECT` e verificação de estado ao vivo no Supabase (`snwkzvgompfgqoqbpihe`).
 
@@ -136,7 +136,7 @@ sem precisar passar pela UI do app.
 - `platform_metrics_overview()` — também sinalizada como executável por `anon`/`authenticated`, mas o próprio corpo da função já checa `current_partner_id() is null and not is_super_admin()` e recusa com exceção — confirmado seguro por leitura de código, não é um achado real.
 - `email_taken(check_email)` — checagem de e-mail já cadastrado, usada em validação de formulário. Vaza só um booleano (e-mail existe ou não) pra quem tentar — risco baixo e função esperada de qualquer fluxo de cadastro com verificação de e-mail duplicado; não corrigido, aceito como está.
 - `set_updated_at()` / `sync_sprint_task_project_from_issue()` — `search_path` mutável (WARN do linter). Nenhuma das duas é `SECURITY DEFINER` (são triggers comuns), então o risco prático é baixo, mas corrigido mesmo assim por ser mecânico e gratuito: `ALTER FUNCTION ... SET search_path = public`.
-- `julia_round_robin_state` / `tenant_integrations` sem nenhuma policy (INFO do linter) — já documentado como intencional em [DATABASE_SECURITY.md](docs/DATABASE_SECURITY.md) (deny-all pra tudo que não seja `service_role`).
+- `julia_round_robin_state` / `tenant_integrations` sem nenhuma policy (INFO do linter) — já documentado como intencional em [DATABASE_SECURITY.md](../DATABASE_SECURITY.md) (deny-all pra tudo que não seja `service_role`).
 - `auth_leaked_password_protection` desabilitada — Supabase Auth pode checar senha nova/de reset contra a base do HaveIBeenPwned. 🚨 **Ação manual, fora do alcance de uma migração SQL**: habilitar em Authentication → Policies no painel do Supabase.
 
 ---

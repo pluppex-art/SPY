@@ -13,7 +13,7 @@ vercel.json:
     /(.*)      → /index.html         (SPA — todo o resto cai no React Router)
 ```
 
-`api/index.ts` só importa e reexporta o app Express de `server.ts` — não há rotas Vercel-específicas separadas, todo o roteamento de API vive em `server.ts` (mais o router de `server/googleCalendar.ts`). Não há `functions`/`maxDuration` configurados: rotas longas (chat da Aurora, IA) dependem do limite de tempo do plano da Vercel. O bundle `dist/server.cjs` (`npm start`) serve para rodar fora da Vercel (ex.: VPS, ver [`vps-setup-guide.md`](../vps-setup-guide.md)). Isso significa: qualquer rota nova adicionada em `server.ts` já funciona em produção sem tocar em `vercel.json`.
+`api/index.ts` só importa e reexporta o app Express de `server.ts` — não há rotas Vercel-específicas separadas, todo o roteamento de API vive em `server.ts` (mais o router de `server/googleCalendar.ts`). Não há `functions`/`maxDuration` configurados: rotas longas (chat da Aurora, IA) dependem do limite de tempo do plano da Vercel. O bundle `dist/server.cjs` (`npm start`) serve para rodar fora da Vercel (ex.: VPS, ver [`vps-setup-guide.md`](historico/vps-setup-guide.md)). Isso significa: qualquer rota nova adicionada em `server.ts` já funciona em produção sem tocar em `vercel.json`.
 
 ## Headers de segurança
 

@@ -33,7 +33,7 @@ Nichos vêm de `public.nichos` (`tenant_id IS NULL` = global, ou `tenant_id` do 
 
 ## "row violates row-level security policy" / listas vazias sem erro
 
-Quase sempre é a RLS funcionando: usuário sem `tenant_id` em `public.users`, `insert` sem `tenant_id`, sessão expirada ou policy específica da tabela. **Nunca desabilite a RLS** — siga o diagnóstico seguro (`SET LOCAL ROLE authenticated` + `request.jwt.claims`) em [`DEBUG_BANCO.md`](../DEBUG_BANCO.md).
+Quase sempre é a RLS funcionando: usuário sem `tenant_id` em `public.users`, `insert` sem `tenant_id`, sessão expirada ou policy específica da tabela. **Nunca desabilite a RLS** — siga o diagnóstico seguro (`SET LOCAL ROLE authenticated` + `request.jwt.claims`) em [`DEBUG_BANCO.md`](historico/DEBUG_BANCO.md).
 
 ## WhatsApp não recebe mensagens / "Simulador" aparece no lugar do WAHA
 
@@ -45,4 +45,4 @@ As rotas `-summary`/`-list` cacheiam por 20–60 s quando `REDIS_URL` existe (he
 
 ## `npm audit` reportando vulnerabilidade nova
 
-CI falha em `--audit-level=high`. Rode `npm audit fix` (sem `--force`) primeiro — resolve a maioria sem mudar major version. Se restar algo que só fecha com `--force` (bump major), **não force sem avaliar compatibilidade** — abra a mudança separadamente, teste, e só then suba a versão. Ver histórico desse trade-off em [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
+CI falha em `--audit-level=high`. Rode `npm audit fix` (sem `--force`) primeiro — resolve a maioria sem mudar major version. Se restar algo que só fecha com `--force` (bump major), **não force sem avaliar compatibilidade** — abra a mudança separadamente, teste, e só then suba a versão. Ver histórico desse trade-off em [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md).

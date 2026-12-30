@@ -7,7 +7,7 @@
 > - Achados novos ainda abertos (SSRF em rotas de teste de integração, `resolveTenantId` do Google Calendar, aceite público de proposta sem checagem de status, cache Redis por tenant × RLS por módulo, `tenant-theme` sem limite, permissão por módulo só em modo log): ver TRD §19.6 e Plano, Fase 4.
 > Estado verificado atual: [`docs/projeto/05-ESQUEMA-BACKEND.md`](../docs/projeto/05-ESQUEMA-BACKEND.md), [`docs/projeto/02-TRD.md`](../docs/projeto/02-TRD.md) §19 e achados abertos em [`docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md`](../docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md) (Fase 4).
 
-**Data:** 2026-09-03. **Objetivo:** validar, sem alterar código funcional, se o estado atual do repositório + banco está pronto para commit, comparando contra [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md), [`FINAL_SECURITY_REPORT.md`](../FINAL_SECURITY_REPORT.md) e [`SECURITY_CHECKLIST.md`](../SECURITY_CHECKLIST.md). Nenhum valor de secret é reproduzido neste documento.
+**Data:** 2026-09-03. **Objetivo:** validar, sem alterar código funcional, se o estado atual do repositório + banco está pronto para commit, comparando contra [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md), [`FINAL_SECURITY_REPORT.md`](historico/FINAL_SECURITY_REPORT.md) e [`SECURITY_CHECKLIST.md`](historico/SECURITY_CHECKLIST.md). Nenhum valor de secret é reproduzido neste documento.
 
 ## Security Status
 

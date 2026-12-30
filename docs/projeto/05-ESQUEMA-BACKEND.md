@@ -2,7 +2,7 @@
 
 > Versão 2.0 · 2026-09-24 · **Verificado contra o banco vivo** (projeto Supabase `snwkzvgompfgqoqbpihe`, "Axis / Pluppex", Postgres 17) por consultas somente-leitura de metadados (`pg_class`, `information_schema`, `pg_policies`, `pg_proc`, `pg_constraint`, `pg_indexes`, `storage.buckets`) + `server.ts`, `supabase/migrations/` e `src/contexts/DataContext.tsx`. Nenhum dado de negócio foi lido.
 >
-> ⚠️ **Fonte de verdade = banco vivo.** `schema.sql` e `backend-architecture.md` (raiz) estão desatualizados: o segundo descreve `companies`/`roles`/`invoices`, que **não existem**. Onde o repositório diverge do banco, isso está marcado em §11.
+> ⚠️ **Fonte de verdade = banco vivo.** `schema.sql` e `backend-architecture.md` (em `docs/historico/`) estão desatualizados: o segundo descreve `companies`/`roles`/`invoices`, que **não existem**. Onde o repositório diverge do banco, isso está marcado em §11.
 
 ## 1. Números do banco (2026-09-24)
 

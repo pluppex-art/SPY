@@ -5,7 +5,7 @@
 > - Variáveis de ambiente renomeadas: `AXIS_*` → `SPY_*` (`SPY_CORS_ORIGIN`, `SPY_API_KEYS`; o código ainda aceita `AXIS_*` como fallback).
 > - Migrations de 2026-09-21 no repo (todas as migrations de 2026-09-21 (`a1`, `a4`, `cr1`, `cr2`, `cr3`, `fixes_m5_m7_baixo_get_public_imovel`) estão **aplicadas** no banco vivo desde 2026-09-24 (resta 1 produto órfão, ver `docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md` tarefa 1.6)) ainda pendentes de aplicação.
 > - Achados novos ainda abertos (SSRF em rotas de teste de integração, `resolveTenantId` do Google Calendar, aceite público de proposta sem checagem de status, cache Redis por tenant × RLS por módulo, `tenant-theme` sem limite, permissão por módulo só em modo log): ver TRD §19.6 e Plano, Fase 4.
-> Estado verificado atual: [`docs/projeto/05-ESQUEMA-BACKEND.md`](docs/projeto/05-ESQUEMA-BACKEND.md), [`docs/projeto/02-TRD.md`](docs/projeto/02-TRD.md) §19 e achados abertos em [`docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md`](docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md) (Fase 4).
+> Estado verificado atual: [`docs/projeto/05-ESQUEMA-BACKEND.md`](../projeto/05-ESQUEMA-BACKEND.md), [`docs/projeto/02-TRD.md`](../projeto/02-TRD.md) §19 e achados abertos em [`docs/projeto/06-PLANO-DE-IMPLEMENTACAO.md`](../projeto/06-PLANO-DE-IMPLEMENTACAO.md) (Fase 4).
 
 **Data:** 2026-09-21
 **Autor:** Claude (Sonnet 5), a pedido do Gustavo

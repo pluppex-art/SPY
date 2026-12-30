@@ -185,7 +185,7 @@ Automações do GitHub (`.github/workflows/`): `ci.yml` (tipos, auditoria de dep
 - Isolamento entre empresas na RLS; segredos só no servidor (`SUPABASE_SERVICE_ROLE_KEY`, chaves de IA, Stripe); `VITE_*` é público.
 - Rotas públicas com limite de requisições; links públicos usam token aleatório com prazo (ex.: receita 90 dias).
 - Webhooks de entrada protegidos por senha ou assinatura; erro ao cliente sem detalhe interno.
-- Cabeçalhos de segurança no `vercel.json`. Pendências e histórico: [SECURITY.md](SECURITY.md), [SECURITY_AUDIT.md](../SECURITY_AUDIT.md), [POST_HARDENING_AUDIT.md](POST_HARDENING_AUDIT.md).
+- Cabeçalhos de segurança no `vercel.json`. Pendências e histórico: [SECURITY.md](SECURITY.md), [SECURITY_AUDIT.md](historico/SECURITY_AUDIT.md), [POST_HARDENING_AUDIT.md](POST_HARDENING_AUDIT.md).
 - Exclusão de empresa tem fluxo próprio (`exclusaoEmpresa.ts`) com backup; nunca apagar dado sem pedido explícito.
 
 ## 12. Receitas rápidas
@@ -205,7 +205,7 @@ Documentos mais novos e confiáveis: [stripe.md](stripe.md), [SAAS.md](SAAS.md),
 
 Úteis, mas de **setembro/2026** (a estrutura geral vale; números e listas ficaram para trás): [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [DATABASE.md](DATABASE.md), [DEPLOYMENT.md](DEPLOYMENT.md), [AUTHENTICATION.md](AUTHENTICATION.md), [AUTHORIZATION.md](AUTHORIZATION.md), [DATABASE_SECURITY.md](DATABASE_SECURITY.md), [projeto/](projeto/) (PRD, TRD, fluxos, UI/UX, esquema, plano).
 
-Históricos (não são guia de uso): auditorias e relatórios de segurança na raiz, [asaas-recorrencia.md](asaas-recorrencia.md) (substituído pelo Stripe), `TODO.md` (plano antigo de refatoração em blocos).
+Históricos (não são guia de uso): auditorias e relatórios de segurança em [historico/](historico/), [asaas-recorrencia.md](asaas-recorrencia.md) (substituído pelo Stripe), [historico/TODO.md](historico/TODO.md) (plano antigo de refatoração em blocos).
 
 ## 14. Regras do produto (não negociáveis)
 

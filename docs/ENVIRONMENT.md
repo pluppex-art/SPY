@@ -12,7 +12,7 @@ Qualquer variável prefixada com `VITE_` é embutida em texto plano no bundle JS
 |---|---|
 | `VITE_SUPABASE_URL` | URL do projeto Supabase. Público por design — é a mesma URL que qualquer requisição do navegador precisa conhecer. |
 | `VITE_SUPABASE_ANON_KEY` | Chave `anon` do Supabase. Público por design — a segurança real é a RLS no banco (ver [DATABASE_SECURITY.md](DATABASE_SECURITY.md)), não o sigilo dessa chave. |
-| `VITE_GEMINI_API_KEY` | Chamadas à API do Gemini feitas **direto do navegador** em alguns pontos do frontend. **Isso expõe a chave do Gemini no bundle** — qualquer pessoa pode extrair e usar por conta própria, gerando custo pro projeto. Documentado em [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) — mover essas chamadas pro backend (que já tem `/api/ai/*` pra outros casos) eliminaria a exposição, mas não foi feito nesta rodada por exigir mapear todo ponto de uso no frontend antes de migrar sem quebrar. |
+| `VITE_GEMINI_API_KEY` | Chamadas à API do Gemini feitas **direto do navegador** em alguns pontos do frontend. **Isso expõe a chave do Gemini no bundle** — qualquer pessoa pode extrair e usar por conta própria, gerando custo pro projeto. Documentado em [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md) — mover essas chamadas pro backend (que já tem `/api/ai/*` pra outros casos) eliminaria a exposição, mas não foi feito nesta rodada por exigir mapear todo ponto de uso no frontend antes de migrar sem quebrar. |
 | `VITE_GROQ_API_KEY` | Mesmo caso do Gemini acima — chave da Groq também referenciada em código de navegador (o backend também a aceita como fallback de `GROQ_API_KEY`). |
 | `VITE_GOOGLE_CLIENT_ID` | Client ID público do Google (login/Tasks via Google Identity Services no navegador). Público por natureza. |
 

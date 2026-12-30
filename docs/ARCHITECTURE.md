@@ -31,7 +31,7 @@ Integrações externas: Gemini/Groq (IA), n8n (automação "Julia", Aurora chat)
 A maior parte do CRM (`src/contexts/DataContext.tsx`) fala **direto com o Supabase** pelo navegador — não existe uma API REST própria no meio. Isso funciona porque a RLS do Postgres é a autoridade real: mesmo que o frontend tente ler o `tenant_id` errado, a policy `has_tenant_access(tenant_id)` bloqueia no banco.
 
 O backend Express (`server.ts`) existe só para o que **não pode** rodar no navegador com a chave anônima:
-- chamadas a provedores de IA usando chaves que não devem ir pro bundle do cliente (algumas vão mesmo assim — ver [SECURITY_AUDIT.md](../SECURITY_AUDIT.md));
+- chamadas a provedores de IA usando chaves que não devem ir pro bundle do cliente (algumas vão mesmo assim — ver [SECURITY_AUDIT.md](historico/SECURITY_AUDIT.md));
 - operações que exigem `service_role` (criar tenant, trocar credencial de outro usuário — sempre atrás de `requireMaster`);
 - a API pública `/api/v1/leads`, usada por integrações externas (formulário do E-EMPREENDA+) sem sessão de usuário.
 
@@ -74,7 +74,7 @@ Supabase/Postgres. Ver [DATABASE.md](DATABASE.md) (schema/convenções) e [DATAB
 
 ## Integrações externas
 
-- **Gemini / Groq** — IA generativa (scoring de leads, copiloto de vendas, análise de chamadas). Chamadas tanto do backend (`server.ts`) quanto direto do frontend em alguns pontos (`VITE_GEMINI_API_KEY`/`VITE_GROQ_API_KEY` — ver nota de exposição em [SECURITY_AUDIT.md](../SECURITY_AUDIT.md)).
+- **Gemini / Groq** — IA generativa (scoring de leads, copiloto de vendas, análise de chamadas). Chamadas tanto do backend (`server.ts`) quanto direto do frontend em alguns pontos (`VITE_GEMINI_API_KEY`/`VITE_GROQ_API_KEY` — ver nota de exposição em [SECURITY_AUDIT.md](historico/SECURITY_AUDIT.md)).
 - **n8n** — automações externas: rodízio de leads ("Julia") e o chat da Aurora (`AURORA_WEBHOOK_URL`, só chamado server-side).
 - **WAHA** — gateway de WhatsApp (`WAHA_API_URL`); mensagens persistidas em `chat_contacts`/`chat_messages`; webhook de entrada em `POST /api/whatsapp/webhook/:instanceId`.
 - **Google Calendar** — OAuth server-side; tokens em `google_calendar_connections`.

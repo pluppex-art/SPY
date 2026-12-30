@@ -24,7 +24,7 @@ Guias temáticos em [`docs/`](docs/):
 - [Webhooks](docs/WEBHOOKS.md)
 - [Variáveis de ambiente](docs/ENVIRONMENT.md)
 - [Deploy](docs/DEPLOYMENT.md)
-- [Segurança](docs/SECURITY.md) — práticas do projeto, ver também [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) e [`SECURITY_CHECKLIST.md`](SECURITY_CHECKLIST.md)
+- [Segurança](docs/SECURITY.md) — práticas do projeto, ver também [`SECURITY_AUDIT.md`](docs/historico/SECURITY_AUDIT.md) e [`SECURITY_CHECKLIST.md`](docs/historico/SECURITY_CHECKLIST.md)
 - [Desenvolvimento](docs/DEVELOPMENT.md) — rodar localmente, estrutura de pastas
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 

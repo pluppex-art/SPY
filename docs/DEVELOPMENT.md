@@ -22,7 +22,7 @@ Ver [ENVIRONMENT.md](ENVIRONMENT.md) pra o que cada variável faz. Sem `VITE_SUP
 | `npm run lint` | Type-check (`tsc --noEmit`) — não formata nem linta estilo, só tipos |
 | `npm run clean` | Remove `dist/` |
 
-Testes: `npm test` roda ~930 testes automatizados em `tests/` (sem banco real, executor nativo do Node via `tsx`); veja [PROJETO.md](PROJETO.md) §10. O que a documentação antiga chamava de "sem suíte" ficou para trás. Testes de segurança de banco continuam manuais, via SQL (`SET ROLE anon`), em `supabase/tests/` e [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
+Testes: `npm test` roda ~930 testes automatizados em `tests/` (sem banco real, executor nativo do Node via `tsx`); veja [PROJETO.md](PROJETO.md) §10. O que a documentação antiga chamava de "sem suíte" ficou para trás. Testes de segurança de banco continuam manuais, via SQL (`SET ROLE anon`), em `supabase/tests/` e [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md).
 
 ## Estrutura de pastas
 
@@ -60,7 +60,7 @@ supabase/
 docs/                      # Esta documentação; docs/projeto/ = PRD, TRD, fluxos, UI/UX, esquema de backend, plano
 ```
 
-`E-EMPREENDA+/` é um sub-projeto separado (landing page pública de captura de lead) que vive dentro deste repositório mas tem vida própria — não faz parte do build principal (`npm run build` não o inclui). Ver nota em [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) (M3) — decisão de mantê-lo aqui ou extraí-lo pra outro repositório é do usuário, não foi alterado nesta auditoria.
+`E-EMPREENDA+/` é um sub-projeto separado (landing page pública de captura de lead) que vive dentro deste repositório mas tem vida própria — não faz parte do build principal (`npm run build` não o inclui). Ver nota em [`SECURITY_AUDIT.md`](historico/SECURITY_AUDIT.md) (M3) — decisão de mantê-lo aqui ou extraí-lo pra outro repositório é do usuário, não foi alterado nesta auditoria.
 
 ## Convenções ao adicionar algo novo
 
