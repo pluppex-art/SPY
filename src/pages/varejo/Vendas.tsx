@@ -2,6 +2,7 @@ import { AbasPagina } from "../../components/ui/abas-pagina";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { somar, formatBRL } from "../../lib/dinheiro";
 import { dinheiroDaVenda, motivoDoFechamento } from "../../lib/caixaDinheiro";
+import { imprimirCupom } from "../../lib/imprimirCupom";
 import { toast } from "sonner";
 import { avisar } from "../../lib/avisos";
 import { apiFetch } from "../../lib/apiClient";
@@ -2162,7 +2163,7 @@ export default function VarejoVendas() {
               </Button>
               <Button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => { if (!imprimirCupom()) toast.error("Não foi possível montar o cupom para impressão."); }}
                 className="h-9 px-4 text-xs font-semibold bg-[var(--color-primary-blue)] hover:bg-[var(--color-primary-blue)]/90 text-white gap-1.5"
               >
                 <Printer className="w-3.5 h-3.5" /> Imprimir Cupom
