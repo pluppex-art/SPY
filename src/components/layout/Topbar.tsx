@@ -10,6 +10,7 @@ import { Card } from "../ui/card";
 import { EmptyState } from "../ui/empty-state";
 import { CommandPalette } from "../CommandPalette";
 import { Logo } from "../ui/Logo";
+import { marcaNaFaixa } from "../../lib/theme";
 import { AvisoDaLista } from "../ui/AvisoDaLista";
 import { destinoDoAviso } from "../../lib/linksDoAviso";
 import { AgenteSecretoConexao } from "../AgenteSecretoConexao";
@@ -199,12 +200,12 @@ export function Topbar({
 
   return (
     <>
-    <header className="h-16 max-md:h-14 border-b border-[var(--color-border-default)] bg-[var(--color-surface)]/80 max-md:bg-[var(--color-surface-elevated)] backdrop-blur-xl max-md:backdrop-blur-none flex items-center justify-between px-6 max-md:px-4 z-40 shrink-0 select-none">
+    <header className="faixa-marca h-16 max-md:h-14 border-b border-[var(--color-border-default)] flex items-center justify-between px-6 max-md:px-4 z-40 shrink-0 select-none">
       <div className="flex items-center gap-4 max-md:gap-2.5 flex-1 min-w-0">
         {/* Marca no mobile: só o logo (o nome da empresa fica no menu) — evita
             quebra de linha/reticências na barra. */}
         <div className="flex sm:hidden items-center h-10 pl-1 min-w-0">
-          <Logo variant="icon" size={26} color={tenantPrimaryColor} />
+          <Logo variant="icon" size={26} color={marcaNaFaixa(tenantPrimaryColor).cor} tone={marcaNaFaixa(tenantPrimaryColor).tone} />
           <span className="sr-only">{activeTenantName || user?.tenantName || "SPY"}</span>
         </div>
 
@@ -238,7 +239,7 @@ export function Topbar({
           title="Conheça o SPY"
           aria-label="Conheça o SPY"
         >
-          <Logo variant="icon" size={22} color={tenantPrimaryColor} />
+          <Logo variant="icon" size={22} color={marcaNaFaixa(tenantPrimaryColor).cor} tone={marcaNaFaixa(tenantPrimaryColor).tone} />
         </button>
         <button
           type="button"
@@ -246,7 +247,7 @@ export function Topbar({
           className="p-2 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] hover:bg-[var(--color-border-default)] rounded-xl max-md:rounded-full transition-colors cursor-pointer border-none max-md:w-10 max-md:h-10 max-md:flex max-md:items-center max-md:justify-center max-md:bg-transparent max-md:shadow-none max-md:border-none"
           title={t("Alternar Tema (Light/Dark)")}
         >
-          <span key={theme} className="troca-de-tema">{theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-500" />}</span>
+          <span key={theme} className="troca-de-tema">{theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</span>
         </button>
 
         <div ref={notificationsRef} className="relative">
@@ -257,21 +258,21 @@ export function Topbar({
               isNotificationsOpen
                 ? "bg-[var(--color-surface-sunken)] text-[var(--color-text-primary)] shadow-sm"
                 : unreadNotifications > 0
-                ? "bg-rose-500/10 text-rose-500 border-rose-500/20"
+                ? "bg-white/15 text-[var(--color-text-primary)] border-white/25"
                 : "hover:bg-[var(--color-surface-sunken)]"
             }`}
             title={t("Notificações")}
           >
             <span key={unreadNotifications} className={unreadNotifications > 0 ? "sino--novo" : "inline-flex"}><Bell className="w-4 h-4" /></span>
             {unreadNotifications > 0 && (
-              <span key={`contagem-${unreadNotifications}`} className="contagem-nova absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
+              <span key={`contagem-${unreadNotifications}`} className="contagem-nova absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-[var(--color-primary-blue)] text-[9px] font-black text-[var(--faixa-sobre-destaque)] shadow-xs">
                 {unreadNotifications}
               </span>
             )}
           </button>
 
           {isNotificationsOpen && (
-            <Card className="fixed left-4 right-4 sm:left-auto sm:right-4 md:absolute md:left-auto md:right-0 top-14 md:top-full md:mt-3 md:w-[440px] bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+            <Card className="faixa-marca-reset fixed left-4 right-4 sm:left-auto sm:right-4 md:absolute md:left-auto md:right-0 top-14 md:top-full md:mt-3 md:w-[440px] bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
                 {/* Header */}
                 <div className="p-4 border-b border-[var(--color-border-subtle)] flex justify-between items-center bg-[var(--color-surface-sunken)]">
                   <div className="flex items-center gap-2">
@@ -426,7 +427,7 @@ export function Topbar({
           <div ref={userMenuRef} className="relative">
             <div
               onClick={toggleUserMenu}
-              className="w-9 h-9 max-md:w-10 max-md:h-10 max-md:text-xs max-md:shadow-none rounded-xl max-md:rounded-full bg-gradient-to-br from-[#2563EB] to-blue-700 flex items-center justify-center text-xs font-bold text-white hover:opacity-90 transition-all cursor-pointer shadow-xs overflow-hidden border border-[var(--color-border-default)]"
+              className="w-9 h-9 max-md:w-10 max-md:h-10 max-md:text-xs max-md:shadow-none rounded-xl max-md:rounded-full bg-[var(--color-primary-blue)] flex items-center justify-center text-xs font-bold text-[var(--faixa-sobre-destaque)] hover:opacity-90 transition-all cursor-pointer shadow-xs overflow-hidden border border-[var(--color-border-default)]"
             >
               {liveProfile.avatar ? (
                 <img src={liveProfile.avatar} alt={liveProfile.name} className="w-full h-full object-cover" />
@@ -436,7 +437,7 @@ export function Topbar({
             </div>
             {isUserMenuOpen && (
               <div className="absolute top-full right-0 pt-2 w-48 z-50">
-                  <div className="bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-xl shadow-xl p-1 animate-in fade-in slide-in-from-top-2">
+                  <div className="faixa-marca-reset bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-xl shadow-xl p-1 animate-in fade-in slide-in-from-top-2">
                     <button
                       type="button"
                       onClick={() => { setIsUserMenuOpen(false); navigate("/app/configuracoes/usuario/perfil"); }}

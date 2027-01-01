@@ -169,7 +169,7 @@ export function CommandPalette() {
           notificações no Topbar), não um modal central com fundo escuro —
           pedido explícito do usuário. */}
       {isOpen && wrap(
-        <div ref={panelRef} className="max-md:fixed max-md:inset-0 max-md:z-[95] max-md:w-auto max-md:max-w-none max-md:mt-0 max-md:rounded-none max-md:flex max-md:flex-col max-md:pt-[env(safe-area-inset-top)] md:absolute md:left-0 md:top-full mt-2 w-[95vw] max-w-[42rem] sm:w-[42rem] z-50 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div ref={panelRef} className="max-md:fixed max-md:inset-0 max-md:z-[95] max-md:w-auto max-md:max-w-none max-md:mt-0 max-md:rounded-none max-md:flex max-md:flex-col max-md:pt-[env(safe-area-inset-top)] md:absolute md:left-0 md:top-full mt-2 w-[95vw] max-w-[42rem] sm:w-[42rem] z-50 faixa-marca-reset bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center gap-3 px-4 md:px-5 py-3 md:py-4 border-b border-[var(--color-border-subtle)] shrink-0">
             <Search className="w-5 h-5 text-[var(--color-text-faint)] shrink-0" />
             <input

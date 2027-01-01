@@ -6,6 +6,10 @@
   --color-tech-cyan: #06B6D4;    /* 10% Destaque Alt */
   --color-accent: var(--color-tech-cyan); /* nome formal do destaque secundário */
 
+  /* Menu lateral e barra do topo (01/01): roxo/cor da empresa, verde-limão e branco.
+     O verde-limão só entra como FUNDO com letra escura, ou como letra sobre o roxo (sobre branco some). */
+  --color-lima: #CBFF9C;
+
 
   /* Tokens semânticos de status — usados por Button/Badge/Alert e por toda página que hoje
      usa emerald/rose/amber/blue cru para os mesmos conceitos. Modificador de opacidade
@@ -1007,3 +1011,76 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 .spy-logo--on-dark { display: none !important; }
 html.dark .spy-logo--on-dark { display: block !important; }
 html.dark .spy-logo--on-light { display: none !important; }
+
+
+/* =========================================
+   FAIXA DA MARCA — menu lateral e barra do topo (paleta 60-30-10)
+   Cor da empresa (roxo por padrão) · verde-limão · branco.
+   Em vez de trocar classe por classe, a faixa redefine os tokens de cor só dentro dela: tudo que já usa
+   var(--color-text-*) / surface / border passa a ler branco sobre a cor da empresa. Aqui dentro, o "destaque
+   da empresa" (primary-blue) vira o verde-limão, que é a cor de item ativo.
+   Janelas que abrem de dentro da faixa (notificações, menu do usuário, busca) usam .faixa-marca-reset
+   para voltar às cores normais da página.
+   ========================================= */
+:root {
+  --faixa-fundo: var(--primary, #7C3AED);
+  --faixa-sobre-destaque: #0F0B1A;   /* letra sobre o verde-limão */
+}
+html.dark { --faixa-fundo: color-mix(in srgb, var(--primary, #7C3AED) 52%, #0F0B1A); }
+
+.faixa-marca {
+  background-color: var(--faixa-fundo);
+  color: #FFFFFF;
+  --color-surface: var(--faixa-fundo);
+  --color-surface-elevated: var(--faixa-fundo);
+  --color-surface-sunken: rgba(255, 255, 255, 0.12);
+  --color-border-default: rgba(255, 255, 255, 0.22);
+  --color-border-subtle: rgba(255, 255, 255, 0.14);
+  --color-text-primary: #FFFFFF;
+  --color-text-muted: rgba(255, 255, 255, 0.92);
+  --color-text-faint: rgba(255, 255, 255, 0.85);
+  --color-primary-blue: var(--color-lima);
+}
+/* Cor da empresa muito clara (ex.: amarelo): letra escura sobre a faixa e destaque escuro */
+html.on-primary-dark .faixa-marca {
+  color: #0F0B1A;
+  --faixa-sobre-destaque: #FFFFFF;
+  --color-surface-sunken: rgba(15, 11, 26, 0.10);
+  --color-border-default: rgba(15, 11, 26, 0.22);
+  --color-border-subtle: rgba(15, 11, 26, 0.14);
+  --color-text-primary: #0F0B1A;
+  --color-text-muted: rgba(15, 11, 26, 0.88);
+  --color-text-faint: rgba(15, 11, 26, 0.78);
+  --color-primary-blue: #0F0B1A;
+}
+/* A bandeja da logo não ganha brilho nem fundo dentro da faixa */
+html .faixa-marca .sidebar-logo-header {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.faixa-marca-reset {
+  color: var(--color-text-primary);
+  --color-surface: #F8FAFC;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-sunken: #F1F5F9;
+  --color-border-default: #E2E8F0;
+  --color-border-subtle: #F1F5F9;
+  --color-text-primary: #0F172A;
+  --color-text-muted: #526077;
+  --color-text-faint: #5F6F86;
+  --color-primary-blue: var(--primary, #7C3AED);
+  --faixa-sobre-destaque: #FFFFFF;
+}
+html.dark .faixa-marca-reset {
+  --color-surface: #0B1120;
+  --color-surface-elevated: #1E293B;
+  --color-surface-sunken: #111827;
+  --color-border-default: rgba(255, 255, 255, 0.10);
+  --color-border-subtle: rgba(255, 255, 255, 0.05);
+  --color-text-primary: #F8FAFC;
+  --color-text-muted: #94A3B8;
+  --color-text-faint: #8391A7;
+}
