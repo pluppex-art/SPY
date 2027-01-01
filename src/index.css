@@ -6,6 +6,9 @@
   --color-tech-cyan: #06B6D4;    /* 10% Destaque Alt */
   --color-accent: var(--color-tech-cyan); /* nome formal do destaque secundário */
 
+  /* Limão da marca (Manual Limão, 01/01/2027): só sobre grafite ou ultravioleta, nunca no claro. */
+  --color-lima: #CBFF9C;
+
 
   /* Tokens semânticos de status — usados por Button/Badge/Alert e por toda página que hoje
      usa emerald/rose/amber/blue cru para os mesmos conceitos. Modificador de opacidade
@@ -77,14 +80,120 @@ html.dark {
 
 /* Modo escuro — sobrescreve os mesmos tokens semânticos quando <html class="dark"> */
 html.dark {
-  --color-surface: #0B1120;
-  --color-surface-elevated: #1E293B;
-  --color-surface-sunken: #111827;
-  --color-border-default: rgba(255, 255, 255, 0.10);
-  --color-border-subtle: rgba(255, 255, 255, 0.05);
-  --color-text-primary: #F8FAFC;
-  --color-text-muted: #94A3B8;
-  --color-text-faint: #8391A7;
+  /* Modo escuro: o roxo do app da Aurora (fundo #150424, cartões #251039, bordas #321b4f — tirados da tela do app).
+     Textos claros com bom contraste; avisos (ok, atenção, erro) também da Aurora. */
+  --color-surface: #150424;
+  --color-surface-elevated: #251039;
+  --color-surface-sunken: #1c0a30;
+  --color-border-default: #321b4f;
+  --color-border-subtle: #26123f;
+  --color-text-primary: #ffffff;
+  --color-text-muted: #f0e9fb;
+  --color-text-faint: #ddd2f0;
+  --color-success: #3ddc97;
+  --color-warning: #ffc46b;
+  --color-danger: #ff7a8a;
+}
+
+/* Modo escuro: tela toda em roxo (a cor da empresa misturada ao grafite) e ícones em verde-limão. */
+/* Todos os ícones viram verde-limão; só ficam como estão os vermelhos (alerta/erro) e os brancos de botão. */
+html.dark svg.lucide:not([class*="text-rose"]):not([class*="text-red"]):not([class*="text-danger"]):not([class*="text-white"]) {
+  color: #CBFF9C;
+}
+
+
+/* Modo escuro: letra roxa (cor da empresa, violeta, roxo, índigo) vira branca — a cor roxa some sobre o fundo roxo.
+   Só pega a classe pura (text-...), não as de passar o mouse (hover:text-...) nem as já marcadas para o escuro (dark:text-...). */
+html.dark [class^="text-[var(--color-primary-blue)]"]:not(svg),
+html.dark [class*=" text-[var(--color-primary-blue)]"]:not(svg),
+html.dark [class^="text-orange-"]:not(svg),
+html.dark [class*=" text-orange-"]:not(svg),
+html.dark [class^="text-violet-"]:not(svg),
+html.dark [class*=" text-violet-"]:not(svg),
+html.dark [class^="text-purple-"]:not(svg),
+html.dark [class*=" text-purple-"]:not(svg),
+html.dark [class^="text-indigo-"]:not(svg),
+html.dark [class*=" text-indigo-"]:not(svg),
+html.dark [class^="text-fuchsia-"]:not(svg),
+html.dark [class*=" text-fuchsia-"]:not(svg),
+html.dark [style*="color: var(--color-primary-blue)"]:not(svg) {
+  color: #f5f0ff;
+}
+html.dark [style*="color: var(--color-primary-blue)"]:not(svg) { color: #f5f0ff !important; }
+
+/* Modo escuro: letras cinzas do Tailwind (tons 50 a 600, feitos para fundo escuro) ficam brancas. Os tons 700 a 950 ficam como estão
+   (são as letras escuras sobre fundo claro, como cartões brancos dentro do escuro). */
+html.dark [class^="text-slate-50"]:not(svg),
+html.dark [class*=" text-slate-50"]:not(svg),
+html.dark [class^="text-slate-100"]:not(svg),
+html.dark [class*=" text-slate-100"]:not(svg),
+html.dark [class^="text-slate-200"]:not(svg),
+html.dark [class*=" text-slate-200"]:not(svg),
+html.dark [class^="text-slate-300"]:not(svg),
+html.dark [class*=" text-slate-300"]:not(svg),
+html.dark [class^="text-slate-400"]:not(svg),
+html.dark [class*=" text-slate-400"]:not(svg),
+html.dark [class^="text-slate-500"]:not(svg),
+html.dark [class*=" text-slate-500"]:not(svg),
+html.dark [class^="text-slate-600"]:not(svg),
+html.dark [class*=" text-slate-600"]:not(svg),
+html.dark [class^="text-gray-50"]:not(svg),
+html.dark [class*=" text-gray-50"]:not(svg),
+html.dark [class^="text-gray-100"]:not(svg),
+html.dark [class*=" text-gray-100"]:not(svg),
+html.dark [class^="text-gray-200"]:not(svg),
+html.dark [class*=" text-gray-200"]:not(svg),
+html.dark [class^="text-gray-300"]:not(svg),
+html.dark [class*=" text-gray-300"]:not(svg),
+html.dark [class^="text-gray-400"]:not(svg),
+html.dark [class*=" text-gray-400"]:not(svg),
+html.dark [class^="text-gray-500"]:not(svg),
+html.dark [class*=" text-gray-500"]:not(svg),
+html.dark [class^="text-gray-600"]:not(svg),
+html.dark [class*=" text-gray-600"]:not(svg),
+html.dark [class^="text-zinc-50"]:not(svg),
+html.dark [class*=" text-zinc-50"]:not(svg),
+html.dark [class^="text-zinc-100"]:not(svg),
+html.dark [class*=" text-zinc-100"]:not(svg),
+html.dark [class^="text-zinc-200"]:not(svg),
+html.dark [class*=" text-zinc-200"]:not(svg),
+html.dark [class^="text-zinc-300"]:not(svg),
+html.dark [class*=" text-zinc-300"]:not(svg),
+html.dark [class^="text-zinc-400"]:not(svg),
+html.dark [class*=" text-zinc-400"]:not(svg),
+html.dark [class^="text-zinc-500"]:not(svg),
+html.dark [class*=" text-zinc-500"]:not(svg),
+html.dark [class^="text-zinc-600"]:not(svg),
+html.dark [class*=" text-zinc-600"]:not(svg),
+html.dark [class^="text-neutral-50"]:not(svg),
+html.dark [class*=" text-neutral-50"]:not(svg),
+html.dark [class^="text-neutral-100"]:not(svg),
+html.dark [class*=" text-neutral-100"]:not(svg),
+html.dark [class^="text-neutral-200"]:not(svg),
+html.dark [class*=" text-neutral-200"]:not(svg),
+html.dark [class^="text-neutral-300"]:not(svg),
+html.dark [class*=" text-neutral-300"]:not(svg),
+html.dark [class^="text-neutral-400"]:not(svg),
+html.dark [class*=" text-neutral-400"]:not(svg),
+html.dark [class^="text-neutral-500"]:not(svg),
+html.dark [class*=" text-neutral-500"]:not(svg),
+html.dark [class^="text-neutral-600"]:not(svg),
+html.dark [class*=" text-neutral-600"]:not(svg),
+html.dark [class^="text-stone-50"]:not(svg),
+html.dark [class*=" text-stone-50"]:not(svg),
+html.dark [class^="text-stone-100"]:not(svg),
+html.dark [class*=" text-stone-100"]:not(svg),
+html.dark [class^="text-stone-200"]:not(svg),
+html.dark [class*=" text-stone-200"]:not(svg),
+html.dark [class^="text-stone-300"]:not(svg),
+html.dark [class*=" text-stone-300"]:not(svg),
+html.dark [class^="text-stone-400"]:not(svg),
+html.dark [class*=" text-stone-400"]:not(svg),
+html.dark [class^="text-stone-500"]:not(svg),
+html.dark [class*=" text-stone-500"]:not(svg),
+html.dark [class^="text-stone-600"]:not(svg),
+html.dark [class*=" text-stone-600"]:not(svg) {
+  color: #f8f2ff;
 }
 
 /* Celular: visual "cartões macios" (modelo do Painel) — cantos bem arredondados, sombras suaves e fundo
@@ -981,15 +1090,35 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 }
 /* Barra lateral violeta dos títulos de seção no celular. Fica em CSS próprio (e não em
    "bg-violet-600") porque o tema claro pinta de branco o texto de qualquer elemento com essa classe. */
-@media (max-width: 767px) {
-  .section-title-bar::before {
-    content: "";
-    width: 0.25rem;
-    height: 1.25rem;
-    border-radius: 9999px;
-    background-color: #7c3aed;
-    flex-shrink: 0;
-  }
+/* Realce de organização (barras de título, contadores, 1º indicador, cabeçalho de tabela, telas vazias).
+   Tema claro: tom de roxo (o limão não pode ficar no claro, pelo manual). Tema escuro: limão sobre grafite. */
+:root {
+  --realce-fundo: #EDE5FF;
+  --realce-borda: #CDB8FF;
+  --realce-traco: var(--color-primary-blue);
+}
+html.dark {
+  --realce-fundo: #CBFF9C;
+  --realce-borda: #A6DC6E;
+  --realce-traco: #CBFF9C;   /* barrinhas dos títulos: verde-limão no escuro */
+}
+/* Tema escuro: ícones e palavras de destaque em limão (contraste 16,8:1 sobre o grafite) */
+html.dark aside [data-ativo],
+html.dark aside [data-ativo] * { color: #CBFF9C !important; }
+html.dark aside [data-ativo] { background-color: color-mix(in srgb, var(--color-primary-blue) 30%, transparent) !important; box-shadow: none !important; }
+html.dark aside .menu-secao > button { color: #FFFFFF; }
+html.dark [role="tab"][aria-selected="true"],
+html.dark [role="tab"][data-state="active"] { color: #CBFF9C !important; border-color: #CBFF9C !important; }
+html.dark .marca-da-aba { background: #CBFF9C !important; }
+
+/* Em todas as telas (antes só no celular e em roxo): a barra dos títulos. */
+.section-title-bar::before {
+  content: "";
+  width: 0.25rem;
+  height: 1.1rem;
+  border-radius: 9999px;
+  background-color: var(--realce-traco);
+  flex-shrink: 0;
 }
 
 /* Celular: textos com "truncate" quebram linha em vez de virar "Texto…" (nomes, descrições, células

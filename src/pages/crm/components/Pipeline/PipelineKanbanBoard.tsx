@@ -30,7 +30,7 @@ function BaseClientesColuna() {
             <div className="w-2 h-2 rounded-full shrink-0 bg-slate-500" />
             <h3 className="text-xs font-bold text-[var(--color-text-primary)] uppercase tracking-wider truncate">Base de clientes</h3>
           </div>
-          <span className="text-[10px] font-bold text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] px-2 py-0.5 rounded-full shrink-0">{total.toLocaleString("pt-BR")}</span>
+          <span className="text-[10px] font-bold text-[#0F0B1A] bg-[var(--realce-fundo)] border border-[var(--realce-borda)] px-2 py-0.5 rounded-full shrink-0">{total.toLocaleString("pt-BR")}</span>
         </div>
         <p className="text-[10px] text-[var(--color-text-muted)] mt-1.5">Todos os clientes da Max Data (consulta)</p>
       </div>
@@ -264,7 +264,7 @@ export function PipelineKanbanBoard({
                 >
                   {stage.name}
                 </span>
-                <span className="text-[10px] font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-sunken)] px-1.5 py-0.5 rounded-full">{stageLeads.length}</span>
+                <span className="text-[10px] font-bold text-[#0F0B1A] bg-[var(--realce-fundo)] border border-[var(--realce-borda)] px-1.5 py-0.5 rounded-full">{stageLeads.length}</span>
                 <ChevronRight className="w-3 h-3 text-[var(--color-text-faint)] mt-auto" />
               </button>
             ) : (
@@ -276,7 +276,7 @@ export function PipelineKanbanBoard({
                       <h3 className="text-xs font-bold text-[var(--color-text-primary)] uppercase tracking-wider group-hover:text-[var(--color-primary-blue)] transition-colors truncate">{stage.name}</h3>
                     </button>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-bold text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] border border-[var(--color-border-default)] px-2 py-0.5 rounded-full">{stageLeads.length}</span>
+                      <span className="text-[10px] font-bold text-[#0F0B1A] bg-[var(--realce-fundo)] border border-[var(--realce-borda)] px-2 py-0.5 rounded-full">{stageLeads.length}</span>
                       <button
                         type="button"
                         onClick={() => toggleColumn(stage.id)}

@@ -25,16 +25,17 @@ export function KpiCards(props: {
     <div className={`grid grid-cols-2 ${gradeLg(stats.length)} gap-3 mb-6`}>
       {stats.map((stat, i) => {
         const Icon = stat.icon;
-        const color = stat.color || DEFAULT_COLORS[i % DEFAULT_COLORS.length];
+        const destaque = i === 0; // o primeiro indicador do Painel ganha o verde-limão (letra escura para ler bem)
+        const color = destaque ? "text-[#0F0B1A]" : stat.color || DEFAULT_COLORS[i % DEFAULT_COLORS.length];
         return (
           <Card
             key={i}
             onClick={stat.drill ? () => setDrillIndex(i) : undefined}
-            className={`p-3.5 sm:p-5 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] hover:border-[var(--color-primary-blue)]/30 hover:shadow-md transition-all ${stat.drill ? "cursor-pointer hover:-translate-y-0.5" : ""}`}
+            className={`p-3.5 sm:p-5 ${destaque ? "bg-[var(--realce-fundo)] border border-[var(--realce-borda)]" : "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]"} hover:border-[var(--color-primary-blue)]/30 hover:shadow-md transition-all ${stat.drill ? "cursor-pointer hover:-translate-y-0.5" : ""}`}
           >
             <Icon className={`w-5 h-5 ${color} mb-2 sm:mb-3`} />
-            <div className="text-lg sm:text-2xl font-display font-black text-[var(--color-text-primary)] mb-1 italic">{stat.value}</div>
-            <div className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider">{stat.label}</div>
+            <div className={`text-lg sm:text-2xl font-display font-black ${destaque ? "text-[#0F0B1A]" : "text-[var(--color-text-primary)]"} mb-1 italic`}>{stat.value}</div>
+            <div className={`text-[10px] font-black ${destaque ? "text-[#0F0B1A]/80" : "text-[var(--color-text-muted)]"} uppercase tracking-wider`}>{stat.label}</div>
           </Card>
         );
       })}

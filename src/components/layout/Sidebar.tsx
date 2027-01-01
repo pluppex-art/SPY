@@ -239,7 +239,7 @@ export function Sidebar({
                     onClick={() => toggleSection(section.title)}
                     className="w-full px-2.5 text-[10px] font-black text-[var(--color-text-faint)] uppercase tracking-wider mb-1.5 flex items-center justify-between cursor-pointer bg-transparent border-none hover:text-[var(--color-text-muted)] transition-colors"
                   >
-                    <span>{t(section.title)}</span>
+                    <span className="flex items-center gap-1.5 min-w-0"><span aria-hidden="true" className="w-1 h-3 rounded-full bg-[var(--realce-traco)] shrink-0" />{t(section.title)}</span>
                     <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 ) : (
@@ -299,7 +299,7 @@ export function Sidebar({
                             }
                             const Ic = it.icon; const sel = modoFinanceiro !== "avancado" && subAtivo(it); // com o Avançado ligado, só ele fica marcado
                             return (
-                              <Link key={it.path} to={it.path} onClick={() => { escolherModoFinanceiro("resumo"); setIsMobileSidebarOpen(false); }} className={`flex items-center gap-2.5 px-3 py-2 text-xs font-bold rounded-[var(--radius-control)] transition-colors ${sel ? "bg-[var(--color-primary-blue)] !text-white shadow-md shadow-[var(--color-primary-blue)]/25" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`}>
+                              <Link key={it.path} to={it.path} data-ativo={sel || undefined} onClick={() => { escolherModoFinanceiro("resumo"); setIsMobileSidebarOpen(false); }} className={`flex items-center gap-2.5 px-3 py-2 text-xs font-bold rounded-[var(--radius-control)] transition-colors ${sel ? "bg-[var(--color-primary-blue)] !text-white shadow-md shadow-[var(--color-primary-blue)]/25" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`}>
                                 <Ic className="w-4 h-4 shrink-0" />
                                 <span className="truncate">{t(it.title)}</span>
                               </Link>
