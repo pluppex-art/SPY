@@ -21,7 +21,7 @@ export function PipelineTopActions({ view, setView, onNewLead, leadsExport }: Pr
       <BotaoCompartilharLeads leads={leadsExport} className="order-2 md:order-1 w-full md:w-auto md:h-10 text-[11px] md:text-[10px] uppercase tracking-wider" />
       <Button
         onClick={onNewLead}
-        className="order-1 md:order-2 w-full md:w-auto font-bold text-[11px] md:text-[10px] uppercase tracking-wider gap-1.5 h-12 md:h-10 px-5 shadow-xs bg-[var(--color-destaque)] text-[#0F0B1A] hover:bg-[var(--color-destaque)]/90"
+        className="order-1 md:order-2 w-full md:w-auto font-bold text-[11px] md:text-[10px] uppercase tracking-wider gap-1.5 h-12 md:h-10 px-5 shadow-xs"
       >
         <Plus className="w-4 h-4 shrink-0" /> Novo Lead
       </Button>

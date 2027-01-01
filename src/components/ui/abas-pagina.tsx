@@ -70,7 +70,7 @@ export function AbasPagina<T extends string>({ abas, value, onChange, className,
           >
             {Icone && <Icone className="w-3.5 h-3.5 shrink-0" />}
             {a.label}
-            {a.badge !== undefined && a.badge !== null && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[var(--color-lima)] border border-[var(--color-lima-borda)] text-[#0F0B1A]">{a.badge}</span>}
+            {a.badge !== undefined && a.badge !== null && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[var(--realce-fundo)] border border-[var(--realce-borda)] text-[#0F0B1A]">{a.badge}</span>}
           </button>
         );
       })}

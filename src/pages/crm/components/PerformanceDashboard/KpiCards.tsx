@@ -31,7 +31,7 @@ export function KpiCards(props: {
           <Card
             key={i}
             onClick={stat.drill ? () => setDrillIndex(i) : undefined}
-            className={`p-3.5 sm:p-5 ${destaque ? "bg-[var(--color-lima)] border border-[var(--color-lima-borda)]" : "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]"} hover:border-[var(--color-primary-blue)]/30 hover:shadow-md transition-all ${stat.drill ? "cursor-pointer hover:-translate-y-0.5" : ""}`}
+            className={`p-3.5 sm:p-5 ${destaque ? "bg-[var(--realce-fundo)] border border-[var(--realce-borda)]" : "bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)]"} hover:border-[var(--color-primary-blue)]/30 hover:shadow-md transition-all ${stat.drill ? "cursor-pointer hover:-translate-y-0.5" : ""}`}
           >
             <Icon className={`w-5 h-5 ${color} mb-2 sm:mb-3`} />
             <div className={`text-lg sm:text-2xl font-display font-black ${destaque ? "text-[#0F0B1A]" : "text-[var(--color-text-primary)]"} mb-1 italic`}>{stat.value}</div>

@@ -25,7 +25,7 @@ function EmptyState({ icon: Icon, title, description, action, className, ...prop
       <div className="relative">
         <Agente estado="dormindo" size={64} fundo="auto" rotulo="" interativo entrada />
         {Icon && (
-          <span className="estado-vazio-selo absolute -right-3 -bottom-1 w-8 h-8 rounded-full bg-[var(--color-lima)] border border-[var(--color-lima-borda)] flex items-center justify-center text-[#0F0B1A] pointer-events-none">
+          <span className="estado-vazio-selo absolute -right-3 -bottom-1 w-8 h-8 rounded-full bg-[var(--realce-fundo)] border border-[var(--realce-borda)] flex items-center justify-center text-[#0F0B1A] pointer-events-none">
             <Icon className="w-4 h-4" />
           </span>
         )}
