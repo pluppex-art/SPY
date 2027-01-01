@@ -1100,7 +1100,7 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 html.dark {
   --realce-fundo: #CBFF9C;
   --realce-borda: #A6DC6E;
-  --realce-traco: #8d829f;   /* barrinhas dos títulos: cinza (o verde fica nos ícones) */
+  --realce-traco: #CBFF9C;   /* barrinhas dos títulos: verde-limão no escuro */
 }
 /* Tema escuro: ícones e palavras de destaque em limão (contraste 16,8:1 sobre o grafite) */
 html.dark aside [data-ativo],
