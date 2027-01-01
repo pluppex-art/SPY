@@ -1100,13 +1100,13 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 html.dark {
   --realce-fundo: #CBFF9C;
   --realce-borda: #A6DC6E;
-  --realce-traco: #CBFF9C;
+  --realce-traco: #8d829f;   /* barrinhas dos títulos: cinza (o verde fica nos ícones) */
 }
 /* Tema escuro: ícones e palavras de destaque em limão (contraste 16,8:1 sobre o grafite) */
 html.dark aside [data-ativo],
 html.dark aside [data-ativo] * { color: #CBFF9C !important; }
 html.dark aside [data-ativo] { background-color: color-mix(in srgb, var(--color-primary-blue) 30%, transparent) !important; box-shadow: none !important; }
-html.dark aside .menu-secao > button { color: #CBFF9C; }
+html.dark aside .menu-secao > button { color: #FFFFFF; }
 html.dark [role="tab"][aria-selected="true"],
 html.dark [role="tab"][data-state="active"] { color: #CBFF9C !important; border-color: #CBFF9C !important; }
 html.dark .marca-da-aba { background: #CBFF9C !important; }
