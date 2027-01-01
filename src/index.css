@@ -989,18 +989,40 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 :root {
   --realce-fundo: #EDE5FF;
   --realce-borda: #CDB8FF;
-  --realce-traco: var(--color-primary-blue);
+  --realce-traco: #94A3B8;   /* barrinhas dos títulos: cinza (o verde fica nos ícones) */
 }
 html.dark {
   --realce-fundo: #CBFF9C;
   --realce-borda: #A6DC6E;
-  --realce-traco: #CBFF9C;
+  --realce-traco: #64748B;
 }
-/* Tema escuro: ícones e palavras de destaque em limão (contraste 16,8:1 sobre o grafite) */
-html.dark aside [data-ativo],
-html.dark aside [data-ativo] * { color: #CBFF9C !important; }
-html.dark aside [data-ativo] { background-color: color-mix(in srgb, var(--color-primary-blue) 30%, transparent) !important; box-shadow: none !important; }
-html.dark aside .menu-secao > button { color: #CBFF9C; }
+/* MENU GRAFITE (Manual Limão, p. 12): o menu lateral é grafite nos dois temas e é o lugar onde o limão vale
+   como letra e ícone (16,8:1 sobre o grafite). Redefine os tokens só dentro do menu. */
+.menu-grafite {
+  background-color: #0F0B1A;
+  color: #FFFFFF;
+  --color-surface: #0F0B1A;
+  --color-surface-elevated: #1A1428;
+  --color-surface-sunken: rgba(255, 255, 255, 0.08);
+  --color-border-default: rgba(255, 255, 255, 0.14);
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-text-primary: #FFFFFF;
+  --color-text-muted: rgba(255, 255, 255, 0.86);
+  --color-text-faint: rgba(255, 255, 255, 0.72);
+  --color-primary-blue: #CBFF9C;
+  --realce-traco: rgba(255, 255, 255, 0.4);
+}
+.menu-grafite [data-ativo],
+.menu-grafite [data-ativo] * { color: #CBFF9C !important; }
+.menu-grafite [data-ativo] { background-color: color-mix(in srgb, var(--primary, #7C3AED) 55%, #0F0B1A) !important; box-shadow: none !important; }
+.menu-grafite .menu-secao > button { color: #CBFF9C; }
+.menu-grafite .menu-item > svg, .menu-grafite a > svg { color: #CBFF9C; }
+html .menu-grafite .sidebar-logo-header {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 html.dark [role="tab"][aria-selected="true"],
 html.dark [role="tab"][data-state="active"] { color: #CBFF9C !important; border-color: #CBFF9C !important; }
 html.dark .marca-da-aba { background: #CBFF9C !important; }
