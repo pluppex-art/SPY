@@ -26,6 +26,7 @@ import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../lib/tra
 import { ModuloBloqueado } from "./ModuloBloqueado";
 import { estaNoModoAurora } from "../lib/modoAurora";
 import { ArrowLeft } from "lucide-react";
+import { avisarAuroraDaTela, lerComandoAbrir, montarTela } from "../lib/pontenteAurora";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -81,6 +82,20 @@ export default function Layout() {
   const modoPdv = location.pathname.startsWith("/app/varejo/vendas");
   // Dentro da moldura da Aurora: a Aurora já tem menu, busca, conversa e avisos; aqui fica só o conteúdo da tela.
   const modoAurora = estaNoModoAurora();
+  // Ponte com a Aurora: avisa em que tela o SPY está e obedece ao pedido "abrir tela" (só caminhos /app/...).
+  useEffect(() => {
+    if (!modoAurora) return;
+    avisarAuroraDaTela(montarTela(location.pathname, moduloDaRota(location.pathname)));
+  }, [modoAurora, location.pathname]);
+  useEffect(() => {
+    if (!modoAurora) return;
+    const ouvir = (e: MessageEvent) => {
+      const caminho = lerComandoAbrir(e.origin, e.data);
+      if (caminho) navigate(caminho);
+    };
+    window.addEventListener("message", ouvir);
+    return () => window.removeEventListener("message", ouvir);
+  }, [modoAurora, navigate]);
   const temParaVoltar = (window.history.state?.idx ?? 0) > 0;
 
   useEffect(() => {
