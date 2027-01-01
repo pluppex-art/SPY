@@ -87,17 +87,17 @@ html.dark {
   --color-surface-sunken: #1c0a30;
   --color-border-default: #321b4f;
   --color-border-subtle: #26123f;
-  --color-text-primary: #f8f2ff;
-  --color-text-muted: #c9b8e6;
-  --color-text-faint: #a592c4;
+  --color-text-primary: #ffffff;
+  --color-text-muted: #f0e9fb;
+  --color-text-faint: #ddd2f0;
   --color-success: #3ddc97;
   --color-warning: #ffc46b;
   --color-danger: #ff7a8a;
 }
 
 /* Modo escuro: tela toda em roxo (a cor da empresa misturada ao grafite) e ícones em verde-limão. */
-/* Ícones neutros viram verde-limão; os que têm cor de sentido (vermelho, amarelo, verde…) ficam como estão. */
-html.dark svg.lucide:not([class*="text-rose"]):not([class*="text-red"]):not([class*="text-emerald"]):not([class*="text-green"]):not([class*="text-amber"]):not([class*="text-yellow"]):not([class*="text-orange"]):not([class*="text-danger"]):not([class*="text-success"]):not([class*="text-warning"]):not([class*="text-blue"]):not([class*="text-sky"]):not([class*="text-cyan"]):not([class*="text-white"]):not([class*="text-lima"]) {
+/* Todos os ícones viram verde-limão; só ficam como estão os vermelhos (alerta/erro) e os brancos de botão. */
+html.dark svg.lucide:not([class*="text-rose"]):not([class*="text-red"]):not([class*="text-danger"]):not([class*="text-white"]) {
   color: #CBFF9C;
 }
 
@@ -120,6 +120,81 @@ html.dark [style*="color: var(--color-primary-blue)"]:not(svg) {
   color: #f5f0ff;
 }
 html.dark [style*="color: var(--color-primary-blue)"]:not(svg) { color: #f5f0ff !important; }
+
+/* Modo escuro: letras cinzas do Tailwind (tons 50 a 600, feitos para fundo escuro) ficam brancas. Os tons 700 a 950 ficam como estão
+   (são as letras escuras sobre fundo claro, como cartões brancos dentro do escuro). */
+html.dark [class^="text-slate-50"]:not(svg),
+html.dark [class*=" text-slate-50"]:not(svg),
+html.dark [class^="text-slate-100"]:not(svg),
+html.dark [class*=" text-slate-100"]:not(svg),
+html.dark [class^="text-slate-200"]:not(svg),
+html.dark [class*=" text-slate-200"]:not(svg),
+html.dark [class^="text-slate-300"]:not(svg),
+html.dark [class*=" text-slate-300"]:not(svg),
+html.dark [class^="text-slate-400"]:not(svg),
+html.dark [class*=" text-slate-400"]:not(svg),
+html.dark [class^="text-slate-500"]:not(svg),
+html.dark [class*=" text-slate-500"]:not(svg),
+html.dark [class^="text-slate-600"]:not(svg),
+html.dark [class*=" text-slate-600"]:not(svg),
+html.dark [class^="text-gray-50"]:not(svg),
+html.dark [class*=" text-gray-50"]:not(svg),
+html.dark [class^="text-gray-100"]:not(svg),
+html.dark [class*=" text-gray-100"]:not(svg),
+html.dark [class^="text-gray-200"]:not(svg),
+html.dark [class*=" text-gray-200"]:not(svg),
+html.dark [class^="text-gray-300"]:not(svg),
+html.dark [class*=" text-gray-300"]:not(svg),
+html.dark [class^="text-gray-400"]:not(svg),
+html.dark [class*=" text-gray-400"]:not(svg),
+html.dark [class^="text-gray-500"]:not(svg),
+html.dark [class*=" text-gray-500"]:not(svg),
+html.dark [class^="text-gray-600"]:not(svg),
+html.dark [class*=" text-gray-600"]:not(svg),
+html.dark [class^="text-zinc-50"]:not(svg),
+html.dark [class*=" text-zinc-50"]:not(svg),
+html.dark [class^="text-zinc-100"]:not(svg),
+html.dark [class*=" text-zinc-100"]:not(svg),
+html.dark [class^="text-zinc-200"]:not(svg),
+html.dark [class*=" text-zinc-200"]:not(svg),
+html.dark [class^="text-zinc-300"]:not(svg),
+html.dark [class*=" text-zinc-300"]:not(svg),
+html.dark [class^="text-zinc-400"]:not(svg),
+html.dark [class*=" text-zinc-400"]:not(svg),
+html.dark [class^="text-zinc-500"]:not(svg),
+html.dark [class*=" text-zinc-500"]:not(svg),
+html.dark [class^="text-zinc-600"]:not(svg),
+html.dark [class*=" text-zinc-600"]:not(svg),
+html.dark [class^="text-neutral-50"]:not(svg),
+html.dark [class*=" text-neutral-50"]:not(svg),
+html.dark [class^="text-neutral-100"]:not(svg),
+html.dark [class*=" text-neutral-100"]:not(svg),
+html.dark [class^="text-neutral-200"]:not(svg),
+html.dark [class*=" text-neutral-200"]:not(svg),
+html.dark [class^="text-neutral-300"]:not(svg),
+html.dark [class*=" text-neutral-300"]:not(svg),
+html.dark [class^="text-neutral-400"]:not(svg),
+html.dark [class*=" text-neutral-400"]:not(svg),
+html.dark [class^="text-neutral-500"]:not(svg),
+html.dark [class*=" text-neutral-500"]:not(svg),
+html.dark [class^="text-neutral-600"]:not(svg),
+html.dark [class*=" text-neutral-600"]:not(svg),
+html.dark [class^="text-stone-50"]:not(svg),
+html.dark [class*=" text-stone-50"]:not(svg),
+html.dark [class^="text-stone-100"]:not(svg),
+html.dark [class*=" text-stone-100"]:not(svg),
+html.dark [class^="text-stone-200"]:not(svg),
+html.dark [class*=" text-stone-200"]:not(svg),
+html.dark [class^="text-stone-300"]:not(svg),
+html.dark [class*=" text-stone-300"]:not(svg),
+html.dark [class^="text-stone-400"]:not(svg),
+html.dark [class*=" text-stone-400"]:not(svg),
+html.dark [class^="text-stone-500"]:not(svg),
+html.dark [class*=" text-stone-500"]:not(svg),
+html.dark [class^="text-stone-600"]:not(svg),
+html.dark [class*=" text-stone-600"]:not(svg) {
+  color: #f8f2ff;
+}
 
 /* Celular: visual "cartões macios" (modelo do Painel) — cantos bem arredondados, sombras suaves e fundo
    levemente acinzentado pros cartões brancos se destacarem. Mexe só nos tokens, então vale pra toda tela
