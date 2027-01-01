@@ -99,12 +99,6 @@ export async function gerarIconeMarca(hex: string, N = 128, redondo = true): Pro
   }
 }
 
-/** Logo sobre a faixa da marca (menu lateral e barra do topo): símbolo verde-limão e letras brancas; com cor de empresa muito clara, símbolo e letras escuros. */
-export function marcaNaFaixa(corDaEmpresa: string): { cor: string; tone: "dark" | "light" } {
-  const clara = isValidBrandHex(corDaEmpresa) && contrastWithWhite(corDaEmpresa) < 2.5;
-  return clara ? { cor: "#0F0B1A", tone: "light" } : { cor: "#CBFF9C", tone: "dark" };
-}
-
 /** Cor da empresa que está aplicada agora no tema (a mesma dos botões). */
 export function corDaEmpresaAtual(): string | null {
   if (typeof document === "undefined") return null;

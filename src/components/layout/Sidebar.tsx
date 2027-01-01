@@ -1,4 +1,3 @@
-import { marcaNaFaixa as marcaDaFaixa } from "../../lib/theme";
 import { paginaOculta } from "../../lib/paginasOcultas";
 import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../../lib/travas";
 import { useBloqueios } from "../../hooks/useBloqueios";
@@ -45,7 +44,6 @@ export function Sidebar({
     activeFilialId, switchFilial,
   } = useAuth();
   const { cargos, empresaFiliais, tenantPrimaryColor, funis } = useData();
-  const marcaNaFaixa = marcaDaFaixa(tenantPrimaryColor);
   const navigate = useNavigate();
   const [funisOpen, setFunisOpen] = useState(false);
   // Funis comerciais ativos: com mais de um, "Central de Vendas" vira um combo com a lista.
@@ -133,7 +131,7 @@ export function Sidebar({
         fixed inset-y-0 left-0 z-50 ${sempreGaveta ? "" : "lg:z-30 lg:relative lg:h-full"}
         ${sempreGaveta ? "" : isSidebarCollapsed ? "lg:w-20" : "lg:w-68"}
         ${isMobileSidebarOpen ? "translate-x-0 w-64" : sempreGaveta ? "-translate-x-full" : "-translate-x-full lg:translate-x-0"}
-        transition-all duration-300 ease-in-out faixa-marca border-r border-[var(--color-border-default)] flex flex-col shrink-0 select-none
+        transition-all duration-300 ease-in-out border-r border-[var(--color-border-default)] bg-[var(--color-surface)] flex flex-col shrink-0 select-none
       `}
       >
         {/* Botão de recolher/expandir no topo da sidebar (desktop), só o ícone. */}
@@ -152,15 +150,15 @@ export function Sidebar({
         <div className={`${isSidebarCollapsed ? "h-20" : "h-[6.5rem]"} flex items-center justify-center px-3 py-2.5 shrink-0 border-b border-[var(--color-border-subtle)]`}>
           <Link
             to="/app"
-            className={`logo-image-container sidebar-logo-header flex items-center justify-center w-full h-full rounded-xl bg-transparent transition-all ${isSidebarCollapsed ? "mx-auto" : ""}`}
+            className={`logo-image-container sidebar-logo-header flex items-center justify-center w-full h-full rounded-xl bg-transparent dark:bg-[var(--color-primary-blue)]/15 dark:border dark:border-[var(--color-primary-blue)]/25 dark:shadow-[0_0_20px_-6px_var(--color-primary-blue)] transition-all ${isSidebarCollapsed ? "mx-auto" : ""}`}
           >
             {isSidebarCollapsed ? (
               <div className="w-10 h-10 rounded-lg flex items-center justify-center">
-                <Logo variant="icon" size={34} color={marcaNaFaixa.cor} tone={marcaNaFaixa.tone} />
+                <Logo variant="icon" size={34} color={tenantPrimaryColor} />
               </div>
             ) : (
               <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
-                <Logo variant="full" assinatura size={48} color={marcaNaFaixa.cor} tone={marcaNaFaixa.tone} />
+                <Logo variant="full" assinatura size={48} color={tenantPrimaryColor} />
               </div>
             )}
           </Link>
@@ -259,14 +257,13 @@ export function Sidebar({
                       data-ativo={isActive || undefined}
                       className={`menu-item w-full flex items-center ${isSidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"} text-xs font-bold rounded-[var(--radius-control)] transition-all cursor-pointer border-none text-left ${
                         isActive
-                          ? "bg-[var(--color-primary-blue)] !text-[var(--faixa-sobre-destaque)] font-bold shadow-md shadow-[var(--color-primary-blue)]/25"
+                          ? "bg-[var(--color-primary-blue)] !text-white font-bold shadow-md shadow-[var(--color-primary-blue)]/25"
                           : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"
                       }`}
                     >
-                      <item.icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "!text-[var(--faixa-sobre-destaque)]" : "text-[var(--color-text-faint)]"}`} />
-                      {isActive && !isSidebarCollapsed && <span aria-hidden="true" className="order-last ml-auto w-1.5 h-1.5 rounded-full bg-[var(--faixa-sobre-destaque)] opacity-60 shrink-0" />}
+                      <item.icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "!text-white" : "text-[var(--color-text-faint)]"}`} />
                       {!isSidebarCollapsed && (
-                        <span className={`truncate ${isActive ? "!text-[var(--faixa-sobre-destaque)]" : ""}`}>{t(item.name)}{item.cadeado && <Lock className="w-3 h-3 ml-1.5 inline opacity-70" aria-label="Bloqueado" />}</span>
+                        <span className={`truncate ${isActive ? "!text-white" : ""}`}>{t(item.name)}{item.cadeado && <Lock className="w-3 h-3 ml-1.5 inline opacity-70" aria-label="Bloqueado" />}</span>
                       )}
                     </button>
                   );
@@ -305,7 +302,7 @@ export function Sidebar({
                             }
                             const Ic = it.icon; const sel = modoFinanceiro !== "avancado" && subAtivo(it); // com o Avançado ligado, só ele fica marcado
                             return (
-                              <Link key={it.path} to={it.path} onClick={() => { escolherModoFinanceiro("resumo"); setIsMobileSidebarOpen(false); }} className={`flex items-center gap-2.5 px-3 py-2 text-xs font-bold rounded-[var(--radius-control)] transition-colors ${sel ? "bg-[var(--color-primary-blue)] !text-[var(--faixa-sobre-destaque)] shadow-md shadow-[var(--color-primary-blue)]/25" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`}>
+                              <Link key={it.path} to={it.path} onClick={() => { escolherModoFinanceiro("resumo"); setIsMobileSidebarOpen(false); }} className={`flex items-center gap-2.5 px-3 py-2 text-xs font-bold rounded-[var(--radius-control)] transition-colors ${sel ? "bg-[var(--color-primary-blue)] !text-white shadow-md shadow-[var(--color-primary-blue)]/25" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-sunken)]"}`}>
                                 <Ic className="w-4 h-4 shrink-0" />
                                 <span className="truncate">{t(it.title)}</span>
                               </Link>
