@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Printer, Copy, Check, ClipboardList, Eye } from "lucide-react";
+import { IconeTroca } from "../../components/ui/IconeTroca";
 import { toast } from "sonner";
 import { PageContainer } from "../../components/PageContainer";
 import { Button } from "../../components/ui/button";
@@ -76,7 +77,7 @@ export default function ImplementacaoRelatorio() {
             ))}
           </div>
           <Button variant="outline" onClick={copiar} className="h-9 px-4 text-xs font-medium gap-1.5">
-            {copiado ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />} Copiar resumo
+            <IconeTroca trocado={copiado} antes={<Copy className="w-3.5 h-3.5" />} depois={<Check className="w-3.5 h-3.5 text-emerald-500" />} /> Copiar resumo
           </Button>
           <Button onClick={() => window.print()} className="h-9 px-4 text-xs font-medium gap-1.5">
             <Printer className="w-3.5 h-3.5" /> Imprimir / PDF

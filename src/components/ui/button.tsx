@@ -25,11 +25,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       subtle: "bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] active:scale-[0.98]"
     }
     const sizes = {
-      default: "h-10 px-4 py-2 rounded-[var(--radius-control)] text-sm gap-2",
-      sm: "h-9 px-3 rounded-[var(--radius-control)] text-xs gap-1.5",
+      // pointer-coarse = aparelho de toque: área mínima de 44 px (Lei de Fitts); no mouse nada muda.
+      default: "h-10 px-4 py-2 rounded-[var(--radius-control)] text-sm gap-2 pointer-coarse:min-h-11",
+      sm: "h-9 px-3 rounded-[var(--radius-control)] text-xs gap-1.5 pointer-coarse:min-h-11",
       lg: "h-11 px-6 rounded-[var(--radius-control)] text-base gap-2.5",
-      icon: "h-10 w-10 rounded-[var(--radius-control)] justify-center",
-      xs: "h-8 px-2 rounded-[var(--radius-control)] text-[10px] gap-1",
+      icon: "h-10 w-10 rounded-[var(--radius-control)] justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+      xs: "h-8 px-2 rounded-[var(--radius-control)] text-[10px] gap-1 pointer-coarse:min-h-11",
     }
 
     return (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { IconeTroca } from "../../../../components/ui/IconeTroca";
 import { toast } from "sonner";
 import { useData } from "../../../../contexts/DataContext";
 import { funilStageNames } from "../../../../lib/funnelIds";
@@ -29,7 +30,7 @@ export function EventosDePagamento({ idPagina, token, eventos, onToken, onEvento
         <div className="mt-1 flex gap-2">
           <input readOnly className={campoInput + " flex-1 font-mono text-[11px]"} value={token ? url : "Gerando…"} onFocus={(e) => e.currentTarget.select()} />
           <button type="button" className="rounded-lg border border-white/10 px-3 text-xs text-white/80 hover:bg-white/5" onClick={() => { navigator.clipboard.writeText(url).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }, () => toast.error("Não consegui copiar.")); }}>
-            {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            <IconeTroca trocado={copiado} antes={<Copy className="h-4 w-4" />} depois={<Check className="h-4 w-4" />} />
           </button>
         </div>
       </div>

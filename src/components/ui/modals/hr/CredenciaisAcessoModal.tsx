@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Copy, Check, KeyRound } from "lucide-react";
+import { IconeTroca } from "../../IconeTroca";
 import { toast } from "sonner";
 import { Modal } from "../../modal";
 import { Button } from "../../button";
@@ -31,7 +32,7 @@ function Linha({ rotulo, valor, mono }: { rotulo: string; valor: string; mono?: 
       <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface-sunken)] px-3 py-2">
         <span className={`flex-1 min-w-0 truncate text-sm select-all ${mono ? "font-mono" : ""}`}>{valor}</span>
         <button type="button" onClick={copiar} aria-label={`Copiar ${rotulo}`} className="shrink-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer">
-          {copiado ? <Check size={15} /> : <Copy size={15} />}
+          <IconeTroca trocado={copiado} antes={<Copy size={15} />} depois={<Check size={15} />} />
         </button>
       </div>
     </div>
