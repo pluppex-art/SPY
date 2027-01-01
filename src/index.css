@@ -6,6 +6,10 @@
   --color-tech-cyan: #06B6D4;    /* 10% Destaque Alt */
   --color-accent: var(--color-tech-cyan); /* nome formal do destaque secundário */
 
+  /* Verde-limão de organização (01/01): só como FUNDO com letra escura (#0F0B1A) ou traço decorativo; sobre branco não serve de letra. */
+  --color-lima: #CBFF9C;
+  --color-lima-borda: #A6DC6E;
+
 
   /* Tokens semânticos de status — usados por Button/Badge/Alert e por toda página que hoje
      usa emerald/rose/amber/blue cru para os mesmos conceitos. Modificador de opacidade

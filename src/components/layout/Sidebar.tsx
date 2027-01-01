@@ -242,7 +242,7 @@ export function Sidebar({
                     onClick={() => toggleSection(section.title)}
                     className="w-full px-2.5 text-[10px] font-black text-[var(--color-text-faint)] uppercase tracking-wider mb-1.5 flex items-center justify-between cursor-pointer bg-transparent border-none hover:text-[var(--color-text-muted)] transition-colors"
                   >
-                    <span>{t(section.title)}</span>
+                    <span className="flex items-center gap-1.5 min-w-0"><span aria-hidden="true" className="w-1 h-3 rounded-full bg-[var(--color-lima)] border border-[var(--color-lima-borda)] shrink-0" />{t(section.title)}</span>
                     <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 ) : (
