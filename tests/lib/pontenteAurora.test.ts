@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminhoInternoValido, lerComandoAbrir, montarTela, origemDaAuroraValida } from "../../src/lib/pontenteAurora";
+import { caminhoInternoValido, lerComandoAbrir, lerComandoMenu, montarTela, origemDaAuroraValida } from "../../src/lib/pontenteAurora";
 
 test("só as origens da Aurora são aceitas", () => {
   assert.equal(origemDaAuroraValida("https://aurora.spycrm.com.br"), true);
@@ -26,4 +26,11 @@ test("comando abrir exige origem, marca e caminho válidos", () => {
 });
 test("a tela enviada carrega só marca, caminho e módulo", () => {
   assert.deepEqual(montarTela("/app/financeiro", "financeiro"), { spyAurora: 1, tipo: "tela", caminho: "/app/financeiro", modulo: "financeiro" });
+});
+
+test("comando menu exige origem e marca válidas", () => {
+  assert.equal(lerComandoMenu("https://aurora.spycrm.com.br", { spyAurora: 1, tipo: "menu" }), true);
+  assert.equal(lerComandoMenu("https://evil.com", { spyAurora: 1, tipo: "menu" }), false);
+  assert.equal(lerComandoMenu("https://aurora.spycrm.com.br", { spyAurora: 1, tipo: "abrir" }), false);
+  assert.equal(lerComandoMenu("https://aurora.spycrm.com.br", null), false);
 });

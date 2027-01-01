@@ -26,7 +26,7 @@ import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../lib/tra
 import { ModuloBloqueado } from "./ModuloBloqueado";
 import { estaNoModoAurora } from "../lib/modoAurora";
 import { ArrowLeft } from "lucide-react";
-import { avisarAuroraDaTela, lerComandoAbrir, montarTela } from "../lib/pontenteAurora";
+import { avisarAuroraDaTela, lerComandoAbrir, lerComandoMenu, montarTela } from "../lib/pontenteAurora";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -92,6 +92,7 @@ export default function Layout() {
     const ouvir = (e: MessageEvent) => {
       const caminho = lerComandoAbrir(e.origin, e.data);
       if (caminho) navigate(caminho);
+      else if (lerComandoMenu(e.origin, e.data)) setIsMobileSidebarOpen(true);
     };
     window.addEventListener("message", ouvir);
     return () => window.removeEventListener("message", ouvir);
@@ -105,8 +106,9 @@ export default function Layout() {
   return (
     <div className="app-vivo h-dvh overflow-hidden bg-[var(--color-surface)] text-[var(--color-text-primary)] font-sans flex transition-all">
       <span key={telaDoCaminho(location.pathname)} className="barra-de-rota" aria-hidden="true" />
-      {!modoPdv && !modoAurora && (
+      {!modoPdv && (
         <Sidebar
+          sempreGaveta={modoAurora}
           isSidebarCollapsed={isSidebarCollapsed}
           setIsSidebarCollapsed={setIsSidebarCollapsed}
           isMobileSidebarOpen={isMobileSidebarOpen}

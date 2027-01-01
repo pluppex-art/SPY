@@ -21,6 +21,8 @@ interface SidebarProps {
   isMobileSidebarOpen: boolean;
   setIsMobileSidebarOpen: (isOpen: boolean) => void;
   setIsSDRWebhookOpen: (isOpen: boolean) => void;
+  /** Dentro da Aurora: o menu é sempre uma gaveta que abre sob pedido, nunca a barra fixa do computador. */
+  sempreGaveta?: boolean;
 }
 
 // Seções fixas no rodapé da sidebar (não rolam junto com o resto do menu).
@@ -32,6 +34,7 @@ export function Sidebar({
   isMobileSidebarOpen,
   setIsMobileSidebarOpen,
   setIsSDRWebhookOpen,
+  sempreGaveta = false,
 }: SidebarProps) {
   const [modoFinanceiro, escolherModoFinanceiro] = useModoMenuFinanceiro();
   const location = useLocation();
@@ -118,16 +121,16 @@ export function Sidebar({
     <>
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+          className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-40 ${sempreGaveta ? "" : "lg:hidden"}`}
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
       <aside
         className={`
-        fixed inset-y-0 left-0 z-50 lg:z-30 lg:relative lg:h-full
-        ${isSidebarCollapsed ? "lg:w-20" : "lg:w-68"}
-        ${isMobileSidebarOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"}
+        fixed inset-y-0 left-0 z-50 ${sempreGaveta ? "" : "lg:z-30 lg:relative lg:h-full"}
+        ${sempreGaveta ? "" : isSidebarCollapsed ? "lg:w-20" : "lg:w-68"}
+        ${isMobileSidebarOpen ? "translate-x-0 w-64" : sempreGaveta ? "-translate-x-full" : "-translate-x-full lg:translate-x-0"}
         transition-all duration-300 ease-in-out border-r border-[var(--color-border-default)] bg-[var(--color-surface)] flex flex-col shrink-0 select-none
       `}
       >

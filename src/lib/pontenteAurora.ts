@@ -27,6 +27,13 @@ export function lerComandoAbrir(origem: string, dados: unknown): string | null {
   return caminhoInternoValido(d.caminho) ? d.caminho : null;
 }
 
+/** A Aurora pede para mostrar o menu de módulos do SPY (a lista já respeita módulos da empresa e cargo da pessoa). */
+export function lerComandoMenu(origem: string, dados: unknown): boolean {
+  if (!origemDaAuroraValida(origem)) return false;
+  const d = dados as { spyAurora?: unknown; tipo?: unknown } | null;
+  return !!d && d.spyAurora === 1 && d.tipo === "menu";
+}
+
 /** Envia para a Aurora (a página que contém esta moldura). Só nos dois endereços combinados. */
 export function avisarAuroraDaTela(tela: TelaAtual): void {
   if (typeof window === "undefined" || window.parent === window) return;
