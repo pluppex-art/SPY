@@ -80,14 +80,19 @@ html.dark {
 
 /* Modo escuro — sobrescreve os mesmos tokens semânticos quando <html class="dark"> */
 html.dark {
-  --color-surface: #0B1120;
-  --color-surface-elevated: #1E293B;
-  --color-surface-sunken: #111827;
-  --color-border-default: rgba(255, 255, 255, 0.10);
-  --color-border-subtle: rgba(255, 255, 255, 0.05);
-  --color-text-primary: #F8FAFC;
-  --color-text-muted: #94A3B8;
-  --color-text-faint: #8391A7;
+  /* Cores do modo escuro do app da Aurora ("Noite polar": azul-petróleo bem escuro). O texto fraco fica um pouco mais
+     claro que o da Aurora (#5d6b77 dá só 3:1) para manter o contraste de leitura. */
+  --color-surface: #0b1118;
+  --color-surface-elevated: #16212c;
+  --color-surface-sunken: #111a23;
+  --color-border-default: #223140;
+  --color-border-subtle: #1a2632;
+  --color-text-primary: #eef3f6;
+  --color-text-muted: #9aa8b4;
+  --color-text-faint: #7f8e9b;
+  --color-success: #3ddc97;
+  --color-warning: #ffc46b;
+  --color-danger: #ff7a8a;
 }
 
 /* Celular: visual "cartões macios" (modelo do Painel) — cantos bem arredondados, sombras suaves e fundo
