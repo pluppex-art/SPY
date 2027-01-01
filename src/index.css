@@ -80,16 +80,16 @@ html.dark {
 
 /* Modo escuro — sobrescreve os mesmos tokens semânticos quando <html class="dark"> */
 html.dark {
-  /* Modo escuro: tela toda em roxo (a cor da empresa misturada ao grafite); textos claros com bom contraste.
-     Os avisos (ok, atenção, erro) seguem as cores do app da Aurora. */
-  --color-surface: color-mix(in srgb, var(--primary, #7C3AED) 20%, #0F0B1A);
-  --color-surface-elevated: color-mix(in srgb, var(--primary, #7C3AED) 30%, #0F0B1A);
-  --color-surface-sunken: color-mix(in srgb, var(--primary, #7C3AED) 14%, #0F0B1A);
-  --color-border-default: color-mix(in srgb, var(--primary, #7C3AED) 38%, #0F0B1A);
-  --color-border-subtle: color-mix(in srgb, var(--primary, #7C3AED) 26%, #0F0B1A);
-  --color-text-primary: #f5f0ff;
-  --color-text-muted: #cdbff0;
-  --color-text-faint: #a999d6;
+  /* Modo escuro: o roxo do app da Aurora (fundo #150424, cartões #251039, bordas #321b4f — tirados da tela do app).
+     Textos claros com bom contraste; avisos (ok, atenção, erro) também da Aurora. */
+  --color-surface: #150424;
+  --color-surface-elevated: #251039;
+  --color-surface-sunken: #1c0a30;
+  --color-border-default: #321b4f;
+  --color-border-subtle: #26123f;
+  --color-text-primary: #f8f2ff;
+  --color-text-muted: #c9b8e6;
+  --color-text-faint: #a592c4;
   --color-success: #3ddc97;
   --color-warning: #ffc46b;
   --color-danger: #ff7a8a;
@@ -101,6 +101,25 @@ html.dark svg.lucide:not([class*="text-rose"]):not([class*="text-red"]):not([cla
   color: #CBFF9C;
 }
 
+
+/* Modo escuro: letra roxa (cor da empresa, violeta, roxo, índigo) vira branca — a cor roxa some sobre o fundo roxo.
+   Só pega a classe pura (text-...), não as de passar o mouse (hover:text-...) nem as já marcadas para o escuro (dark:text-...). */
+html.dark [class^="text-[var(--color-primary-blue)]"]:not(svg),
+html.dark [class*=" text-[var(--color-primary-blue)]"]:not(svg),
+html.dark [class^="text-orange-"]:not(svg),
+html.dark [class*=" text-orange-"]:not(svg),
+html.dark [class^="text-violet-"]:not(svg),
+html.dark [class*=" text-violet-"]:not(svg),
+html.dark [class^="text-purple-"]:not(svg),
+html.dark [class*=" text-purple-"]:not(svg),
+html.dark [class^="text-indigo-"]:not(svg),
+html.dark [class*=" text-indigo-"]:not(svg),
+html.dark [class^="text-fuchsia-"]:not(svg),
+html.dark [class*=" text-fuchsia-"]:not(svg),
+html.dark [style*="color: var(--color-primary-blue)"]:not(svg) {
+  color: #f5f0ff;
+}
+html.dark [style*="color: var(--color-primary-blue)"]:not(svg) { color: #f5f0ff !important; }
 
 /* Celular: visual "cartões macios" (modelo do Painel) — cantos bem arredondados, sombras suaves e fundo
    levemente acinzentado pros cartões brancos se destacarem. Mexe só nos tokens, então vale pra toda tela
