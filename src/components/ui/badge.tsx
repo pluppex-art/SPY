@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn } from "../../lib/utils"
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: "default" | "secondary" | "outline" | "destructive" | "success" | "warning" | "info" | "purple" | "cyan" | "neutral";
+  variant?: "default" | "lima" | "secondary" | "outline" | "destructive" | "success" | "warning" | "info" | "purple" | "cyan" | "neutral";
   dot?: boolean;
   dotPulse?: boolean;
   children?: React.ReactNode;
@@ -12,6 +12,7 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 function Badge({ children, className, variant = "default", dot = false, dotPulse = false, ...props }: BadgeProps) {
   const variants = {
     default: "bg-[var(--color-primary-blue)] text-white",
+    lima: "bg-[var(--color-lima)] text-[#0F0B1A] border border-[var(--color-lima-borda)]",
     secondary: "bg-[var(--color-surface-sunken)] text-[var(--color-text-muted)] font-bold",
     outline: "border border-[var(--color-border-default)] text-[var(--color-text-primary)]",
     destructive: "bg-danger/10 text-danger border border-danger/25",
@@ -25,6 +26,7 @@ function Badge({ children, className, variant = "default", dot = false, dotPulse
 
   const dotColors = {
     default: "bg-white",
+    lima: "bg-[#0F0B1A]",
     secondary: "bg-[var(--color-text-muted)]",
     outline: "bg-[var(--color-primary-blue)]",
     destructive: "bg-danger",

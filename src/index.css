@@ -9,6 +9,8 @@
   /* Verde-limão de organização (01/01): só como FUNDO com letra escura (#0F0B1A) ou traço decorativo; sobre branco não serve de letra. */
   --color-lima: #CBFF9C;
   --color-lima-borda: #A6DC6E;
+  /* Coral: só o que pede ação agora (aviso novo, Novo Lead). Letra escura sobre ele. */
+  --color-destaque: #FF6B4A;
 
 
   /* Tokens semânticos de status — usados por Button/Badge/Alert e por toda página que hoje
@@ -985,15 +987,15 @@ body:has(main .fixed.inset-0[class*="bg-black"]) header {
 }
 /* Barra lateral violeta dos títulos de seção no celular. Fica em CSS próprio (e não em
    "bg-violet-600") porque o tema claro pinta de branco o texto de qualquer elemento com essa classe. */
-@media (max-width: 767px) {
-  .section-title-bar::before {
-    content: "";
-    width: 0.25rem;
-    height: 1.25rem;
-    border-radius: 9999px;
-    background-color: #7c3aed;
-    flex-shrink: 0;
-  }
+/* Em todas as telas (antes só no celular e em roxo): a barra dos títulos é verde-limão de organização. */
+.section-title-bar::before {
+  content: "";
+  width: 0.25rem;
+  height: 1.1rem;
+  border-radius: 9999px;
+  background-color: var(--color-lima);
+  border: 1px solid var(--color-lima-borda);
+  flex-shrink: 0;
 }
 
 /* Celular: textos com "truncate" quebram linha em vez de virar "Texto…" (nomes, descrições, células

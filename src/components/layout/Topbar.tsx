@@ -264,7 +264,7 @@ export function Topbar({
           >
             <span key={unreadNotifications} className={unreadNotifications > 0 ? "sino--novo" : "inline-flex"}><Bell className="w-4 h-4" /></span>
             {unreadNotifications > 0 && (
-              <span key={`contagem-${unreadNotifications}`} className="contagem-nova absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
+              <span key={`contagem-${unreadNotifications}`} className="contagem-nova absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-[var(--color-destaque)] text-[9px] font-black text-[#0F0B1A] shadow-xs">
                 {unreadNotifications}
               </span>
             )}
