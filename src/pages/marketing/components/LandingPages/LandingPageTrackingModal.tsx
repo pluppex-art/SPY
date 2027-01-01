@@ -2,7 +2,9 @@ import { Button } from "../../../../components/ui/button";
 import { Modal } from "../../../../components/ui/modal";
 import { FormField } from "../../../../components/ui/form-field";
 import { Input } from "../../../../components/ui/input";
-import { Activity, Copy, Sparkles } from "lucide-react";
+import { Activity, Check, Copy, Sparkles } from "lucide-react";
+import { useCopiado } from "../../../../hooks/useCopiado";
+import { IconeTroca } from "../../../../components/ui/IconeTroca";
 import { toast } from "sonner";
 
 interface LandingPageTrackingModalProps {
@@ -26,6 +28,7 @@ export function LandingPageTrackingModal({
   setGtagId,
   onSave,
 }: LandingPageTrackingModalProps) {
+  const [copiado, marcarCopiado] = useCopiado();
   if (!isOpen || !selectedPage) return null;
   const script = `<script src="${typeof window !== "undefined" ? window.location.origin : ""}/api/lp/tracker.js?id=${selectedPage.id}" async></script>`;
 
@@ -107,7 +110,7 @@ export function LandingPageTrackingModal({
         <div className="rounded-xl border border-[var(--color-border-default)] p-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">Script que conta visitas e contatos</span>
-            <button type="button" className="text-[11px] font-bold flex items-center gap-1 text-[var(--color-primary-blue)]" onClick={() => { navigator.clipboard.writeText(script).then(() => toast.success("Script copiado.")); }}><Copy className="w-3.5 h-3.5" />Copiar</button>
+            <button type="button" className="text-[11px] font-bold flex items-center gap-1 text-[var(--color-primary-blue)]" onClick={() => { navigator.clipboard.writeText(script).then(() => { marcarCopiado(); toast.success("Script copiado."); }); }}><IconeTroca trocado={copiado} antes={<Copy className="w-3.5 h-3.5" />} depois={<Check className="w-3.5 h-3.5" />} />Copiar</button>
           </div>
           <pre className="text-[10px] font-mono overflow-x-auto p-2 rounded-lg bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)] whitespace-pre-wrap break-all">{script}</pre>
           <p className="text-[11px] text-[var(--color-text-muted)]">Cole antes de <code>&lt;/head&gt;</code> da página. Ele conta a visita, os cliques e, quando alguém envia um formulário com nome e WhatsApp/e-mail, registra a conversão e cria o lead em Vendas.</p>

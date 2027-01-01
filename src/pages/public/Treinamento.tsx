@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Check, CheckCircle2, Copy, CreditCard, Loader2, Lock, QrCode, Upload } from "lucide-react";
+import { IconeTroca } from "../../components/ui/IconeTroca";
 import { formatBRLCentavos } from "../../lib/dinheiro";
 import "../landing/landing.css";
 import "../landing/landing-polish.css";
@@ -130,7 +131,7 @@ export default function Treinamento() {
                         <p className="ck-nota">Pague pelo QR Code ou pelo código abaixo e anexe o comprovante.</p>
                         <div className="ck-copia">
                           <input readOnly aria-label="Pix copia e cola" value={pedido.pixPayload} onFocus={(e) => e.target.select()} />
-                          <button type="button" className="sp-btn sp-btn--outline" onClick={() => { void navigator.clipboard.writeText(pedido.pixPayload).then(() => setCopiado(true)).catch(() => setErro("Selecione o código e copie manualmente.")); }}>{copiado ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {copiado ? "Copiado" : "Copiar"}</button>
+                          <button type="button" className="sp-btn sp-btn--outline" onClick={() => { void navigator.clipboard.writeText(pedido.pixPayload).then(() => setCopiado(true)).catch(() => setErro("Selecione o código e copie manualmente.")); }}><IconeTroca trocado={copiado} antes={<Copy size={18} aria-hidden="true" />} depois={<Check size={18} aria-hidden="true" />} /> {copiado ? "Copiado" : "Copiar"}</button>
                         </div>
                       </>
                     ) : <p className="ck-nota">Chame uma pessoa da nossa equipe aqui no treinamento para passar o cartão. Depois, anexe o comprovante abaixo.</p>}

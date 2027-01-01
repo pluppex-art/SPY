@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Save, Copy } from "lucide-react";
+import { Save, Copy, Check } from "lucide-react";
+import { useCopiado } from "../../../../hooks/useCopiado";
+import { IconeTroca } from "../../../../components/ui/IconeTroca";
 import { CamposLista } from "./CamposLista";
 import { toast } from "sonner";
 import { useData } from "../../../../contexts/DataContext";
@@ -15,6 +17,7 @@ interface Props { formId: string; link: string; camposIniciais: CampoForm[]; men
 
 /** Editor dos campos de um formulário hospedado no sistema (nome, tipo, obrigatório, opções, mensagem final). */
 export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial, passoAPassoInicial, idPagina, controlado }: Props) {
+  const [copiado, marcarCopiado] = useCopiado();
   const { marketingForms, setMarketingForms, marketingLandingPages, setMarketingLandingPages } = useData();
   const [campos, setCampos] = useState<CampoForm[]>(camposIniciais.length ? camposIniciais : CAMPOS_PADRAO);
   const [mensagem, setMensagem] = useState(mensagemInicial);
@@ -70,7 +73,7 @@ export function FormCamposEditor({ formId, link, camposIniciais, mensagemInicial
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-sunken)] p-3">
         <span className="text-[11px] text-[var(--color-text-muted)]">Link para divulgar:</span>
         <code className="text-[11px] text-orange-300 break-all">{link}</code>
-        <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado."))} className="text-[11px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] flex items-center gap-1"><Copy className="w-3.5 h-3.5" />Copiar</button>
+        <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => { marcarCopiado(); toast.success("Link copiado."); })} className="text-[11px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] flex items-center gap-1"><IconeTroca trocado={copiado} antes={<Copy className="w-3.5 h-3.5" />} depois={<Check className="w-3.5 h-3.5" />} />Copiar</button>
       </div>
 
       {idPagina && !controlado && <p className="text-xs text-[var(--color-text-muted)] rounded-xl border border-orange-500/30 bg-orange-500/5 p-3">Hoje a página usa o formulário que veio dentro dela. Ao <b>salvar</b>, passa a usar estas perguntas, este botão e este formato.</p>}

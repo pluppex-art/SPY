@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { IconeTroca } from "../ui/IconeTroca";
 import { toast } from "sonner";
 import { Card } from "../ui/card";
 import { EVENTOS_HEROSPARK, corpoDoWebhook, type EventoHeroSpark } from "../../lib/herospark";
@@ -13,7 +14,7 @@ function Copiar({ rotulo, valor, segredo, soBotao }: { rotulo: string; valor: st
   };
   const botao = (
     <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border-default)] px-2.5 py-1.5 text-xs font-bold cursor-pointer" onClick={() => void copiar()}>
-      {feito ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {feito ? "Copiado" : soBotao ? rotulo : "Copiar"}
+      <IconeTroca trocado={feito} antes={<Copy className="w-3.5 h-3.5" />} depois={<Check className="w-3.5 h-3.5" />} /> {feito ? "Copiado" : soBotao ? rotulo : "Copiar"}
     </button>
   );
   if (soBotao) return botao;

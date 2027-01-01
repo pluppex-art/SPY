@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Copy, Link2, Loader2 } from "lucide-react";
+import { Check, Copy, Link2, Loader2 } from "lucide-react";
+import { useCopiado } from "../../hooks/useCopiado";
+import { IconeTroca } from "../../components/ui/IconeTroca";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -12,6 +14,7 @@ import { urlTagsDaCampanha } from "../../lib/metaCampanha";
 export function LigarLeadsCampanha({ id, nome }: { id: string; nome: string }) {
   const { activeTenantId } = useAuth();
   const [ocupado, setOcupado] = useState(false);
+  const [copiado, marcarCopiado] = useCopiado();
   const tags = urlTagsDaCampanha(nome);
 
   const chamar = async (aplicar: boolean) => {
@@ -48,7 +51,7 @@ export function LigarLeadsCampanha({ id, nome }: { id: string; nome: string }) {
       <p className="text-xs text-[var(--color-text-muted)] m-0">O lead só aparece aqui se o link do anúncio levar o parâmetro abaixo (no Meta: anúncio › “Parâmetros de URL”). Vale para os leads novos.</p>
       <div className="flex flex-wrap items-center gap-2">
         <code className="text-[11px] break-all text-[var(--color-text-primary)] bg-[var(--color-surface-sunken)] rounded-lg px-2 py-1.5">{tags}</code>
-        <button type="button" onClick={() => navigator.clipboard.writeText(tags).then(() => toast.success("Parâmetro copiado."))} className="text-[11px] font-bold inline-flex items-center gap-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+        <button type="button" onClick={() => navigator.clipboard.writeText(tags).then(() => { marcarCopiado(); toast.success("Parâmetro copiado."); })} className="text-[11px] font-bold inline-flex items-center gap-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"><IconeTroca trocado={copiado} antes={<Copy className="w-3.5 h-3.5" />} depois={<Check className="w-3.5 h-3.5" />} /> Copiar</button>
         <Button variant="outline" onClick={() => void aplicar()} disabled={ocupado} className="h-8 text-xs ml-auto">{ocupado && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}Gravar nos anúncios pelo Meta</Button>
       </div>
     </Card>

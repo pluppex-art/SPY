@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Building2, CalendarClock, CheckCircle2, Copy, CreditCard, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
+import { IconeTroca } from "../../components/ui/IconeTroca";
 import QRCode from "qrcode";
 import { confirmDialog } from "../../components/ui/confirm-dialog";
 import { apiFetch } from "../../lib/apiClient";
@@ -214,7 +215,7 @@ export function PortalDaAssinatura({ voltou }: { voltou?: boolean }) {
                 <p className="text-xs text-[var(--color-text-muted)]">Abra o app do seu banco, escolha Pix e aponte a câmera para o QR Code, ou use o Pix Copia e Cola. Vale até {diaCurto(aberto.expiraEm)}.</p>
                 <code className="block max-h-20 overflow-auto break-all rounded-xl border border-[var(--color-border-default)] p-2 text-[11px] text-[var(--color-text-primary)]">{aberto.copiaECola}</code>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void copiar()} className={primario}>{copiado ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />} {copiado ? "Código copiado" : "Copiar código Pix"}</button>
+                  <button type="button" onClick={() => void copiar()} className={primario}><IconeTroca trocado={copiado} antes={<Copy className="w-4 h-4" aria-hidden="true" />} depois={<CheckCircle2 className="w-4 h-4" aria-hidden="true" />} /> {copiado ? "Código copiado" : "Copiar código Pix"}</button>
                   <button type="button" onClick={() => void baixar(`/portal/pix/${aberto.id}/fatura.pdf`, "fatura-spy-pix.pdf")} className={secundario}><FileDown className="w-4 h-4" aria-hidden="true" /> Baixar fatura (PDF)</button>
                   {aberto.automatico
                     ? <button type="button" disabled={!!ocupado} onClick={() => void jaPaguei()} className={secundario}>{giro("paguei")} Já paguei</button>

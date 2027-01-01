@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiClient";
 import { SocialProofPopup } from "../../components/SocialProofPopup";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Lock, MessageCircle, QrCode, ShieldCheck, Star, Tag, Upload, UserCheck } from "lucide-react";
+import { IconeTroca } from "../../components/ui/IconeTroca";
 import { taxaDoCartaoCents, TAXA_CARTAO_PADRAO, type TaxaCartao } from "../../lib/taxaCartao";
 import { DESCONTO_ANUAL, itensDosPassos, precoDoCiclo, type Ciclo, type ItemVenda } from "../../lib/catalogoSpy";
 import { DEPOIS_AUTOMATICO, PAGINA_PADRAO, lerPagina } from "../../lib/paginaDoCheckout";
@@ -674,7 +675,7 @@ export default function Checkout() {
                         <p className="ck-nota">{t.instrucaoPix}</p>
                         <div className="ck-copia">
                           <input readOnly aria-label="Pix copia e cola" value={pedido!.pixPayload} onFocus={(e) => e.target.select()} />
-                          <button type="button" className="sp-btn sp-btn--outline" onClick={() => void copiar()}>{copiado ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {copiado ? "Copiado" : "Copiar"}</button>
+                          <button type="button" className="sp-btn sp-btn--outline" onClick={() => void copiar()}><IconeTroca trocado={copiado} antes={<Copy size={18} aria-hidden="true" />} depois={<Check size={18} aria-hidden="true" />} /> {copiado ? "Copiado" : "Copiar"}</button>
                         </div>
                         {pedido!.automatico ? (
                           <>
