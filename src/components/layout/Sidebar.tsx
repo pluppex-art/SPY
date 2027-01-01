@@ -131,7 +131,7 @@ export function Sidebar({
         fixed inset-y-0 left-0 z-50 ${sempreGaveta ? "" : "lg:z-30 lg:relative lg:h-full"}
         ${sempreGaveta ? "" : isSidebarCollapsed ? "lg:w-20" : "lg:w-68"}
         ${isMobileSidebarOpen ? "translate-x-0 w-64" : sempreGaveta ? "-translate-x-full" : "-translate-x-full lg:translate-x-0"}
-        transition-all duration-300 ease-in-out menu-grafite border-r border-[var(--color-border-default)] flex flex-col shrink-0 select-none
+        transition-all duration-300 ease-in-out border-r border-[var(--color-border-default)] bg-[var(--color-surface)] flex flex-col shrink-0 select-none
       `}
       >
         {/* Botão de recolher/expandir no topo da sidebar (desktop), só o ícone. */}
@@ -150,15 +150,15 @@ export function Sidebar({
         <div className={`${isSidebarCollapsed ? "h-20" : "h-[6.5rem]"} flex items-center justify-center px-3 py-2.5 shrink-0 border-b border-[var(--color-border-subtle)]`}>
           <Link
             to="/app"
-            className={`logo-image-container sidebar-logo-header flex items-center justify-center w-full h-full rounded-xl bg-transparent transition-all ${isSidebarCollapsed ? "mx-auto" : ""}`}
+            className={`logo-image-container sidebar-logo-header flex items-center justify-center w-full h-full rounded-xl bg-transparent dark:bg-[var(--color-primary-blue)]/15 dark:border dark:border-[var(--color-primary-blue)]/25 dark:shadow-[0_0_20px_-6px_var(--color-primary-blue)] transition-all ${isSidebarCollapsed ? "mx-auto" : ""}`}
           >
             {isSidebarCollapsed ? (
               <div className="w-10 h-10 rounded-lg flex items-center justify-center">
-                <Logo variant="icon" size={34} color={tenantPrimaryColor} tone="dark" />
+                <Logo variant="icon" size={34} color={tenantPrimaryColor} />
               </div>
             ) : (
               <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
-                <Logo variant="full" assinatura size={48} color={tenantPrimaryColor} tone="dark" />
+                <Logo variant="full" assinatura size={48} color={tenantPrimaryColor} />
               </div>
             )}
           </Link>
