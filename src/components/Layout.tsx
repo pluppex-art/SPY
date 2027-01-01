@@ -24,6 +24,8 @@ import { useEntradaDaTela, telaDoCaminho } from "../hooks/useEntradaDaTela";
 import { useBloqueios } from "../hooks/useBloqueios";
 import { produtoBloqueadoNaRota, mostraCadeado, rotaEscondida } from "../lib/travas";
 import { ModuloBloqueado } from "./ModuloBloqueado";
+import { estaNoModoAurora } from "../lib/modoAurora";
+import { ArrowLeft } from "lucide-react";
 
 /**
  * Acesso por perfil às páginas: o que o cargo não libera (e some do menu) também não abre digitando o endereço.
@@ -77,6 +79,9 @@ export default function Layout() {
   const telaRef = useEntradaDaTela<HTMLDivElement>(location.pathname);
   // PDV abre em tela única: sem menu lateral nem barra de navegação do celular. A volta é pelo botão "Painel de Vendas" no topo.
   const modoPdv = location.pathname.startsWith("/app/varejo/vendas");
+  // Dentro da moldura da Aurora: a Aurora já tem menu, busca, conversa e avisos; aqui fica só o conteúdo da tela.
+  const modoAurora = estaNoModoAurora();
+  const temParaVoltar = (window.history.state?.idx ?? 0) > 0;
 
   useEffect(() => {
     if (!user) navigate("/login");
@@ -85,7 +90,7 @@ export default function Layout() {
   return (
     <div className="app-vivo h-dvh overflow-hidden bg-[var(--color-surface)] text-[var(--color-text-primary)] font-sans flex transition-all">
       <span key={telaDoCaminho(location.pathname)} className="barra-de-rota" aria-hidden="true" />
-      {!modoPdv && (
+      {!modoPdv && !modoAurora && (
         <Sidebar
           isSidebarCollapsed={isSidebarCollapsed}
           setIsSidebarCollapsed={setIsSidebarCollapsed}
@@ -98,19 +103,33 @@ export default function Layout() {
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         <div className="absolute top-[-300px] right-[-100px] w-[800px] h-[800px] bg-blue-600/5 blur-[150px] rounded-full pointer-events-none"></div>
 
-        <Topbar
-          isSidebarCollapsed={isSidebarCollapsed}
-          setIsSidebarCollapsed={setIsSidebarCollapsed}
-          isMobileSidebarOpen={isMobileSidebarOpen}
-          setIsMobileSidebarOpen={setIsMobileSidebarOpen}
-          modoPdv={modoPdv}
-        />
+        {modoAurora ? (
+          temParaVoltar && (
+            <div className="flex-none px-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full text-sm text-[var(--color-text-secondary)] bg-white/[0.05] hover:bg-white/[0.09] transition-colors"
+              >
+                <ArrowLeft size={16} aria-hidden="true" /> Voltar
+              </button>
+            </div>
+          )
+        ) : (
+          <Topbar
+            isSidebarCollapsed={isSidebarCollapsed}
+            setIsSidebarCollapsed={setIsSidebarCollapsed}
+            isMobileSidebarOpen={isMobileSidebarOpen}
+            setIsMobileSidebarOpen={setIsMobileSidebarOpen}
+            modoPdv={modoPdv}
+          />
+        )}
 
         <BillingBanner />
-        <InstallAppPrompt />
-        <AvisosDoCelular />
+        {!modoAurora && <InstallAppPrompt />}
+        {!modoAurora && <AvisosDoCelular />}
 
-        <div ref={telaRef} className={`flex-1 min-h-0 relative ${location.pathname.includes("/messaging") || location.pathname.includes("/mensageria") ? "overflow-clip p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-2 md:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-2.5" : "overflow-y-auto overscroll-contain p-4 md:px-8 md:pt-4 md:pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"}`}>
+        <div ref={telaRef} className={`flex-1 min-h-0 relative ${location.pathname.includes("/messaging") || location.pathname.includes("/mensageria") ? "overflow-clip p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-2 md:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-2.5" : "overflow-y-auto overscroll-contain p-4 md:px-8 md:pt-4 md:pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"}${modoAurora ? " !pb-[calc(1.5rem+env(safe-area-inset-bottom))]" : ""}`}>
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<TelaCarregando />}>
               {isBlocked ? <SuspendedScreen /> : <AcessoPorPerfil><CadeadoDoProduto><Outlet /></CadeadoDoProduto></AcessoPorPerfil>}
@@ -119,7 +138,7 @@ export default function Layout() {
         </div>
       </main>
 
-      {!modoPdv && (
+      {!modoPdv && !modoAurora && (
         <MobileNav
           isMobileMoreOpen={isMobileMoreOpen}
           setIsMobileMoreOpen={setIsMobileMoreOpen}
@@ -135,7 +154,7 @@ export default function Layout() {
           terminar, tenants não-master verão o widget mas chamadas à Aurora pessoal ainda
           são bloqueadas no backend (server.ts, rota /api/ai/aurora-chat, checagem is_master). */}
       {/* A Aurora aparece para TODOS os usuários da empresa: só depende do módulo da empresa, nunca do cargo. */}
-      {isModuleEnabled("aurora") && <AuroraWidget />}
+      {isModuleEnabled("aurora") && !modoAurora && <AuroraWidget />}
       <OnboardingWizard />
       <WhatsAppPairingModal />
 
