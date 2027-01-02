@@ -136,10 +136,26 @@ export function formatPhoneBR(raw: unknown): string {
   return original;
 }
 
+/** O WhatsApp às vezes entrega um identificador interno (14+ dígitos, "@lid") no lugar do telefone: não é número de verdade. */
+export function telefoneOculto(raw: unknown): boolean {
+  const s = String(raw ?? "");
+  const d = s.replace(/\D/g, "");
+  return /@lid/i.test(s) || (d.length >= 14 && !d.startsWith("55"));
+}
+
+/** Telefone do contato do chat para mostrar: formatado, ou o aviso quando o WhatsApp escondeu o número. */
+export function telefoneDoChat(phone: unknown): string {
+  if (!String(phone ?? "").trim()) return "Sem telefone";
+  if (telefoneOculto(phone)) return "Número oculto pelo WhatsApp";
+  return formatPhoneBR(phone) || String(phone);
+}
+
 /** Nome para mostrar numa conversa: quando o "nome" veio só com o número (contato sem nome salvo), mostra o telefone formatado. */
 export function nomeOuTelefone(name: unknown, phone: unknown): string {
   const n = String(name ?? "").trim();
-  if (!n || /^[+\d\s().-]{8,}$/.test(n)) return formatPhoneBR(n || phone) || n || "Sem nome";
+  if (!n || /^[+\d\s().-]{8,}$/.test(n) || /@(lid|c\.us|s\.whatsapp\.net)$/i.test(n)) {
+    return telefoneOculto(n || phone) ? "Contato sem nome" : (formatPhoneBR(n || phone) || n || "Sem nome");
+  }
   return n;
 }
 

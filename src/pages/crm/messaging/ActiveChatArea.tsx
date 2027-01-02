@@ -8,7 +8,7 @@ import { Trash2, X, FileText, Image as ImageIcon, Loader2 } from "lucide-react";
 import { prepararArquivo, formatarTamanho, formatarDuracao, formatoDeGravacao, gravacaoDisponivel, LIMITE_BYTES, type MidiaParaEnviar } from "../../../lib/chatMedia";
 
 import { ConversasSection } from "../../../components/ui/lead-details/ConversasSection";
-import { formatPhoneBR, nomeOuTelefone } from "../../../lib/utils";
+import { telefoneDoChat, nomeOuTelefone } from "../../../lib/utils";
 const SmileIcon = ({className}: {className?: string}) => (
   <svg viewBox="0 0 24 24" width="24" height="24" className={className} fill="currentColor">
     <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8zm-2-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm4 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm-2 5c2.327 0 4.316-1.42 5.092-3.411a.999.999 0 0 0-.916-1.391H7.824a1 1 0 0 0-.916 1.391C7.684 14.58 9.673 16 12 16z"></path>
@@ -283,7 +283,7 @@ export function ActiveChatArea({
                   ) : currentContact.online ? (
                     <><span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse mr-0.5"></span> Online</>
                   ) : (
-                   <span className="font-mono tabular-nums">{formatPhoneBR(currentContact.phone) || "Sem telefone cadastrado"}</span>
+                   <span className="font-mono tabular-nums">{telefoneDoChat(currentContact.phone)}</span>
                   )}
                 </span>
               </div>

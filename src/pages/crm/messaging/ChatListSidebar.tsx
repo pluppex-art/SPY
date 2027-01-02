@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Search, X, MessageCircle, Instagram, Mail } from "lucide-react";
 import { motion } from "motion/react";
 import { Contact, Channel } from "./useMessaging";
-import { nomeOuTelefone } from "../../../lib/utils";
+import { nomeOuTelefone, telefoneDoChat } from "../../../lib/utils";
 
 const PAGE_SIZE = 50;
 
@@ -202,6 +202,7 @@ export function ChatListSidebar({
                           {contact.time}
                         </span>
                       </div>
+                      <p className="text-[10px] font-mono tabular-nums text-[var(--color-text-faint)] truncate">{telefoneDoChat(contact.phone)}</p>
                       <div className="flex items-center justify-between gap-2">
                         <p className={`text-xs truncate flex-1 ${contact.unread > 0 ? "text-[var(--color-text-primary)] font-semibold" : "text-[var(--color-text-muted)]"}`}>
                           {contact.lastMessage}
