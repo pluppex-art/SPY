@@ -36,8 +36,7 @@ const AJUDA: Record<string, string> = {
   "/app/configuracoes/financeiro/squads": "Informe o orçamento mensal de cada squad (time). Com ele o sistema calcula, em tempo real, o CAC: quanto custa conquistar cada cliente.",
   "/app/configuracoes/financeiro/bloqueio-periodo": "Ao bloquear um período (por exemplo, um mês já fechado), lançamentos pagos naquele período não podem mais ser criados, editados nem excluídos. Lançamentos pendentes continuam livres.",
   "/app/configuracoes/financeiro/auditoria": "Todo lançamento criado, editado ou excluído fica registrado aqui, com quem fez, quando fez e o que mudou.",
-  "/app/configuracoes/engajamento/modelos": "Textos prontos que a empresa usa nas comunicações automáticas. Edite aqui para manter o tom e as informações sempre certos.",
-  "/app/configuracoes/engajamento/automacoes": "A Central de Automações: gatilhos de mensagem criados por texto (a IA monta e você aprova) e conexões que levam uma etapa do funil ou um produto vendido para um departamento, gerando a ordem de serviço sozinha.",
+  "/app/configuracoes/engajamento/automacoes": "Conexões que levam uma etapa do funil ou um produto vendido para um departamento, gerando a ordem de serviço sozinha.",
   "/app/configuracoes/integracoes/conexoes": "Conecte as contas da sua empresa. O que for sincronizado fica disponível para a Aurora responder com informações reais, sempre apenas do seu usuário.",
   "/app/configuracoes/integracoes/apps": "Tudo o que dá para ligar ao SPY numa página só: anúncios, WhatsApp, pagamentos, e-mail, vendas e outros sistemas. Cada cartão explica o que faz e como ligar.",
   "/app/configuracoes/integracoes/herospark": "Receba no funil as compras, os Pix e boletos gerados e os carrinhos abandonados da sua conta na HeroSpark.",
@@ -138,11 +137,10 @@ export default function SettingsLayout() {
       ],
     }] : []),
     ...(activeModules.marketing || activeModules.engajamento ? [{
-      title: "Comunicação & Automações",
+      title: "Automação",
       icon: Zap,
       items: [
-        { title: "Modelos de mensagem", path: "/app/configuracoes/engajamento/modelos" },
-        { title: "Automações", path: "/app/configuracoes/engajamento/automacoes" },
+        { title: "Automação de funil", path: "/app/configuracoes/engajamento/automacoes" },
       ],
     }] : []),
     // Configurações dos módulos verticais: só aparecem para quem tem o módulo ligado.

@@ -3,6 +3,7 @@ import {
   X, Info, Sparkles, Phone, Mail, Clock, Trash2, ShieldCheck, Send, Zap
 } from "lucide-react";
 import { Contact, RightPanelState } from "./useMessaging";
+import { formatPhoneBR } from "../../../lib/utils";
 
 interface RightControlDrawerProps {
   rightPanel: RightPanelState;
@@ -99,7 +100,7 @@ export function RightControlDrawer({
           <div className="bg-[var(--color-surface-sunken)] rounded-xl p-4 border border-[var(--color-border-subtle)] space-y-4 text-left">
               <div>
                 <h4 className="text-[var(--color-text-muted)] text-[10px] font-bold uppercase tracking-wider mb-1">Telefone</h4>
-                <p className="text-[var(--color-text-primary)] text-xs font-mono font-medium">{currentContact.phone || "Não cadastrado"}</p>
+                <p className="text-[var(--color-text-primary)] text-xs font-mono font-medium">{formatPhoneBR(currentContact.phone) || "Não cadastrado"}</p>
               </div>
               {currentContact.email && (
                 <div>

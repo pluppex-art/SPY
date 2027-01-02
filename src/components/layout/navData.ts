@@ -50,22 +50,24 @@ export const navSections = [
     ],
   },
   {
-    title: "Chat",
+    title: "Comunicação",
     items: [
       { name: "Chat Omnicanal", path: "/app/mensageria", icon: Mail, reqModule: "engajamento" },
+      { name: "E-mail em massa", path: "/app/comunicacao/email", icon: Mail, reqModule: "marketing" },
+      { name: "Modelos de mensagem", path: "/app/comunicacao/modelos", icon: FileText, reqModule: "engajamento" },
+      { name: "Gatilhos de mensagem (IA)", path: "/app/comunicacao/gatilhos", icon: Zap, reqModule: "engajamento" },
     ],
   },
   {
-    title: "Comunicação & Mkt",
+    title: "Marketing",
     items: [
-      // Ordem: primeiro os resultados, depois os anúncios, depois a captação e por último a comunicação.
+      // Ordem: primeiro os resultados, depois os anúncios, depois a captação e por último o conteúdo.
       { name: "Análises de Marketing", path: "/app/marketing/analytics", icon: BarChart2, reqModule: "marketing" },
       { name: "Dados de Campanhas", path: "/app/marketing/dados-campanhas", icon: BarChart3, reqModule: "marketing" },
       { name: "Campanhas de Mkt", path: "/app/marketing/campanhas", icon: Megaphone, reqModule: "marketing" },
       { name: "Tráfego Pago", path: "/app/marketing/trafego", icon: Rocket, reqModule: "marketing" },
       { name: "Landing Pages", path: "/app/marketing/landing-pages", icon: Globe, reqModule: "marketing" },
       { name: "Formulários", path: "/app/marketing/formularios", icon: FileText, reqModule: "marketing" },
-      { name: "E-mail em massa", path: "/app/marketing/email", icon: Mail, reqModule: "marketing" },
       { name: "Conteúdo & Social", path: "/app/marketing/conteudo", icon: Edit3, reqModule: "marketing" },
     ],
   },

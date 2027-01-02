@@ -391,7 +391,7 @@ export function useMessaging() {
       [activeChat]: [...(prev[activeChat] || []), optMessage]
     }));
 
-    apiFetch("/api/whatsapp/messages/send", {
+    apiFetch(`/api/whatsapp/messages/send${q}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ contactId: activeChat, text: textToSend })
