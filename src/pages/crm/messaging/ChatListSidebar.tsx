@@ -25,6 +25,8 @@ interface ChatListSidebarProps {
   vendedorOptions?: { nome: string; count: number }[];
   vendedorFiltro?: string;
   setVendedorFiltro?: (v: string) => void;
+  /** Nome do próprio usuário entre os vendedores com conversa (quando existe): liga o atalho "Minhas | Todas". */
+  meuVendedor?: string;
 }
 
 const getChannelIcon = (channel: Channel, className = "w-4 h-4") => {
@@ -52,6 +54,7 @@ export function ChatListSidebar({
   vendedorOptions = [],
   vendedorFiltro = "todos",
   setVendedorFiltro,
+  meuVendedor,
 }: ChatListSidebarProps) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [searchQuery, activeTab, iaFiltro, vendedorFiltro]);
@@ -105,6 +108,21 @@ export function ChatListSidebar({
 
       {/* Busca e filtro de vendedor */}
       <div className="shrink-0 px-4 py-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] space-y-2">
+        {setVendedorFiltro && meuVendedor && (
+          <div role="group" aria-label="Quais conversas mostrar" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)]">
+            {[{ id: meuVendedor, label: "Minhas conversas" }, { id: "todos", label: "Todas" }].map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setVendedorFiltro(o.id)}
+                aria-pressed={vendedorFiltro === o.id}
+                className={`h-8 rounded-lg text-xs font-bold cursor-pointer transition-colors ${vendedorFiltro === o.id ? "bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] shadow-xs" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        )}
         {setVendedorFiltro && (
           <label className="flex items-center gap-2">
             <span className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-faint)]">Vendedor</span>
