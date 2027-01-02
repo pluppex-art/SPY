@@ -3,7 +3,7 @@ import { Mail, MessageSquare, ShieldCheck } from "lucide-react";
 import { Modal } from "../../modal";
 import { Button } from "../../button";
 
-type Canal = "WhatsApp" | "E-mail" | "Ambos";
+type Canal = "WhatsApp" | "E-mail" | "SMS" | "Ambos";
 
 type NovoModeloPayload = {
   nome: string;
@@ -20,9 +20,9 @@ type NovoModeloModalProps = {
   submitText?: string;
 };
 
-const labelClass = "text-[10px] font-bold text-slate-400 uppercase tracking-wider";
+const labelClass = "text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider";
 const inputBaseClass =
-  "w-full bg-[var(--color-surface)] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#2563EB] focus:bg-[var(--color-surface)] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 transition-all";
+  "w-full bg-[var(--color-surface)] border border-[var(--color-border-default)] rounded-xl px-4 py-2.5 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-primary-blue)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-blue)]/30 transition-all";
 
 export function NovoModeloModal({
   isOpen,
@@ -76,13 +76,13 @@ export function NovoModeloModal({
       maxWidth="max-w-2xl"
       title={
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#2563EB]/10 border border-[#2563EB]/20 flex items-center justify-center mt-0.5">
-            <MessageSquare className="w-4 h-4 text-[#60A5FA]" />
+          <div className="w-9 h-9 rounded-xl bg-[var(--color-primary-blue)]/10 border border-[var(--color-primary-blue)]/20 flex items-center justify-center mt-0.5">
+            <MessageSquare className="w-4 h-4 text-[var(--color-primary-blue)]" />
           </div>
           <div className="leading-tight">
-            <div className="text-base font-black text-white">{title}</div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-0.5">
-              Templates para WhatsApp e E-mail
+            <div className="text-base font-black text-[var(--color-text-primary)]">{title}</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mt-0.5">
+              Textos prontos para WhatsApp, e-mail e SMS
             </div>
           </div>
         </div>
@@ -93,14 +93,14 @@ export function NovoModeloModal({
             type="button"
             variant="ghost"
             onClick={onClose}
-            className="text-slate-400 hover:text-white"
+            className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
           >
             Cancelar
           </Button>
           <Button
             type="submit"
             form="novo-modelo-form"
-            className="bg-[#2563EB] hover:bg-blue-600 text-white font-bold px-6"
+            className="font-bold px-6"
             disabled={!canSubmit}
           >
             {submitText}
@@ -109,14 +109,14 @@ export function NovoModeloModal({
       }
     >
       <div className="space-y-4">
-        <div className="bg-[var(--color-surface)]/40 border border-white/10 rounded-xl p-4">
+        <div className="bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] rounded-xl p-4">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mt-0.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
             </div>
             <div>
-              <p className="text-sm text-slate-200 font-bold">Como funciona</p>
-              <p className="text-xs text-slate-400 leading-relaxed mt-1">
+              <p className="text-sm text-[var(--color-text-primary)] font-bold">Como funciona</p>
+              <p className="text-xs text-[var(--color-text-muted)] leading-relaxed mt-1">
                 Você cria um template com nome, canal e conteúdo. O conteúdo será reaproveitado nas automações e mensagens.
               </p>
             </div>
@@ -142,7 +142,7 @@ export function NovoModeloModal({
                 required
               />
               {touched && !nomeTrim && (
-                <div className="text-[11px] text-rose-400 font-semibold">
+                <div className="text-[11px] text-danger font-semibold">
                   Informe um nome.
                 </div>
               )}
@@ -160,6 +160,7 @@ export function NovoModeloModal({
               >
                 <option value="WhatsApp">WhatsApp</option>
                 <option value="E-mail">E-mail</option>
+                <option value="SMS">SMS</option>
                 <option value="Ambos">Ambos</option>
               </select>
             </div>
@@ -179,29 +180,29 @@ export function NovoModeloModal({
               required
             />
             {touched && !conteudoTrim && (
-              <div className="text-[11px] text-rose-400 font-semibold">
+              <div className="text-[11px] text-danger font-semibold">
                 Informe o conteúdo do template.
               </div>
             )}
           </div>
 
-          <div className="bg-[var(--color-surface)] border border-white/10 rounded-xl p-4">
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+          <div className="bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] rounded-xl p-4">
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
               {tipo === "E-mail" ? (
-                <Mail className="w-3.5 h-3.5 text-blue-400" />
+                <Mail className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />
               ) : (
-                <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+                <MessageSquare className="w-3.5 h-3.5 text-[var(--color-primary-blue)]" />
               )}
               Prévia
             </div>
             <div className="mt-3 space-y-2">
-              <div className="text-sm font-bold text-white">
+              <div className="text-sm font-bold text-[var(--color-text-primary)]">
                 {nomeTrim || "Seu template"}
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-[var(--color-text-muted)]">
                 Canal: {tipo}
               </div>
-              <div className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed bg-[var(--color-surface-elevated)]/50 border border-white/5 rounded-lg p-3">
+              <div className="text-sm text-[var(--color-text-primary)] whitespace-pre-wrap leading-relaxed bg-[var(--color-surface-elevated)] border border-[var(--color-border-subtle)] rounded-lg p-3">
                 {conteudoTrim || "(conteúdo vai aparecer aqui)"}
               </div>
             </div>

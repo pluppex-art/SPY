@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
-import { Plus, MessageSquare, Bell } from "lucide-react";
+import { Plus, MessageSquare, Bell, Copy, CopyPlus, Trash2 } from "lucide-react";
+import { PageContainer } from "../../../components/PageContainer";
+import { EmptyState } from "../../../components/ui/empty-state";
+import { FilterBar, FilterSearch, FilterSelect } from "../../../components/ui/kpi-filter-card";
+import { confirmDialog } from "../../../components/ui/confirm-dialog";
 import { NovoModeloModal } from "../../../components/ui/modals/marketing/NovoModeloModal";
 import { Reorder } from "motion/react";
 import { toast } from "sonner";
@@ -25,6 +29,8 @@ export function ConfigEngajamentoModelos() {
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
   const [templates, setTemplates] = useState<any[]>(DEFAULT_TEMPLATES);
   const [hydrated, setHydrated] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [canal, setCanal] = useState("");
 
   useEffect(() => {
     if (hydrated) return;
@@ -50,54 +56,109 @@ export function ConfigEngajamentoModelos() {
     setEditingTemplate(null);
   };
 
-  return (
-    <div className="max-w-4xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">Modelos de Mensagem <HelpTip label="Sobre Modelos de Mensagem">Os modelos de mensagem são textos prontos que a empresa usa nas comunicações automáticas. Edite aqui para manter o tom e as informações sempre certos.</HelpTip></h1>
-        </div>
-        <Button onClick={() => { setEditingTemplate(null); setIsModalOpen(true); }} className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs">
-          <Plus className="w-4 h-4 mr-1" /> Novo Modelo
-        </Button>
-      </div>
+  const duplicar = (modelo: any) => {
+    persistTemplates([...templates, { ...modelo, id: Date.now().toString(), nome: `${modelo.nome} (cópia)`, uso: '0 disparos' }]);
+    toast.success("Modelo duplicado.");
+  };
 
-      <div className="grid grid-cols-1 gap-4">
-        {templates.map((modelo: any) => (
-          <Card key={modelo.id} className="p-4 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-[var(--color-surface-sunken)] rounded-lg text-[var(--color-primary-blue)] border border-[var(--color-border-subtle)]">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="font-bold text-sm text-[var(--color-text-primary)]">{modelo.nome}</h4>
-                <div className="text-xs text-[var(--color-text-muted)] mt-1 flex gap-2 items-center">
-                  <span className="bg-[var(--color-surface-sunken)] px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider">{modelo.tipo}</span>
-                  <span>&bull;</span>
-                  <span>Usado: {modelo.uso}</span>
-                </div>
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setEditingTemplate(modelo); setIsModalOpen(true); }}
-              className="shrink-0 text-xs font-bold border-[var(--color-border-default)] hover:bg-[var(--color-surface-sunken)]"
-            >
-              Editar Modelo
-            </Button>
-          </Card>
-        ))}
+  const copiar = async (modelo: any) => {
+    try { await navigator.clipboard.writeText(modelo.conteudo || ""); toast.success("Texto copiado."); }
+    catch { toast.error("Não foi possível copiar o texto."); }
+  };
+
+  const excluir = async (modelo: any) => {
+    if (!(await confirmDialog({ title: "Excluir modelo", description: `Excluir "${modelo.nome}"? Essa ação não pode ser desfeita.` }))) return;
+    persistTemplates(templates.filter((t) => t.id !== modelo.id));
+    toast.success("Modelo excluído.");
+  };
+
+  const canais = Array.from(new Set(templates.map((t) => t.tipo).filter(Boolean)));
+  const termo = busca.trim().toLowerCase();
+  const visiveis = templates.filter((t) =>
+    (!canal || t.tipo === canal) &&
+    (!termo || `${t.nome} ${t.conteudo || ""}`.toLowerCase().includes(termo))
+  );
+
+  return (
+    <PageContainer
+      title="Modelos de mensagem"
+      description="Textos prontos para WhatsApp, e-mail e SMS. Escreva uma vez e reaproveite nas conversas e nos gatilhos."
+      actions={
+        <Button onClick={() => { setEditingTemplate(null); setIsModalOpen(true); }} className="h-9 px-4 text-xs font-bold gap-1.5 shadow-xs">
+          <Plus className="w-4 h-4" /> Novo modelo
+        </Button>
+      }
+    >
+      <div className="space-y-5 pb-16">
+        <FilterBar>
+          <FilterSearch value={busca} onChange={setBusca} placeholder="Buscar por nome ou texto..." />
+          {canais.length > 1 && (
+            <FilterSelect value={canal} onChange={setCanal} allLabel="Todos os canais" options={canais.map((c) => ({ value: c, label: c }))} />
+          )}
+        </FilterBar>
+
+        {visiveis.length === 0 ? (
+          <EmptyState
+            icon={MessageSquare}
+            title={templates.length === 0 ? "Nenhum modelo ainda" : "Nenhum modelo encontrado"}
+            description={templates.length === 0 ? "Crie o primeiro modelo para reaproveitar o texto nas conversas." : "Tente outra palavra ou limpe o filtro de canal."}
+            action={templates.length === 0 ? <Button onClick={() => { setEditingTemplate(null); setIsModalOpen(true); }} className="h-9 px-4 text-xs font-bold gap-1.5"><Plus className="w-4 h-4" /> Novo modelo</Button> : undefined}
+          />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {visiveis.map((modelo: any) => {
+              const semTexto = !String(modelo.conteudo || "").trim();
+              return (
+                <Card key={modelo.id} className="p-4 bg-[var(--color-surface-elevated)] border border-[var(--color-border-default)] flex flex-col gap-3 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="p-2 bg-[var(--color-surface-sunken)] rounded-lg text-[var(--color-primary-blue)] border border-[var(--color-border-subtle)] shrink-0">
+                        <MessageSquare className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm text-[var(--color-text-primary)] truncate">{modelo.nome}</h4>
+                        <span className="inline-block mt-1 bg-[var(--color-surface-sunken)] px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider text-[var(--color-text-muted)]">{modelo.tipo}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {!semTexto && (
+                        <button type="button" onClick={() => copiar(modelo)} title="Copiar texto" aria-label={`Copiar texto de ${modelo.nome}`} className="p-2 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)] hover:text-[var(--color-text-primary)] cursor-pointer"><Copy className="w-3.5 h-3.5" /></button>
+                      )}
+                      <button type="button" onClick={() => duplicar(modelo)} title="Duplicar" aria-label={`Duplicar ${modelo.nome}`} className="p-2 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)] hover:text-[var(--color-text-primary)] cursor-pointer"><CopyPlus className="w-3.5 h-3.5" /></button>
+                      <button type="button" onClick={() => excluir(modelo)} title="Excluir" aria-label={`Excluir ${modelo.nome}`} className="p-2 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)] hover:text-danger cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                  </div>
+
+                  {semTexto ? (
+                    <p className="text-xs text-[var(--color-text-muted)] italic bg-[var(--color-surface-sunken)] border border-dashed border-[var(--color-border-default)] rounded-lg p-3">Ainda sem texto. Clique em Editar para escrever a mensagem.</p>
+                  ) : (
+                    <p className="text-xs text-[var(--color-text-primary)] leading-relaxed whitespace-pre-wrap line-clamp-4 bg-[var(--color-surface-sunken)] border border-[var(--color-border-subtle)] rounded-lg p-3">{modelo.conteudo}</p>
+                  )}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setEditingTemplate(modelo); setIsModalOpen(true); }}
+                    className="self-start text-xs font-bold border-[var(--color-border-default)] hover:bg-[var(--color-surface-sunken)]"
+                  >
+                    {semTexto ? "Escrever texto" : "Editar modelo"}
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <NovoModeloModal
         isOpen={isModalOpen}
         onClose={() => { setIsModalOpen(false); setEditingTemplate(null); }}
         initialValue={editingTemplate}
-        title={editingTemplate ? "Editar Modelo" : "Novo Modelo"}
-        submitText={editingTemplate ? "Salvar Alterações" : "Salvar"}
+        title={editingTemplate ? "Editar modelo" : "Novo modelo"}
+        submitText={editingTemplate ? "Salvar alterações" : "Salvar"}
         onSave={handleSave}
       />
-    </div>
+    </PageContainer>
   );
 }
 
