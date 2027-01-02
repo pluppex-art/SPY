@@ -6879,7 +6879,21 @@ app.get("/api/whatsapp/contacts", requireUser, async (req: any, res) => {
     console.error("[whatsapp/contacts GET]", error.message);
     return res.status(500).json({ error: "Erro ao buscar contatos." });
   }
-  res.json((data || []).map(mapChatContactRow));
+  // Contato gravado sem "última mensagem" (vem assim de quem cria o contato fora do chat): completa com a mensagem
+  // mais recente da conversa, só na resposta — nada é gravado. Uma consulta só, limitada aos contatos que precisam.
+  const linhas: any[] = data || [];
+  const semUltima = linhas.filter((r) => !r.last_message).map((r) => r.id);
+  if (semUltima.length > 0) {
+    const { data: recentes } = await req.supabase.from("chat_messages").select("contact_id, text, created_at")
+      .eq("tenant_id", tenantId).in("contact_id", semUltima.slice(0, 200)).order("created_at", { ascending: false }).limit(1000);
+    const ultima = new Map<string, { text: string; created_at: string }>();
+    for (const m of recentes || []) if (!ultima.has(m.contact_id)) ultima.set(m.contact_id, m);
+    for (const r of linhas) {
+      const u = ultima.get(r.id);
+      if (u) { r.last_message = u.text; r.last_message_at = r.last_message_at || u.created_at; }
+    }
+  }
+  res.json(linhas.map(mapChatContactRow));
 });
 
 app.post("/api/whatsapp/contacts", requireUser, async (req: any, res) => {

@@ -153,8 +153,9 @@ export function telefoneDoChat(phone: unknown): string {
 /** Nome para mostrar numa conversa: quando o "nome" veio só com o número (contato sem nome salvo), mostra o telefone formatado. */
 export function nomeOuTelefone(name: unknown, phone: unknown): string {
   const n = String(name ?? "").trim();
-  if (!n || /^[+\d\s().-]{8,}$/.test(n) || /@(lid|c\.us|s\.whatsapp\.net)$/i.test(n)) {
-    return telefoneOculto(n || phone) ? "Contato sem nome" : (formatPhoneBR(n || phone) || n || "Sem nome");
+  if (!n || /^(contato|sem nome|desconhecido|unknown|whatsapp|cliente)$/i.test(n) || /^[+\d\s().-]{8,}$/.test(n) || /@(lid|c\.us|s\.whatsapp\.net)$/i.test(n)) {
+    const fonte = /\d/.test(n) || /@/.test(n) ? n : phone;
+    return telefoneOculto(fonte) || !String(fonte ?? "").trim() ? "Contato sem nome" : (formatPhoneBR(fonte) || "Contato sem nome");
   }
   return n;
 }
