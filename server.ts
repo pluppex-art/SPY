@@ -79,6 +79,7 @@ import { registerApisBrasilRoutes } from "./server/apisBrasil.js";
 import { registerEmissaoJaRoutes } from "./server/emissaoja.js";
 import { urlWebhookInterno, temWebhookInterno, comWebhookInterno, webhooksVendas, grupoCadastradoNaEmpresa } from "./server/sessaoAgentes.js";
 import { registrarRotasLigarAgentes, agentesDaEquipe } from "./server/agenteSecretoLigar.js";
+import { registrarRotaMoverEtapa } from "./server/leadMoverEtapa.js";
 import { isVendedorColab } from "./src/lib/sellers.js";
 import { criarSituacaoEmpresa } from "./server/situacaoEmpresa.js";
 import { registerBackupEmpresaRoutes } from "./server/backupEmpresa.js";
@@ -6247,6 +6248,7 @@ registrarRotasRepescagem(app, { requireUser, limiter: whatsappLimiter, resolveTe
 
 // Liga e desliga cada Agente Secreto (Interno e Vendas) de uma pessoa, sem derrubar o login do WhatsApp.
 registrarRotasLigarAgentes(app, { requireUser, limiter: whatsappLimiter, supabaseService, appUrl: PUBLIC_APP_URL, provider: getWhatsAppProvider, configurado: isWahaConfigured, ehAdmin: isTenantAdminReq });
+registrarRotaMoverEtapa(app, { requireUser });
 
 // API oficial do WhatsApp (Central de Integrações): conectar número, webhook automático e remover.
 registrarRotasWhatsAppOficial(app, {
