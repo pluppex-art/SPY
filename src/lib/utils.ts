@@ -136,6 +136,13 @@ export function formatPhoneBR(raw: unknown): string {
   return original;
 }
 
+/** Nome para mostrar numa conversa: quando o "nome" veio só com o número (contato sem nome salvo), mostra o telefone formatado. */
+export function nomeOuTelefone(name: unknown, phone: unknown): string {
+  const n = String(name ?? "").trim();
+  if (!n || /^[+\d\s().-]{8,}$/.test(n)) return formatPhoneBR(n || phone) || n || "Sem nome";
+  return n;
+}
+
 /** Data (YYYY-MM-DD) e hora (YYYY-MM-DDTHH:mm:ss) no fuso LOCAL — toISOString() usa UTC e, à noite no Brasil, vira o dia seguinte. */
 export function dataLocalISO(d: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");

@@ -111,12 +111,14 @@ function TriggerCard({ trigger, onAprovar, onRejeitar, onRemover }: {
 
 type Aba = "julia" | "funis";
 
-export default function MarketingAutomacoes() {
+// "somente": quando a tela é aberta por um menu específico (Comunicação › Gatilhos ou Configurações ›
+// Automação) mostra só a parte dele, sem as abas.
+export default function MarketingAutomacoes({ somente }: { somente?: Aba } = {}) {
   const { leads, proposals, contracts } = useData();
   const { triggers, loading, criar, aprovar, rejeitar, remover } = useMessageTriggers();
   const [descricao, setDescricao] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [aba, setAba] = useState<Aba>("julia");
+  const [aba, setAba] = useState<Aba>(somente ?? "julia");
   const [tipoSelecionado, setTipoSelecionado] = useState<string | null>(null);
   const [canalSelecionado, setCanalSelecionado] = useState("whatsapp");
   const [mostrarExemplos, setMostrarExemplos] = useState(false);
@@ -167,7 +169,7 @@ export default function MarketingAutomacoes() {
 
   return (
     <PageContainer
-      title="Central de Automações SPY"
+      title={somente === "julia" ? "Gatilhos de mensagem (IA)" : somente === "funis" ? "Automação de funil" : "Central de Automações SPY"}
       description={aba === "julia"
         ? "Descreva quem você quer contatar em texto livre — a IA entende, monta a lista e a mensagem, e só envia depois que você aprovar."
         : "Conecte etapas do funil comercial (ou categorias de produto vendidas) a departamentos da Operação — monte como você quiser, sem precisar de ninguém mexer em configuração."}
@@ -185,14 +187,16 @@ export default function MarketingAutomacoes() {
       }
     >
       <div className="space-y-6 pb-20">
-        <AbasPagina
-          value={aba}
-          onChange={(v) => setAba(v as any)}
-          abas={[
-            { id: "julia", label: "Gatilho → Mensagem (IA)", icon: MessageCircle },
-            { id: "funis", label: "Gatilho → Funis / OS", icon: Workflow },
-          ]}
-        />
+        {!somente && (
+          <AbasPagina
+            value={aba}
+            onChange={(v) => setAba(v as any)}
+            abas={[
+              { id: "julia", label: "Gatilho → Mensagem (IA)", icon: MessageCircle },
+              { id: "funis", label: "Gatilho → Funis / OS", icon: Workflow },
+            ]}
+          />
+        )}
 
         {aba === "julia" ? (
           <div className="space-y-6">

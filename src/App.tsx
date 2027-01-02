@@ -382,11 +382,17 @@ function AppContent() {
           <Route path="equipe" element={<RHColaboradores />} />
           <Route path="equipe/calculadora" element={<CalculadoraTrabalhista />} />
 
-          {/* Comunicação & Marketing */}
+          {/* Comunicação e Marketing (menus separados) */}
           <Route path="arquivos-clientes" element={<ArquivosClientes />} />
           <Route path="mensageria" element={<Messaging />} />
           <Route path="chatbot" element={<Navigate to="/app/mensageria?aba=chatbot" replace />} />
           <Route path="automacoes" element={<Navigate to="/app/configuracoes/engajamento/automacoes" replace />} />
+          <Route path="comunicacao" element={<Outlet />}>
+            <Route index element={<Navigate to="/app/mensageria" replace />} />
+            <Route path="email" element={<ProtectedRoute requireModule="marketing"><MarketingEmail /></ProtectedRoute>} />
+            <Route path="modelos" element={<ConfigEngajamentoModelos />} />
+            <Route path="gatilhos" element={<MarketingAutomacoes somente="julia" />} />
+          </Route>
           <Route path="marketing" element={<ProtectedRoute requireModule="marketing"><Outlet /></ProtectedRoute>}>
             <Route index element={<Navigate to="conteudo" replace />} />
             <Route path="conteudo" element={<MarketingConteudo />} />
@@ -399,7 +405,7 @@ function AppContent() {
             <Route path="landing-pages" element={<MarketingLandingPages />} />
             <Route path="landing-pages/eempreenda" element={<EEmpreendaEditor />} />
             <Route path="formularios" element={<MarketingFormularios />} />
-            <Route path="email" element={<MarketingEmail />} />
+            <Route path="email" element={<Navigate to="/app/comunicacao/email" replace />} />
           </Route>
 
           {/* Módulo Financeiro */}
@@ -632,8 +638,8 @@ function AppContent() {
             <Route path="financeiro/bloqueio-periodo" element={<ProtectedRoute requireTenantAdmin><ConfigFinanceiroBloqueioPeriodo /></ProtectedRoute>} />
             <Route path="financeiro/auditoria" element={<ProtectedRoute requireTenantAdmin><ConfigFinanceiroAuditoria /></ProtectedRoute>} />
 
-            <Route path="engajamento/modelos" element={<ConfigEngajamentoModelos />} />
-            <Route path="engajamento/automacoes" element={<MarketingAutomacoes />} />
+            <Route path="engajamento/modelos" element={<Navigate to="/app/comunicacao/modelos" replace />} />
+            <Route path="engajamento/automacoes" element={<MarketingAutomacoes somente="funis" />} />
 
             <Route path="modulos/:moduleId/:sectionId" element={<ModuleSettingsPage />} />
             <Route path="varejo/pdv" element={<ProtectedRoute requireModule="varejo"><ConfigVarejoPDV /></ProtectedRoute>} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Search, X, MessageCircle, Instagram, Mail } from "lucide-react";
 import { motion } from "motion/react";
 import { Contact, Channel } from "./useMessaging";
+import { nomeOuTelefone } from "../../../lib/utils";
 
 const PAGE_SIZE = 50;
 
@@ -195,7 +196,7 @@ export function ChatListSidebar({
                     <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
                       <div className="flex justify-between items-center">
                         <h3 className={`font-bold text-xs truncate ${contact.unread > 0 ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-primary)]"}`}>
-                          {contact.name}
+                          {nomeOuTelefone(contact.name, contact.phone)}
                         </h3>
                         <span className={`text-[10px] font-medium ${contact.unread > 0 ? 'text-[var(--color-primary-blue)] font-bold' : 'text-[var(--color-text-muted)]'}`}>
                           {contact.time}
