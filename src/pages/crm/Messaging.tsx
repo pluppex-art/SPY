@@ -11,6 +11,7 @@ import { InternalChatView } from "./messaging/InternalChatView";
 import { normalizeText } from "../../lib/utils";
 import { apiFetch } from "../../lib/apiClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { visaoDe } from "../../lib/visaoDosDados";
 import { useData } from "../../contexts/DataContext";
 import { IA_AGENTS, podeVerIa, type IaAgentId } from "../../lib/iaAgents";
 
@@ -21,7 +22,7 @@ const ChatbotPage = lazy(() => import("../chatbot/Chatbot"));
 type MessagingMode = "conversas" | "equipe" | "chatbot";
 
 export default function Messaging() {
-  const { isModuleEnabled } = useAuth();
+  const { isModuleEnabled, user: usuarioChat } = useAuth();
   const temChatbot = isModuleEnabled("chatbot");
   const { escondido } = useBloqueios();
   const semChatbot = !temChatbot && escondido("chatbot");
@@ -103,7 +104,10 @@ export default function Messaging() {
 
   // ── Filtro por vendedor ───────────────────────────────────────────────────
   // O vendedor da conversa é o responsável do lead com o mesmo telefone (compara os 8 últimos dígitos).
-  const [vendedorFiltro, setVendedorFiltro] = useState("todos");
+  const [vendedorFiltro, setVendedorFiltroBruto] = useState("todos");
+  // Só aplica o "abrir nas minhas conversas" uma vez, e nunca por cima de uma escolha da própria pessoa.
+  const [vendedorEscolhido, setVendedorEscolhido] = useState(false);
+  const setVendedorFiltro = (v: string) => { setVendedorEscolhido(true); setVendedorFiltroBruto(v); };
   const chaveTel = (v?: string | null) => String(v ?? "").replace(/\D/g, "").slice(-8);
   const vendedorPorTel = useMemo(() => {
     const m = new Map<string, string>();
@@ -126,6 +130,13 @@ export default function Messaging() {
   const nomesVendedores = uniqueSellers(contatosVisiveis.map((c) => vendedorDoContato(c)));
   const vendedorOptions = nomesVendedores
     .map((nome) => ({ nome, count: contatosVisiveis.filter((c) => sameSeller(vendedorDoContato(c), nome)).length }));
+
+  // "Minhas conversas": o vendedor com o nome do próprio usuário. Quem não tem conversa sua continua vendo todas.
+  const meuVendedor = vendedorOptions.find((v) => sameSeller(v.nome, usuarioChat?.name))?.nome;
+  useEffect(() => {
+    if (vendedorEscolhido || !meuVendedor) return;
+    if (visaoDe(usuarioChat) === "meus") setVendedorFiltroBruto(meuVendedor);
+  }, [meuVendedor, vendedorEscolhido, usuarioChat]);
 
   const filteredContacts = contatosVisiveis.filter(c => {
     if (iaFiltro !== "todas" && iaDoContato(c) !== iaFiltro) return false;
@@ -222,6 +233,7 @@ export default function Messaging() {
               vendedorOptions={vendedorOptions}
               vendedorFiltro={vendedorFiltro}
               setVendedorFiltro={setVendedorFiltro}
+              meuVendedor={meuVendedor}
             />
 
             <ActiveChatArea
